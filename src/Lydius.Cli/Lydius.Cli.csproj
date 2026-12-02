@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>lydius</ToolCommandName>
+    <PackageId>Lydius.Cli</PackageId>
+    <Description>Lydius CLI: runs code quality and security analysis in CI and uploads results.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lydius.Core\Lydius.Core.csproj" />
+    <ProjectReference Include="..\Lydius.Analyzers.Sca\Lydius.Analyzers.Sca.csproj" />
+    <ProjectReference Include="..\Lydius.Analyzers.Secrets\Lydius.Analyzers.Secrets.csproj" />
+    <ProjectReference Include="..\Lydius.Analyzers.CSharp\Lydius.Analyzers.CSharp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Lydius.Cli.Tests" />
+  </ItemGroup>
+</Project>

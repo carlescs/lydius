@@ -1,0 +1,34 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.nav-link {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  opacity: 0.75;
+  text-decoration: none;
+
+  &:hover,
+  &.active {
+    opacity: 1;
+    background: rgb(255 255 255 / 0.1);
+  }
+}

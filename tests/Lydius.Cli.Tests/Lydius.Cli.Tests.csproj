@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Cli\Lydius.Cli.csproj" />
+  </ItemGroup>
+</Project>

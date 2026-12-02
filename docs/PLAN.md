@@ -1,0 +1,152 @@
+# Lydius — repo plan
+
+> Working name; the final name is still open (see Open questions). Keep names easy to rename: one root namespace `Lydius`, no name strings scattered in code.
+
+**For Claude Code:** read this file before starting work. Build milestone by milestone (see Milestones), keep tests green before moving on, and update this file when a decision changes.
+
+## Overview
+
+Lydius is a self-hostable code quality and security platform, combining SonarQube-style static analysis (SAST) with Snyk-style dependency scanning (SCA) and secrets detection.
+
+Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build.
+
+## MVP scope (v0.1)
+
+**In scope**
+- CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
+- SCA for **NuGet** (`packages.lock.json`) and **npm** (`package-lock.json`), matched against OSV advisories.
+- Secrets detection (regex rules + entropy check).
+- C# SAST using Roslyn, starting with 5 rules (see M5).
+- Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
+- Angular dashboard: projects, analyses, findings list with filters.
+- GitHub integration: check run status + PR comment summary.
+
+**Out of scope for now**
+- Other languages, IaC and container scanning.
+- Reachability analysis, autofix pull requests.
+- IDE plugin, SSO, multi-tenant billing.
+
+## Architecture
+
+Scan flow:
+
+1. CI runs `lydius scan` in the checked-out repo.
+2. The CLI discovers manifests/lockfiles and source files, then runs the analyzers locally (SCA, secrets, C# SAST).
+3. Each finding is normalized and given a stable **fingerprint**.
+4. The CLI uploads the analysis (commit SHA, branch, findings, dependency list) to the API.
+5. The API stores it, diffs fingerprints against the previous analysis on the same branch (new / existing / fixed) and evaluates the quality gate.
+6. The gate result goes back to the CLI (exit code) and to GitHub (check run + PR comment).
+7. The dashboard reads from the API.
+
+Background: a worker syncs advisories from OSV into PostgreSQL on a schedule. The CLI asks the API which advisories match its dependency list.
+
+Key rules:
+- Every analyzer implements one interface: `Task<IReadOnlyList<Finding>> AnalyzeAsync(Workspace workspace, AnalyzerOptions options, CancellationToken ct)`.
+- Fingerprint = hash of rule id + normalized file path + enclosing symbol + normalized code snippet. **Never** include line numbers.
+- Findings serialize to a SARIF-compatible JSON shape so third-party tool output can be imported later.
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Backend | .NET 11, ASP.NET Core minimal APIs (see ADR 0001) |
+| Data | PostgreSQL + EF Core (migrations in `Lydius.Data`) |
+| C# analysis | Roslyn (`Microsoft.CodeAnalysis.CSharp.Workspaces`) |
+| CLI | `System.CommandLine`, shipped as a .NET global tool |
+| Background jobs | `BackgroundService` in `Lydius.Worker` (no queue needed for the MVP) |
+| Frontend | Angular 22: standalone components, signals, SCSS, one file per template/style/class (see ADR 0002) |
+| Tests | xUnit v3 on Microsoft.Testing.Platform + fixture repos with known vulnerabilities; Vitest for the web app |
+| Local dev | Docker Compose (Postgres, API, worker, web) |
+| CI | GitHub Actions: build, test, run `lydius scan` on itself |
+
+## Repo structure
+
+```
+/
+├─ src/
+│  ├─ Lydius.Core/               # domain: Finding, Fingerprint, Severity, IAnalyzer, SARIF models
+│  ├─ Lydius.Analyzers.Sca/      # lockfile parsers + advisory matching
+│  ├─ Lydius.Analyzers.Secrets/  # secret rules + entropy
+│  ├─ Lydius.Analyzers.CSharp/   # Roslyn-based SAST rules
+│  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
+│  ├─ Lydius.Api/                # ASP.NET Core API
+│  ├─ Lydius.Worker/             # OSV advisory sync
+│  └─ Lydius.Data/               # EF Core DbContext + migrations
+├─ web/                          # Angular dashboard
+├─ tests/                        # one test project per src project
+│  └─ fixtures/                  # small sample repos with known issues
+├─ rules/                        # declarative rule definitions (YAML)
+├─ deploy/docker-compose.yml
+├─ docs/
+│  ├─ PLAN.md                    # this file
+│  └─ adr/                       # architecture decision records
+└─ Lydius.slnx                  # XML solution format
+```
+
+Shared build settings live in `Directory.Build.props`; NuGet versions are managed centrally in `Directory.Packages.props`.
+
+## Data model
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| Project | Id, Name, RepoUrl | One per repository |
+| Branch | Id, ProjectId, Name, IsMain | |
+| Analysis | Id, BranchId, CommitSha, CreatedAt, GateStatus | One per scan |
+| Finding | Id, AnalysisId, Fingerprint, RuleId, Severity, FilePath, Line, Message | Snapshot of one scan |
+| Issue | Id, ProjectId, Fingerprint, Status, FirstSeenAnalysisId | Lifecycle across scans; Status = Open, Fixed, FalsePositive, WontFix |
+| Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect | From lockfiles |
+| Advisory | Id (OSV id), Ecosystem, Package, AffectedRanges, Severity | Synced from OSV |
+
+## Milestones
+
+### M0 — Skeleton
+- [x] Solution and projects as in Repo structure
+- [x] Docker Compose with PostgreSQL; API and web start locally (compose file written; not yet run end-to-end)
+- [x] GitHub Actions: build + test on every push
+- [x] Angular shell with routing and an API client
+
+### M1 — SCA
+- [ ] Parse `packages.lock.json` and `package-lock.json` (direct + transitive)
+- [ ] OSV sync worker for NuGet and npm advisories
+- [ ] Version-range matching, with tests against known vulnerable packages
+- [ ] CLI prints findings and exits 1 on critical/high
+
+### M2 — Server
+- [ ] Upload endpoint and persistence
+- [ ] Fingerprint diff: new / existing / fixed issues per branch
+- [ ] Quality gate evaluation returned to the CLI
+
+### M3 — Dashboard
+- [ ] Projects list, analysis history per branch
+- [ ] Findings table with filters (severity, rule, new only)
+
+### M4 — Secrets
+- [ ] Rules for common key formats (cloud keys, tokens, private keys) + entropy check
+- [ ] Respect `.gitignore` and an allow-list file
+
+### M5 — C# SAST
+- [ ] Roslyn host that loads a project or solution
+- [ ] Rule: SQL built by string concatenation
+- [ ] Rule: hardcoded credentials
+- [ ] Rule: weak hashing (MD5, SHA1)
+- [ ] Rule: `BinaryFormatter` deserialization
+- [ ] Rule: disabled TLS certificate validation
+
+### M6 — GitHub integration
+- [ ] Check run with gate status
+- [ ] PR comment summarizing new issues
+
+## Working agreements
+
+- Finish and test one milestone before starting the next.
+- Every analyzer rule has fixture-based tests (a positive and a negative case).
+- Record notable decisions as short ADRs in `docs/adr/`.
+- Do not add `Co-Authored-By` trailers to commits.
+
+## Open questions
+
+- Final product name (shortlist: Lydius, Katharo, Vartija, Cedazo, Pervigil, Quilate).
+- License: open-source core with paid features, or fully proprietary?
+- Server-side scanning from SCM webhooks: MVP or later?
+- Advisory lookup: CLI asks the API, or downloads an offline snapshot?
+- Multi-tenant from day one, or single-tenant self-hosted first?

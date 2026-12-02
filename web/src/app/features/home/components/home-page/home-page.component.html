@@ -1,0 +1,13 @@
+<section class="home">
+  <h1>Overview</h1>
+  <p class="lead">
+    Static analysis, dependency scanning and secrets detection, run in your CI and tracked here.
+  </p>
+
+  <p class="status" [attr.data-status]="status().kind" role="status">
+    <span class="dot" aria-hidden="true"></span>
+    {{ status().text }}
+  </p>
+
+  <a class="cta" routerLink="/projects">View projects</a>
+</section>

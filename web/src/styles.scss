@@ -1,0 +1,80 @@
+// Global design tokens and base styles. Component styles live next to each component.
+
+:root {
+  --color-surface: #ffffff;
+  --color-surface-inverse: #14161f;
+  --color-text: #1b1e28;
+  --color-text-muted: #5d6475;
+  --color-text-inverse: #f4f5f8;
+  --color-border: #e2e5ec;
+  --color-primary: #3d5afe;
+  --color-on-primary: #ffffff;
+  --color-success: #1f9d55;
+  --color-danger: #d93025;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 6px;
+  --radius-pill: 999px;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-surface: #0f1117;
+    --color-surface-inverse: #05060a;
+    --color-text: #e6e8ee;
+    --color-text-muted: #9aa1b2;
+    --color-border: #262a36;
+    --color-primary: #7088ff;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: var(--color-surface);
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+button {
+  font: inherit;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

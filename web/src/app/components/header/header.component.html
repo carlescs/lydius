@@ -1,0 +1,15 @@
+<header class="header">
+  <a class="brand" routerLink="/">Lydius</a>
+  <nav class="nav" aria-label="Main">
+    @for (item of navItems; track item.path) {
+      <a
+        class="nav-link"
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: item.exact }"
+        ariaCurrentWhenActive="page"
+        >{{ item.label }}</a
+      >
+    }
+  </nav>
+</header>

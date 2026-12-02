@@ -1,0 +1,36 @@
+<section class="projects">
+  <header class="projects-header">
+    <h1>Projects</h1>
+    <button type="button" (click)="reload()" [disabled]="projects.isLoading()">Refresh</button>
+  </header>
+
+  @if (projects.error()) {
+    <p class="message error" role="alert">Could not load projects. Is the API running?</p>
+  } @else if (projects.isLoading()) {
+    <p class="message">Loading…</p>
+  } @else {
+    @let items = projects.value();
+    @if (items.length === 0) {
+      <p class="message">No projects yet. Run <code>lydius scan</code> in CI to create one.</p>
+    } @else {
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Repository</th>
+            <th scope="col">Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (project of items; track project.id) {
+            <tr>
+              <td>{{ project.name }}</td>
+              <td>{{ project.repoUrl ?? '—' }}</td>
+              <td>{{ project.createdAt | date: 'mediumDate' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
