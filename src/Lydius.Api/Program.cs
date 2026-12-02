@@ -13,6 +13,7 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseWebAppStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
@@ -25,6 +26,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthEndpoints();
 app.MapGroup("/api").MapInfoEndpoints().MapProjectEndpoints();
+app.MapWebApp();
 
 await app.RunAsync();
 

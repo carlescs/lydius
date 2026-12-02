@@ -56,7 +56,7 @@ Key rules:
 | Background jobs | `BackgroundService` in `Lydius.Worker` (no queue needed for the MVP) |
 | Frontend | Angular 22: standalone components, signals, SCSS, one file per template/style/class (see ADR 0002) |
 | Tests | xUnit v3 on Microsoft.Testing.Platform + fixture repos with known vulnerabilities; Vitest for the web app |
-| Local dev | Docker Compose (Postgres, API, worker, web) |
+| Local dev | Docker Compose (Postgres, API serving the dashboard, worker) |
 | CI | GitHub Actions: build, test, run `lydius scan` on itself |
 
 ## Repo structure
@@ -76,7 +76,7 @@ Key rules:
 ├─ tests/                        # one test project per src project
 │  └─ fixtures/                  # small sample repos with known issues
 ├─ rules/                        # declarative rule definitions (YAML)
-├─ deploy/docker-compose.yml
+├─ deploy/                      # docker-compose.yml + Dockerfiles
 ├─ docs/
 │  ├─ PLAN.md                    # this file
 │  └─ adr/                       # architecture decision records

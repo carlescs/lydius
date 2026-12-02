@@ -22,4 +22,4 @@
   ```
 
   A feature ("module") repeats the same folder structure. Code used by a single feature lives in that feature; code used by two or more moves to the top-level folders.
-- The app always calls the API same-origin under `/api`. In development `ng serve` proxies it (`web/proxy.conf.json`); in Docker nginx does. The base URL can be overridden with the `API_BASE_URL` injection token.
+- The app always calls the API same-origin under `/api`. In development `ng serve` proxies it (`web/proxy.conf.json`); when deployed, the API serves the app itself (see ADR 0003). The base URL can be overridden with the `API_BASE_URL` injection token.

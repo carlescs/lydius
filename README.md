@@ -23,7 +23,7 @@ Self-hostable code quality and security platform: static analysis (SAST), depend
 
 Prerequisites: .NET 11 SDK, Node.js 22+, Docker.
 
-Whole stack in containers (web on http://localhost:4200):
+Whole stack in containers (dashboard and API on http://localhost:5080; the API container also serves the Angular app):
 
 ```bash
 docker compose -f deploy/docker-compose.yml up --build
@@ -37,7 +37,7 @@ dotnet run --project src/Lydius.Api
 cd web && npm install && npm start
 ```
 
-In Development the API applies EF Core migrations on startup.
+In Development the API applies EF Core migrations on startup. `npm start` serves the dashboard on http://localhost:4200 with live reload and proxies `/api` to the API.
 
 ## Tests
 

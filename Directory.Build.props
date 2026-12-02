@@ -10,5 +10,6 @@
     <Authors>Lydius</Authors>
     <Product>Lydius</Product>
     <Version>0.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

@@ -1,6 +1,6 @@
-# Local development stack: PostgreSQL, API, worker and web.
+# Local stack: PostgreSQL, API (which also serves the web dashboard) and worker.
 #   docker compose -f deploy/docker-compose.yml up --build
-# Web: http://localhost:4200   API: http://localhost:5080
+# Dashboard and API: http://localhost:5080
 # For day-to-day work you can run only the database (`... up postgres`) and start
 # the API with `dotnet run` and the web app with `npm start`.
 
@@ -23,7 +23,7 @@ services:
       timeout: 3s
       retries: 10
 
-  api:
+  api: # API + Angular dashboard
     build:
       context: ..
       dockerfile: deploy/api.Dockerfile
@@ -48,14 +48,6 @@ services:
       api:
         condition: service_started
 
-  web:
-    build:
-      context: ..
-      dockerfile: deploy/web.Dockerfile
-    ports:
-      - "4200:80"
-    depends_on:
-      - api
 
 volumes:
   postgres-data:
