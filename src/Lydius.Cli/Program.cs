@@ -1,3 +1,3 @@
 using Lydius.Cli;
 
-return await LydiusCommandLine.Create().Parse(args).InvokeAsync();
+return await LydiusCommandLine.InvokeAsync(args);

@@ -11,6 +11,23 @@ jobs:
   dotnet:
     name: .NET build & test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: lydius
+          POSTGRES_PASSWORD: lydius
+          POSTGRES_DB: lydius
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lydius"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Database-backed tests create and drop their own databases on this server.
+      LYDIUS_TEST_POSTGRES: Host=localhost;Port=5432;Username=lydius;Password=lydius;Database=postgres
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -38,4 +55,4 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # TODO(M1): run `lydius scan` on this repository once analyzers exist.
+  # TODO(M2): run `lydius scan` on this repository against a Lydius server once uploads exist.

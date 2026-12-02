@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Worker\Lydius.Worker.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+    <Compile Include="..\Shared\PostgresDatabase.cs" Link="Shared\PostgresDatabase.cs" />
+    <Compile Include="..\Shared\FakeHttpHandler.cs" Link="Shared\FakeHttpHandler.cs" />
+  </ItemGroup>
+</Project>

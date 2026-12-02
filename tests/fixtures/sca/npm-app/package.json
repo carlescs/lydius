@@ -1,0 +1,13 @@
+{
+  "name": "npm-app",
+  "version": "1.0.0",
+  "workspaces": ["packages/*"],
+  "dependencies": {
+    "lodash": "4.17.20",
+    "@acme/widgets": "^2.0.0",
+    "old-mkdirp": "npm:mkdirp@0.5.1"
+  },
+  "devDependencies": {
+    "minimist": "1.2.5"
+  }
+}

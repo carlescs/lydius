@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Analyzers.Sca\Lydius.Analyzers.Sca.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+    <Compile Include="..\Shared\InMemoryAdvisorySource.cs" Link="Shared\InMemoryAdvisorySource.cs" />
+  </ItemGroup>
+</Project>

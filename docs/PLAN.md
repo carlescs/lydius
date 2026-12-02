@@ -95,7 +95,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Severity, FilePath, Line, Message | Snapshot of one scan |
 | Issue | Id, ProjectId, Fingerprint, Status, FirstSeenAnalysisId | Lifecycle across scans; Status = Open, Fixed, FalsePositive, WontFix |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect | From lockfiles |
-| Advisory | Id (OSV id), Ecosystem, Package, AffectedRanges, Severity | Synced from OSV |
+| Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
+| AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
+| AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
 
 ## Milestones
 
@@ -106,10 +108,10 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Angular shell with routing and an API client
 
 ### M1 — SCA
-- [ ] Parse `packages.lock.json` and `package-lock.json` (direct + transitive)
-- [ ] OSV sync worker for NuGet and npm advisories
-- [ ] Version-range matching, with tests against known vulnerable packages
-- [ ] CLI prints findings and exits 1 on critical/high
+- [x] Parse `packages.lock.json` and `package-lock.json` (direct + transitive; npm lockfile v1–v3)
+- [x] OSV sync worker for NuGet and npm advisories (full `all.zip`, then incremental via `modified_id.csv`)
+- [x] Version-range matching, with tests against known vulnerable packages
+- [x] CLI prints findings and exits 1 on critical/high (`--fail-on` to change the threshold; see ADR 0004)
 
 ### M2 — Server
 - [ ] Upload endpoint and persistence
@@ -148,5 +150,5 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Final product name (shortlist: Lydius, Katharo, Vartija, Cedazo, Pervigil, Quilate).
 - License: open-source core with paid features, or fully proprietary?
 - Server-side scanning from SCM webhooks: MVP or later?
-- Advisory lookup: CLI asks the API, or downloads an offline snapshot?
+- ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?

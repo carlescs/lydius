@@ -1,3 +1,4 @@
+using Lydius.Api.Advisories;
 using Lydius.Api.Endpoints;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
@@ -5,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddLydiusData(builder.Configuration.GetConnectionString(DataServiceCollectionExtensions.ConnectionStringName));
+builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
@@ -25,7 +27,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapProjectEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapProjectEndpoints().MapAdvisoryEndpoints();
 app.MapWebApp();
 
 await app.RunAsync();

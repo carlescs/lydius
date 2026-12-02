@@ -1,21 +1,35 @@
+using Lydius.Worker.Osv;
 using Microsoft.Extensions.Options;
 
 namespace Lydius.Worker;
 
-/// <summary>Syncs OSV advisories (NuGet, npm) into PostgreSQL on a schedule. The sync itself arrives in M1.</summary>
-internal sealed partial class AdvisorySyncWorker(IOptions<AdvisorySyncOptions> options, ILogger<AdvisorySyncWorker> logger)
+/// <summary>Runs the OSV advisory sync at startup and then on a schedule.</summary>
+internal sealed partial class AdvisorySyncWorker(
+    IServiceScopeFactory scopes, IOptions<AdvisorySyncOptions> options, TimeProvider time, ILogger<AdvisorySyncWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(options.Value.Interval);
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
-            LogSyncSkipped(logger);
+            TimeSpan delay;
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<AdvisorySyncService>().SyncAllAsync(stoppingToken);
+                delay = options.Value.Interval;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                // Network blips, OSV hiccups or a database that is not migrated yet: try again later.
+                delay = options.Value.RetryDelay;
+                LogSyncFailed(logger, ex, delay);
+            }
+
+            await Task.Delay(delay, time, stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Advisory sync is not implemented yet (M1).")]
-    private static partial void LogSyncSkipped(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Advisory sync failed; retrying in {Delay}")]
+    private static partial void LogSyncFailed(ILogger logger, Exception exception, TimeSpan delay);
 }

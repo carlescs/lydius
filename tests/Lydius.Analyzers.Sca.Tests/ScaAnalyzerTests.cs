@@ -1,0 +1,100 @@
+using Lydius.Core.Analysis;
+using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
+using Lydius.Core.Findings;
+using Lydius.Testing;
+
+namespace Lydius.Analyzers.Sca.Tests;
+
+public sealed class ScaAnalyzerTests
+{
+    [Fact]
+    public async Task Reports_vulnerable_packages_in_all_lockfiles()
+    {
+        var analyzer = new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures());
+
+        var result = await analyzer.ScanAsync(new Workspace(TestPaths.Fixture("sca")), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(
+            [
+                ("GHSA-xvch-5gv4-984h", "npm-app/package-lock.json", Severity.Critical),
+                ("GHSA-xvch-5gv4-984h", "npm-legacy/package-lock.json", Severity.Critical),
+                ("GHSA-ghhp-997w-qr28", "nuget-app/packages.lock.json", Severity.Critical),
+                ("GHSA-35jh-r3h4-6jhm", "npm-app/package-lock.json", Severity.High),
+                ("GHSA-5crp-9r3c-p9vr", "nuget-app/packages.lock.json", Severity.High),
+            ],
+            result.Findings.Select(f => (f.RuleId, f.Location.FilePath, f.Severity)));
+    }
+
+    [Fact]
+    public async Task Several_installs_of_a_package_in_one_lockfile_give_one_finding()
+    {
+        var analyzer = new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures());
+
+        var result = await analyzer.ScanAsync(new Workspace(TestPaths.Fixture("sca", "npm-app")), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+        var minimist = Assert.Single(result.Findings, f => f.RuleId == "GHSA-xvch-5gv4-984h");
+        Assert.StartsWith("minimist 0.0.8, 1.2.5 is affected by GHSA-xvch-5gv4-984h (CVE-2021-44906)", minimist.Message, StringComparison.Ordinal);
+        Assert.EndsWith("Fixed in 0.2.4, 1.2.6.", minimist.Message, StringComparison.Ordinal);
+        Assert.Equal(new Uri("https://osv.dev/vulnerability/GHSA-xvch-5gv4-984h"), minimist.HelpUri);
+    }
+
+    [Fact]
+    public async Task Queries_each_package_version_once_with_normalized_names()
+    {
+        var source = InMemoryAdvisorySource.FromFixtures();
+
+        await new ScaAnalyzer(source).ScanAsync(new Workspace(TestPaths.Fixture("sca", "nuget-app")), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+        var query = Assert.Single(source.Queries);
+        Assert.Single(query, p => p == new PackageVersion(Ecosystem.NuGet, "newtonsoft.json", "12.0.3"));
+        Assert.Equal(query.Count, query.Distinct().Count());
+    }
+
+    [Fact]
+    public void Fingerprint_ignores_version_but_not_lockfile()
+    {
+        var match = new AdvisoryMatch(new PackageVersion(Ecosystem.Npm, "lodash", "4.17.20"), "GHSA-1", null, Severity.High, [], []);
+
+        var before = ScaAnalyzer.CreateFinding([new Dependency(Ecosystem.Npm, "lodash", "4.17.19", true, "a/package-lock.json")], match);
+        var after = ScaAnalyzer.CreateFinding([new Dependency(Ecosystem.Npm, "lodash", "4.17.20", true, "a/package-lock.json")], match);
+        var elsewhere = ScaAnalyzer.CreateFinding([new Dependency(Ecosystem.Npm, "lodash", "4.17.20", true, "b/package-lock.json")], match);
+
+        Assert.Equal(before.Fingerprint, after.Fingerprint);
+        Assert.NotEqual(after.Fingerprint, elsewhere.Fingerprint);
+    }
+
+    [Fact]
+    public async Task Skips_ignored_directories_and_excluded_paths_and_reports_broken_lockfiles()
+    {
+        var root = Directory.CreateTempSubdirectory("lydius-sca-").FullName;
+        try
+        {
+            var lockfile = File.ReadAllText(TestPaths.Fixture("sca", "npm-app", "package-lock.json"));
+            Write(root, "node_modules/x/package-lock.json", lockfile);
+            Write(root, "src/bin/Debug/package-lock.json", lockfile);
+            Write(root, "vendor/package-lock.json", lockfile);
+            Write(root, "app/package-lock.json", lockfile);
+            Write(root, "broken/package-lock.json", "{ not json");
+
+            var options = new AnalyzerOptions { Exclude = ["vendor/**"] };
+            var result = await new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures())
+                .ScanAsync(new Workspace(root), options, TestContext.Current.CancellationToken);
+
+            Assert.Equal(["app/package-lock.json"], result.Dependencies.Select(d => d.ManifestPath).Distinct());
+            Assert.Contains(result.Problems, p => p.Contains("broken/package-lock.json", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void Write(string root, string relativePath, string content)
+    {
+        var path = Path.Combine(root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+    }
+}

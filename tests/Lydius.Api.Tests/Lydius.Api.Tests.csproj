@@ -5,4 +5,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lydius.Api\Lydius.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+    <Compile Include="..\Shared\PostgresDatabase.cs" Link="Shared\PostgresDatabase.cs" />
+  </ItemGroup>
 </Project>

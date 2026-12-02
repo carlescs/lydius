@@ -15,4 +15,7 @@ public sealed record Finding
 
     /// <summary>Stable identity across scans. See <see cref="Fingerprint"/>.</summary>
     public required Fingerprint Fingerprint { get; init; }
+
+    /// <summary>Where to read more, e.g. the advisory page.</summary>
+    public Uri? HelpUri { get; init; }
 }

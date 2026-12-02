@@ -1,0 +1,77 @@
+using System.Text.Json;
+using Lydius.Core.Dependencies;
+
+namespace Lydius.Analyzers.Sca.Lockfiles;
+
+/// <summary>
+/// Reads NuGet <c>packages.lock.json</c> (lock file versions 1 and 2). Packages are listed per target
+/// framework (and runtime); they are merged, and a package is direct if any target references it directly.
+/// </summary>
+public static class NuGetLockfileParser
+{
+    public const string FileName = "packages.lock.json";
+
+    public static IReadOnlyList<Dependency> Parse(string json, string manifestPath)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true });
+        }
+        catch (JsonException ex)
+        {
+            throw new LockfileFormatException($"{manifestPath} is not valid JSON.", ex);
+        }
+
+        using (document)
+        {
+            if (!document.RootElement.TryGetProperty("dependencies", out var targets) || targets.ValueKind != JsonValueKind.Object)
+            {
+                throw new LockfileFormatException($"{manifestPath} has no \"dependencies\" object.");
+            }
+
+            // (name, version) -> isDirect. Name comparison is case-insensitive, as in NuGet.
+            var packages = new Dictionary<(string Name, string Version), bool>(NameVersionComparer.Instance);
+
+            foreach (var target in targets.EnumerateObject())
+            {
+                if (target.Value.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                foreach (var package in target.Value.EnumerateObject())
+                {
+                    var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
+                    var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
+
+                    // "Project" entries are project references inside the same repo, not packages.
+                    if (string.Equals(type, "Project", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(resolved))
+                    {
+                        continue;
+                    }
+
+                    var key = (package.Name, resolved);
+                    var isDirect = string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
+                    packages[key] = isDirect || (packages.TryGetValue(key, out var existing) && existing);
+                }
+            }
+
+            return [.. packages
+                .Select(p => new Dependency(Ecosystem.NuGet, p.Key.Name, p.Key.Version, p.Value, manifestPath))
+                .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(d => d.Version, StringComparer.Ordinal)];
+        }
+    }
+
+    private sealed class NameVersionComparer : IEqualityComparer<(string Name, string Version)>
+    {
+        public static readonly NameVersionComparer Instance = new();
+
+        public bool Equals((string Name, string Version) x, (string Name, string Version) y) =>
+            StringComparer.OrdinalIgnoreCase.Equals(x.Name, y.Name) && StringComparer.OrdinalIgnoreCase.Equals(x.Version, y.Version);
+
+        public int GetHashCode((string Name, string Version) obj) =>
+            HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Name), StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Version));
+    }
+}

@@ -6,9 +6,11 @@ Read `docs/PLAN.md` before starting work. Build milestone by milestone, keep tes
 
 ```bash
 dotnet build Lydius.slnx
-dotnet test --solution Lydius.slnx
+dotnet test --solution Lydius.slnx               # needs PostgreSQL (below) or LYDIUS_TEST_POSTGRES
+docker compose -f deploy/docker-compose.yml up -d postgres
 dotnet run --project src/Lydius.Api            # http://localhost:5080, needs PostgreSQL
-dotnet run --project src/Lydius.Cli -- scan --path .
+dotnet run --project src/Lydius.Worker         # syncs OSV advisories into PostgreSQL
+dotnet run --project src/Lydius.Cli -- scan --path . --server http://localhost:5080
 dotnet ef migrations add <Name> --project src/Lydius.Data --output-dir Migrations
 
 cd web && npm start                            # http://localhost:4200, proxies /api to :5080
@@ -19,6 +21,8 @@ cd web && npx prettier --write "src/**/*.{ts,html,scss}"
 ## Conventions
 
 - .NET: warnings are errors; NuGet versions only in `Directory.Packages.props`; one test project per src project (`tests/<Project>.Tests`), added when the src project gets code.
-- Fingerprints never include line numbers.
+- Fingerprints never include line numbers. SCA fingerprints also leave out the package version.
+- Tests that need a database use `tests/Shared/PostgresDatabase.cs` (a throwaway database per fixture); shared test helpers in `tests/Shared` are linked into test projects, not packaged.
+- Test fixtures: real OSV advisories in `tests/fixtures/osv`, lockfile repos in `tests/fixtures/sca`.
 - Angular: see `docs/adr/0002-frontend-structure.md` (standalone + OnPush + signals, separate `.ts/.html/.scss`, `components/services/pipes/directives/models` folders, repeated inside each feature).
 - Commits: no `Co-Authored-By` trailers.

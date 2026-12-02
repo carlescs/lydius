@@ -39,9 +39,22 @@ cd web && npm install && npm start
 
 In Development the API applies EF Core migrations on startup. `npm start` serves the dashboard on http://localhost:4200 with live reload and proxies `/api` to the API.
 
+## Scanning
+
+```bash
+dotnet run --project src/Lydius.Cli -- scan --path /path/to/repo --server http://localhost:5080
+```
+
+`lydius scan` finds `packages.lock.json` and `package-lock.json` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker), and prints them. Exit codes: `0` passed, `1` quality gate failed (a finding at `--fail-on` severity or above, default `High`), `2` error. The server URL can also come from `LYDIUS_SERVER_URL`.
+
+The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
+
 ## Tests
 
 ```bash
+docker compose -f deploy/docker-compose.yml up -d postgres   # database-backed tests need it
 dotnet test --solution Lydius.slnx
 cd web && npm test
 ```
+
+Database tests create and drop their own databases. To use another server, set `LYDIUS_TEST_POSTGRES` to a connection string whose user may create databases.

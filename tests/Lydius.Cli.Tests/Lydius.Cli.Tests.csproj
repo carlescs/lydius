@@ -2,4 +2,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lydius.Cli\Lydius.Cli.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+    <Compile Include="..\Shared\InMemoryAdvisorySource.cs" Link="Shared\InMemoryAdvisorySource.cs" />
+    <Compile Include="..\Shared\FakeHttpHandler.cs" Link="Shared\FakeHttpHandler.cs" />
+  </ItemGroup>
 </Project>
