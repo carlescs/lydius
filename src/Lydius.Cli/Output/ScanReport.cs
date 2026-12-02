@@ -88,6 +88,10 @@ internal static class ScanReport
             : $"Analysis uploaded to {result.Project} ({result.Branch}). Compared with {result.BaselineBranch} @ {Short(result.BaselineCommitSha)}: "
               + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed.");
         output.WriteLine($"Quality gate: {(result.Gate == GateStatus.Passed ? "PASSED" : "FAILED")} - {result.GateReason}");
+        if (result.AnalysisUrl is not null)
+        {
+            output.WriteLine($"Details: {result.AnalysisUrl.AbsoluteUri}");
+        }
     }
 
     public static string Label(Severity severity) => severity.ToString().ToUpperInvariant();

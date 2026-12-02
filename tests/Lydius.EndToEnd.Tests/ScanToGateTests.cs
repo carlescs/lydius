@@ -2,6 +2,7 @@ extern alias cli;
 
 using System.CommandLine;
 using cli::Lydius.Cli;
+using cli::Lydius.Cli.GitHub;
 using cli::Lydius.Cli.Server;
 using Lydius.Data.Entities;
 using Lydius.Testing;
@@ -60,16 +61,55 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         Assert.Contains("rejected the project token", result.Error, StringComparison.Ordinal);
     }
 
-    private async Task<(int ExitCode, string Output, string Error)> ScanAsync(string token, string branch, string commit)
+    [Fact]
+    public async Task Pull_request_scans_report_the_servers_summary_to_github()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        CopyFixture("npm-app", "web");
+        await ScanAsync(token, "main", "1111111");
+        CopyFixture("nuget-app", "api");
+        var eventFile = Path.Combine(Path.GetTempPath(), $"lydius-event-{Guid.NewGuid():N}.json");
+        await File.WriteAllTextAsync(eventFile, """{"pull_request":{"number":12,"head":{"sha":"2222222222"}}}""", TestContext.Current.CancellationToken);
+        var github = new RecordingGitHub();
+
+        var result = await ScanAsync(token, "feature/api", commit: null, github, new()
+        {
+            ["GITHUB_ACTIONS"] = "true",
+            ["GITHUB_REPOSITORY"] = "acme/shop",
+            ["GITHUB_TOKEN"] = "ghs_test",
+            ["GITHUB_EVENT_PATH"] = eventFile,
+            ["GITHUB_WORKSPACE"] = workspace,
+            ["GITHUB_SHA"] = "9999999999",
+        });
+        File.Delete(eventFile);
+
+        Assert.Equal(ExitCodes.GateFailed, result.ExitCode);
+        var (repository, run) = Assert.Single(github.CheckRuns);
+        Assert.Equal(("acme/shop", "2222222222", "failure"), (repository, run.HeadSha, run.Conclusion));
+        Assert.Equal(["api/packages.lock.json", "api/packages.lock.json"], run.Output.Annotations.Select(a => a.Path));
+        Assert.StartsWith("http://localhost/analyses/", run.DetailsUrl!.AbsoluteUri, StringComparison.Ordinal);
+
+        var (number, body) = Assert.Single(github.Comments);
+        Assert.Equal(12, number);
+        Assert.StartsWith(GitHubReporter.CommentMarker + "\n### ❌ Lydius quality gate: failed", body, StringComparison.Ordinal);
+        Assert.Contains("Compared with `main` @ `1111111`: **2 new**, 1 existing, 0 fixed.", body, StringComparison.Ordinal);
+        Assert.Contains("| 🔴 Critical | `GHSA-ghhp-997w-qr28` | `api/packages.lock.json` |", body, StringComparison.Ordinal);
+        Assert.Contains("[Open the analysis in Lydius](" + run.DetailsUrl.AbsoluteUri + ")", body, StringComparison.Ordinal);
+    }
+
+    private async Task<(int ExitCode, string Output, string Error)> ScanAsync(
+        string token, string branch, string? commit, IGitHubClient? github = null, Dictionary<string, string>? variables = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         var environment = new CliEnvironment(
-            _ => null,
-            (_, t) => new LydiusApiClient(server.CreateClient(t)));
+            name => variables?.GetValueOrDefault(name),
+            (_, t) => new LydiusApiClient(server.CreateClient(t)),
+            (_, _) => github ?? throw new InvalidOperationException("Not in GitHub Actions: no GitHub calls expected."));
 
+        string[] revision = commit is null ? ["--branch", branch] : ["--branch", branch, "--commit", commit];
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", workspace, "--server", "http://localhost", "--token", token, "--branch", branch, "--commit", commit],
+            ["scan", "--path", workspace, "--server", "http://localhost", "--token", token, .. revision],
             new InvocationConfiguration { Output = output, Error = error },
             environment,
             TestContext.Current.CancellationToken);
@@ -89,4 +129,30 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
     }
 
     public void Dispose() => Directory.Delete(workspace, recursive: true);
+
+    private sealed class RecordingGitHub : IGitHubClient
+    {
+        public List<(string Repository, CheckRun Run)> CheckRuns { get; } = [];
+
+        public List<(int Number, string Body)> Comments { get; } = [];
+
+        public Task<long> CreateCheckRunAsync(string repository, CheckRun run, CancellationToken ct)
+        {
+            CheckRuns.Add((repository, run));
+            return Task.FromResult(1L);
+        }
+
+        public Task UpdateCheckRunAsync(string repository, long checkRunId, CheckRunOutput output, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<IssueComment>> ListCommentsAsync(string repository, int issueNumber, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<IssueComment>>([]);
+
+        public Task CreateCommentAsync(string repository, int issueNumber, string body, CancellationToken ct)
+        {
+            Comments.Add((issueNumber, body));
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateCommentAsync(string repository, long commentId, string body, CancellationToken ct) => Task.CompletedTask;
+    }
 }

@@ -19,12 +19,19 @@ internal sealed class FakeLydiusServer : ILydiusServer
 
     public List<(Uri Server, string Token)> Connections { get; } = [];
 
+    public FakeGitHub GitHub { get; } = new();
+
     public CliEnvironment Environment(Dictionary<string, string>? variables = null) => new(
         name => variables is not null && variables.TryGetValue(name, out var value) ? value : null,
         (server, token) =>
         {
             Connections.Add((server, token));
             return this;
+        },
+        (api, token) =>
+        {
+            GitHub.Connections.Add((api, token));
+            return GitHub;
         });
 
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>
@@ -49,6 +56,8 @@ internal sealed class FakeLydiusServer : ILydiusServer
             newOnes.Count,
             current.Count - newOnes.Count,
             baseline is null ? 0 : baseline.Count(fp => !current.Contains(fp)),
-            newOnes));
+            newOnes,
+            new Uri("http://lydius.test/analyses/1"),
+            $"### Lydius summary\n\n{newOnes.Count} new issue(s)."));
     }
 }

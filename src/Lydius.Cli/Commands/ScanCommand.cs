@@ -3,6 +3,7 @@ using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Git;
+using Lydius.Cli.GitHub;
 using Lydius.Cli.Output;
 using Lydius.Cli.Server;
 using Lydius.Core.Analysis;
@@ -67,9 +68,14 @@ internal static class ScanCommand
             Description = "C# solution (.sln, .slnx) or project to analyze, relative to --path. Defaults to the solutions at the root, else every .csproj.",
         };
 
+        var noGitHubOption = new Option<bool>("--no-github")
+        {
+            Description = "In GitHub Actions, don't create a check run or pull request comment (they need GITHUB_TOKEN).",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
-            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption, solutionOption },
+            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption, solutionOption, noGitHubOption },
         };
 
         command.SetAction(async (parseResult, ct) =>
@@ -139,6 +145,22 @@ internal static class ScanCommand
 
                 ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
                 ScanReport.WriteResult(output, result);
+
+                if (!parseResult.GetValue(noGitHubOption) && GitHubContext.Detect(environment) is { } github)
+                {
+                    if (github.Token is null)
+                    {
+                        output.WriteLine(
+                            "GitHub Actions: set GITHUB_TOKEN on this step (env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}) "
+                            + "to report the gate as a check run and a pull request comment.");
+                    }
+                    else
+                    {
+                        await GitHubReporter.ReportAsync(
+                            github, environment.CreateGitHub(github.ApiUrl, github.Token), workspace.RootPath, commit, findings, result, output, error, ct);
+                    }
+                }
+
                 return result.Gate == GateStatus.Passed ? ExitCodes.Success : ExitCodes.GateFailed;
             }
             catch (LydiusServerException ex)

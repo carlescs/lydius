@@ -15,7 +15,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
 {
     private const int MaxMessageLength = 4000;
 
-    public async Task<AnalysisUploadResponse> ProcessAsync(Guid projectId, AnalysisUploadRequest request, CancellationToken ct)
+    /// <param name="dashboardUrl">Base URL of the dashboard, for links to the analysis; null when unknown.</param>
+    public async Task<AnalysisUploadResponse> ProcessAsync(Guid projectId, AnalysisUploadRequest request, Uri? dashboardUrl, CancellationToken ct)
     {
         var now = time.GetUtcNow();
         var project = await db.Projects.SingleAsync(p => p.Id == projectId, ct);
@@ -81,8 +82,35 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         var newFailing = newFingerprints.Count(fp => current[fp].Severity >= QualityGate.FailAt && !triaged.Contains(fp));
         (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, newFailing);
 
+        var currentFingerprints = current.Keys.ToArray();
+        var topFixed = baseline is null || fixedCount == 0
+            ? []
+            : await db.Findings
+                .Where(f => f.AnalysisId == baseline.Id && !currentFingerprints.Contains(f.Fingerprint))
+                .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line)
+                .Take(AnalysisSummary.MaxRows * 2) // a fingerprint can have several findings
+                .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message, false) })
+                .ToListAsync(ct);
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+
+        var analysisUrl = dashboardUrl is null ? null : new Uri(dashboardUrl, $"analyses/{analysis.Id}");
+        var summary = AnalysisSummary.Build(new SummaryInput(
+            analysis.GateStatus,
+            analysis.GateReason,
+            baseline?.BranchName,
+            baseline?.CommitSha,
+            analysis.NewIssues,
+            analysis.ExistingIssues,
+            analysis.FixedIssues,
+            [.. newFingerprints
+                .Select(fp => (Fingerprint: fp, Finding: current[fp]))
+                .OrderByDescending(x => x.Finding.Severity).ThenBy(x => x.Finding.FilePath, StringComparer.Ordinal).ThenBy(x => x.Finding.Line)
+                .Take(AnalysisSummary.MaxRows)
+                .Select(x => new SummaryIssue(x.Finding.Severity, x.Finding.RuleId, x.Finding.FilePath, x.Finding.Line, x.Finding.Message, triaged.Contains(x.Fingerprint)))],
+            [.. topFixed.DistinctBy(f => f.Fingerprint).Select(f => f.Issue).Take(AnalysisSummary.MaxRows)],
+            analysisUrl));
 
         return new AnalysisUploadResponse(
             analysis.Id,
@@ -96,7 +124,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             analysis.NewIssues,
             analysis.ExistingIssues,
             analysis.FixedIssues,
-            [.. newFingerprints.Order(StringComparer.Ordinal)]);
+            [.. newFingerprints.Order(StringComparer.Ordinal)],
+            analysisUrl,
+            summary);
     }
 
     private async Task<Branch> GetOrCreateBranchAsync(Project project, string name, DateTimeOffset now, CancellationToken ct)

@@ -20,6 +20,7 @@ internal static class Revision
 
         var commit = commitOption
             ?? environment.Get("LYDIUS_COMMIT")
+            ?? GitHub.GitHubContext.PullRequestHeadShaOf(environment) // GITHUB_SHA is a merge commit on pull requests
             ?? environment.Get("GITHUB_SHA")
             ?? environment.Get("CI_COMMIT_SHA")
             ?? environment.Get("BUILD_SOURCEVERSION");

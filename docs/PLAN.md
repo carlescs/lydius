@@ -135,8 +135,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: disabled TLS certificate validation
 
 ### M6 — GitHub integration
-- [ ] Check run with gate status
-- [ ] PR comment summarizing new issues
+- [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
+- [x] PR comment summarizing new issues (built by the server, one comment per pull request, updated by later scans)
 
 ## Working agreements
 

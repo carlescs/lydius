@@ -1,15 +1,21 @@
+using Lydius.Cli.GitHub;
 using Lydius.Cli.Server;
 
 namespace Lydius.Cli;
 
-/// <summary>Everything the CLI reads from outside its arguments. Tests substitute both parts.</summary>
+/// <summary>Everything the CLI reads from or calls outside its arguments. Tests substitute every part.</summary>
 /// <param name="GetVariable">Environment variable lookup.</param>
 /// <param name="CreateServer">Server client for a URL and project token.</param>
-internal sealed record CliEnvironment(Func<string, string?> GetVariable, Func<Uri, string, ILydiusServer> CreateServer)
+/// <param name="CreateGitHub">GitHub client for an API URL and token.</param>
+internal sealed record CliEnvironment(
+    Func<string, string?> GetVariable,
+    Func<Uri, string, ILydiusServer> CreateServer,
+    Func<Uri, string, IGitHubClient> CreateGitHub)
 {
     public static CliEnvironment Default { get; } = new(
         Environment.GetEnvironmentVariable,
-        (server, token) => new LydiusApiClient(LydiusApiClient.CreateHttpClient(server, token)));
+        (server, token) => new LydiusApiClient(LydiusApiClient.CreateHttpClient(server, token)),
+        (api, token) => new GitHubApiClient(GitHubApiClient.CreateHttpClient(api, token)));
 
     public string? Get(string name) => GetVariable(name) is { Length: > 0 } value ? value.Trim() : null;
 }

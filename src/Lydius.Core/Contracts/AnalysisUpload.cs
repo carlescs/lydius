@@ -63,6 +63,8 @@ public enum GateStatus
 /// <param name="BaselineAnalysisId">Analysis this one was compared with; null on a branch's (and project's) first scan.</param>
 /// <param name="BaselineBranch">Branch of the baseline: the same branch, or the main branch for a new branch.</param>
 /// <param name="NewFingerprints">Fingerprints of findings not present in the baseline.</param>
+/// <param name="AnalysisUrl">The analysis in the dashboard.</param>
+/// <param name="Summary">GitHub-flavored Markdown summary (gate, new and fixed issues), for pull request comments and check runs.</param>
 public sealed record AnalysisUploadResponse(
     Guid AnalysisId,
     string Project,
@@ -75,4 +77,6 @@ public sealed record AnalysisUploadResponse(
     int NewIssues,
     int ExistingIssues,
     int FixedIssues,
-    IReadOnlyList<string> NewFingerprints);
+    IReadOnlyList<string> NewFingerprints,
+    Uri? AnalysisUrl,
+    string Summary);

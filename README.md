@@ -59,6 +59,32 @@ In Development the API applies EF Core migrations on startup. `npm start` serves
    lydius scan --path .
    ```
 
+   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update. Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
+
+   ```yaml
+   on: [push, pull_request]
+   permissions:
+     contents: read
+     checks: write          # the check run
+     pull-requests: write   # the summary comment
+   jobs:
+     lydius:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-dotnet@v4
+           with: { dotnet-version: 11.0.x }
+         # Not on nuget.org yet: `dotnet pack src/Lydius.Cli` and push the package to a feed you use.
+         - run: dotnet tool install --global Lydius.Cli --add-source https://your.feed/v3/index.json
+         - run: lydius scan --path .
+           env:
+             LYDIUS_SERVER_URL: https://lydius.example.com
+             LYDIUS_TOKEN: ${{ secrets.LYDIUS_TOKEN }}
+             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+   ```
+
+   Pull requests from forks get a read-only `GITHUB_TOKEN` (and no secrets), so they get neither. Links in the summary use the URL the CLI reached the server on; set `Lydius:PublicUrl` when that differs from the dashboard's public address.
+
 `lydius scan` finds `packages.lock.json` and `package-lock.json` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. The server compares them with the branch's previous analysis (a new branch is compared with the main branch) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
 
 It also looks for hard-coded secrets (cloud keys, SCM and SaaS tokens, private keys, passwords in URLs and random-looking values assigned to variables such as `password` or `apiKey`). Files that `.gitignore` ignores, binary files and files over 1 MB are skipped. The secret itself is never printed or uploaded. To accept a finding, add a `.lydius-secrets-allowlist` file at the repository root:

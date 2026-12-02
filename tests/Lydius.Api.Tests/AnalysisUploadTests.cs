@@ -161,6 +161,45 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         Assert.Equal("lodash", Assert.Single(analysis.Dependencies).Name);
     }
 
+    [Fact]
+    public async Task Response_links_the_analysis_and_summarizes_new_and_fixed_issues()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var first = await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA, HighB, MediumC));
+        Assert.Contains("First analysis of this project: its 3 issue(s) are the baseline.", first.Summary, StringComparison.Ordinal);
+
+        var second = await UploadAsync(token, Upload("main", "b2b2b2b", CriticalA, MediumC, HighD));
+
+        Assert.Equal(new Uri($"http://localhost/analyses/{second.AnalysisId}"), second.AnalysisUrl);
+        Assert.StartsWith("### ❌ Lydius quality gate: failed", second.Summary, StringComparison.Ordinal);
+        Assert.Contains("Compared with `main` @ `a1a1a1a`: **1 new**, 2 existing, 1 fixed.", second.Summary, StringComparison.Ordinal);
+        Assert.Contains("#### New issues (1)", second.Summary, StringComparison.Ordinal);
+        Assert.Contains("| 🟠 High | `D` | `package-lock.json` | Problem D |", second.Summary, StringComparison.Ordinal);
+        Assert.Contains("<details><summary>Fixed issues (1)</summary>", second.Summary, StringComparison.Ordinal);
+        Assert.Contains("| 🟠 High | `B` | `package-lock.json` | Problem B |", second.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("`A`", second.Summary, StringComparison.Ordinal); // existing issues are not listed
+        Assert.EndsWith($"[Open the analysis in Lydius](http://localhost/analyses/{second.AnalysisId})\n", second.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Summary_marks_triaged_new_issues()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, Upload("main", "a1a1a1a", HighB));
+        await UploadAsync(token, Upload("main", "b2b2b2b"));
+        await using (var db = server.Database.CreateDbContext())
+        {
+            await db.Issues
+                .Where(i => i.ProjectId == projectId && i.Fingerprint == HighB.Fingerprint)
+                .ExecuteUpdateAsync(u => u.SetProperty(i => i.Status, IssueStatus.FalsePositive), TestContext.Current.CancellationToken);
+        }
+
+        var result = await UploadAsync(token, Upload("main", "c3c3c3c", HighB));
+
+        Assert.StartsWith("### ✅ Lydius quality gate: passed", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("Problem B _(triaged: not counted)_", result.Summary, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("", "a1a1a1a", "branch")]
     [InlineData("main", "xyz", "commitSha")]
