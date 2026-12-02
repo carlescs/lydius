@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Git;
@@ -61,9 +62,14 @@ internal static class ScanCommand
             AllowMultipleArgumentsPerToken = true,
         };
 
+        var solutionOption = new Option<string?>("--solution")
+        {
+            Description = "C# solution (.sln, .slnx) or project to analyze, relative to --path. Defaults to the solutions at the root, else every .csproj.",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
-            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption },
+            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption, solutionOption },
         };
 
         command.SetAction(async (parseResult, ct) =>
@@ -117,8 +123,11 @@ internal static class ScanCommand
                 ScanReport.WriteProblems(error, secrets.Problems);
                 ScanReport.WriteSecretsScan(output, secrets);
 
-                // The C# analyzer (M5) adds its findings here.
-                var findings = new List<Finding>([.. sca.Findings, .. secrets.Findings]);
+                var csharp = await new CSharpAnalyzer(parseResult.GetValue(solutionOption)).ScanAsync(workspace, options, ct);
+                ScanReport.WriteProblems(error, csharp.Problems);
+                ScanReport.WriteCSharpScan(output, csharp);
+
+                var findings = Merge(sca.Findings, secrets.Findings, csharp.Findings);
 
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(
@@ -140,6 +149,21 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    /// <summary>
+    /// All findings, without C# hardcoded-credential findings on a line where the secrets analyzer
+    /// already reported a secret: one leaked value is one issue.
+    /// </summary>
+    internal static List<Finding> Merge(IEnumerable<Finding> sca, IReadOnlyList<Finding> secrets, IEnumerable<Finding> csharp)
+    {
+        var secretLines = secrets.Select(f => (f.Location.FilePath, f.Location.StartLine)).ToHashSet();
+        return
+        [
+            .. sca,
+            .. secrets,
+            .. csharp.Where(f => f.RuleId != CSharpAnalyzer.HardcodedCredentialRuleId || !secretLines.Contains((f.Location.FilePath, f.Location.StartLine))),
+        ];
     }
 
     private static Uri? ParseServerVariable(CliEnvironment environment, TextWriter error)

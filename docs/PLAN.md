@@ -127,12 +127,12 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Respect `.gitignore` (all analyzers) and an allow-list file (`.lydius-secrets-allowlist`, plus inline `lydius:allow`)
 
 ### M5 — C# SAST
-- [ ] Roslyn host that loads a project or solution
-- [ ] Rule: SQL built by string concatenation
-- [ ] Rule: hardcoded credentials
-- [ ] Rule: weak hashing (MD5, SHA1)
-- [ ] Rule: `BinaryFormatter` deserialization
-- [ ] Rule: disabled TLS certificate validation
+- [x] Roslyn host that loads a project or solution (MSBuild, with a source-only fallback; `--solution`; see ADR 0008)
+- [x] Rule: SQL built by string concatenation (also interpolation, `string.Format`, `StringBuilder`; ADO.NET, EF Core raw SQL, Dapper)
+- [x] Rule: hardcoded credentials
+- [x] Rule: weak hashing (MD5, SHA1)
+- [x] Rule: `BinaryFormatter` deserialization
+- [x] Rule: disabled TLS certificate validation
 
 ### M6 — GitHub integration
 - [ ] Check run with gate status

@@ -1,3 +1,5 @@
+using Lydius.Analyzers.CSharp;
+using Lydius.Analyzers.CSharp.Loading;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
@@ -20,6 +22,21 @@ internal static class ScanReport
         output.WriteLine(
             $"Checked {result.FilesScanned} file(s) for secrets"
             + (result.Allowed > 0 ? $" ({result.Allowed} finding(s) allowed by {SecretsAllowlist.FileName} or {SecretsAllowlist.InlineMarker})." : "."));
+
+    public static void WriteCSharpScan(TextWriter output, CSharpResult result)
+    {
+        if (result.Mode == LoadMode.None)
+        {
+            return;
+        }
+
+        var how = result.Mode == LoadMode.MSBuild
+            ? $"{result.ProjectCount} project(s) loaded with MSBuild"
+            : "without project information";
+        output.WriteLine(
+            $"Analyzed {result.FileCount} C# file(s), {how}"
+            + (result.Allowed > 0 ? $" ({result.Allowed} finding(s) allowed by {CSharpAnalyzer.AllowMarker})." : "."));
+    }
 
     public static void WriteProblems(TextWriter error, IEnumerable<string> problems)
     {

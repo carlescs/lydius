@@ -81,6 +81,45 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Uploads_csharp_findings_and_reports_a_leaked_secret_once()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        var key = FakeSecrets.Get("stripe-secret-key");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Billing.cs"),
+            $$"""
+            class Billing
+            {
+                const string Password = "{{key}}";
+                const string AdminPassword = "hunter2";
+                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(
+            [("secret/stripe-secret-key", 3), ("csharp/hardcoded-credential", 4), ("csharp/weak-hash", 5)],
+            server.Uploads.Single().Findings.Select(f => (f.RuleId, f.Line ?? 0)));
+        Assert.Contains("Analyzed 1 C# file(s), without project information.", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Csharp_problems_are_warnings()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "A.cs"), "class A { }", TestContext.Current.CancellationToken);
+
+        var (exitCode, _, error) = await RunAsync(Scan(repo.Path, "--solution", "missing.slnx"));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("warning: --solution missing.slnx: file not found", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Server_and_token_can_come_from_the_environment()
     {
         var variables = new Dictionary<string, string> { ["LYDIUS_SERVER_URL"] = "https://ci.example/lydius", ["LYDIUS_TOKEN"] = "lyd_env" };
