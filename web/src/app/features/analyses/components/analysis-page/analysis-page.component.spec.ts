@@ -1,0 +1,163 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { analysisSummary } from '../../../../testing/fixtures';
+import { AnalysisDetail } from '../../models/analysis-detail.model';
+import { FindingItem, FindingsPage } from '../../models/finding.model';
+import { AnalysisPageComponent } from './analysis-page.component';
+
+describe('AnalysisPageComponent', () => {
+  let http: HttpTestingController;
+
+  const detail: AnalysisDetail = {
+    analysis: analysisSummary({
+      id: 'a2',
+      branchName: 'feature/x',
+      gate: 'Failed',
+      gateReason: '1 new critical or high issue(s).',
+      newIssues: 1,
+      baselineAnalysisId: 'a1',
+    }),
+    projectId: 'p1',
+    projectName: 'alpha',
+    baselineBranch: 'main',
+    baselineCommitSha: 'aaaaaaaaaaaa',
+  };
+
+  function finding(overrides: Partial<FindingItem>): FindingItem {
+    return {
+      id: 1,
+      fingerprint: 'f',
+      ruleId: 'GHSA-1',
+      kind: 'Sca',
+      severity: 'High',
+      filePath: 'package-lock.json',
+      line: null,
+      message: 'lodash 4.17.20 is vulnerable',
+      helpUri: 'https://osv.dev/vulnerability/GHSA-1',
+      isNew: false,
+      ...overrides,
+    };
+  }
+
+  const page: FindingsPage = {
+    items: [
+      finding({ id: 1, severity: 'Critical', isNew: true, message: 'minimist is vulnerable' }),
+      finding({ id: 2, ruleId: 'GHSA-2', severity: 'Low', helpUri: null, line: 12 }),
+    ],
+    total: 2,
+    page: 1,
+    pageSize: 50,
+    facets: {
+      severities: [
+        { severity: 'Critical', count: 1 },
+        { severity: 'Low', count: 1 },
+      ],
+      rules: [
+        { ruleId: 'GHSA-1', count: 1 },
+        { ruleId: 'GHSA-2', count: 1 },
+      ],
+      newCount: 1,
+      total: 2,
+    },
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AnalysisPageComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(
+    query: Record<string, string> = {},
+    findings: FindingsPage = page,
+  ): Promise<ComponentFixture<AnalysisPageComponent>> {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    for (const [name, value] of Object.entries(query)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(findings);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('shows the gate, the baseline and the findings', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.querySelector('h1')?.textContent).toContain('0123456');
+    expect(element.textContent).toContain('1 new critical or high issue(s).');
+    expect(element.textContent).toContain('compared with');
+    expect(element.querySelector('.meta a')?.getAttribute('href')).toBe('/analyses/a1');
+    const rows = element.querySelectorAll('app-findings-table tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('New');
+    expect(rows[0].textContent).toContain('Critical');
+    expect(rows[1].textContent).toContain('package-lock.json:12');
+  });
+
+  it('sends the filter from the query string to the API', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('severity', 'High');
+    fixture.componentRef.setInput('ruleId', 'GHSA-1');
+    fixture.componentRef.setInput('newOnly', 'true');
+    fixture.componentRef.setInput('page', '3');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http.expectOne('/api/analyses/a2').flush(detail);
+    const params = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request.params;
+
+    expect(params.get('severity')).toBe('High');
+    expect(params.get('ruleId')).toBe('GHSA-1');
+    expect(params.get('newOnly')).toBe('true');
+    expect(params.get('page')).toBe('3');
+  });
+
+  it('ignores unknown severities in the query string', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('severity', 'Bogus');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http.expectOne('/api/analyses/a2').flush(detail);
+    const params = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request.params;
+
+    expect(params.has('severity')).toBe(false);
+  });
+
+  it('puts filter changes in the query string and resets the page', async () => {
+    const fixture = await render({ page: '2' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const severity = element.querySelector<HTMLSelectElement>('app-findings-filters select')!;
+    severity.value = 'Critical';
+    severity.dispatchEvent(new Event('change'));
+    element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+
+    expect(navigate).toHaveBeenNthCalledWith(1, [], {
+      queryParams: { severity: 'Critical', ruleId: null, newOnly: null, page: null },
+    });
+    expect(navigate).toHaveBeenNthCalledWith(2, [], {
+      queryParams: { severity: null, ruleId: null, newOnly: true, page: null },
+    });
+  });
+
+  it('says so when no finding matches the filter', async () => {
+    const element = (await render({ ruleId: 'nope' }, { ...page, items: [], total: 0 }))
+      .nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('No findings match these filters.');
+  });
+});

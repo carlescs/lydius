@@ -23,7 +23,7 @@ New = fingerprint not in the baseline. Existing = in both. Fixed = in the baseli
 
 ## Issues
 
-Issues are tracked **per branch** by fingerprint: opened when first seen, marked Fixed when an analysis no longer reports them, reopened if they come back. FalsePositive and WontFix (set by triage, M3) are kept as they are and never fail the gate.
+Issues are tracked **per branch** by fingerprint: opened when first seen, marked Fixed when an analysis no longer reports them, reopened if they come back. FalsePositive and WontFix (set by triage, in a later milestone; M3 is read-only) are kept as they are and never fail the gate.
 
 Uploads to the same branch are serialized with a PostgreSQL advisory lock, and branches are created with `INSERT … ON CONFLICT DO NOTHING`, so concurrent CI jobs do not race.
 

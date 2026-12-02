@@ -1,0 +1,123 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { analysisSummary } from '../../../../testing/fixtures';
+import { ProjectDetail } from '../../models/project.model';
+import { ProjectPageComponent } from './project-page.component';
+
+describe('ProjectPageComponent', () => {
+  let http: HttpTestingController;
+
+  const detail: ProjectDetail = {
+    id: 'p1',
+    name: 'alpha',
+    repoUrl: null,
+    mainBranch: 'main',
+    createdAt: '2026-01-01T00:00:00Z',
+    branches: [
+      {
+        id: 'b-main',
+        name: 'main',
+        isMain: true,
+        analysisCount: 2,
+        latestAnalysis: analysisSummary({ id: 'a2' }),
+      },
+      {
+        id: 'b-pr',
+        name: 'feature/x',
+        isMain: false,
+        analysisCount: 1,
+        latestAnalysis: analysisSummary({ id: 'a3', branchId: 'b-pr', gate: 'Failed' }),
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ProjectPageComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(branch?: string): Promise<ComponentFixture<ProjectPageComponent>> {
+    const fixture = TestBed.createComponent(ProjectPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('branch', branch);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush(detail);
+    // The history request follows the project response; let it go out, but leave it to the
+    // test to answer (whenStable() would wait for it).
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    return fixture;
+  }
+
+  it('shows the main branch history by default', async () => {
+    const fixture = await render();
+
+    const request = http.expectOne((r) => r.url === '/api/branches/b-main/analyses');
+    expect(request.request.params.get('page')).toBe('1');
+    request.flush({
+      items: [analysisSummary({ id: 'a2' }), analysisSummary({ id: 'a1', commitSha: 'fedcba987' })],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h2')?.textContent).toContain('main');
+    const links = Array.from(element.querySelectorAll('tbody a')).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).toEqual(['/analyses/a2', '/analyses/a1']);
+    expect(element.textContent).toContain('fedcba9');
+  });
+
+  it('follows the branch query parameter', async () => {
+    const fixture = await render('feature/x');
+
+    http
+      .expectOne((r) => r.url === '/api/branches/b-pr/analyses')
+      .flush({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      });
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('h2')?.textContent).toContain(
+      'feature/x',
+    );
+  });
+
+  it('puts the selected branch in the query string', async () => {
+    const fixture = await render();
+    http
+      .expectOne((r) => r.url === '/api/branches/b-main/analyses')
+      .flush({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      });
+    await fixture.whenStable();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const select = (fixture.nativeElement as HTMLElement).querySelector('select')!;
+    select.value = 'feature/x';
+    select.dispatchEvent(new Event('change'));
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { branch: 'feature/x', page: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+});

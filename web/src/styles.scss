@@ -11,6 +11,14 @@
   --color-on-primary: #ffffff;
   --color-success: #1f9d55;
   --color-danger: #d93025;
+  --color-success-soft: #e3f5ea;
+  --color-danger-soft: #fde8e7;
+  --color-surface-muted: #f5f6f9;
+  --color-severity-critical: #b3261e;
+  --color-severity-high: #e8590c;
+  --color-severity-medium: #f2c037;
+  --color-severity-low: #3d7bd9;
+  --color-severity-info: #6b7280;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -33,6 +41,11 @@
     --color-text-muted: #9aa1b2;
     --color-border: #262a36;
     --color-primary: #7088ff;
+    --color-success: #4ccb7f;
+    --color-danger: #ff6b60;
+    --color-success-soft: #12301f;
+    --color-danger-soft: #3a1513;
+    --color-surface-muted: #171a23;
   }
 }
 
@@ -77,4 +90,76 @@ button {
     opacity: 0.5;
     cursor: default;
   }
+}
+
+code,
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+select,
+input[type='search'],
+input[type='text'] {
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: inherit;
+}
+
+// Shared page building blocks used by the feature pages.
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.breadcrumb {
+  margin: 0 0 var(--space-1);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.message {
+  color: var(--color-text-muted);
+
+  &.error {
+    color: var(--color-danger);
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
 }

@@ -1,0 +1,40 @@
+.meta {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.reason {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.counts {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0;
+
+  dt {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+h2 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 1.125rem;
+}

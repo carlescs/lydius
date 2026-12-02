@@ -1,36 +1,70 @@
-<section class="projects">
-  <header class="projects-header">
+<section>
+  <header class="page-header">
     <h1>Projects</h1>
     <button type="button" (click)="reload()" [disabled]="projects.isLoading()">Refresh</button>
   </header>
 
   @if (projects.error()) {
     <p class="message error" role="alert">Could not load projects. Is the API running?</p>
-  } @else if (projects.isLoading()) {
+  } @else if (projects.isLoading() && projects.value().length === 0) {
     <p class="message">Loading…</p>
   } @else {
     @let items = projects.value();
     @if (items.length === 0) {
-      <p class="message">No projects yet. Run <code>lydius scan</code> in CI to create one.</p>
+      <p class="message">
+        No projects yet. An admin creates one with <code>POST /api/admin/projects</code>, then CI
+        runs <code>lydius scan</code> with its token.
+      </p>
     } @else {
-      <table class="table">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Repository</th>
-            <th scope="col">Created</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (project of items; track project.id) {
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
             <tr>
-              <td>{{ project.name }}</td>
-              <td>{{ project.repoUrl ?? '—' }}</td>
-              <td>{{ project.createdAt | date: 'mediumDate' }}</td>
+              <th scope="col">Project</th>
+              <th scope="col">Quality gate</th>
+              <th scope="col">Last analysis of main</th>
+              <th scope="col" class="numeric">Open issues</th>
+              <th scope="col" class="numeric">Branches</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (project of items; track project.id) {
+              @let latest = project.latestMainAnalysis;
+              <tr>
+                <td>
+                  <a [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+                  @if (project.repoUrl) {
+                    <div class="sub">{{ project.repoUrl }}</div>
+                  }
+                </td>
+                <td>
+                  @if (latest) {
+                    <app-gate-badge [status]="latest.gate" [reason]="latest.gateReason" />
+                  } @else {
+                    <span class="muted">Not analyzed</span>
+                  }
+                </td>
+                <td>
+                  @if (latest) {
+                    <a [routerLink]="['/analyses', latest.id]">{{
+                      latest.createdAt | date: 'medium'
+                    }}</a>
+                    <div class="sub">
+                      {{ project.mainBranch }} · <code>{{ latest.commitSha | shortSha }}</code>
+                    </div>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="numeric">
+                  {{ latest ? latest.newIssues + latest.existingIssues : '—' }}
+                </td>
+                <td class="numeric">{{ project.branchCount }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   }
 </section>

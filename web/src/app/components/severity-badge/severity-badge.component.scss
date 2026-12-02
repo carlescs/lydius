@@ -1,0 +1,31 @@
+.badge {
+  display: inline-block;
+  min-width: 4.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-on-primary);
+
+  &.critical {
+    background: var(--color-severity-critical);
+  }
+
+  &.high {
+    background: var(--color-severity-high);
+  }
+
+  &.medium {
+    background: var(--color-severity-medium);
+    color: #1b1e28;
+  }
+
+  &.low {
+    background: var(--color-severity-low);
+  }
+
+  &.info {
+    background: var(--color-severity-info);
+  }
+}

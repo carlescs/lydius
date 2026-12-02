@@ -119,8 +119,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Quality gate evaluation returned to the CLI (see ADR 0005)
 
 ### M3 — Dashboard
-- [ ] Projects list, analysis history per branch
-- [ ] Findings table with filters (severity, rule, new only)
+- [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
+- [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 
 ### M4 — Secrets
 - [ ] Rules for common key formats (cloud keys, tokens, private keys) + entropy check
@@ -152,4 +152,5 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Server-side scanning from SCM webhooks: MVP or later?
 - ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?
+- Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it? The statuses exist and the gate honours them, but nothing sets them yet.
 - Dashboard (read) endpoints are unauthenticated until users/SSO exist. Acceptable for self-hosted behind a network boundary; revisit before any public deployment.

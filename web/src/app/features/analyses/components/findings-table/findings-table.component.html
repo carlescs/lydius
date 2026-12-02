@@ -1,0 +1,37 @@
+<div class="table-scroll">
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Severity</th>
+        <th scope="col">Finding</th>
+        <th scope="col" class="location">Location</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (f of findings(); track f.id) {
+        <tr>
+          <td><app-severity-badge [severity]="f.severity" /></td>
+          <td>
+            <div class="message-line">
+              @if (f.isNew) {
+                <span class="new">New</span>
+              }
+              {{ f.message }}
+            </div>
+            <div class="rule">
+              <span class="kind">{{ f.kind }}</span>
+              @if (f.helpUri) {
+                <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
+              } @else {
+                {{ f.ruleId }}
+              }
+            </div>
+          </td>
+          <td class="location">
+            <code>{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -11,6 +11,11 @@ export const routes: Routes = [
       import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
   },
   {
+    path: 'analyses',
+    loadChildren: () =>
+      import('./features/analyses/analyses.routes').then((m) => m.ANALYSES_ROUTES),
+  },
+  {
     path: '**',
     loadComponent: () =>
       import('./components/not-found/not-found.component').then((m) => m.NotFoundComponent),

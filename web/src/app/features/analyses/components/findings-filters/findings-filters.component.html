@@ -1,0 +1,39 @@
+<form class="filters" aria-label="Filter findings" (submit)="$event.preventDefault()">
+  <label>
+    Severity
+    <select #severity (change)="setSeverity(severity.value)">
+      <option value="" [selected]="!filter().severity">All</option>
+      @for (s of severities(); track s.severity) {
+        <option [value]="s.severity" [selected]="s.severity === filter().severity">
+          {{ s.severity }} ({{ s.count }})
+        </option>
+      }
+    </select>
+  </label>
+
+  <label>
+    Rule
+    <select #rule (change)="setRule(rule.value)">
+      <option value="" [selected]="!filter().ruleId">All rules</option>
+      @for (r of facets().rules; track r.ruleId) {
+        <option [value]="r.ruleId" [selected]="r.ruleId === filter().ruleId">
+          {{ r.ruleId }} ({{ r.count }})
+        </option>
+      }
+    </select>
+  </label>
+
+  <label class="checkbox">
+    <input
+      #newOnly
+      type="checkbox"
+      [checked]="filter().newOnly"
+      (change)="setNewOnly(newOnly.checked)"
+    />
+    New only ({{ facets().newCount }})
+  </label>
+
+  @if (hasFilter()) {
+    <button type="button" (click)="clear()">Clear filters</button>
+  }
+</form>

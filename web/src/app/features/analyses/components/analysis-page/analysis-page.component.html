@@ -1,0 +1,81 @@
+<section>
+  @if (detail.error()) {
+    <p class="message error" role="alert">Could not load this analysis.</p>
+  } @else if (detail.value(); as d) {
+    @let a = d.analysis;
+    <p class="breadcrumb">
+      <a routerLink="/projects">Projects</a> /
+      <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
+      <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
+        a.branchName
+      }}</a>
+    </p>
+    <header class="page-header">
+      <div>
+        <h1>
+          Analysis of <code>{{ a.commitSha | shortSha }}</code>
+        </h1>
+        <p class="meta">
+          {{ a.createdAt | date: 'medium' }} ·
+          @if (a.baselineAnalysisId) {
+            compared with
+            <a [routerLink]="['/analyses', a.baselineAnalysisId]"
+              >{{ d.baselineBranch }} <code>{{ d.baselineCommitSha | shortSha }}</code></a
+            >
+          } @else {
+            first analysis (baseline established)
+          }
+        </p>
+      </div>
+      <div class="gate">
+        <app-gate-badge [status]="a.gate" />
+        <span class="reason">{{ a.gateReason }}</span>
+      </div>
+    </header>
+
+    <dl class="counts">
+      <div>
+        <dt>New</dt>
+        <dd>{{ a.newIssues }}</dd>
+      </div>
+      <div>
+        <dt>Existing</dt>
+        <dd>{{ a.existingIssues }}</dd>
+      </div>
+      <div>
+        <dt>Fixed</dt>
+        <dd>{{ a.fixedIssues }}</dd>
+      </div>
+    </dl>
+
+    <h2>Findings</h2>
+    @if (findings.error()) {
+      <p class="message error" role="alert">Could not load the findings.</p>
+    } @else if (findings.value(); as result) {
+      @if (result.facets.total === 0) {
+        <p class="message">No findings. Nothing to fix here.</p>
+      } @else {
+        <app-findings-filters
+          [facets]="result.facets"
+          [filter]="filter()"
+          (filterChange)="applyFilter($event)"
+        />
+        @if (result.items.length === 0) {
+          <p class="message">No findings match these filters.</p>
+        } @else {
+          <app-findings-table [findings]="result.items" />
+          <app-pager
+            [page]="result.page"
+            [pageSize]="result.pageSize"
+            [total]="result.total"
+            (pageChange)="goToPage($event)"
+          />
+        }
+      }
+    } @else {
+      <p class="message">Loading…</p>
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

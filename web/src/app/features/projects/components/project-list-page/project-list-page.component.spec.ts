@@ -1,6 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { analysisSummary } from '../../../../testing/fixtures';
+import { ProjectSummary } from '../../models/project.model';
 import { ProjectListPageComponent } from './project-list-page.component';
 
 describe('ProjectListPageComponent', () => {
@@ -9,7 +12,7 @@ describe('ProjectListPageComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ProjectListPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -27,18 +30,32 @@ describe('ProjectListPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('lists projects returned by the API', async () => {
+  function project(overrides: Partial<ProjectSummary> = {}): ProjectSummary {
+    return {
+      id: 'p1',
+      name: 'alpha',
+      repoUrl: 'https://github.com/acme/alpha',
+      mainBranch: 'main',
+      createdAt: '2026-01-01T00:00:00Z',
+      branchCount: 2,
+      latestMainAnalysis: analysisSummary({ gate: 'Failed', newIssues: 2, existingIssues: 3 }),
+      ...overrides,
+    };
+  }
+
+  it('lists projects with the gate and open issues of main', async () => {
     const element = await render([
-      {
-        id: '1',
-        name: 'alpha',
-        repoUrl: 'https://github.com/acme/alpha',
-        createdAt: '2026-01-01T00:00:00Z',
-      },
+      project(),
+      project({ id: 'p2', name: 'beta', latestMainAnalysis: null }),
     ]);
 
-    expect(element.querySelectorAll('tbody tr').length).toBe(1);
-    expect(element.textContent).toContain('alpha');
+    const rows = element.querySelectorAll('tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p1');
+    expect(rows[0].textContent).toContain('Failed');
+    expect(rows[0].textContent).toContain('0123456');
+    expect(rows[0].textContent).toContain('5');
+    expect(rows[1].textContent).toContain('Not analyzed');
   });
 
   it('shows an empty state when there are no projects', async () => {

@@ -1,6 +1,7 @@
 using Lydius.Api.Advisories;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
+using Lydius.Api.Dashboard;
 using Lydius.Api.Endpoints;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapProjectEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
 app.MapWebApp();
 
 await app.RunAsync();

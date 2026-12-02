@@ -1,0 +1,104 @@
+<section>
+  @if (project.error()) {
+    <p class="message error" role="alert">Could not load this project.</p>
+  } @else if (project.value(); as detail) {
+    <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
+    <header class="page-header">
+      <div>
+        <h1>{{ detail.name }}</h1>
+        @if (detail.repoUrl) {
+          <a class="repo" [href]="detail.repoUrl" rel="noopener noreferrer" target="_blank">{{
+            detail.repoUrl
+          }}</a>
+        }
+      </div>
+      @if (detail.branches.length > 0) {
+        <label class="branch-picker">
+          Branch
+          <select #picker (change)="selectBranch(picker.value)">
+            @for (b of detail.branches; track b.id) {
+              <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
+                {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+    </header>
+
+    @if (detail.branches.length === 0) {
+      <p class="message">
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+      </p>
+    } @else {
+      @let current = selectedBranch();
+      @if (current?.latestAnalysis; as latest) {
+        <div class="cards">
+          <div class="card">
+            <span class="label">Quality gate</span>
+            <app-gate-badge [status]="latest.gate" />
+            <span class="reason">{{ latest.gateReason }}</span>
+          </div>
+          <div class="card">
+            <span class="label">New issues</span>
+            <span class="value">{{ latest.newIssues }}</span>
+          </div>
+          <div class="card">
+            <span class="label">Existing issues</span>
+            <span class="value">{{ latest.existingIssues }}</span>
+          </div>
+          <div class="card">
+            <span class="label">Fixed</span>
+            <span class="value">{{ latest.fixedIssues }}</span>
+          </div>
+        </div>
+      }
+
+      <h2>History of {{ current?.name }}</h2>
+      @if (history.error()) {
+        <p class="message error" role="alert">Could not load the analysis history.</p>
+      } @else if (history.value(); as result) {
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Analyzed</th>
+                <th scope="col">Commit</th>
+                <th scope="col">Quality gate</th>
+                <th scope="col" class="numeric">New</th>
+                <th scope="col" class="numeric">Existing</th>
+                <th scope="col" class="numeric">Fixed</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of result.items; track a.id) {
+                <tr>
+                  <td>
+                    <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
+                  </td>
+                  <td>
+                    <code>{{ a.commitSha | shortSha }}</code>
+                  </td>
+                  <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
+                  <td class="numeric">{{ a.newIssues }}</td>
+                  <td class="numeric">{{ a.existingIssues }}</td>
+                  <td class="numeric">{{ a.fixedIssues }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager
+          [page]="result.page"
+          [pageSize]="result.pageSize"
+          [total]="result.total"
+          (pageChange)="goToPage($event)"
+        />
+      } @else {
+        <p class="message">Loading…</p>
+      }
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>
