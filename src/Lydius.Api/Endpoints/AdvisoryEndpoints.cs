@@ -1,4 +1,5 @@
 using Lydius.Api.Advisories;
+using Lydius.Api.Auth;
 using Lydius.Core.Contracts;
 
 namespace Lydius.Api.Endpoints;
@@ -27,7 +28,8 @@ internal static class AdvisoryEndpoints
             }
 
             return Results.Ok(new AdvisoryQueryResponse(await service.QueryAsync(packages, ct)));
-        });
+        })
+        .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
         return api;
     }

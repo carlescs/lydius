@@ -89,11 +89,11 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| Project | Id, Name, RepoUrl | One per repository |
+| Project | Id, Name, RepoUrl, MainBranch, TokenHash | One per repository; CI token stored as SHA-256 only |
 | Branch | Id, ProjectId, Name, IsMain | |
-| Analysis | Id, BranchId, CommitSha, CreatedAt, GateStatus | One per scan |
-| Finding | Id, AnalysisId, Fingerprint, RuleId, Severity, FilePath, Line, Message | Snapshot of one scan |
-| Issue | Id, ProjectId, Fingerprint, Status, FirstSeenAnalysisId | Lifecycle across scans; Status = Open, Fixed, FalsePositive, WontFix |
+| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
+| Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, Message, HelpUri, IsNew | Snapshot of one scan |
+| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect | From lockfiles |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
@@ -114,9 +114,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] CLI prints findings and exits 1 on critical/high (`--fail-on` to change the threshold; see ADR 0004)
 
 ### M2 — Server
-- [ ] Upload endpoint and persistence
-- [ ] Fingerprint diff: new / existing / fixed issues per branch
-- [ ] Quality gate evaluation returned to the CLI
+- [x] Upload endpoint and persistence (`POST /api/analyses`, project token auth; projects created via `POST /api/admin/projects`)
+- [x] Fingerprint diff: new / existing / fixed issues per branch (a new branch is compared with main)
+- [x] Quality gate evaluation returned to the CLI (see ADR 0005)
 
 ### M3 — Dashboard
 - [ ] Projects list, analysis history per branch
@@ -152,3 +152,4 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Server-side scanning from SCM webhooks: MVP or later?
 - ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?
+- Dashboard (read) endpoints are unauthenticated until users/SSO exist. Acceptable for self-hosted behind a network boundary; revisit before any public deployment.

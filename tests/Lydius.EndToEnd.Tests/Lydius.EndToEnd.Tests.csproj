@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the real CLI against the real API and a real PostgreSQL database. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Api\Lydius.Api.csproj" />
+    <!-- Aliased: both projects define a top-level Program class. -->
+    <ProjectReference Include="..\..\src\Lydius.Cli\Lydius.Cli.csproj" Aliases="cli" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+    <Compile Include="..\Shared\PostgresDatabase.cs" Link="Shared\PostgresDatabase.cs" />
+    <Compile Include="..\Shared\AdvisorySeed.cs" Link="Shared\AdvisorySeed.cs" />
+    <Compile Include="..\Shared\LydiusTestServer.cs" Link="Shared\LydiusTestServer.cs" />
+  </ItemGroup>
+</Project>

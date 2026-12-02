@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202184013_AddAdvisories";
+    public override string LastMigrationId => "20261202193820_AddAnalyses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -112,6 +112,242 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("advisory_sync_states");
             });
 
+        modelBuilder.Entity("Lydius.Data.Entities.Analysis", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("BaselineAnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("BranchId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("CommitSha")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("ExistingIssues")
+                    .HasColumnType("integer");
+
+                b.Property<int>("FixedIssues")
+                    .HasColumnType("integer");
+
+                b.Property<string>("GateReason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("GateStatus")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int>("NewIssues")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BaselineAnalysisId");
+
+                b.HasIndex("BranchId", "CreatedAt");
+
+                b.ToTable("analyses");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.Branch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsMain")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProjectId", "Name")
+                    .IsUnique();
+
+                b.ToTable("branches");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.DependencyRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<Guid>("AnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Ecosystem")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<bool>("IsDirect")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("ManifestPath")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<string>("Version")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AnalysisId");
+
+                b.ToTable("dependencies");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.FindingRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<Guid>("AnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("FilePath")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("HelpUri")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<bool>("IsNew")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int?>("Line")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.Property<string>("RuleId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Severity")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AnalysisId", "Fingerprint");
+
+                b.ToTable("findings");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.Issue", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("BranchId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("FilePath")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid>("FirstSeenAnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("FixedInAnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("LastSeenAnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RuleId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Severity")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BranchId", "Fingerprint")
+                    .IsUnique();
+
+                b.HasIndex("ProjectId", "Status");
+
+                b.ToTable("issues");
+            });
+
         modelBuilder.Entity("Lydius.Data.Entities.Project", b =>
             {
                 b.Property<Guid>("Id")
@@ -120,6 +356,11 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("MainBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -130,9 +371,17 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
 
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
                 b.HasKey("Id");
 
                 b.HasIndex("Name")
+                    .IsUnique();
+
+                b.HasIndex("TokenHash")
                     .IsUnique();
 
                 b.ToTable("projects");
@@ -149,9 +398,81 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Advisory");
             });
 
+        modelBuilder.Entity("Lydius.Data.Entities.Analysis", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.Analysis", null)
+                    .WithMany()
+                    .HasForeignKey("BaselineAnalysisId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Lydius.Data.Entities.Branch", "Branch")
+                    .WithMany()
+                    .HasForeignKey("BranchId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Branch");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.Branch", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.Project", "Project")
+                    .WithMany("Branches")
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.DependencyRecord", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.Analysis", null)
+                    .WithMany("Dependencies")
+                    .HasForeignKey("AnalysisId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.FindingRecord", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.Analysis", null)
+                    .WithMany("Findings")
+                    .HasForeignKey("AnalysisId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.Issue", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("BranchId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Lydius.Data.Entities.Project", null)
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Lydius.Data.Entities.Advisory", b =>
             {
                 b.Navigation("Packages");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.Analysis", b =>
+            {
+                b.Navigation("Dependencies");
+
+                b.Navigation("Findings");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.Project", b =>
+            {
+                b.Navigation("Branches");
             });
 #pragma warning restore 612, 618
     }

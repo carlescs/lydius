@@ -1,0 +1,30 @@
+using Lydius.Core.Findings;
+
+namespace Lydius.Data.Entities;
+
+/// <summary>A finding as reported by one analysis (a snapshot; see <see cref="Issue"/> for the lifecycle).</summary>
+public sealed class FindingRecord
+{
+    public long Id { get; set; }
+
+    public Guid AnalysisId { get; set; }
+
+    public required string Fingerprint { get; set; }
+
+    public required string RuleId { get; set; }
+
+    public FindingKind Kind { get; set; }
+
+    public Severity Severity { get; set; }
+
+    public required string FilePath { get; set; }
+
+    public int? Line { get; set; }
+
+    public required string Message { get; set; }
+
+    public string? HelpUri { get; set; }
+
+    /// <summary>Not present in the baseline analysis.</summary>
+    public bool IsNew { get; set; }
+}

@@ -31,6 +31,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development # applies EF migrations on startup
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__Lydius: Host=postgres;Port=5432;Database=lydius;Username=lydius;Password=lydius
+      Lydius__AdminApiKey: dev-admin-key # local dev only; set a long random value anywhere else
     ports:
       - "5080:8080"
     depends_on:

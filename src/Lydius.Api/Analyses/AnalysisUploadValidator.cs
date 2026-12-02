@@ -1,0 +1,107 @@
+using System.Text.RegularExpressions;
+using Lydius.Core.Contracts;
+using Lydius.Core.Findings;
+
+namespace Lydius.Api.Analyses;
+
+internal static partial class AnalysisUploadValidator
+{
+    private const int MaxErrors = 20;
+
+    /// <returns>Validation errors by field; empty when the upload is valid.</returns>
+    public static Dictionary<string, string[]> Validate(AnalysisUploadRequest request)
+    {
+        var errors = new Dictionary<string, List<string>>();
+        void Add(string field, string message)
+        {
+            if (errors.Values.Sum(e => e.Count) < MaxErrors)
+            {
+                (errors.TryGetValue(field, out var list) ? list : errors[field] = []).Add(message);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Branch) || request.Branch.Trim().Length > 255 || request.Branch.Any(char.IsControl))
+        {
+            Add("branch", "A branch name of 1 to 255 characters is required.");
+        }
+
+        if (request.CommitSha is null || !CommitSha().IsMatch(request.CommitSha.Trim()))
+        {
+            Add("commitSha", "A commit SHA of 7 to 64 hex characters is required.");
+        }
+
+        var findings = request.Findings ?? [];
+        var dependencies = request.Dependencies ?? [];
+        if (findings.Count > AnalysisUploadRequest.MaxFindings)
+        {
+            Add("findings", $"At most {AnalysisUploadRequest.MaxFindings} findings per analysis.");
+        }
+
+        if (dependencies.Count > AnalysisUploadRequest.MaxDependencies)
+        {
+            Add("dependencies", $"At most {AnalysisUploadRequest.MaxDependencies} dependencies per analysis.");
+        }
+
+        for (var i = 0; i < findings.Count; i++)
+        {
+            var f = findings[i];
+            if (f is null)
+            {
+                Add($"findings[{i}]", "Must not be null.");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(f.RuleId) || f.RuleId.Length > 200)
+            {
+                Add($"findings[{i}].ruleId", "1 to 200 characters.");
+            }
+
+            if (string.IsNullOrWhiteSpace(f.FilePath) || f.FilePath.Length > 1000)
+            {
+                Add($"findings[{i}].filePath", "1 to 1000 characters.");
+            }
+
+            if (string.IsNullOrWhiteSpace(f.Message))
+            {
+                Add($"findings[{i}].message", "Required.");
+            }
+
+            if (f.Fingerprint is not { Length: 64 } || !f.Fingerprint.All(Uri.IsHexDigit))
+            {
+                Add($"findings[{i}].fingerprint", "A 64-character hex fingerprint is required.");
+            }
+
+            if (!Enum.IsDefined(f.Severity) || !Enum.IsDefined(f.Kind))
+            {
+                Add($"findings[{i}]", "Unknown severity or kind.");
+            }
+
+            if (f.Line is < 1)
+            {
+                Add($"findings[{i}].line", "Lines are 1-based.");
+            }
+
+            if (f.HelpUri is { } uri && (!uri.IsAbsoluteUri || uri.Scheme is not ("http" or "https") || uri.AbsoluteUri.Length > 2000))
+            {
+                Add($"findings[{i}].helpUri", "Must be an absolute http(s) URL.");
+            }
+        }
+
+        for (var i = 0; i < dependencies.Count; i++)
+        {
+            var d = dependencies[i];
+            if (d is null
+                || string.IsNullOrWhiteSpace(d.Name) || d.Name.Length > 300
+                || string.IsNullOrWhiteSpace(d.Version) || d.Version.Length > 200
+                || string.IsNullOrWhiteSpace(d.ManifestPath) || d.ManifestPath.Length > 1000)
+            {
+                Add($"dependencies[{i}]", "Name (≤300), version (≤200) and manifest path (≤1000) are required.");
+            }
+        }
+
+        return errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
+    }
+
+    [GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
+    private static partial Regex CommitSha();
+}

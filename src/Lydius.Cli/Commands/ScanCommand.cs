@@ -1,19 +1,21 @@
 using System.CommandLine;
 using Lydius.Analyzers.Sca;
+using Lydius.Cli.Git;
 using Lydius.Cli.Output;
 using Lydius.Cli.Server;
 using Lydius.Core.Analysis;
+using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
 namespace Lydius.Cli.Commands;
 
-/// <summary>`lydius scan`: analyze the workspace and exit with the quality gate status.</summary>
+/// <summary>`lydius scan`: analyze the workspace, upload the results and exit with the server's gate status.</summary>
 internal static class ScanCommand
 {
-    public const string ServerEnvironmentVariable = "LYDIUS_SERVER_URL";
+    public const string ServerVariable = "LYDIUS_SERVER_URL";
+    public const string TokenVariable = "LYDIUS_TOKEN";
 
-    /// <param name="createAdvisorySource">Builds the advisory source for a server URL. Replaced in tests.</param>
-    public static Command Create(Func<Uri, IAdvisorySource> createAdvisorySource)
+    public static Command Create(CliEnvironment environment)
     {
         var pathOption = new Option<DirectoryInfo>("--path", "-p")
         {
@@ -23,9 +25,7 @@ internal static class ScanCommand
 
         var serverOption = new Option<Uri?>("--server", "-s")
         {
-            Description = $"Lydius server URL, used to look up advisories. Defaults to ${ServerEnvironmentVariable}.",
-            DefaultValueFactory = _ => Environment.GetEnvironmentVariable(ServerEnvironmentVariable) is { Length: > 0 } url
-                && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null,
+            Description = $"Lydius server URL. Defaults to ${ServerVariable}.",
             CustomParser = result =>
             {
                 var text = result.Tokens.Single().Value;
@@ -39,10 +39,19 @@ internal static class ScanCommand
             },
         };
 
-        var failOnOption = new Option<Severity>("--fail-on")
+        var tokenOption = new Option<string?>("--token")
         {
-            Description = "Fail (exit code 1) when a finding has this severity or higher.",
-            DefaultValueFactory = _ => Severity.High,
+            Description = $"Project token. Prefer ${TokenVariable}, which keeps it out of process listings and logs.",
+        };
+
+        var branchOption = new Option<string?>("--branch")
+        {
+            Description = "Branch being scanned. Defaults to $LYDIUS_BRANCH, the CI's branch variables, then the git checkout.",
+        };
+
+        var commitOption = new Option<string?>("--commit")
+        {
+            Description = "Commit SHA being scanned. Defaults to $LYDIUS_COMMIT, the CI's commit variables, then the git checkout.",
         };
 
         var excludeOption = new Option<string[]>("--exclude")
@@ -51,9 +60,9 @@ internal static class ScanCommand
             AllowMultipleArgumentsPerToken = true,
         };
 
-        var command = new Command("scan", "Scan the repository for vulnerable dependencies.")
+        var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
-            Options = { pathOption, serverOption, failOnOption, excludeOption },
+            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption },
         };
 
         command.SetAction(async (parseResult, ct) =>
@@ -61,9 +70,6 @@ internal static class ScanCommand
             var output = parseResult.InvocationConfiguration.Output;
             var error = parseResult.InvocationConfiguration.Error;
             var directory = parseResult.GetRequiredValue(pathOption);
-            var server = parseResult.GetValue(serverOption);
-            var failOn = parseResult.GetValue(failOnOption);
-            var options = new AnalyzerOptions { Exclude = parseResult.GetValue(excludeOption) ?? [] };
 
             if (!directory.Exists)
             {
@@ -71,48 +77,79 @@ internal static class ScanCommand
                 return ExitCodes.Error;
             }
 
-            var workspace = new Workspace(directory.FullName);
-            output.WriteLine($"Scanning {workspace.RootPath}");
-
-            var findings = new List<Finding>();
+            var server = parseResult.GetValue(serverOption) ?? ParseServerVariable(environment, error);
             if (server is null)
             {
-                var collected = await DependencyCollector.CollectAsync(workspace, options, ct);
-                ScanReport.WriteProblems(error, collected.Problems);
-                if (collected.Dependencies.Count > 0)
-                {
-                    error.WriteLine(
-                        $"warning: {collected.Dependencies.Count} dependencies were not checked for vulnerabilities: "
-                        + $"no server configured (--server or ${ServerEnvironmentVariable}).");
-                }
+                error.WriteLine($"error: no Lydius server configured. Pass --server or set ${ServerVariable}.");
+                return ExitCodes.Error;
             }
-            else
+
+            var token = parseResult.GetValue(tokenOption) ?? environment.Get(TokenVariable);
+            if (token is null)
             {
-                try
-                {
-                    var result = await new ScaAnalyzer(createAdvisorySource(server)).ScanAsync(workspace, options, ct);
-                    ScanReport.WriteProblems(error, result.Problems);
-                    ScanReport.WriteDependencies(output, result);
-                    findings.AddRange(result.Findings);
-                }
-                catch (LydiusServerException ex)
-                {
-                    error.WriteLine($"error: {ex.Message}");
-                    return ExitCodes.Error;
-                }
+                error.WriteLine($"error: no project token. Set ${TokenVariable} (or pass --token).");
+                return ExitCodes.Error;
             }
 
-            // Later analyzers (secrets M4, C# M5) add their findings here.
-            ScanReport.WriteFindings(output, findings);
+            var (branch, commit) = await Revision.ResolveAsync(
+                parseResult.GetValue(branchOption), parseResult.GetValue(commitOption), environment, directory.FullName, ct);
+            if (branch is null || commit is null)
+            {
+                error.WriteLine("error: could not determine the "
+                    + (branch is null ? "branch" : "commit")
+                    + ". Run inside a git checkout on a branch, or pass --branch and --commit.");
+                return ExitCodes.Error;
+            }
 
-            // Local gate for now; M2 moves the gate to the server ("no new critical or high issues").
-            var failing = findings.Count(f => f.Severity >= failOn);
-            output.WriteLine(failing > 0
-                ? $"Quality gate: FAILED ({failing} finding(s) at {ScanReport.Label(failOn)} or above)."
-                : "Quality gate: PASSED.");
-            return failing > 0 ? ExitCodes.GateFailed : ExitCodes.Success;
+            var workspace = new Workspace(directory.FullName);
+            var options = new AnalyzerOptions { Exclude = parseResult.GetValue(excludeOption) ?? [] };
+            var lydius = environment.CreateServer(server, token);
+            output.WriteLine($"Scanning {workspace.RootPath} ({branch} @ {(commit.Length > 7 ? commit[..7] : commit)})");
+
+            try
+            {
+                var sca = await new ScaAnalyzer(lydius).ScanAsync(workspace, options, ct);
+                ScanReport.WriteProblems(error, sca.Problems);
+                ScanReport.WriteDependencies(output, sca);
+
+                // Later analyzers (secrets M4, C# M5) add their findings here.
+                var findings = new List<Finding>(sca.Findings);
+
+                var result = await lydius.UploadAnalysisAsync(
+                    new AnalysisUploadRequest(
+                        branch,
+                        commit,
+                        [.. findings.Select(UploadedFinding.From)],
+                        [.. sca.Dependencies.Select(UploadedDependency.From)]),
+                    ct);
+
+                ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
+                ScanReport.WriteResult(output, result);
+                return result.Gate == GateStatus.Passed ? ExitCodes.Success : ExitCodes.GateFailed;
+            }
+            catch (LydiusServerException ex)
+            {
+                error.WriteLine($"error: {ex.Message}");
+                return ExitCodes.Error;
+            }
         });
 
         return command;
+    }
+
+    private static Uri? ParseServerVariable(CliEnvironment environment, TextWriter error)
+    {
+        if (environment.Get(ServerVariable) is not { } value)
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        {
+            return uri;
+        }
+
+        error.WriteLine($"warning: ignoring ${ServerVariable}: '{value}' is not an absolute http(s) URL.");
+        return null;
     }
 }

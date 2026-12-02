@@ -17,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Lydius.Cli.Tests" />
+    <InternalsVisibleTo Include="Lydius.EndToEnd.Tests" />
   </ItemGroup>
 </Project>

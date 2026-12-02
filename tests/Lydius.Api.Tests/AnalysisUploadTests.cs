@@ -1,0 +1,211 @@
+using System.Net;
+using System.Net.Http.Json;
+using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
+using Lydius.Core.Findings;
+using Lydius.Data.Entities;
+using Lydius.Testing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lydius.Api.Tests;
+
+public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
+{
+    private static readonly UploadedFinding CriticalA = Finding("A", Severity.Critical);
+    private static readonly UploadedFinding HighB = Finding("B", Severity.High);
+    private static readonly UploadedFinding MediumC = Finding("C", Severity.Medium);
+    private static readonly UploadedFinding HighD = Finding("D", Severity.High);
+
+    [Fact]
+    public async Task Requires_a_project_token()
+    {
+        using var client = server.CreateClient(bearerToken: null);
+
+        var response = await client.PostAsJsonAsync("/api/analyses", Upload("main", "aaaaaaa"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task First_analysis_establishes_the_baseline_and_passes()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+
+        var result = await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA, HighB, MediumC));
+
+        Assert.Equal(GateStatus.Passed, result.Gate);
+        Assert.Null(result.BaselineAnalysisId);
+        Assert.Equal((0, 3, 0), (result.NewIssues, result.ExistingIssues, result.FixedIssues));
+        await using var db = server.Database.CreateDbContext();
+        var issues = await db.Issues.Where(i => i.ProjectId == projectId).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(3, issues.Count);
+        Assert.All(issues, i => Assert.Equal(IssueStatus.Open, i.Status));
+    }
+
+    [Fact]
+    public async Task New_high_issues_fail_the_gate_and_vanished_ones_are_fixed()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var first = await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA, HighB, MediumC));
+
+        var second = await UploadAsync(token, Upload("main", "b2b2b2b", CriticalA, MediumC, HighD));
+
+        Assert.Equal(GateStatus.Failed, second.Gate);
+        Assert.Equal("1 new critical or high issue(s).", second.GateReason);
+        Assert.Equal(first.AnalysisId, second.BaselineAnalysisId);
+        Assert.Equal(("main", "a1a1a1a"), (second.BaselineBranch, second.BaselineCommitSha));
+        Assert.Equal((1, 2, 1), (second.NewIssues, second.ExistingIssues, second.FixedIssues));
+        Assert.Equal([HighD.Fingerprint], second.NewFingerprints);
+
+        await using var db = server.Database.CreateDbContext();
+        var issueB = await db.Issues.SingleAsync(i => i.Fingerprint == HighB.Fingerprint && i.LastSeenAnalysisId == first.AnalysisId, TestContext.Current.CancellationToken);
+        Assert.Equal((IssueStatus.Fixed, second.AnalysisId), (issueB.Status, issueB.FixedInAnalysisId));
+        var stored = await db.Findings.Where(f => f.AnalysisId == second.AnalysisId).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal([HighD.Fingerprint], stored.Where(f => f.IsNew).Select(f => f.Fingerprint));
+    }
+
+    [Fact]
+    public async Task New_medium_issues_do_not_fail_the_gate()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA));
+
+        var result = await UploadAsync(token, Upload("main", "b2b2b2b", CriticalA, MediumC));
+
+        Assert.Equal(GateStatus.Passed, result.Gate);
+        Assert.Equal(1, result.NewIssues);
+    }
+
+    [Fact]
+    public async Task A_fixed_issue_that_comes_back_is_reopened_and_new_again()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, Upload("main", "a1a1a1a", HighB));
+        await UploadAsync(token, Upload("main", "b2b2b2b"));
+
+        var result = await UploadAsync(token, Upload("main", "c3c3c3c", HighB));
+
+        Assert.Equal(GateStatus.Failed, result.Gate);
+        await using var db = server.Database.CreateDbContext();
+        var issue = await db.Issues.SingleAsync(i => i.LastSeenAnalysisId == result.AnalysisId, TestContext.Current.CancellationToken);
+        Assert.Equal(IssueStatus.Open, issue.Status);
+        Assert.Null(issue.FixedInAnalysisId);
+    }
+
+    [Fact]
+    public async Task A_new_branch_is_compared_with_main_then_with_itself()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var main = await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA, MediumC));
+
+        var prFirst = await UploadAsync(token, Upload("feature/x", "f1f1f1f", CriticalA, MediumC, HighD));
+        var prSecond = await UploadAsync(token, Upload("feature/x", "f2f2f2f", CriticalA, MediumC, HighD));
+
+        Assert.Equal((main.AnalysisId, "main"), (prFirst.BaselineAnalysisId, prFirst.BaselineBranch));
+        Assert.Equal(GateStatus.Failed, prFirst.Gate);
+        Assert.Equal([HighD.Fingerprint], prFirst.NewFingerprints);
+
+        Assert.Equal((prFirst.AnalysisId, "feature/x"), (prSecond.BaselineAnalysisId, prSecond.BaselineBranch));
+        Assert.Equal(GateStatus.Passed, prSecond.Gate);
+        Assert.Equal(0, prSecond.NewIssues);
+    }
+
+    [Fact]
+    public async Task A_branch_scanned_before_main_has_no_baseline()
+    {
+        var (_, token) = await server.CreateProjectAsync(mainBranch: "trunk");
+
+        var result = await UploadAsync(token, Upload("feature/y", "f1f1f1f", CriticalA));
+
+        Assert.Null(result.BaselineAnalysisId);
+        Assert.Equal(GateStatus.Passed, result.Gate);
+    }
+
+    [Fact]
+    public async Task Issues_triaged_as_wont_fix_do_not_fail_the_gate()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, Upload("main", "a1a1a1a", HighB));
+        await UploadAsync(token, Upload("main", "b2b2b2b"));
+        await using (var db = server.Database.CreateDbContext())
+        {
+            var issue = await db.Issues.SingleAsync(
+                i => i.ProjectId == projectId && i.Fingerprint == HighB.Fingerprint && i.Status == IssueStatus.Fixed,
+                TestContext.Current.CancellationToken);
+            issue.Status = IssueStatus.WontFix;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await UploadAsync(token, Upload("main", "c3c3c3c", HighB));
+
+        Assert.Equal(GateStatus.Passed, result.Gate);
+        Assert.Equal(1, result.NewIssues);
+    }
+
+    [Fact]
+    public async Task Stores_findings_and_dependencies_per_analysis()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var upload = Upload("main", "ABCDEF1234", CriticalA) with
+        {
+            Dependencies = [new UploadedDependency(Ecosystem.Npm, "lodash", "4.17.20", true, "package-lock.json")],
+        };
+
+        var result = await UploadAsync(token, upload);
+
+        await using var db = server.Database.CreateDbContext();
+        var analysis = await db.Analyses.Include(a => a.Findings).Include(a => a.Dependencies)
+            .SingleAsync(a => a.Id == result.AnalysisId, TestContext.Current.CancellationToken);
+        Assert.Equal("abcdef1234", analysis.CommitSha);
+        Assert.Equal("A", Assert.Single(analysis.Findings).RuleId);
+        Assert.Equal("lodash", Assert.Single(analysis.Dependencies).Name);
+    }
+
+    [Theory]
+    [InlineData("", "a1a1a1a", "branch")]
+    [InlineData("main", "xyz", "commitSha")]
+    [InlineData("main", "a1a1a1a", "findings[0].fingerprint")]
+    public async Task Invalid_uploads_are_rejected(string branch, string commit, string field)
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var upload = Upload(branch, commit, field.StartsWith("findings", StringComparison.Ordinal) ? CriticalA with { Fingerprint = "nope" } : CriticalA);
+        using var client = server.CreateClient(token);
+
+        var response = await client.PostAsJsonAsync("/api/analyses", upload, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Concurrent_uploads_to_a_new_branch_all_succeed()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => UploadAsync(token, Upload("main", $"a{i}a{i}a{i}a", CriticalA))));
+
+        Assert.Equal(5, results.Select(r => r.AnalysisId).Distinct().Count());
+        Assert.Single(results, r => r.BaselineAnalysisId is null);
+    }
+
+    private async Task<AnalysisUploadResponse> UploadAsync(string token, AnalysisUploadRequest upload)
+    {
+        using var client = server.CreateClient(token);
+        var response = await client.PostAsJsonAsync("/api/analyses", upload, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<AnalysisUploadResponse>(TestContext.Current.CancellationToken))!;
+    }
+
+    private static AnalysisUploadRequest Upload(string branch, string commit, params UploadedFinding[] findings) =>
+        new(branch, commit, findings, []);
+
+    private static UploadedFinding Finding(string ruleId, Severity severity) => new(
+        ruleId,
+        FindingKind.Sca,
+        severity,
+        $"Problem {ruleId}",
+        "package-lock.json",
+        Line: null,
+        Fingerprint.Compute(ruleId, "package-lock.json", "npm:pkg", null).Value,
+        HelpUri: null);
+}

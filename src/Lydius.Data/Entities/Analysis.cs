@@ -1,0 +1,34 @@
+using Lydius.Core.Contracts;
+
+namespace Lydius.Data.Entities;
+
+/// <summary>One scan of one commit on one branch.</summary>
+public sealed class Analysis
+{
+    public Guid Id { get; set; }
+
+    public Guid BranchId { get; set; }
+
+    public Branch? Branch { get; set; }
+
+    public required string CommitSha { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The analysis this one was compared with (same branch, or the main branch for a new branch).</summary>
+    public Guid? BaselineAnalysisId { get; set; }
+
+    public GateStatus GateStatus { get; set; }
+
+    public required string GateReason { get; set; }
+
+    public int NewIssues { get; set; }
+
+    public int ExistingIssues { get; set; }
+
+    public int FixedIssues { get; set; }
+
+    public List<FindingRecord> Findings { get; set; } = [];
+
+    public List<DependencyRecord> Dependencies { get; set; } = [];
+}

@@ -41,11 +41,27 @@ In Development the API applies EF Core migrations on startup. `npm start` serves
 
 ## Scanning
 
-```bash
-dotnet run --project src/Lydius.Cli -- scan --path /path/to/repo --server http://localhost:5080
-```
+1. Create a project (once). The response contains the project's CI token; it is shown only this once.
 
-`lydius scan` finds `packages.lock.json` and `package-lock.json` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker), and prints them. Exit codes: `0` passed, `1` quality gate failed (a finding at `--fail-on` severity or above, default `High`), `2` error. The server URL can also come from `LYDIUS_SERVER_URL`.
+   ```bash
+   curl -X POST http://localhost:5080/api/admin/projects \
+     -H "Authorization: Bearer $LYDIUS_ADMIN_KEY" -H "Content-Type: application/json" \
+     -d '{"name": "my-app", "repoUrl": "https://github.com/acme/my-app", "mainBranch": "main"}'
+   ```
+
+   The admin key is the server's `Lydius:AdminApiKey` setting (`dev-admin-key` in Development and Docker Compose). A lost token can be replaced with `POST /api/admin/projects/{id}/token`.
+
+2. Scan in CI:
+
+   ```bash
+   export LYDIUS_SERVER_URL=https://lydius.example.com
+   export LYDIUS_TOKEN=lyd_...   # from a CI secret
+   lydius scan --path .
+   ```
+
+`lydius scan` finds `packages.lock.json` and `package-lock.json` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. The server compares them with the branch's previous analysis (a new branch is compared with the main branch) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
+
+Branch and commit come from `--branch`/`--commit`, `LYDIUS_BRANCH`/`LYDIUS_COMMIT`, CI variables (GitHub Actions, GitLab, Azure Pipelines) or the git checkout. Exit codes: `0` passed, `1` quality gate failed, `2` error (bad arguments, no server or token, server unreachable).
 
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 

@@ -8,5 +8,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
     <Compile Include="..\Shared\PostgresDatabase.cs" Link="Shared\PostgresDatabase.cs" />
+    <Compile Include="..\Shared\AdvisorySeed.cs" Link="Shared\AdvisorySeed.cs" />
+    <Compile Include="..\Shared\LydiusTestServer.cs" Link="Shared\LydiusTestServer.cs" />
   </ItemGroup>
 </Project>

@@ -7,6 +7,16 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 {
     public DbSet<Project> Projects => Set<Project>();
 
+    public DbSet<Branch> Branches => Set<Branch>();
+
+    public DbSet<Analysis> Analyses => Set<Analysis>();
+
+    public DbSet<FindingRecord> Findings => Set<FindingRecord>();
+
+    public DbSet<DependencyRecord> Dependencies => Set<DependencyRecord>();
+
+    public DbSet<Issue> Issues => Set<Issue>();
+
     public DbSet<Advisory> Advisories => Set<Advisory>();
 
     public DbSet<AdvisoryPackage> AdvisoryPackages => Set<AdvisoryPackage>();
@@ -22,6 +32,73 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             project.Property(p => p.Name).HasMaxLength(200);
             project.Property(p => p.RepoUrl).HasMaxLength(2000);
             project.HasIndex(p => p.Name).IsUnique();
+            project.Property(p => p.MainBranch).HasMaxLength(255);
+            project.Property(p => p.TokenHash).HasMaxLength(64);
+            project.HasIndex(p => p.TokenHash).IsUnique();
+            project.HasMany(p => p.Branches).WithOne(b => b.Project).HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Branch>(branch =>
+        {
+            branch.ToTable("branches");
+            branch.HasKey(b => b.Id);
+            branch.Property(b => b.Name).HasMaxLength(255);
+            branch.HasIndex(b => new { b.ProjectId, b.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<Analysis>(analysis =>
+        {
+            analysis.ToTable("analyses");
+            analysis.HasKey(a => a.Id);
+            analysis.HasOne(a => a.Branch).WithMany().HasForeignKey(a => a.BranchId).OnDelete(DeleteBehavior.Cascade);
+            analysis.HasOne<Analysis>().WithMany().HasForeignKey(a => a.BaselineAnalysisId).OnDelete(DeleteBehavior.SetNull);
+            analysis.Property(a => a.CommitSha).HasMaxLength(64);
+            analysis.Property(a => a.GateStatus).HasConversion<string>().HasMaxLength(20);
+            analysis.Property(a => a.GateReason).HasMaxLength(500);
+            analysis.HasIndex(a => new { a.BranchId, a.CreatedAt });
+            analysis.HasMany(a => a.Findings).WithOne().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
+            analysis.HasMany(a => a.Dependencies).WithOne().HasForeignKey(d => d.AnalysisId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FindingRecord>(finding =>
+        {
+            finding.ToTable("findings");
+            finding.HasKey(f => f.Id);
+            finding.Property(f => f.Fingerprint).HasMaxLength(64);
+            finding.Property(f => f.RuleId).HasMaxLength(200);
+            finding.Property(f => f.Kind).HasConversion<string>().HasMaxLength(20);
+            finding.Property(f => f.Severity).HasConversion<string>().HasMaxLength(20);
+            finding.Property(f => f.FilePath).HasMaxLength(1000);
+            finding.Property(f => f.Message).HasMaxLength(4000);
+            finding.Property(f => f.HelpUri).HasMaxLength(2000);
+            finding.HasIndex(f => new { f.AnalysisId, f.Fingerprint });
+        });
+
+        modelBuilder.Entity<DependencyRecord>(dependency =>
+        {
+            dependency.ToTable("dependencies");
+            dependency.HasKey(d => d.Id);
+            dependency.Property(d => d.Ecosystem).HasConversion<string>().HasMaxLength(20);
+            dependency.Property(d => d.Name).HasMaxLength(300);
+            dependency.Property(d => d.Version).HasMaxLength(200);
+            dependency.Property(d => d.ManifestPath).HasMaxLength(1000);
+            dependency.HasIndex(d => d.AnalysisId);
+        });
+
+        modelBuilder.Entity<Issue>(issue =>
+        {
+            issue.ToTable("issues");
+            issue.HasKey(i => i.Id);
+            issue.HasOne<Project>().WithMany().HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            issue.HasOne<Branch>().WithMany().HasForeignKey(i => i.BranchId).OnDelete(DeleteBehavior.Cascade);
+            issue.Property(i => i.Fingerprint).HasMaxLength(64);
+            issue.Property(i => i.RuleId).HasMaxLength(200);
+            issue.Property(i => i.Severity).HasConversion<string>().HasMaxLength(20);
+            issue.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+            issue.Property(i => i.FilePath).HasMaxLength(1000);
+            issue.Property(i => i.Message).HasMaxLength(4000);
+            issue.HasIndex(i => new { i.BranchId, i.Fingerprint }).IsUnique();
+            issue.HasIndex(i => new { i.ProjectId, i.Status });
         });
 
         modelBuilder.Entity<Advisory>(advisory =>

@@ -1,60 +1,128 @@
 using System.CommandLine;
 using System.Net;
-using Lydius.Analyzers.Sca;
 using Lydius.Cli.Server;
+using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
 using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
 
 public sealed class ScanCommandTests
 {
-    private static readonly string Server = "http://lydius.test";
+    private const string Server = "http://lydius.test";
+    private static readonly string NuGetApp = TestPaths.Fixture("sca", "nuget-app");
+
+    private readonly FakeLydiusServer server = new();
 
     [Fact]
-    public async Task Fails_the_gate_on_high_or_critical_findings_and_prints_them()
+    public async Task Uploads_findings_and_dependencies_and_passes_on_the_first_analysis()
     {
-        var (exitCode, output, _) = await RunAsync(InMemoryAdvisorySource.FromFixtures(), "scan", "--path", TestPaths.Fixture("sca", "nuget-app"), "--server", Server);
-
-        Assert.Equal(ExitCodes.GateFailed, exitCode);
-        Assert.Contains("Found 4 dependencies (2 direct, 2 transitive) in 1 lockfile(s).", output, StringComparison.Ordinal);
-        Assert.Contains("CRITICAL  GHSA-ghhp-997w-qr28  packages.lock.json", output, StringComparison.Ordinal);
-        Assert.Contains("HIGH      GHSA-5crp-9r3c-p9vr  packages.lock.json", output, StringComparison.Ordinal);
-        Assert.Contains("Newtonsoft.Json 12.0.3 is affected by GHSA-5crp-9r3c-p9vr", output, StringComparison.Ordinal);
-        Assert.Contains("2 finding(s): 1 critical, 1 high.", output, StringComparison.Ordinal);
-        Assert.Contains("Quality gate: FAILED (2 finding(s) at HIGH or above).", output, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Fail_on_threshold_is_configurable()
-    {
-        var (exitCode, output, _) = await RunAsync(
-            InMemoryAdvisorySource.FromFixtures(), "scan", "--path", TestPaths.Fixture("sca", "nuget-app"), "--server", Server, "--fail-on", "Critical");
-
-        Assert.Equal(ExitCodes.GateFailed, exitCode);
-        Assert.Contains("Quality gate: FAILED (1 finding(s) at CRITICAL or above).", output, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Passes_when_no_advisory_matches()
-    {
-        var (exitCode, output, _) = await RunAsync(
-            new InMemoryAdvisorySource([]), "scan", "--path", TestPaths.Fixture("sca", "npm-app"), "--server", Server);
+        var (exitCode, output, _) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "abc1234def"));
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Contains("No vulnerable dependencies found.", output, StringComparison.Ordinal);
-        Assert.Contains("Quality gate: PASSED.", output, StringComparison.Ordinal);
+        var upload = Assert.Single(server.Uploads);
+        Assert.Equal(("main", "abc1234def"), (upload.Branch, upload.CommitSha));
+        Assert.Equal(["GHSA-ghhp-997w-qr28", "GHSA-5crp-9r3c-p9vr"], upload.Findings.Select(f => f.RuleId));
+        Assert.Equal(4, upload.Dependencies.Count);
+        Assert.Equal((new Uri(Server), "lyd_test"), Assert.Single(server.Connections));
+        Assert.Contains("Scanning", output, StringComparison.Ordinal);
+        Assert.Contains("(main @ abc1234)", output, StringComparison.Ordinal);
+        Assert.Contains("No baseline yet: this analysis is the baseline.", output, StringComparison.Ordinal);
+        Assert.Contains("Quality gate: PASSED", output, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Without_a_server_warns_that_dependencies_were_not_checked()
+    public async Task Fails_with_the_servers_gate_and_marks_new_findings()
     {
-        var source = InMemoryAdvisorySource.FromFixtures();
+        server.BaselineFingerprints = [];
 
-        var (exitCode, _, error) = await RunAsync(source, "scan", "--path", TestPaths.Fixture("sca", "npm-app"));
+        var (exitCode, output, _) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "abc1234"));
+
+        Assert.Equal(ExitCodes.GateFailed, exitCode);
+        Assert.Contains("NEW  CRITICAL  GHSA-ghhp-997w-qr28  packages.lock.json", output, StringComparison.Ordinal);
+        Assert.Contains("NEW  HIGH      GHSA-5crp-9r3c-p9vr  packages.lock.json", output, StringComparison.Ordinal);
+        Assert.Contains("Compared with main @ 0123456: 2 new, 0 existing, 0 fixed.", output, StringComparison.Ordinal);
+        Assert.Contains("Quality gate: FAILED - 2 new critical or high issue(s).", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Known_findings_do_not_fail_the_gate()
+    {
+        var (_, _, _) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "abc1234"));
+        server.BaselineFingerprints = [.. server.Uploads[0].Findings.Select(f => f.Fingerprint)];
+
+        var (exitCode, output, _) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "def5678"));
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Contains("5 dependencies were not checked for vulnerabilities: no server configured", error, StringComparison.Ordinal);
-        Assert.Empty(source.Queries);
+        Assert.DoesNotContain("NEW ", output, StringComparison.Ordinal);
+        Assert.Contains("0 new, 2 existing, 0 fixed.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Server_and_token_can_come_from_the_environment()
+    {
+        var variables = new Dictionary<string, string> { ["LYDIUS_SERVER_URL"] = "https://ci.example/lydius", ["LYDIUS_TOKEN"] = "lyd_env" };
+
+        var (exitCode, _, _) = await RunAsync(["scan", "--path", NuGetApp, "--branch", "main", "--commit", "abc1234"], variables);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal((new Uri("https://ci.example/lydius"), "lyd_env"), Assert.Single(server.Connections));
+    }
+
+    [Fact]
+    public async Task A_server_is_required()
+    {
+        var (exitCode, _, error) = await RunAsync(["scan", "--path", NuGetApp, "--token", "t", "--branch", "main", "--commit", "abc1234"]);
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains("no Lydius server configured", error, StringComparison.Ordinal);
+        Assert.Empty(server.Connections);
+    }
+
+    [Fact]
+    public async Task A_token_is_required()
+    {
+        var (exitCode, _, error) = await RunAsync(["scan", "--path", NuGetApp, "--server", Server, "--branch", "main", "--commit", "abc1234"]);
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains("no project token", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("GITHUB_HEAD_REF", "feature/pr", "GITHUB_REF_NAME", "123/merge", "feature/pr")]
+    [InlineData("GITHUB_HEAD_REF", "", "GITHUB_REF_NAME", "main", "main")]
+    [InlineData("LYDIUS_BRANCH", "release", "GITHUB_HEAD_REF", "feature/pr", "release")]
+    public async Task Branch_and_commit_come_from_ci_variables(string name1, string value1, string name2, string value2, string expected)
+    {
+        var variables = new Dictionary<string, string> { [name1] = value1, [name2] = value2, ["GITHUB_SHA"] = "0123456789abcdef0123456789abcdef01234567" };
+
+        var (exitCode, _, _) = await RunAsync(["scan", "--path", NuGetApp, "--server", Server, "--token", "t"], variables);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal((expected, "0123456789abcdef0123456789abcdef01234567"), (server.Uploads[0].Branch, server.Uploads[0].CommitSha));
+    }
+
+    [Fact]
+    public async Task Branch_and_commit_fall_back_to_the_git_checkout()
+    {
+        using var repo = await GitRepository.CreateAsync("topic/git");
+
+        var (exitCode, _, _) = await RunAsync(["scan", "--path", repo.Path, "--server", Server, "--token", "t"]);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(("topic/git", repo.HeadCommit), (server.Uploads[0].Branch, server.Uploads[0].CommitSha));
+    }
+
+    [Fact]
+    public async Task A_detached_checkout_without_ci_variables_needs_an_explicit_branch()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await repo.GitAsync("checkout", "--detach");
+
+        var (exitCode, _, error) = await RunAsync(["scan", "--path", repo.Path, "--server", Server, "--token", "t"]);
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains("could not determine the branch", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -62,41 +130,16 @@ public sealed class ScanCommandTests
     {
         var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
-        var (exitCode, _, error) = await RunAsync(new InMemoryAdvisorySource([]), "scan", "--path", missing);
+        var (exitCode, _, error) = await RunAsync(Scan(missing, "--branch", "main", "--commit", "abc1234"));
 
         Assert.Equal(ExitCodes.Error, exitCode);
         Assert.Contains("Directory not found", error, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, "answered 500")]
-    [InlineData(HttpStatusCode.NotFound, "answered 404")]
-    public async Task Server_errors_exit_with_error_code(HttpStatusCode status, string expected)
-    {
-        var handler = new FakeHttpHandler().Map("/api/advisories/query", () => new HttpResponseMessage(status));
-        var source = new ApiAdvisorySource(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
-
-        var (exitCode, _, error) = await RunAsync(source, "scan", "--path", TestPaths.Fixture("sca", "npm-app"), "--server", Server);
-
-        Assert.Equal(ExitCodes.Error, exitCode);
-        Assert.Contains(expected, error, StringComparison.Ordinal);
-    }
-
     [Fact]
-    public async Task Unreachable_server_exits_with_error_code()
+    public async Task Invalid_server_url_exits_with_error_code_not_gate_failure()
     {
-        // Port 9 (discard) on localhost: nothing listens, so the connection is refused.
-        var (exitCode, _, error) = await RunAsync(
-            createSource: null, "scan", "--path", TestPaths.Fixture("sca", "npm-app"), "--server", "http://127.0.0.1:9");
-
-        Assert.Equal(ExitCodes.Error, exitCode);
-        Assert.Contains("Could not reach the Lydius server at http://127.0.0.1:9/", error, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Invalid_server_url_is_rejected()
-    {
-        var (exitCode, _, error) = await RunAsync(new InMemoryAdvisorySource([]), "scan", "--server", "not a url");
+        var (exitCode, _, error) = await RunAsync(["scan", "--server", "not a url"]);
 
         Assert.Equal(ExitCodes.Error, exitCode);
         Assert.Contains("--server must be an absolute http(s) URL", error, StringComparison.Ordinal);
@@ -105,46 +148,82 @@ public sealed class ScanCommandTests
     [Fact]
     public async Task Unknown_arguments_exit_with_error_code_not_gate_failure()
     {
-        var (exitCode, _, _) = await RunAsync(new InMemoryAdvisorySource([]), "scan", "--no-such-option");
+        var (exitCode, _, _) = await RunAsync(["scan", "--no-such-option"]);
 
         Assert.Equal(ExitCodes.Error, exitCode);
     }
 
-    [Fact]
-    public async Task Api_client_sends_the_expected_request()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "rejected the project token")]
+    [InlineData(HttpStatusCode.InternalServerError, "answered 500")]
+    public async Task Server_errors_exit_with_error_code(HttpStatusCode status, string expected)
     {
+        var handler = new FakeHttpHandler().Map("/api/advisories/query", () => new HttpResponseMessage(status));
+        var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
+        var environment = new CliEnvironment(_ => null, (_, _) => client);
+
+        var (exitCode, _, error) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "abc1234"), environment: environment);
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains(expected, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unreachable_server_exits_with_error_code()
+    {
+        // Nothing listens on the discard port, so the connection is refused.
+        var environment = CliEnvironment.Default with { GetVariable = _ => null };
+
+        var (exitCode, _, error) = await RunAsync(
+            ["scan", "--path", NuGetApp, "--server", "http://127.0.0.1:9", "--token", "t", "--branch", "main", "--commit", "abc1234"], environment: environment);
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains("Could not reach the Lydius server at http://127.0.0.1:9/", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Api_client_sends_the_token_and_the_expected_body()
+    {
+        HttpRequestMessage? sent = null;
         string? body = null;
         var handler = new FakeHttpHandler().Map("/base/api/advisories/query", () => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("""{"matches":[]}""", System.Text.Encoding.UTF8, "application/json"),
         });
-        var http = new HttpClient(new CapturingHandler(handler, b => body = b)) { BaseAddress = new Uri(Server + "/base/") };
+        var http = LydiusApiClient.CreateHttpClient(new Uri(Server + "/base"), "lyd_secret");
+        using var capturing = new HttpClient(new CapturingHandler(handler, (request, content) => (sent, body) = (request, content)))
+        {
+            BaseAddress = http.BaseAddress,
+        };
+        capturing.DefaultRequestHeaders.Authorization = http.DefaultRequestHeaders.Authorization;
 
-        await new ApiAdvisorySource(http).QueryAsync(
-            [new Core.Contracts.PackageVersion(Core.Dependencies.Ecosystem.Npm, "lodash", "4.17.20")], TestContext.Current.CancellationToken);
+        await new LydiusApiClient(capturing).QueryAsync([new PackageVersion(Ecosystem.Npm, "lodash", "4.17.20")], TestContext.Current.CancellationToken);
 
+        Assert.Equal("Bearer lyd_secret", sent!.Headers.Authorization!.ToString());
         Assert.Equal("""{"packages":[{"ecosystem":"npm","name":"lodash","version":"4.17.20"}]}""", body);
     }
 
-    private static Task<(int ExitCode, string Output, string Error)> RunAsync(IAdvisorySource source, params string[] args) =>
-        RunAsync(_ => source, args);
+    private static string[] Scan(string path, params string[] extra) =>
+        ["scan", "--path", path, "--server", Server, "--token", "lyd_test", .. extra];
 
-    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(Func<Uri, IAdvisorySource>? createSource, params string[] args)
+    private async Task<(int ExitCode, string Output, string Error)> RunAsync(
+        string[] args, Dictionary<string, string>? variables = null, CliEnvironment? environment = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         var configuration = new InvocationConfiguration { Output = output, Error = error };
 
-        var exitCode = await LydiusCommandLine.InvokeAsync(args, configuration, createSource, TestContext.Current.CancellationToken);
+        var exitCode = await LydiusCommandLine.InvokeAsync(
+            args, configuration, environment ?? server.Environment(variables), TestContext.Current.CancellationToken);
 
         return (exitCode, output.ToString(), error.ToString());
     }
 
-    private sealed class CapturingHandler(HttpMessageHandler inner, Action<string> capture) : DelegatingHandler(inner)
+    private sealed class CapturingHandler(HttpMessageHandler inner, Action<HttpRequestMessage, string> capture) : DelegatingHandler(inner)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            capture(await request.Content!.ReadAsStringAsync(cancellationToken));
+            capture(request, await request.Content!.ReadAsStringAsync(cancellationToken));
             return await base.SendAsync(request, cancellationToken);
         }
     }

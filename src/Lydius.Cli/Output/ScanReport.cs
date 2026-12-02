@@ -1,4 +1,5 @@
 using Lydius.Analyzers.Sca;
+using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
 namespace Lydius.Cli.Output;
@@ -22,22 +23,27 @@ internal static class ScanReport
         }
     }
 
-    public static void WriteFindings(TextWriter output, IReadOnlyList<Finding> findings)
+    /// <summary>Findings, new ones first, each marked NEW when the server did not see it in the baseline.</summary>
+    public static void WriteFindings(TextWriter output, IReadOnlyList<Finding> findings, IReadOnlySet<string> newFingerprints)
     {
         if (findings.Count == 0)
         {
-            output.WriteLine("No vulnerable dependencies found.");
+            output.WriteLine("No findings.");
             return;
         }
 
         output.WriteLine();
-        foreach (var finding in findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Location.FilePath, StringComparer.Ordinal))
+        foreach (var finding in findings
+            .OrderByDescending(f => newFingerprints.Contains(f.Fingerprint.Value))
+            .ThenByDescending(f => f.Severity)
+            .ThenBy(f => f.Location.FilePath, StringComparer.Ordinal))
         {
-            output.WriteLine($"  {Label(finding.Severity),-8}  {finding.RuleId}  {finding.Location.FilePath}");
-            output.WriteLine($"            {finding.Message}");
+            var marker = newFingerprints.Contains(finding.Fingerprint.Value) ? "NEW" : string.Empty;
+            output.WriteLine($"  {marker,-3}  {Label(finding.Severity),-8}  {finding.RuleId}  {finding.Location.FilePath}");
+            output.WriteLine($"                 {finding.Message}");
             if (finding.HelpUri is not null)
             {
-                output.WriteLine($"            {finding.HelpUri}");
+                output.WriteLine($"                 {finding.HelpUri}");
             }
 
             output.WriteLine();
@@ -51,5 +57,16 @@ internal static class ScanReport
         output.WriteLine($"{findings.Count} finding(s): {string.Join(", ", counts)}.");
     }
 
+    public static void WriteResult(TextWriter output, AnalysisUploadResponse result)
+    {
+        output.WriteLine(result.BaselineAnalysisId is null
+            ? $"Analysis uploaded to {result.Project} ({result.Branch}). No baseline yet: this analysis is the baseline."
+            : $"Analysis uploaded to {result.Project} ({result.Branch}). Compared with {result.BaselineBranch} @ {Short(result.BaselineCommitSha)}: "
+              + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed.");
+        output.WriteLine($"Quality gate: {(result.Gate == GateStatus.Passed ? "PASSED" : "FAILED")} - {result.GateReason}");
+    }
+
     public static string Label(Severity severity) => severity.ToString().ToUpperInvariant();
+
+    private static string Short(string? sha) => sha is { Length: > 7 } ? sha[..7] : sha ?? "?";
 }

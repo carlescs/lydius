@@ -21,7 +21,7 @@ M1 needs vulnerability data for NuGet and npm, version matching, and a way for t
 
 **Findings.** One finding per (lockfile, package, advisory); several installed versions of a package in one lockfile are reported together. Fingerprint = advisory id + lockfile path + `ecosystem:package`. The version is left out so that upgrading to another still-vulnerable version is the same issue rather than "fixed + new".
 
-**Gate (M1 only).** The CLI fails (exit 1) on any finding at `--fail-on` (default High) or above. M2 replaces this with the server-side gate on *new* issues. Without `--server`, the CLI cannot check dependencies; it warns and passes. Argument errors and server errors exit 2, so they are never mistaken for a failed gate.
+**Gate (M1 only, superseded by ADR 0005).** The CLI fails (exit 1) on any finding at `--fail-on` (default High) or above. M2 replaces this with the server-side gate on *new* issues. Without `--server`, the CLI cannot check dependencies; it warns and passes. Argument errors and server errors exit 2, so they are never mistaken for a failed gate.
 
 ## Consequences
 

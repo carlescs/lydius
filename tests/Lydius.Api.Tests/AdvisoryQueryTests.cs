@@ -1,22 +1,30 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
-using Lydius.Analyzers.Sca.Osv;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
-using Lydius.Data.Entities;
 using Lydius.Testing;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Lydius.Api.Tests;
 
-public sealed class AdvisoryQueryTests : IClassFixture<AdvisoryQueryTests.Fixture>
+public sealed class AdvisoryQueryTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>, IAsyncLifetime
 {
-    private readonly Fixture fixture;
+    private string token = string.Empty;
 
-    public AdvisoryQueryTests(Fixture fixture) => this.fixture = fixture;
+    public async ValueTask InitializeAsync() => token = (await server.CreateProjectAsync()).Token;
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public async Task Requires_a_project_token()
+    {
+        using var anonymous = server.CreateClient(bearerToken: null);
+        using var wrong = server.CreateClient("lyd_not-a-token");
+        var body = new AdvisoryQueryRequest([new PackageVersion(Ecosystem.Npm, "lodash", "4.17.20")]);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/advisories/query", body, TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await wrong.PostAsJsonAsync("/api/advisories/query", body, TestContext.Current.CancellationToken)).StatusCode);
+    }
 
     [Fact]
     public async Task Returns_advisories_affecting_the_queried_versions()
@@ -69,7 +77,7 @@ public sealed class AdvisoryQueryTests : IClassFixture<AdvisoryQueryTests.Fixtur
     [Fact]
     public async Task Uses_wire_format_with_osv_ecosystem_names_and_string_severities()
     {
-        using var client = fixture.CreateClient();
+        using var client = server.CreateClient(token);
 
         var response = await client.PostAsync(
             new Uri("/api/advisories/query", UriKind.Relative),
@@ -85,7 +93,7 @@ public sealed class AdvisoryQueryTests : IClassFixture<AdvisoryQueryTests.Fixtur
     [Fact]
     public async Task Rejects_requests_over_the_size_limit()
     {
-        using var client = fixture.CreateClient();
+        using var client = server.CreateClient(token);
         var packages = Enumerable.Range(0, AdvisoryQueryRequest.MaxPackages + 1)
             .Select(i => new PackageVersion(Ecosystem.Npm, $"p{i}", "1.0.0"))
             .ToList();
@@ -98,7 +106,7 @@ public sealed class AdvisoryQueryTests : IClassFixture<AdvisoryQueryTests.Fixtur
 
     private async Task<AdvisoryQueryResponse> QueryAsync(params PackageVersion[] packages)
     {
-        using var client = fixture.CreateClient();
+        using var client = server.CreateClient(token);
         var response = await client.PostAsJsonAsync(
             "/api/advisories/query", new AdvisoryQueryRequest(packages), TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
@@ -113,53 +121,5 @@ public sealed class AdvisoryQueryTests : IClassFixture<AdvisoryQueryTests.Fixtur
             && x.Aliases.SequenceEqual(y.Aliases) && x.FixedVersions.SequenceEqual(y.FixedVersions);
 
         public int GetHashCode(AdvisoryMatch obj) => obj.AdvisoryId.GetHashCode(StringComparison.Ordinal);
-    }
-
-    /// <summary>API on a fresh database seeded with the OSV fixtures (minimist's advisory marked withdrawn).</summary>
-    public sealed class Fixture : WebApplicationFactory<Program>, IAsyncLifetime
-    {
-        private readonly PostgresDatabase database = new();
-
-        public async ValueTask InitializeAsync()
-        {
-            await database.InitializeAsync();
-            await using var db = database.CreateDbContext();
-            foreach (var file in Directory.EnumerateFiles(TestPaths.Fixture("osv"), "*.json"))
-            {
-                var osv = OsvJson.Deserialize(await File.ReadAllTextAsync(file));
-                db.Advisories.Add(new Advisory
-                {
-                    Id = osv.Id,
-                    Summary = osv.Summary,
-                    Severity = AdvisorySeverity.FromOsv(osv),
-                    Aliases = [.. osv.Aliases],
-                    Modified = osv.Modified,
-                    Withdrawn = osv.Id == "GHSA-xvch-5gv4-984h" ? DateTimeOffset.UtcNow : null,
-                    Packages = [.. osv.Affected
-                        .Where(a => EcosystemExtensions.TryParseOsvName(a.Package.Ecosystem, out _))
-                        .Select(a => new AdvisoryPackage
-                        {
-                            AdvisoryId = osv.Id,
-                            Ecosystem = a.Package.Ecosystem == "npm" ? Ecosystem.Npm : Ecosystem.NuGet,
-                            Name = a.Package.Name.ToLowerInvariant(),
-                            AffectedJson = JsonSerializer.Serialize(a, OsvJson.Options),
-                        })],
-                });
-            }
-
-            await db.SaveChangesAsync();
-        }
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Testing");
-            builder.UseSetting("ConnectionStrings:Lydius", database.ConnectionString);
-        }
-
-        public override async ValueTask DisposeAsync()
-        {
-            await base.DisposeAsync();
-            await database.DisposeAsync();
-        }
     }
 }
