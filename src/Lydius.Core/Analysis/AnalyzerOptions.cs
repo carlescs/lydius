@@ -7,4 +7,7 @@ public sealed record AnalyzerOptions
 
     /// <summary>Glob patterns (relative to the workspace root) to skip.</summary>
     public IReadOnlyList<string> Exclude { get; init; } = [];
+
+    /// <summary>Skip files that the workspace's <c>.gitignore</c> files ignore. On by default.</summary>
+    public bool RespectGitIgnore { get; init; } = true;
 }

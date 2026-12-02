@@ -61,6 +61,17 @@ In Development the API applies EF Core migrations on startup. `npm start` serves
 
 `lydius scan` finds `packages.lock.json` and `package-lock.json` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. The server compares them with the branch's previous analysis (a new branch is compared with the main branch) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
 
+It also looks for hard-coded secrets (cloud keys, SCM and SaaS tokens, private keys, passwords in URLs and random-looking values assigned to variables such as `password` or `apiKey`). Files that `.gitignore` ignores, binary files and files over 1 MB are skipped. The secret itself is never printed or uploaded. To accept a finding, add a `.lydius-secrets-allowlist` file at the repository root:
+
+```text
+# Paths not to check for secrets (globs, relative to the root)
+tests/fixtures/**
+# A single accepted finding, by fingerprint
+3f0c…e91a
+```
+
+or put `lydius:allow` in a comment on the line. A secret that was ever committed should be revoked, not just allowed.
+
 Branch and commit come from `--branch`/`--commit`, `LYDIUS_BRANCH`/`LYDIUS_COMMIT`, CI variables (GitHub Actions, GitLab, Azure Pipelines) or the git checkout. Exit codes: `0` passed, `1` quality gate failed, `2` error (bad arguments, no server or token, server unreachable).
 
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.

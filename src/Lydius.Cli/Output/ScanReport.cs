@@ -1,4 +1,5 @@
 using Lydius.Analyzers.Sca;
+using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
@@ -14,6 +15,11 @@ internal static class ScanReport
         output.WriteLine(
             $"Found {result.Dependencies.Count} dependencies ({direct} direct, {result.Dependencies.Count - direct} transitive) in {lockfiles} lockfile(s).");
     }
+
+    public static void WriteSecretsScan(TextWriter output, SecretsResult result) =>
+        output.WriteLine(
+            $"Checked {result.FilesScanned} file(s) for secrets"
+            + (result.Allowed > 0 ? $" ({result.Allowed} finding(s) allowed by {SecretsAllowlist.FileName} or {SecretsAllowlist.InlineMarker})." : "."));
 
     public static void WriteProblems(TextWriter error, IEnumerable<string> problems)
     {
@@ -39,7 +45,8 @@ internal static class ScanReport
             .ThenBy(f => f.Location.FilePath, StringComparer.Ordinal))
         {
             var marker = newFingerprints.Contains(finding.Fingerprint.Value) ? "NEW" : string.Empty;
-            output.WriteLine($"  {marker,-3}  {Label(finding.Severity),-8}  {finding.RuleId}  {finding.Location.FilePath}");
+            var location = finding.Location.StartLine is { } line ? $"{finding.Location.FilePath}:{line}" : finding.Location.FilePath;
+            output.WriteLine($"  {marker,-3}  {Label(finding.Severity),-8}  {finding.RuleId}  {location}");
             output.WriteLine($"                 {finding.Message}");
             if (finding.HelpUri is not null)
             {

@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Lydius.Analyzers.Sca;
+using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Git;
 using Lydius.Cli.Output;
 using Lydius.Cli.Server;
@@ -112,8 +113,12 @@ internal static class ScanCommand
                 ScanReport.WriteProblems(error, sca.Problems);
                 ScanReport.WriteDependencies(output, sca);
 
-                // Later analyzers (secrets M4, C# M5) add their findings here.
-                var findings = new List<Finding>(sca.Findings);
+                var secrets = await new SecretsAnalyzer().ScanAsync(workspace, options, ct);
+                ScanReport.WriteProblems(error, secrets.Problems);
+                ScanReport.WriteSecretsScan(output, secrets);
+
+                // The C# analyzer (M5) adds its findings here.
+                var findings = new List<Finding>([.. sca.Findings, .. secrets.Findings]);
 
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(

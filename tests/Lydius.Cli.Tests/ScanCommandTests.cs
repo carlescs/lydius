@@ -3,6 +3,7 @@ using System.Net;
 using Lydius.Cli.Server;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
+using Lydius.Core.Findings;
 using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
@@ -56,6 +57,27 @@ public sealed class ScanCommandTests
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.DoesNotContain("NEW ", output, StringComparison.Ordinal);
         Assert.Contains("0 new, 2 existing, 0 fixed.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Uploads_secret_findings_without_the_secret()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        var token = FakeSecrets.Get("github-token");
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "deploy.sh"), $"#!/bin/sh\nexport GITHUB_TOKEN={token}\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, ".gitignore"), "*.local\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "dev.local"), token, TestContext.Current.CancellationToken);
+        server.BaselineFingerprints = [];
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.GateFailed, exitCode);
+        var finding = Assert.Single(server.Uploads.Single().Findings);
+        Assert.Equal((FindingKind.Secret, "secret/github-token", "deploy.sh", 2), (finding.Kind, finding.RuleId, finding.FilePath, finding.Line));
+        Assert.Contains("NEW  CRITICAL  secret/github-token  deploy.sh:2", output, StringComparison.Ordinal);
+        Assert.Contains("Checked 3 file(s) for secrets.", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, finding.Message, StringComparison.Ordinal);
     }
 
     [Fact]

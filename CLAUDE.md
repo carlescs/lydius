@@ -26,6 +26,8 @@ cd web && npx prettier --write "src/**/*.{ts,html,scss}"
 - CLI code reads environment variables and creates server clients only through `CliEnvironment`, so tests never see the real CI variables.
 - `tests/Lydius.EndToEnd.Tests` runs the real CLI against the real API; it references the CLI through the `cli` extern alias.
 - Tests that need a database use `tests/Shared/PostgresDatabase.cs` (a throwaway database per fixture); shared test helpers in `tests/Shared` are linked into test projects, not packaged.
-- Test fixtures: real OSV advisories in `tests/fixtures/osv`, lockfile repos in `tests/fixtures/sca`.
+- Test fixtures: real OSV advisories in `tests/fixtures/osv`, lockfile repos in `tests/fixtures/sca`, a secrets repo template in `tests/fixtures/secrets`.
+- Never commit a secret-shaped string, not even a fake one: fixtures use `{{name}}` placeholders and tests build values with `tests/Shared/FakeSecrets.cs` (split prefixes like `"sk_" + "live_"`). Push protection and Lydius's own scan would flag them.
+- Every secrets rule needs a positive and a near-miss case in `SecretRuleTests` (a test enforces it). Check a new rule against third-party code (e.g. `web/node_modules`) for false positives.
 - Angular: see `docs/adr/0002-frontend-structure.md` (standalone + OnPush + signals, separate `.ts/.html/.scss`, `components/services/pipes/directives/models` folders, repeated inside each feature). Feature services return `httpResource`s keyed by signals; page state (filters, page, branch) lives in the query string and reaches pages as inputs (ADR 0006). Spec helpers go in `web/src/app/testing/`.
 - Commits: no `Co-Authored-By` trailers.

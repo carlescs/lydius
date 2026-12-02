@@ -123,8 +123,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 
 ### M4 — Secrets
-- [ ] Rules for common key formats (cloud keys, tokens, private keys) + entropy check
-- [ ] Respect `.gitignore` and an allow-list file
+- [x] Rules for common key formats (cloud keys, tokens, private keys) + entropy check (14 rules; see ADR 0007)
+- [x] Respect `.gitignore` (all analyzers) and an allow-list file (`.lydius-secrets-allowlist`, plus inline `lydius:allow`)
 
 ### M5 — C# SAST
 - [ ] Roslyn host that loads a project or solution
