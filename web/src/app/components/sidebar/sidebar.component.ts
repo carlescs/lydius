@@ -52,7 +52,7 @@ export class SidebarComponent {
     { label: 'Overview', path: '/', icon: 'home', exact: true },
     { label: 'Projects', path: '/projects', icon: 'folder', exact: false },
     ...(this.auth.isAdmin()
-      ? [{ label: 'Users', path: '/users', icon: 'users' as const, exact: false }]
+      ? [{ label: 'Settings', path: '/settings', icon: 'settings' as const, exact: false }]
       : []),
   ]);
 

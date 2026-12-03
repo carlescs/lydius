@@ -1,0 +1,24 @@
+import { Routes } from '@angular/router';
+import { adminGuard } from '../../guards/auth.guard';
+import { SettingsLayoutComponent } from './components/settings-layout/settings-layout.component';
+
+/** `/settings`: project and user management, for admins only. */
+export const SETTINGS_ROUTES: Routes = [
+  {
+    path: '',
+    component: SettingsLayoutComponent,
+    canActivate: [adminGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'projects' },
+      {
+        path: 'projects',
+        loadChildren: () =>
+          import('../projects/projects.routes').then((m) => m.PROJECT_SETTINGS_ROUTES),
+      },
+      {
+        path: 'users',
+        loadChildren: () => import('../users/users.routes').then((m) => m.USERS_ROUTES),
+      },
+    ],
+  },
+];

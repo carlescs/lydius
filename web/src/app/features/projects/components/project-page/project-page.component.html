@@ -35,7 +35,7 @@
             </label>
           }
           @if (isAdmin()) {
-            <a class="btn" [routerLink]="['/projects', detail.id, 'settings']">Settings</a>
+            <a class="btn" [routerLink]="['/settings/projects', detail.id]">Settings</a>
           }
         </div>
       </header>

@@ -42,9 +42,12 @@ export const routes: Routes = [
               import('./features/analyses/analyses.routes').then((m) => m.ANALYSES_ROUTES),
           },
           {
-            path: 'users',
-            loadChildren: () => import('./features/users/users.routes').then((m) => m.USERS_ROUTES),
+            path: 'settings',
+            loadChildren: () =>
+              import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
           },
+          // User management moved under the settings.
+          { path: 'users', redirectTo: '/settings/users' },
           {
             path: '**',
             loadComponent: () =>

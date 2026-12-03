@@ -57,9 +57,10 @@ describe('SidebarComponent', () => {
     expect(button('Sign out')).toBeTruthy();
   });
 
-  it('shows admins the users page', async () => {
+  it('shows admins the settings', async () => {
     await render(true);
-    expect(linkTexts()).toEqual(['Overview', 'Projects', 'Users']);
+    expect(linkTexts()).toEqual(['Overview', 'Projects', 'Settings']);
+    expect(element.querySelector('a[href="/settings"]')).toBeTruthy();
   });
 
   it('ends on the sign-in page after signing out', async () => {
