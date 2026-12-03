@@ -1,5 +1,18 @@
 <header class="header">
-  <a class="brand" routerLink="/">Lydius</a>
+  <a class="brand" routerLink="/">
+    <svg class="brand-mark" viewBox="138 116 236 280" aria-hidden="true">
+      <path
+        d="M174 152V360H334"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="72"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <circle cx="334" cy="176" r="40" fill="#ffc24b" />
+    </svg>
+    Lydius
+  </a>
   <nav class="nav" aria-label="Main">
     @for (item of navItems; track item.path) {
       <a
