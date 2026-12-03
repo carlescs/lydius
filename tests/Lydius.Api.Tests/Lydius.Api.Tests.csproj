@@ -10,5 +10,6 @@
     <Compile Include="..\Shared\PostgresDatabase.cs" Link="Shared\PostgresDatabase.cs" />
     <Compile Include="..\Shared\AdvisorySeed.cs" Link="Shared\AdvisorySeed.cs" />
     <Compile Include="..\Shared\LydiusTestServer.cs" Link="Shared\LydiusTestServer.cs" />
+    <Compile Include="..\Shared\TestPasswords.cs" Link="Shared\TestPasswords.cs" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,83 @@
+<section class="users">
+  <header class="page-header">
+    <h1>Users</h1>
+  </header>
+
+  @if (error(); as message) {
+    <p class="message error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+
+  @if (users.error()) {
+    <p class="message error" role="alert">Could not load users.</p>
+  } @else if (users.isLoading() && users.value().length === 0) {
+    <p class="message">Loading…</p>
+  } @else {
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">User</th>
+            <th scope="col">Role</th>
+            <th scope="col">Created</th>
+            <th scope="col">Last sign-in</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of users.value(); track user.id) {
+            <tr>
+              <td>
+                {{ user.userName }}
+                @if (isSelf(user)) {
+                  <span class="muted">(you)</span>
+                }
+                @if (user.displayName) {
+                  <div class="sub">{{ user.displayName }}</div>
+                }
+              </td>
+              <td>{{ user.isAdmin ? 'Admin' : 'User' }}</td>
+              <td>{{ user.createdAt | date: 'mediumDate' }}</td>
+              <td>{{ user.lastSignInAt ? (user.lastSignInAt | date: 'medium') : 'Never' }}</td>
+              <td>
+                <div class="row-actions">
+                  @if (resetting() === user.id) {
+                    <form class="reset" (ngSubmit)="savePassword(user)">
+                      <input
+                        type="password"
+                        name="newPassword"
+                        autocomplete="new-password"
+                        [attr.aria-label]="'New password for ' + user.userName"
+                        [placeholder]="'New password (' + minPasswordLength + '+ characters)'"
+                        [ngModel]="newPassword()"
+                        (ngModelChange)="newPassword.set($event)"
+                      />
+                      <button type="submit" class="primary" [disabled]="busy()">Save</button>
+                      <button type="button" (click)="cancelReset()" [disabled]="busy()">
+                        Cancel
+                      </button>
+                    </form>
+                  } @else if (!isSelf(user)) {
+                    <button type="button" (click)="toggleAdmin(user)" [disabled]="busy()">
+                      {{ user.isAdmin ? 'Remove admin' : 'Make admin' }}
+                    </button>
+                    <button type="button" (click)="startReset(user)" [disabled]="busy()">
+                      Reset password
+                    </button>
+                    <button type="button" class="danger" (click)="delete(user)" [disabled]="busy()">
+                      Delete
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <app-new-user-form (created)="onCreated($event)" />
+</section>

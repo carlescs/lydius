@@ -1,0 +1,56 @@
+<section class="account">
+  <h1>Account</h1>
+  @if (user(); as current) {
+    <dl class="details">
+      <dt>User name</dt>
+      <dd>{{ current.userName }}</dd>
+      <dt>Display name</dt>
+      <dd>{{ current.displayName || '—' }}</dd>
+      <dt>Role</dt>
+      <dd>{{ current.isAdmin ? 'Admin' : 'User' }}</dd>
+    </dl>
+  }
+
+  <form class="card form" [formGroup]="form" (ngSubmit)="changePassword()" novalidate>
+    <h2>Change password</h2>
+    <label class="field">
+      <span class="label">Current password</span>
+      <input
+        type="password"
+        formControlName="currentPassword"
+        autocomplete="current-password"
+        required
+      />
+    </label>
+    <label class="field">
+      <span class="label">New password</span>
+      <input type="password" formControlName="newPassword" autocomplete="new-password" required />
+      @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
+        <span class="field-error">At least {{ minPasswordLength }} characters.</span>
+      }
+    </label>
+    <label class="field">
+      <span class="label">Confirm new password</span>
+      <input
+        type="password"
+        formControlName="confirmPassword"
+        autocomplete="new-password"
+        required
+      />
+      @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
+        <span class="field-error">The passwords do not match.</span>
+      }
+    </label>
+
+    @if (error(); as message) {
+      <p class="message error" role="alert">{{ message }}</p>
+    }
+    @if (saved()) {
+      <p class="message" role="status">Password changed. Other sessions were signed out.</p>
+    }
+
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="submitting()">Change password</button>
+    </div>
+  </form>
+</section>

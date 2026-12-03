@@ -24,7 +24,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 **Out of scope for now**
 - Other languages, IaC and container scanning.
 - Reachability analysis, autofix pull requests.
-- IDE plugin, SSO, multi-tenant billing.
+- IDE plugin, SSO, multi-tenant billing. (Local users with an admin role came in M7.)
 
 ## Architecture
 
@@ -99,6 +99,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
+| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012) |
+| SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
 
 ## Milestones
 
@@ -139,6 +141,11 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
 - [x] PR comment summarizing new issues (built by the server, one comment per pull request, updated by later scans)
 
+### M7 — Users
+- [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)
+- [x] Setup assistant: creates the first admin while the server has no users, with a setup token from the API's log or `Lydius:SetupToken` (ADR 0013)
+- [x] User management for admins (`/users`); `/api/admin/*` takes a signed-in admin or the admin key
+
 ## Working agreements
 
 - Finish and test one milestone before starting the next.
@@ -153,5 +160,6 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Server-side scanning from SCM webhooks: MVP or later?
 - ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?
-- Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it? The statuses exist and the gate honours them, but nothing sets them yet.
-- Dashboard (read) endpoints are unauthenticated until users/SSO exist. Acceptable for self-hosted behind a network boundary; revisit before any public deployment.
+- Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it? The statuses exist and the gate honours them, but nothing sets them yet. Users now exist (ADR 0012), so "who" can be any signed-in user or admins only.
+- Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012). Acceptable for self-hosted behind a network boundary; should reads require sign-in (perhaps behind a setting) before any public deployment?
+- SSO (OIDC) next to local passwords: when?

@@ -1,5 +1,10 @@
+using System.Xml.Linq;
+using Lydius.Api.Users;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lydius.Api.Tests;
 
@@ -12,5 +17,38 @@ public sealed class LydiusApiFactory : WebApplicationFactory<Program>
         // Never connected to in these tests; endpoints that need the database get their own fixture later.
         builder.UseSetting("ConnectionStrings:Lydius", "Host=localhost;Database=lydius_tests");
         builder.UseSetting("Lydius:MigrateOnStartup", "false");
+        builder.ConfigureServices(InMemoryKeyRepository.Use);
+    }
+}
+
+/// <summary>Data Protection keys in memory, for hosts without a database (they normally live in PostgreSQL).</summary>
+internal sealed class InMemoryKeyRepository : IXmlRepository
+{
+    private readonly List<XElement> elements = [];
+
+    /// <summary>Keys in memory and no setup-token announcement at startup: both would need the database.</summary>
+    public static void Use(IServiceCollection services)
+    {
+        services.Configure<KeyManagementOptions>(options => options.XmlRepository = new InMemoryKeyRepository());
+        foreach (var announcer in services.Where(d => d.ImplementationType == typeof(SetupTokenAnnouncer)).ToList())
+        {
+            services.Remove(announcer);
+        }
+    }
+
+    public IReadOnlyCollection<XElement> GetAllElements()
+    {
+        lock (elements)
+        {
+            return [.. elements];
+        }
+    }
+
+    public void StoreElement(XElement element, string friendlyName)
+    {
+        lock (elements)
+        {
+            elements.Add(element);
+        }
     }
 }

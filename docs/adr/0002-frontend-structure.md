@@ -12,7 +12,8 @@
 
   ```
   components/   shared, app-wide components (header, not-found, ...)
-  services/     shared services (ApiService, ...)
+  services/     shared services (ApiService, AuthService, ...)
+  guards/       route guards (*.guard.ts)
   pipes/
   directives/
   models/       TypeScript interfaces for API payloads

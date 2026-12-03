@@ -1,11 +1,12 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Users;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Endpoints;
 
-/// <summary>Project management, protected by the server admin key.</summary>
+/// <summary>Project and user management: the server admin key or a signed-in admin.</summary>
 internal static class AdminEndpoints
 {
     public sealed record CreateProjectRequest(string Name, string? RepoUrl, string? MainBranch);
@@ -76,6 +77,8 @@ internal static class AdminEndpoints
             await db.SaveChangesAsync(ct);
             return Results.Ok(new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
         });
+
+        admin.MapUserEndpoints();
 
         return api;
     }

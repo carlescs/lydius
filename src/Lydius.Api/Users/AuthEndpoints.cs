@@ -1,0 +1,88 @@
+using Lydius.Api.Auth;
+using Lydius.Data;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lydius.Api.Users;
+
+/// <summary>Dashboard sign-in with a session cookie (ADR 0012).</summary>
+internal static class AuthEndpoints
+{
+    public const string SignInRateLimit = "sign-in";
+
+    /// <summary>What the dashboard needs on load: who is signed in, and whether the setup assistant must run first.</summary>
+    public sealed record SessionResponse(CurrentUser? User, bool SetupRequired);
+
+    public sealed record SignInRequest(string? UserName, string? Password);
+
+    public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder api)
+    {
+        var auth = api.MapGroup("/auth");
+
+        auth.MapGet("/session", async (HttpContext context, UserAccounts accounts, SetupTokens setupTokens, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            var user = id is null ? null : await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
+            var setupRequired = user is null && !await accounts.AnyAsync(ct);
+            if (setupRequired)
+            {
+                // The assistant is about to ask for the token: make sure there is one in the log.
+                await setupTokens.EnsureAsync(always: false, ct);
+            }
+
+            return new SessionResponse(user is null ? null : UserAccounts.ToCurrentUser(user), setupRequired);
+        });
+
+        auth.MapPost("/sign-in", async (SignInRequest request, HttpContext context, UserAccounts accounts, LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
+        {
+            var user = await accounts.VerifyAsync(request.UserName, request.Password, ct);
+            if (user is null)
+            {
+                return Results.Problem("Wrong user name or password.", statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            user.LastSignInAt = time.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+            await SessionValidator.SignInAsync(context, user);
+            return Results.Ok(UserAccounts.ToCurrentUser(user));
+        }).RequireRateLimiting(SignInRateLimit);
+
+        auth.MapPost("/sign-out", async (HttpContext context) =>
+        {
+            await context.SignOutAsync(LydiusAuthentication.CookieScheme);
+            return Results.NoContent();
+        });
+
+        auth.MapPost("/password", async (ChangePasswordRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var errors = new Dictionary<string, string[]>();
+            if (!UserAccounts.CheckPassword(user, request.CurrentPassword))
+            {
+                errors["currentPassword"] = ["The current password is wrong."];
+            }
+
+            UserAccounts.ValidatePassword(request.NewPassword, errors, "newPassword");
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            // A new stamp signs out every other session; this one gets a fresh cookie.
+            UserAccounts.SetPassword(user, request.NewPassword!);
+            await db.SaveChangesAsync(ct);
+            await SessionValidator.SignInAsync(context, user);
+            return Results.NoContent();
+        }).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
+
+        return api;
+    }
+}

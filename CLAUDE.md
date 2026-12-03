@@ -23,7 +23,7 @@ node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
 
 - .NET: warnings are errors; NuGet versions only in `Directory.Packages.props`; one test project per src project (`tests/<Project>.Tests`), added when the src project gets code.
 - Fingerprints never include line numbers. SCA fingerprints also leave out the package version.
-- API auth: `/api/admin/*` needs the admin key (`Lydius:AdminApiKey`); `/api/analyses` and `/api/advisories/query` need a project token; read endpoints are open (see ADR 0005).
+- API auth: `/api/admin/*` needs the admin key (`Lydius:AdminApiKey`) or a signed-in admin (session cookie); `/api/analyses` and `/api/advisories/query` need a project token; read endpoints are open (see ADR 0005, 0012). While there are no users the dashboard runs the setup assistant (`/setup`), which creates the first admin with the setup token the API logs at startup (or `Lydius:SetupToken`; ADR 0013).
 - CLI code reads environment variables and creates Lydius and GitHub clients only through `CliEnvironment`, so tests never see the real CI variables or call GitHub.
 - `tests/Lydius.EndToEnd.Tests` runs the real CLI against the real API; it references the CLI through the `cli` extern alias.
 - Tests that need a database use `tests/Shared/PostgresDatabase.cs` (a throwaway database per fixture); shared test helpers in `tests/Shared` are linked into test projects, not packaged.

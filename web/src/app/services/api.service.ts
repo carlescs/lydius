@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -26,4 +26,35 @@ export class ApiService {
   post<T>(path: string, body: unknown): Observable<T> {
     return this.http.post<T>(this.url(path), body);
   }
+
+  patch<T>(path: string, body: unknown): Observable<T> {
+    return this.http.patch<T>(this.url(path), body);
+  }
+
+  delete<T>(path: string): Observable<T> {
+    return this.http.delete<T>(this.url(path));
+  }
+}
+
+/**
+ * A message for an API error: the first validation error or the problem's `detail` when the API sent one
+ * (ASP.NET Core problem details), otherwise `fallback`.
+ */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
+    const problem = error.error as { detail?: unknown; errors?: Record<string, unknown> };
+    const firstError = Object.values(problem.errors ?? {})
+      .flat()
+      .find((value) => typeof value === 'string');
+    if (typeof firstError === 'string') {
+      return firstError;
+    }
+    if (typeof problem.detail === 'string' && problem.detail) {
+      return problem.detail;
+    }
+  }
+  if (error instanceof HttpErrorResponse && error.status === 429) {
+    return 'Too many attempts. Wait a minute and try again.';
+  }
+  return fallback;
 }

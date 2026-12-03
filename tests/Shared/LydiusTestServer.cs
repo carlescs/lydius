@@ -33,6 +33,33 @@ public sealed class LydiusTestServer : WebApplicationFactory<Program>, IAsyncLif
         return (created!.Id, created.Token);
     }
 
+    /// <summary>Creates a user through the admin API; returns its id.</summary>
+    public async Task<Guid> CreateUserAsync(string userName, string password, bool isAdmin = false)
+    {
+        using var client = CreateClient(AdminKey);
+        var response = await client.PostAsJsonAsync("/api/admin/users", new { userName, password, isAdmin });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<CreatedUser>())!.Id;
+    }
+
+    /// <summary>A client that keeps cookies, signed in as the given user.</summary>
+    public async Task<HttpClient> SignInAsync(string userName, string password)
+    {
+        var client = CreateClient();
+        var response = await client.PostAsJsonAsync("/api/auth/sign-in", new { userName, password });
+        response.EnsureSuccessStatusCode();
+        return client;
+    }
+
+    /// <summary>Creates a user (admin or not) with a random name and returns a client signed in as them.</summary>
+    public async Task<(Guid Id, HttpClient Client)> CreateSignedInUserAsync(bool isAdmin)
+    {
+        var userName = $"user-{Guid.NewGuid():N}";
+        var password = TestPasswords.Make("correct horse battery");
+        var id = await CreateUserAsync(userName, password, isAdmin);
+        return (id, await SignInAsync(userName, password));
+    }
+
     public HttpClient CreateClient(string? bearerToken)
     {
         var client = CreateClient();
@@ -49,6 +76,7 @@ public sealed class LydiusTestServer : WebApplicationFactory<Program>, IAsyncLif
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Lydius", Database.ConnectionString);
         builder.UseSetting("Lydius:AdminApiKey", AdminKey);
+        builder.UseSetting("Lydius:SignInAttemptsPerMinute", "1000");
     }
 
     public override async ValueTask DisposeAsync()
@@ -58,4 +86,6 @@ public sealed class LydiusTestServer : WebApplicationFactory<Program>, IAsyncLif
     }
 
     private sealed record CreatedProject(Guid Id, string Token);
+
+    private sealed record CreatedUser(Guid Id);
 }

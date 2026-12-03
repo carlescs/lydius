@@ -1,4 +1,5 @@
 import { AnalysisSummary } from '../models/analysis.model';
+import { CurrentUser } from '../models/session.model';
 
 /** Builds an analysis summary for specs; override what the test cares about. */
 export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): AnalysisSummary {
@@ -16,4 +17,9 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
     baselineAnalysisId: null,
     ...overrides,
   };
+}
+
+/** Builds a signed-in user for specs. */
+export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  return { id: 'u1', userName: 'ada', displayName: 'Ada', isAdmin: true, ...overrides };
 }
