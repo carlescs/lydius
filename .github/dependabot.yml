@@ -39,11 +39,19 @@ updates:
         patterns: ["@angular/*", "@angular-devkit/*", "@schematics/angular"]
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Angular pins the TypeScript range it supports; TypeScript majors move with the Angular major that allows them.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: [/deploy]
     schedule:
       interval: weekly
+    ignore:
+      # Odd Node.js majors never become LTS; stay on LTS releases (and keep CI's node-version in step).
+      - dependency-name: node
+        versions: ["23.x", "25.x", "27.x", "29.x"]
     commit-message:
       prefix: build
       include: scope
