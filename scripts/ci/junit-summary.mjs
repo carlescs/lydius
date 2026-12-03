@@ -15,14 +15,15 @@ const MAX_ANNOTATIONS = 20;
 
 export function decodeXml(text) {
   return text.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (_, e) => {
-    if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+    if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? Number.parseInt(e.slice(2), 16) : Number.parseInt(e.slice(1), 10));
     return { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[e.toLowerCase()];
   });
 }
 
 function attributes(text) {
   const attrs = {};
-  for (const m of text.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[m[1]] = decodeXml(m[2] ?? m[3]);
+  // Reports are machine-written, so attributes are always name="value" without spaces around "=".
+  for (const m of text.matchAll(/([\w:-]+)=(?:"([^"]*)"|'([^']*)')/g)) attrs[m[1]] = decodeXml(m[2] ?? m[3]);
   return attrs;
 }
 
@@ -55,8 +56,10 @@ export function parseJUnit(xml) {
 export function sourceLocation(text) {
   const dotnet = /\bin (\S+\.cs):line (\d+)/.exec(text);
   if (dotnet) return { file: dotnet[1], line: Number(dotnet[2]) };
-  const js = /(?:❯|at )\s*\(?([^\s()]+\.[cm]?[jt]sx?):(\d+)(?::(\d+))?/.exec(text);
-  if (js) return { file: js[1], line: Number(js[2]), col: js[3] ? Number(js[3]) : undefined };
+  // Path and extension are checked separately, so the pattern has no overlapping quantifiers to backtrack on.
+  for (const m of text.matchAll(/(?:❯|at )\s*\(?([^\s():]+):(\d+)(?::(\d+))?/g)) {
+    if (/\.[cm]?[jt]sx?$/.test(m[1])) return { file: m[1], line: Number(m[2]), col: m[3] ? Number(m[3]) : undefined };
+  }
   return null;
 }
 

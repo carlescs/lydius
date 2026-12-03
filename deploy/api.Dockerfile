@@ -5,9 +5,9 @@ ARG VERSION=0.0.0-dev
 FROM node:22-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/ .
-RUN npx ng build
+RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG VERSION

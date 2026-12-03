@@ -142,11 +142,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - run: npx prettier --check "src/**/*.{ts,html,scss}"
-      - run: npx ng build
+      # No lifecycle scripts, and only tools from the lockfile (npm run, never an on-demand npx install).
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm run build
       - name: Test
-        run: npx ng test --watch=false --reporters default --reporters junit --output-file "$RUNNER_TEMP/test-results/junit.xml"
+        run: npm test -- --reporters default --reporters junit --output-file "$RUNNER_TEMP/test-results/junit.xml"
       - name: Test report
         if: ${{ !cancelled() }}
         run: node ../scripts/ci/junit-summary.mjs --title "Frontend tests" --base . "$RUNNER_TEMP/test-results"
@@ -209,10 +210,12 @@ jobs:
       # the worker must still be running once the API is up.
       - name: Smoke test
         run: |
-          db="Host=postgres;Port=5432;Database=lydius;Username=lydius;Password=lydius"
+          # Throwaway credentials, generated per run.
+          pg_password=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          db="Host=postgres;Port=5432;Database=lydius;Username=lydius;Password=$pg_password"
           docker network create lydius
           docker run -d --name postgres --network lydius \
-            -e POSTGRES_DB=lydius -e POSTGRES_USER=lydius -e POSTGRES_PASSWORD=lydius \
+            -e POSTGRES_DB=lydius -e POSTGRES_USER=lydius -e POSTGRES_PASSWORD="$pg_password" \
             --health-cmd "pg_isready -U lydius -d lydius" --health-interval 2s \
             postgres:18-alpine
           for _ in $(seq 1 30); do
