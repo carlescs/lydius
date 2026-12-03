@@ -146,6 +146,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Setup assistant: creates the first admin while the server has no users, with a setup token from the API's log or `Lydius:SetupToken` (ADR 0013)
 - [x] User management for admins (`/users`); `/api/admin/*` takes a signed-in admin or the admin key
 - [x] Project management for admins in the dashboard: add a project (its token shown once), edit name, repository and main branch, issue a new token, delete (ADR 0014)
+- [x] Sign-in required: the dashboard and its read endpoints are for signed-in users (or the admin key); signed-out visitors go to `/sign-in` (ADR 0015)
 
 ## Working agreements
 
@@ -162,5 +163,5 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?
 - Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it? The statuses exist and the gate honours them, but nothing sets them yet. Users now exist (ADR 0012), so "who" can be any signed-in user or admins only.
-- Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012). Acceptable for self-hosted behind a network boundary; should reads require sign-in (perhaps behind a setting) before any public deployment?
+- ~~Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012).~~ Reads need a signed-in user or the admin key (ADR 0015).
 - SSO (OIDC) next to local passwords: when?

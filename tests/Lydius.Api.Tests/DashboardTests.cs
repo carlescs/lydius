@@ -20,7 +20,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         var latest = await UploadAsync(token, "main", "b2b2b2b", Finding("A", Severity.High), Finding("B", Severity.Critical));
         await UploadAsync(token, "feature/x", "c3c3c3c");
 
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         var projects = await client.GetFromJsonAsync<List<ProjectSummary>>("/api/projects", Ct);
 
         var project = Assert.Single(projects!, p => p.Name == name);
@@ -36,7 +36,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         var name = $"dash-{Guid.NewGuid():N}";
         await server.CreateProjectAsync(name);
 
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         var projects = await client.GetFromJsonAsync<List<ProjectSummary>>("/api/projects", Ct);
 
         var project = Assert.Single(projects!, p => p.Name == name);
@@ -53,7 +53,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         await UploadAsync(token, "main", "c3c3c3c");
         var newest = await UploadAsync(token, "feature/new", "d4d4d4d");
 
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         var detail = await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct);
 
         Assert.Equal(["main", "feature/new", "feature/old"], detail!.Branches.Select(b => b.Name));
@@ -66,7 +66,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     [Fact]
     public async Task Unknown_ids_are_not_found()
     {
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         var missing = Guid.NewGuid();
 
         foreach (var path in new[]
@@ -89,7 +89,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
             await UploadAsync(token, "main", $"c{i}c{i}c{i}c");
         }
 
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         var branchId = (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.Branches.Single().Id;
         var page = await client.GetFromJsonAsync<PagedResult<AnalysisSummary>>($"/api/branches/{branchId}/analyses?page=2&pageSize=2", Ct);
 
@@ -105,7 +105,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         var main = await UploadAsync(token, "main", "a1a1a1a");
         var pr = await UploadAsync(token, "feature/x", "b2b2b2b");
 
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         var detail = await client.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{pr.AnalysisId}", Ct);
 
         Assert.Equal((id, name), (detail!.ProjectId, detail.ProjectName));
@@ -153,12 +153,50 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     public async Task Findings_reject_unknown_severities()
     {
         var analysisId = await AnalysisWithFindingsAsync();
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
 
         var response = await client.GetAsync(new Uri($"/api/analyses/{analysisId}/findings?severity=Bogus", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Reads_need_a_signed_in_user_or_the_admin_key()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        var analysisId = (await UploadAsync(token, "main", "a1a1a1a")).AnalysisId;
+        var branchId = (await GetProjectAsync(projectId)).Branches.Single().Id;
+        string[] paths =
+        [
+            "/api/projects", $"/api/projects/{projectId}", $"/api/branches/{branchId}/analyses",
+            $"/api/analyses/{analysisId}", $"/api/analyses/{analysisId}/findings",
+        ];
+
+        using var anonymous = server.CreateClient(bearerToken: null);
+        using var project = server.CreateClient(token);
+        using var wrongKey = server.CreateClient("not-the-admin-key");
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        using var member = await ReaderAsync();
+
+        foreach (var path in paths)
+        {
+            var uri = new Uri(path, UriKind.Relative);
+            Assert.True((await anonymous.GetAsync(uri, Ct)).StatusCode == HttpStatusCode.Unauthorized, $"anonymous {path}");
+            Assert.True((await project.GetAsync(uri, Ct)).StatusCode == HttpStatusCode.Unauthorized, $"project token {path}");
+            Assert.True((await wrongKey.GetAsync(uri, Ct)).StatusCode == HttpStatusCode.Unauthorized, $"wrong key {path}");
+            Assert.True((await admin.GetAsync(uri, Ct)).StatusCode == HttpStatusCode.OK, $"admin key {path}");
+            Assert.True((await member.GetAsync(uri, Ct)).StatusCode == HttpStatusCode.OK, $"signed in {path}");
+        }
+    }
+
+    private async Task<ProjectDetail> GetProjectAsync(Guid id)
+    {
+        using var client = await ReaderAsync();
+        return (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
+    }
+
+    /// <summary>A client signed in as a user who is not an admin: reading needs no more.</summary>
+    private async Task<HttpClient> ReaderAsync() => (await server.CreateSignedInUserAsync(isAdmin: false)).Client;
 
     private async Task<Guid> AnalysisWithFindingsAsync()
     {
@@ -170,7 +208,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
 
     private async Task<FindingsPage> GetFindingsAsync(Guid analysisId, string query)
     {
-        using var client = server.CreateClient(bearerToken: null);
+        using var client = await ReaderAsync();
         return (await client.GetFromJsonAsync<FindingsPage>($"/api/analyses/{analysisId}/findings{query}", Ct))!;
     }
 

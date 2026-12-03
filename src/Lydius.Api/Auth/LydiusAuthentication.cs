@@ -14,7 +14,7 @@ namespace Lydius.Api.Auth;
 /// <summary>
 /// Two bearer schemes, a server admin key (from configuration, for automation) and per-project CI tokens (for uploads
 /// and advisory lookups), plus a session cookie for people signed in to the dashboard (ADR 0012). Admin endpoints take
-/// the admin key or a signed-in admin. Read-only dashboard endpoints are not protected yet.
+/// the admin key or a signed-in admin; the dashboard's read endpoints take any signed-in user or the admin key (ADR 0015).
 /// </summary>
 internal static class LydiusAuthentication
 {
@@ -27,6 +27,7 @@ internal static class LydiusAuthentication
     public const string AdminPolicy = "Admin";
     public const string ProjectPolicy = "Project";
     public const string UserPolicy = "User";
+    public const string ReaderPolicy = "Reader";
     public const string ProjectIdClaim = "lydius:project_id";
     public const string ProjectNameClaim = "lydius:project_name";
 
@@ -58,6 +59,7 @@ internal static class LydiusAuthentication
         services.AddAuthorizationBuilder()
             .AddPolicy(AdminPolicy, policy => policy.AddAuthenticationSchemes(AdminScheme, CookieScheme).RequireRole(AdminRole))
             .AddPolicy(UserPolicy, policy => policy.AddAuthenticationSchemes(CookieScheme).RequireAuthenticatedUser())
+            .AddPolicy(ReaderPolicy, policy => policy.AddAuthenticationSchemes(AdminScheme, CookieScheme).RequireAuthenticatedUser())
             .AddPolicy(ProjectPolicy, policy => policy.AddAuthenticationSchemes(ProjectScheme).RequireAuthenticatedUser());
 
         return services;
