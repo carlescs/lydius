@@ -1,4 +1,4 @@
-import { Severity } from '../../../models/analysis.model';
+import { AnalysisSummary, Severity } from '../../../models/analysis.model';
 
 export type FindingKind = 'Sast' | 'Sca' | 'Secret';
 
@@ -39,4 +39,23 @@ export interface FindingFilter {
   readonly ruleId?: string;
   readonly newOnly: boolean;
   readonly page: number;
+}
+
+/** Lines of the file around a finding, as the CLI uploaded them (secrets masked). */
+export interface CodeSnippet {
+  /** Line number of the snippet's first line in the file. */
+  readonly startLine: number;
+  readonly text: string;
+}
+
+/** `GET /api/analyses/{id}/findings/{findingId}`: one finding with the code it points at. */
+export interface FindingDetail {
+  readonly finding: FindingItem;
+  /** Last line of the finding, when it spans several. */
+  readonly endLine: number | null;
+  /** Null when the finding has no line (dependencies), or the CLI did not upload code. */
+  readonly snippet: CodeSnippet | null;
+  readonly analysis: AnalysisSummary;
+  readonly projectId: string;
+  readonly projectName: string;
 }

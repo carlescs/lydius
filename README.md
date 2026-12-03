@@ -98,6 +98,8 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
 
    Pull requests from forks get a read-only `GITHUB_TOKEN` (and no secrets), so they get neither. Links in the summary use the URL the CLI reached the server on; set `Lydius:PublicUrl` when that differs from the dashboard's public address.
 
+   With each finding the CLI uploads the few lines of code around it, so the dashboard can show the affected code on the finding's page. Secrets in those lines are masked before they leave the build (every value a secrets rule matches, and the string literals on credential findings' lines). Pass `--no-snippets` to upload findings only, with no code (ADR 0018).
+
 `lydius scan` finds `packages.lock.json` and `package-lock.json` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. The server compares them with the branch's previous analysis (a new branch is compared with the main branch) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
 
 It also looks for hard-coded secrets (cloud keys, SCM and SaaS tokens, private keys, passwords in URLs and random-looking values assigned to variables such as `password` or `apiKey`). Files that `.gitignore` ignores, binary files and files over 1 MB are skipped. The secret itself is never printed or uploaded. To accept a finding, add a `.lydius-secrets-allowlist` file at the repository root:

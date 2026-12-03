@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import { ApiService } from '../../../services/api.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
-import { FindingFilter, FindingsPage } from '../models/finding.model';
+import { FindingDetail, FindingFilter, FindingsPage } from '../models/finding.model';
 
 /**
  * Reads for the analyses feature. Methods return `httpResource`s, so call them from an injection
@@ -37,6 +37,18 @@ export class AnalysesService {
       if (ruleId) params['ruleId'] = ruleId;
       if (newOnly) params['newOnly'] = true;
       return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`), params };
+    });
+  }
+
+  finding(analysisId: Signal<string | undefined>, findingId: Signal<string | undefined>) {
+    return httpResource<FindingDetail>(() => {
+      const analysis = analysisId();
+      const finding = findingId();
+      return analysis && finding
+        ? this.api.url(
+            `/analyses/${encodeURIComponent(analysis)}/findings/${encodeURIComponent(finding)}`,
+          )
+        : undefined;
     });
   }
 }

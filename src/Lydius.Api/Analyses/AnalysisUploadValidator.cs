@@ -81,6 +81,16 @@ internal static partial class AnalysisUploadValidator
                 Add($"findings[{i}].line", "Lines are 1-based.");
             }
 
+            if (f.EndLine is { } endLine && (f.Line is null || endLine < f.Line))
+            {
+                Add($"findings[{i}].endLine", "Needs a line, and must not come before it.");
+            }
+
+            if (f.Snippet is { } snippet && (snippet.StartLine < 1 || snippet.Text is null || snippet.Text.Length > CodeSnippet.MaxLength))
+            {
+                Add($"findings[{i}].snippet", $"A 1-based start line and at most {CodeSnippet.MaxLength} characters of text.");
+            }
+
             if (f.HelpUri is { } uri && (!uri.IsAbsoluteUri || uri.Scheme is not ("http" or "https") || uri.AbsoluteUri.Length > 2000))
             {
                 Add($"findings[{i}].helpUri", "Must be an absolute http(s) URL.");

@@ -56,6 +56,17 @@ public sealed record FindingItem(
     string? HelpUri,
     bool IsNew);
 
+/// <summary>One finding with the code around it, for its page in the dashboard.</summary>
+/// <param name="EndLine">Last line when the finding spans several.</param>
+/// <param name="Snippet">Null when the finding has no line or the CLI uploaded no code.</param>
+public sealed record FindingDetail(
+    FindingItem Finding,
+    int? EndLine,
+    CodeSnippet? Snippet,
+    AnalysisSummary Analysis,
+    Guid ProjectId,
+    string ProjectName);
+
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
 public sealed record SeverityCount(Severity Severity, int Count);

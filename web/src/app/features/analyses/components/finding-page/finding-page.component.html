@@ -1,0 +1,75 @@
+<section class="flex flex-col gap-4">
+  @if (detail.error()) {
+    <p class="message-error" role="alert">Could not load this finding.</p>
+  } @else if (detail.value(); as d) {
+    @let f = d.finding;
+    @let a = d.analysis;
+    <div>
+      <p class="breadcrumb break-words">
+        <a routerLink="/projects">Projects</a> /
+        <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
+        <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
+          a.branchName
+        }}</a>
+        /
+        <a [routerLink]="['/analyses', a.id]"
+          ><code>{{ a.commitSha | shortSha }}</code></a
+        >
+      </p>
+      <header class="page-header items-start">
+        <div class="min-w-0">
+          <h1 class="flex flex-wrap items-center gap-2">
+            <app-severity-badge [severity]="f.severity" />
+            @if (f.isNew) {
+              <span
+                class="inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
+                >New</span
+              >
+            }
+            <span class="break-words">{{ f.ruleId }}</span>
+          </h1>
+          <p class="mt-2 break-words">{{ f.message }}</p>
+        </div>
+      </header>
+    </div>
+
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm [&_dt]:text-fg-muted">
+      <dt>Kind</dt>
+      <dd>{{ f.kind }}</dd>
+      <dt>Location</dt>
+      <dd class="[overflow-wrap:anywhere]">
+        <code>{{ location() }}</code>
+      </dd>
+      @if (f.helpUri) {
+        <dt>Learn more</dt>
+        <dd class="[overflow-wrap:anywhere]">
+          <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.helpUri }}</a>
+        </dd>
+      }
+      <dt>Fingerprint</dt>
+      <dd class="[overflow-wrap:anywhere]">
+        <code class="text-[0.8125rem]">{{ f.fingerprint }}</code>
+      </dd>
+    </dl>
+
+    <h2 class="mt-2">Affected code</h2>
+    @if (d.snippet; as snippet) {
+      <app-code-viewer
+        [code]="snippet.text"
+        [fileName]="f.filePath"
+        [firstLine]="snippet.startLine"
+        [highlight]="highlight()"
+      />
+    } @else if (f.line) {
+      <p class="message">
+        The scan that reported this finding did not upload code. Scans from Lydius CLI versions that
+        include a few lines around each finding show them here, unless run with
+        <code>--no-snippets</code>.
+      </p>
+    } @else {
+      <p class="message">This finding is not tied to a line of code.</p>
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

@@ -216,6 +216,29 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
+    public static TheoryData<string> InvalidCode() => ["endLine-before-line", "endLine-without-line", "snippet-line", "snippet-length"];
+
+    [Theory]
+    [MemberData(nameof(InvalidCode))]
+    public async Task Invalid_lines_and_snippets_are_rejected(string problem)
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var finding = problem switch
+        {
+            "endLine-before-line" => CriticalA with { Line = 5, EndLine = 4 },
+            "endLine-without-line" => CriticalA with { Line = null, EndLine = 4 },
+            "snippet-line" => CriticalA with { Line = 1, Snippet = new CodeSnippet(0, "x") },
+            _ => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
+        };
+        using var client = server.CreateClient(token);
+
+        var response = await client.PostAsJsonAsync("/api/analyses", Upload("main", "a1a1a1a", finding), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var field = problem.StartsWith("snippet", StringComparison.Ordinal) ? "findings[0].snippet" : "findings[0].endLine";
+        Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Concurrent_uploads_to_a_new_branch_all_succeed()
     {

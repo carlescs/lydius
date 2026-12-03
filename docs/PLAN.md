@@ -8,7 +8,7 @@
 
 Lydius is a self-hostable code quality and security platform, combining SonarQube-style static analysis (SAST) with Snyk-style dependency scanning (SCA) and secrets detection.
 
-Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build.
+Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build: by default the CLI uploads only a few lines around each finding, with secrets masked, and `--no-snippets` turns even that off (ADR 0018).
 
 ## MVP scope (v0.1)
 
@@ -54,7 +54,7 @@ Key rules:
 | C# analysis | Roslyn (`Microsoft.CodeAnalysis.CSharp.Workspaces`) |
 | CLI | `System.CommandLine`, shipped as a .NET global tool |
 | Background jobs | `BackgroundService` in `Lydius.Worker` (no queue needed for the MVP) |
-| Frontend | Angular 22: standalone components, signals, one file per template/class (see ADR 0002); Tailwind CSS v4, collapsible sidebar, Angular CDK dialogs (see ADR 0016) |
+| Frontend | Angular 22: standalone components, signals, one file per template/class (see ADR 0002); Tailwind CSS v4, collapsible sidebar, Angular CDK dialogs (see ADR 0016); Monaco editor for code, loaded lazily (see ADR 0018) |
 | Tests | xUnit v3 on Microsoft.Testing.Platform + fixture repos with known vulnerabilities; Vitest for the web app |
 | Local dev | Docker Compose (Postgres, API serving the dashboard, worker) |
 | CI | GitHub Actions: build, test, image smoke tests, secrets scan; semantic releases from Conventional Commits to ghcr.io and GitHub Packages (see ADR 0010); later run `lydius scan` on itself |
@@ -93,7 +93,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Project | Id, Name, RepoUrl, MainBranch, TokenHash | One per repository; CI token stored as SHA-256 only |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
-| Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, Message, HelpUri, IsNew | Snapshot of one scan |
+| Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect | From lockfiles |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
@@ -125,6 +125,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 ### M3 — Dashboard
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
+- [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
 
 ### M4 — Secrets
 - [x] Rules for common key formats (cloud keys, tokens, private keys) + entropy check (14 rules; see ADR 0007)

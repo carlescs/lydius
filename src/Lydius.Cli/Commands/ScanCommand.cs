@@ -6,6 +6,7 @@ using Lydius.Cli.Git;
 using Lydius.Cli.GitHub;
 using Lydius.Cli.Output;
 using Lydius.Cli.Server;
+using Lydius.Cli.Snippets;
 using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
@@ -73,9 +74,14 @@ internal static class ScanCommand
             Description = "In GitHub Actions, don't create a check run or pull request comment (they need GITHUB_TOKEN).",
         };
 
+        var noSnippetsOption = new Option<bool>("--no-snippets")
+        {
+            Description = "Don't upload the lines of code around each finding (secrets in them are always masked). The dashboard then shows no code.",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
-            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption, solutionOption, noGitHubOption },
+            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption, solutionOption, noGitHubOption, noSnippetsOption },
         };
 
         command.SetAction(async (parseResult, ct) =>
@@ -134,12 +140,15 @@ internal static class ScanCommand
                 ScanReport.WriteCSharpScan(output, csharp);
 
                 var findings = Merge(sca.Findings, secrets.Findings, csharp.Findings);
+                var snippets = parseResult.GetValue(noSnippetsOption)
+                    ? new Dictionary<Finding, CodeSnippet>()
+                    : await SnippetCollector.CollectAsync(workspace.RootPath, findings, ct);
 
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(
                         branch,
                         commit,
-                        [.. findings.Select(UploadedFinding.From)],
+                        [.. findings.Select(f => UploadedFinding.From(f, snippets.GetValueOrDefault(f)))],
                         [.. sca.Dependencies.Select(UploadedDependency.From)]),
                     ct);
 

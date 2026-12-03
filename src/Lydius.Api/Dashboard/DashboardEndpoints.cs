@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Lydius.Api.Auth;
+using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Data;
 using Lydius.Data.Entities;
@@ -168,6 +169,42 @@ internal static class DashboardEndpoints
                 severityCounts.Sum(s => s.Count));
 
             return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
+        });
+
+        api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var detail = await db.Findings
+                .AsNoTracking()
+                .Where(f => f.Id == findingId && f.AnalysisId == id)
+                .Select(f => new
+                {
+                    Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew),
+                    f.EndLine,
+                    f.SnippetStartLine,
+                    f.Snippet,
+                    Analysis = db.Analyses
+                        .Where(a => a.Id == f.AnalysisId)
+                        .Select(a => new
+                        {
+                            Summary = new AnalysisSummary(
+                                a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
+                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId),
+                            a.Branch.ProjectId,
+                            ProjectName = a.Branch.Project!.Name,
+                        })
+                        .Single(),
+                })
+                .SingleOrDefaultAsync(ct);
+
+            return detail is null
+                ? Results.NotFound()
+                : Results.Ok(new FindingDetail(
+                    detail.Item,
+                    detail.EndLine,
+                    detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
+                    detail.Analysis.Summary,
+                    detail.Analysis.ProjectId,
+                    detail.Analysis.ProjectName));
         });
 
         return routes;
