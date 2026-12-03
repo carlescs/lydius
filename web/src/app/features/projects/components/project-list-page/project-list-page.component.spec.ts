@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { analysisSummary } from '../../../../testing/fixtures';
+import { analysisSummary, currentUser } from '../../../../testing/fixtures';
+import { loadSession } from '../../../../testing/session';
 import { ProjectSummary } from '../../models/project.model';
 import { ProjectListPageComponent } from './project-list-page.component';
 
@@ -68,5 +69,38 @@ describe('ProjectListPageComponent', () => {
     const element = await render(null, 500);
 
     expect(element.querySelector('[role="alert"]')).toBeTruthy();
+  });
+
+  it('offers no project management to other users', async () => {
+    await loadSession(http, currentUser({ isAdmin: false }));
+    const element = await render([]);
+
+    expect(element.querySelector('app-new-project-form')).toBeNull();
+    expect(element.textContent).toContain('An admin adds them');
+  });
+
+  it('lets admins add a project and shows its token once', async () => {
+    await loadSession(http, currentUser());
+    const element = await render([]);
+    const field = (name: string) =>
+      element.querySelector<HTMLInputElement>(`input[formControlName="${name}"]`)!;
+
+    field('name').value = ' gamma ';
+    field('name').dispatchEvent(new Event('input'));
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    const request = http.expectOne('/api/admin/projects');
+    expect(request.request.body).toEqual({ name: 'gamma', repoUrl: null, mainBranch: 'main' });
+    request.flush({ id: 'p3', name: 'gamma', mainBranch: 'main', token: 'the-new-token' });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/projects').flush([project({ id: 'p3', name: 'gamma' })]);
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+
+    expect(element.querySelector<HTMLInputElement>('input[aria-label="CI token"]')?.value).toBe(
+      'the-new-token',
+    );
+    expect(element.textContent).toContain('CI token for gamma');
   });
 });

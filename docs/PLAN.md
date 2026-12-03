@@ -145,6 +145,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)
 - [x] Setup assistant: creates the first admin while the server has no users, with a setup token from the API's log or `Lydius:SetupToken` (ADR 0013)
 - [x] User management for admins (`/users`); `/api/admin/*` takes a signed-in admin or the admin key
+- [x] Project management for admins in the dashboard: add a project (its token shown once), edit name, repository and main branch, issue a new token, delete (ADR 0014)
 
 ## Working agreements
 

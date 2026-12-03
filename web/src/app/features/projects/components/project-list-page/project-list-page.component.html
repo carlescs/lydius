@@ -1,8 +1,12 @@
-<section>
+<section class="projects">
   <header class="page-header">
     <h1>Projects</h1>
     <button type="button" (click)="reload()" [disabled]="projects.isLoading()">Refresh</button>
   </header>
+
+  @if (newToken(); as token) {
+    <app-project-token [token]="token" (dismissed)="newToken.set(null)" />
+  }
 
   @if (projects.error()) {
     <p class="message error" role="alert">Could not load projects. Is the API running?</p>
@@ -12,8 +16,12 @@
     @let items = projects.value();
     @if (items.length === 0) {
       <p class="message">
-        No projects yet. An admin creates one with <code>POST /api/admin/projects</code>, then CI
-        runs <code>lydius scan</code> with its token.
+        No projects yet.
+        @if (isAdmin()) {
+          Add one below, then run <code>lydius scan</code> in CI with its token.
+        } @else {
+          An admin adds them; CI then runs <code>lydius scan</code> with the project's token.
+        }
       </p>
     } @else {
       <div class="table-scroll">
@@ -66,5 +74,9 @@
         </table>
       </div>
     }
+  }
+
+  @if (isAdmin()) {
+    <app-new-project-form (created)="onCreated($event)" />
   }
 </section>

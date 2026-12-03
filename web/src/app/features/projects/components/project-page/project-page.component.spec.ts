@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { analysisSummary } from '../../../../testing/fixtures';
+import { analysisSummary, currentUser } from '../../../../testing/fixtures';
+import { loadSession } from '../../../../testing/session';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectPageComponent } from './project-page.component';
 
@@ -119,5 +120,38 @@ describe('ProjectPageComponent', () => {
       queryParams: { branch: 'feature/x', page: null },
       queryParamsHandling: 'merge',
     });
+  });
+
+  function flushHistory(branchId = 'b-main'): void {
+    http
+      .expectOne((r) => r.url === `/api/branches/${branchId}/analyses`)
+      .flush({ items: [], total: 0, page: 1, pageSize: 20 });
+  }
+
+  it('shows the settings to admins only', async () => {
+    await loadSession(http, currentUser({ isAdmin: false }));
+    const fixture = await render();
+    flushHistory();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-project-settings')).toBeNull();
+  });
+
+  it('shows admins the settings and leaves the page once the project is deleted', async () => {
+    await loadSession(http, currentUser());
+    const fixture = await render();
+    flushHistory();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    expect(element.querySelector('app-project-settings')).toBeTruthy();
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Delete'))!.click();
+    http.expectOne('/api/admin/projects/p1').flush(null, { status: 204, statusText: 'No Content' });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(navigate).toHaveBeenCalledWith('/projects');
+    vi.restoreAllMocks();
   });
 });

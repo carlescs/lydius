@@ -52,7 +52,7 @@ Set `Lydius:SetupToken` (e.g. `Lydius__SetupToken`) to choose the token yourself
 
 ## Scanning
 
-1. Create a project (once). The response contains the project's CI token; it is shown only this once.
+1. Create a project (once). Admins do it under **Projects** in the dashboard, or with the admin key:
 
    ```bash
    curl -X POST http://localhost:5080/api/admin/projects \
@@ -60,7 +60,7 @@ Set `Lydius:SetupToken` (e.g. `Lydius__SetupToken`) to choose the token yourself
      -d '{"name": "my-app", "repoUrl": "https://github.com/acme/my-app", "mainBranch": "main"}'
    ```
 
-   A signed-in admin can call the same endpoint from the browser. The admin key is the server's `Lydius:AdminApiKey` setting (`dev-admin-key` in Development and Docker Compose). A lost token can be replaced with `POST /api/admin/projects/{id}/token`.
+   Either way you get the project's CI token, shown only this once. The admin key is the server's `Lydius:AdminApiKey` setting (`dev-admin-key` in Development and Docker Compose). Admins rename a project, change its main branch, issue a new token or delete it on the project's page (`PATCH`, `POST .../token` and `DELETE` under `/api/admin/projects/{id}`). Other signed-in users and visitors only read.
 
 2. Scan in CI:
 
