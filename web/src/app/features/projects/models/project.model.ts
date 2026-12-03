@@ -29,3 +29,33 @@ export interface ProjectDetail {
   readonly createdAt: string;
   readonly branches: readonly BranchSummary[];
 }
+
+/** Body of `POST /api/admin/projects`. The main branch defaults to `main`. */
+export interface CreateProjectRequest {
+  readonly name: string;
+  readonly repoUrl: string | null;
+  readonly mainBranch: string | null;
+}
+
+/** Body of `PATCH /api/admin/projects/{id}`: fields left out keep their value; `repoUrl: ''` removes it. */
+export interface UpdateProjectRequest {
+  readonly name?: string;
+  readonly repoUrl?: string;
+  readonly mainBranch?: string;
+}
+
+/** Response of `PATCH /api/admin/projects/{id}`. */
+export interface ProjectSettings {
+  readonly id: string;
+  readonly name: string;
+  readonly repoUrl: string | null;
+  readonly mainBranch: string;
+}
+
+/** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */
+export interface ProjectToken {
+  readonly id: string;
+  readonly name: string;
+  readonly mainBranch: string;
+  readonly token: string;
+}

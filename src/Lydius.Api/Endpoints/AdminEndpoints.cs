@@ -11,8 +11,13 @@ internal static class AdminEndpoints
 {
     public sealed record CreateProjectRequest(string Name, string? RepoUrl, string? MainBranch);
 
+    /// <summary>Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.</summary>
+    public sealed record UpdateProjectRequest(string? Name, string? RepoUrl, string? MainBranch);
+
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
+
+    public sealed record ProjectSettings(Guid Id, string Name, string? RepoUrl, string MainBranch);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -20,40 +25,25 @@ internal static class AdminEndpoints
 
         admin.MapPost("/projects", async (CreateProjectRequest request, LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
         {
-            var name = request.Name?.Trim();
+            var name = request.Name?.Trim() ?? "";
             var mainBranch = string.IsNullOrWhiteSpace(request.MainBranch) ? "main" : request.MainBranch.Trim();
-            var errors = new Dictionary<string, string[]>();
-            if (string.IsNullOrEmpty(name) || name.Length > 200)
-            {
-                errors["name"] = ["A name of 1 to 200 characters is required."];
-            }
-
-            if (mainBranch.Length > 255)
-            {
-                errors["mainBranch"] = ["At most 255 characters."];
-            }
-
-            if (request.RepoUrl is { } url && (url.Length > 2000 || !Uri.TryCreate(url, UriKind.Absolute, out _)))
-            {
-                errors["repoUrl"] = ["Must be an absolute URL."];
-            }
-
-            if (errors.Count > 0)
+            var repoUrl = string.IsNullOrWhiteSpace(request.RepoUrl) ? null : request.RepoUrl.Trim();
+            if (Validate(name, repoUrl, mainBranch) is { } errors)
             {
                 return Results.ValidationProblem(errors);
             }
 
             if (await db.Projects.AnyAsync(p => p.Name == name, ct))
             {
-                return Results.Problem($"A project named '{name}' already exists.", statusCode: StatusCodes.Status409Conflict);
+                return NameTaken(name);
             }
 
             var token = ProjectTokens.Generate();
             var project = new Project
             {
                 Id = Guid.CreateVersion7(time.GetUtcNow()),
-                Name = name!,
-                RepoUrl = request.RepoUrl,
+                Name = name,
+                RepoUrl = repoUrl,
                 MainBranch = mainBranch,
                 TokenHash = ProjectTokens.Hash(token),
                 CreatedAt = time.GetUtcNow(),
@@ -62,6 +52,52 @@ internal static class AdminEndpoints
             await db.SaveChangesAsync(ct);
 
             return Results.Created($"/api/projects/{project.Id}", new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
+        });
+
+        admin.MapPatch("/projects/{id:guid}", async (Guid id, UpdateProjectRequest request, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var project = await db.Projects.FindAsync([id], ct);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            var name = request.Name?.Trim() ?? project.Name;
+            var mainBranch = request.MainBranch?.Trim() ?? project.MainBranch;
+            var repoUrl = request.RepoUrl is null ? project.RepoUrl : string.IsNullOrWhiteSpace(request.RepoUrl) ? null : request.RepoUrl.Trim();
+            if (Validate(name, repoUrl, mainBranch) is { } errors)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
+            {
+                return NameTaken(name);
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            if (mainBranch != project.MainBranch)
+            {
+                // The main branch is the baseline for new branches and the one the overview shows.
+                await db.Branches
+                    .Where(b => b.ProjectId == id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(b => b.IsMain, b => b.Name == mainBranch), ct);
+            }
+
+            project.Name = name;
+            project.RepoUrl = repoUrl;
+            project.MainBranch = mainBranch;
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+
+            return Results.Ok(new ProjectSettings(project.Id, project.Name, project.RepoUrl, project.MainBranch));
+        });
+
+        admin.MapDelete("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
+        {
+            // Branches, analyses, findings and issues go with it (cascading foreign keys).
+            var deleted = await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
+            return deleted == 0 ? Results.NotFound() : Results.NoContent();
         });
 
         admin.MapPost("/projects/{id:guid}/token", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
@@ -82,4 +118,28 @@ internal static class AdminEndpoints
 
         return api;
     }
+
+    private static Dictionary<string, string[]>? Validate(string name, string? repoUrl, string mainBranch)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (name.Length is 0 or > 200)
+        {
+            errors["name"] = ["A name of 1 to 200 characters is required."];
+        }
+
+        if (mainBranch.Length is 0 or > 255)
+        {
+            errors["mainBranch"] = ["A branch name of 1 to 255 characters is required."];
+        }
+
+        if (repoUrl is not null && (repoUrl.Length > 2000 || !Uri.TryCreate(repoUrl, UriKind.Absolute, out _)))
+        {
+            errors["repoUrl"] = ["Must be an absolute URL."];
+        }
+
+        return errors.Count > 0 ? errors : null;
+    }
+
+    private static IResult NameTaken(string name) =>
+        Results.Problem($"A project named '{name}' already exists.", statusCode: StatusCodes.Status409Conflict);
 }

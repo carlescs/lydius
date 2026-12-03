@@ -1,0 +1,58 @@
+<section class="settings" aria-labelledby="project-settings">
+  <h2 id="project-settings">Settings</h2>
+
+  @if (error(); as message) {
+    <p class="message error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+
+  <form class="card form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="row">
+      <label class="field">
+        <span class="label">Name</span>
+        <input type="text" formControlName="name" autocomplete="off" required />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <span class="field-error">A name of 1 to 200 characters is required.</span>
+        }
+      </label>
+      <label class="field">
+        <span class="label">Repository URL <span class="muted">(optional)</span></span>
+        <input type="url" formControlName="repoUrl" autocomplete="off" />
+      </label>
+      <label class="field">
+        <span class="label">Main branch</span>
+        <input type="text" formControlName="mainBranch" autocomplete="off" required />
+        @if (form.controls.mainBranch.touched && form.controls.mainBranch.invalid) {
+          <span class="field-error">A branch name is required.</span>
+        }
+      </label>
+    </div>
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="busy() || form.pristine">Save</button>
+    </div>
+  </form>
+
+  @if (token(); as issued) {
+    <app-project-token [token]="issued" (dismissed)="token.set(null)" />
+  }
+
+  <div class="card zone">
+    <div>
+      <h3>CI token</h3>
+      <p class="muted">Issue a new token if the current one leaked. The old one stops working.</p>
+    </div>
+    <button type="button" (click)="rotateToken()" [disabled]="busy()">Issue new token</button>
+  </div>
+
+  <div class="card zone">
+    <div>
+      <h3>Delete project</h3>
+      <p class="muted">Removes every branch, analysis and issue of this project.</p>
+    </div>
+    <button type="button" class="danger" (click)="delete()" [disabled]="busy()">
+      Delete project
+    </button>
+  </div>
+</section>

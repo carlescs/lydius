@@ -1,12 +1,21 @@
 import { httpResource } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { AnalysisSummary, PagedResult } from '../../../models/analysis.model';
 import { ApiService } from '../../../services/api.service';
-import { ProjectDetail, ProjectSummary } from '../models/project.model';
+import {
+  CreateProjectRequest,
+  ProjectDetail,
+  ProjectSettings,
+  ProjectSummary,
+  ProjectToken,
+  UpdateProjectRequest,
+} from '../models/project.model';
 
 /**
- * Reads for the projects feature. Each method returns an `httpResource`, so call them from an
- * injection context (a component field initializer); requests follow the signals passed in.
+ * The projects feature. Reads return an `httpResource`, so call them from an injection context (a
+ * component field initializer); requests follow the signals passed in. Changes go to
+ * `/api/admin/projects` and need a signed-in admin.
  */
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
@@ -38,5 +47,27 @@ export class ProjectsService {
           }
         : undefined;
     });
+  }
+
+  create(request: CreateProjectRequest): Promise<ProjectToken> {
+    return firstValueFrom(this.api.post<ProjectToken>('/admin/projects', request));
+  }
+
+  update(id: string, request: UpdateProjectRequest): Promise<ProjectSettings> {
+    return firstValueFrom(
+      this.api.patch<ProjectSettings>(`/admin/projects/${encodeURIComponent(id)}`, request),
+    );
+  }
+
+  /** Issues a new CI token; the old one stops working at once. */
+  rotateToken(id: string): Promise<ProjectToken> {
+    return firstValueFrom(
+      this.api.post<ProjectToken>(`/admin/projects/${encodeURIComponent(id)}/token`, {}),
+    );
+  }
+
+  /** Deletes the project with all its branches, analyses and issues. */
+  delete(id: string): Promise<void> {
+    return firstValueFrom(this.api.delete<void>(`/admin/projects/${encodeURIComponent(id)}`));
   }
 }

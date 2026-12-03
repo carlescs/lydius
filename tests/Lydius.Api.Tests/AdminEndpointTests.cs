@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
+using Lydius.Data.Entities;
 using Lydius.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -86,6 +87,104 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
     }
 
     [Fact]
+    public async Task Updates_name_and_repository_keeping_fields_left_out()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, _) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var name = $"renamed-{Guid.NewGuid():N}";
+
+        var renamed = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { name = $" {name} ", repoUrl = "https://github.com/acme/app" }, ct);
+        var settings = await renamed.Content.ReadFromJsonAsync<Settings>(ct);
+        var cleared = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { repoUrl = "" }, ct)).Content.ReadFromJsonAsync<Settings>(ct);
+
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        Assert.Equal(new Settings(id, name, "https://github.com/acme/app", "main"), settings);
+        Assert.Equal(new Settings(id, name, null, "main"), cleared);
+    }
+
+    [Fact]
+    public async Task Updates_reject_taken_names_invalid_input_and_unknown_projects()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var taken = $"taken-{Guid.NewGuid():N}";
+        await server.CreateProjectAsync(taken);
+        var (id, _) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { name = taken }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { name = " " }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { mainBranch = "" }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { repoUrl = "not a url" }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PatchAsJsonAsync($"/api/admin/projects/{Guid.NewGuid()}", new { name = "x" }, ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_the_main_branch_moves_the_main_flag()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, _) = await server.CreateProjectAsync();
+        await using (var db = server.Database.CreateDbContext())
+        {
+            db.Branches.AddRange(
+                new Branch { Id = Guid.NewGuid(), ProjectId = id, Name = "main", IsMain = true },
+                new Branch { Id = Guid.NewGuid(), ProjectId = id, Name = "develop" });
+            await db.SaveChangesAsync(ct);
+        }
+
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { mainBranch = "develop" }, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var check = server.Database.CreateDbContext();
+        var main = await check.Branches.Where(b => b.ProjectId == id && b.IsMain).Select(b => b.Name).ToListAsync(ct);
+        Assert.Equal(["develop"], main);
+        Assert.Equal("develop", (await check.Projects.SingleAsync(p => p.Id == id, ct)).MainBranch);
+    }
+
+    [Fact]
+    public async Task Deleting_a_project_removes_its_branches_and_revokes_its_token()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, token) = await server.CreateProjectAsync();
+        await using (var db = server.Database.CreateDbContext())
+        {
+            db.Branches.Add(new Branch { Id = Guid.NewGuid(), ProjectId = id, Name = "main", IsMain = true });
+            await db.SaveChangesAsync(ct);
+        }
+
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var deleted = await admin.DeleteAsync(new Uri($"/api/admin/projects/{id}", UriKind.Relative), ct);
+        var again = await admin.DeleteAsync(new Uri($"/api/admin/projects/{id}", UriKind.Relative), ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await QueryStatusAsync(token));
+        await using var check = server.Database.CreateDbContext();
+        Assert.False(await check.Branches.AnyAsync(b => b.ProjectId == id, ct));
+    }
+
+    [Fact]
+    public async Task Only_admins_edit_or_delete_projects()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, token) = await server.CreateProjectAsync();
+        var (_, member) = await server.CreateSignedInUserAsync(isAdmin: false);
+        using var anonymous = server.CreateClient();
+        using var project = server.CreateClient(token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PatchAsJsonAsync($"/api/admin/projects/{id}", new { name = "x" }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.DeleteAsync(new Uri($"/api/admin/projects/{id}", UriKind.Relative), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsync(new Uri($"/api/admin/projects/{id}/token", UriKind.Relative), null, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.DeleteAsync(new Uri($"/api/admin/projects/{id}", UriKind.Relative), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await project.DeleteAsync(new Uri($"/api/admin/projects/{id}", UriKind.Relative), ct)).StatusCode);
+        member.Dispose();
+
+        await using var db = server.Database.CreateDbContext();
+        Assert.True(await db.Projects.AnyAsync(p => p.Id == id, ct));
+    }
+
+    [Fact]
     public async Task Admin_endpoints_are_disabled_without_a_configured_key()
     {
         using var noKey = server.WithWebHostBuilder(b => b.UseSetting("Lydius:AdminApiKey", ""));
@@ -108,4 +207,6 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
     }
 
     private sealed record Created(Guid Id, string Name, string MainBranch, string Token);
+
+    private sealed record Settings(Guid Id, string Name, string? RepoUrl, string MainBranch);
 }

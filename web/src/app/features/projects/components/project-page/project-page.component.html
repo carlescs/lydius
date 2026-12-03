@@ -98,6 +98,10 @@
         <p class="message">Loading…</p>
       }
     }
+
+    @if (isAdmin()) {
+      <app-project-settings [project]="detail" (saved)="project.reload()" (deleted)="onDeleted()" />
+    }
   } @else {
     <p class="message">Loading…</p>
   }

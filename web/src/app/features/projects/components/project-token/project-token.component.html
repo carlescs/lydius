@@ -1,0 +1,20 @@
+<div class="card token" role="status">
+  <h2>CI token for {{ token().name }}</h2>
+  <p>
+    Copy it now: it is not shown again. Store it as the <code>LYDIUS_TOKEN</code> secret of the
+    repository's CI, which runs <code>lydius scan</code>.
+  </p>
+  <div class="value">
+    <input
+      type="text"
+      readonly
+      [value]="token().token"
+      aria-label="CI token"
+      (focus)="$any($event.target).select()"
+    />
+    <button type="button" (click)="copy()">{{ copied() ? 'Copied' : 'Copy' }}</button>
+  </div>
+  <div class="actions">
+    <button type="button" class="primary" (click)="dismissed.emit()">Done</button>
+  </div>
+</div>
