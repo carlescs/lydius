@@ -10,10 +10,8 @@ public sealed record Dependency(Ecosystem Ecosystem, string Name, string Version
 {
     /// <summary>
     /// The packages this one depends on, resolved to the versions installed from the same lockfile,
-    /// ordered by name. Each is itself a dependency of the same lockfile. Empty when it has none.
+    /// ordered by name. Each is itself a dependency of the same lockfile (local projects are left out).
+    /// Empty when it has none.
     /// </summary>
     public IReadOnlyList<PackageRef> DependsOn { get; init; } = [];
 }
-
-/// <summary>A package at an exact version, as one dependency refers to another from the same lockfile.</summary>
-public sealed record PackageRef(string Name, string Version);

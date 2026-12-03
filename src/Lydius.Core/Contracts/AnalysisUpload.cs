@@ -23,6 +23,10 @@ public sealed record AnalysisUploadRequest(
 /// The lines around the finding, with secrets masked, for the dashboard. Null when the finding has no line,
 /// or the scan ran with <c>--no-snippets</c> (and from CLIs older than this field).
 /// </param>
+/// <param name="DependencyPaths">
+/// For a vulnerable dependency, how it gets into the project (see <see cref="Finding.DependencyPaths"/>).
+/// Null for other findings and from CLIs older than this field.
+/// </param>
 public sealed record UploadedFinding(
     string RuleId,
     FindingKind Kind,
@@ -33,7 +37,8 @@ public sealed record UploadedFinding(
     string Fingerprint,
     Uri? HelpUri,
     int? EndLine = null,
-    CodeSnippet? Snippet = null)
+    CodeSnippet? Snippet = null,
+    IReadOnlyList<IReadOnlyList<PackageRef>>? DependencyPaths = null)
 {
     public static UploadedFinding From(Finding finding) => From(finding, null);
 
@@ -51,7 +56,8 @@ public sealed record UploadedFinding(
             finding.Fingerprint.Value,
             finding.HelpUri,
             end > start ? end : null,
-            snippet);
+            snippet,
+            finding.DependencyPaths.Count > 0 ? finding.DependencyPaths : null);
     }
 }
 

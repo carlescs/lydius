@@ -1,15 +1,14 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-4">
     <h1>Settings</h1>
-    <nav class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Settings">
-      <!-- The border is on the list, so the links' -mb-px overlaps it without overflowing the nav. -->
-      <ul class="flex w-max min-w-full gap-1 border-b border-line">
+    <nav class="tabs-scroll" aria-label="Settings">
+      <ul class="tabs">
         @for (section of sections; track section.path) {
           <li>
             <a
-              class="-mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors hover:text-fg hover:no-underline"
+              class="tab"
               [routerLink]="section.path"
-              routerLinkActive="!border-primary !text-fg"
+              routerLinkActive="tab-active"
               ariaCurrentWhenActive="page"
             >
               <app-icon [name]="section.icon" class="size-4" />

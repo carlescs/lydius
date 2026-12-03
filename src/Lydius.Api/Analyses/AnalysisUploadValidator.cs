@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
 
 namespace Lydius.Api.Analyses;
@@ -91,6 +92,13 @@ internal static partial class AnalysisUploadValidator
                 Add($"findings[{i}].snippet", $"A 1-based start line and at most {CodeSnippet.MaxLength} characters of text.");
             }
 
+            if (f.DependencyPaths is { } paths && !ValidPaths(paths))
+            {
+                Add(
+                    $"findings[{i}].dependencyPaths",
+                    $"At most {PackageRef.MaxPathsPerFinding} paths of 1 to {PackageRef.MaxPathLength} packages, each with a name (≤300) and an optional version (≤200).");
+            }
+
             if (f.HelpUri is { } uri && (!uri.IsAbsoluteUri || uri.Scheme is not ("http" or "https") || uri.AbsoluteUri.Length > 2000))
             {
                 Add($"findings[{i}].helpUri", "Must be an absolute http(s) URL.");
@@ -119,6 +127,11 @@ internal static partial class AnalysisUploadValidator
 
         return errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
     }
+
+    private static bool ValidPaths(IReadOnlyList<IReadOnlyList<PackageRef>> paths) =>
+        paths.Count <= PackageRef.MaxPathsPerFinding
+        && paths.All(path => path is { Count: > 0 and <= PackageRef.MaxPathLength }
+            && path.All(p => p is { Name: { Length: > 0 and <= 300 } name } && !string.IsNullOrWhiteSpace(name) && p.Version is null or { Length: > 0 and <= 200 }));
 
     [GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
     private static partial Regex CommitSha();

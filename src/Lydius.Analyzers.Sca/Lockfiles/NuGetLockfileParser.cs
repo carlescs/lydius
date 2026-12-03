@@ -6,13 +6,16 @@ namespace Lydius.Analyzers.Sca.Lockfiles;
 /// <summary>
 /// Reads NuGet <c>packages.lock.json</c> (lock file versions 1 and 2). Packages are listed per target
 /// framework (and runtime); they are merged, and a package is direct if any target references it directly.
-/// A package's own dependencies resolve to the version the same target installs.
+/// The dependency graph is built per target framework (runtime-specific sections join their framework's),
+/// with project references as roots next to direct packages.
 /// </summary>
 public static class NuGetLockfileParser
 {
     public const string FileName = "packages.lock.json";
 
-    public static IReadOnlyList<Dependency> Parse(string json, string manifestPath)
+    public static IReadOnlyList<Dependency> Parse(string json, string manifestPath) => Read(json, manifestPath).Dependencies;
+
+    public static ParsedLockfile Read(string json, string manifestPath)
     {
         JsonDocument document;
         try
@@ -31,8 +34,8 @@ public static class NuGetLockfileParser
                 throw new LockfileFormatException($"{manifestPath} has no \"dependencies\" object.");
             }
 
-            // Name comparison is case-insensitive, as in NuGet. The first spelling seen is kept.
-            var packages = new Dictionary<(string Name, string Version), Merged>(NameVersionComparer.Instance);
+            // (name, version) -> isDirect. Name comparison is case-insensitive, as in NuGet.
+            var packages = new Dictionary<(string Name, string Version), bool>(NameVersionComparer.Instance);
 
             foreach (var target in targets.EnumerateObject())
             {
@@ -41,16 +44,8 @@ public static class NuGetLockfileParser
                     continue;
                 }
 
-                // What this target installs: package name -> its entry, for resolving dependencies.
-                var installed = new Dictionary<string, (string Name, string Version)>(StringComparer.OrdinalIgnoreCase);
-                var entries = new List<(string Name, string Version, bool IsDirect, JsonElement Value)>();
                 foreach (var package in target.Value.EnumerateObject())
                 {
-                    if (package.Value.ValueKind != JsonValueKind.Object)
-                    {
-                        continue;
-                    }
-
                     var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
                     var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
 
@@ -61,51 +56,88 @@ public static class NuGetLockfileParser
                     }
 
                     var key = (package.Name, resolved);
-                    var name = packages.TryGetValue(key, out var seen) ? seen.Name : package.Name;
-                    installed[package.Name] = (name, resolved);
-                    entries.Add((name, resolved, string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase), package.Value));
-                    if (seen is null)
-                    {
-                        packages[key] = new Merged(name);
-                    }
+                    var isDirect = string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
+                    packages[key] = isDirect || (packages.TryGetValue(key, out var existing) && existing);
+                }
+            }
+
+            IReadOnlyList<Dependency> dependencies = [.. packages
+                .Select(p => new Dependency(Ecosystem.NuGet, p.Key.Name, p.Key.Version, p.Value, manifestPath))
+                .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(d => d.Version, StringComparer.Ordinal)];
+            var graph = BuildGraph(targets);
+            return new ParsedLockfile(graph.Link(dependencies), graph);
+        }
+    }
+
+    private static DependencyGraph BuildGraph(JsonElement targets)
+    {
+        var graph = new DependencyGraph();
+
+        // Framework-wide sections ("net8.0") before runtime-specific ones ("net8.0/linux-x64"), which
+        // mostly repeat their framework's packages and depend on them.
+        var sections = targets.EnumerateObject()
+            .Where(t => t.Value.ValueKind == JsonValueKind.Object)
+            .OrderBy(t => t.Name.Contains('/', StringComparison.Ordinal))
+            .ToList();
+
+        // Framework -> package name (case-insensitive) -> node.
+        var frameworks = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, int> NodesOf(JsonProperty section)
+        {
+            var framework = section.Name.Split('/')[0];
+            if (!frameworks.TryGetValue(framework, out var map))
+            {
+                frameworks[framework] = map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return map;
+        }
+
+        foreach (var section in sections)
+        {
+            var map = NodesOf(section);
+            foreach (var package in section.Value.EnumerateObject())
+            {
+                if (map.ContainsKey(package.Name) || package.Value.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
                 }
 
-                foreach (var (name, version, isDirect, value) in entries)
+                var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
+                var isProject = string.Equals(type, "Project", StringComparison.OrdinalIgnoreCase);
+                var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
+                if (!isProject && string.IsNullOrWhiteSpace(resolved))
                 {
-                    var merged = packages[(name, version)];
-                    merged.IsDirect |= isDirect;
-                    if (value.TryGetProperty("dependencies", out var children) && children.ValueKind == JsonValueKind.Object)
+                    continue;
+                }
+
+                var isRoot = isProject || string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
+                map[package.Name] = graph.AddNode(Ecosystem.NuGet, package.Name, isProject ? null : resolved, isRoot);
+            }
+        }
+
+        foreach (var section in sections)
+        {
+            var map = NodesOf(section);
+            foreach (var package in section.Value.EnumerateObject())
+            {
+                if (package.Value.ValueKind == JsonValueKind.Object
+                    && map.TryGetValue(package.Name, out var parent)
+                    && package.Value.TryGetProperty("dependencies", out var deps) && deps.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var dep in deps.EnumerateObject())
                     {
-                        foreach (var child in children.EnumerateObject())
+                        if (map.TryGetValue(dep.Name, out var child))
                         {
-                            if (installed.TryGetValue(child.Name, out var installedChild))
-                            {
-                                merged.DependsOn.Add(new PackageRef(installedChild.Name, installedChild.Version));
-                            }
+                            graph.AddEdge(parent, child);
                         }
                     }
                 }
             }
-
-            return [.. packages
-                .Select(p => new Dependency(Ecosystem.NuGet, p.Value.Name, p.Key.Version, p.Value.IsDirect, manifestPath)
-                {
-                    DependsOn = [.. p.Value.DependsOn
-                        .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                        .ThenBy(c => c.Version, StringComparer.Ordinal)],
-                })
-                .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(d => d.Version, StringComparer.Ordinal)];
         }
-    }
 
-    private sealed class Merged(string name)
-    {
-        public string Name { get; } = name;
-
-        public bool IsDirect { get; set; }
-
-        public HashSet<PackageRef> DependsOn { get; } = new(PackageRefComparer.Instance);
+        return graph;
     }
 
     private sealed class NameVersionComparer : IEqualityComparer<(string Name, string Version)>
@@ -117,15 +149,5 @@ public static class NuGetLockfileParser
 
         public int GetHashCode((string Name, string Version) obj) =>
             HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Name), StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Version));
-    }
-
-    private sealed class PackageRefComparer : IEqualityComparer<PackageRef>
-    {
-        public static readonly PackageRefComparer Instance = new();
-
-        public bool Equals(PackageRef? x, PackageRef? y) =>
-            x is not null && y is not null && NameVersionComparer.Instance.Equals((x.Name, x.Version), (y.Name, y.Version));
-
-        public int GetHashCode(PackageRef obj) => NameVersionComparer.Instance.GetHashCode((obj.Name, obj.Version));
     }
 }

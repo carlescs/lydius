@@ -17,5 +17,8 @@ public sealed class Project
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>Catalog ids of the rules turned off for this project (<c>RuleCatalog</c>); every other rule is on, new ones included.</summary>
+    public List<string> DisabledRules { get; set; } = [];
+
     public List<Branch> Branches { get; set; } = [];
 }

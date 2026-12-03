@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 [DbContext(typeof(LydiusDbContext))]
-[Migration("20261203220434_AddDependencyGraph")]
-partial class _20261203220434_AddDependencyGraph
+[Migration("20261203222542_AddDependencyGraph")]
+partial class _20261203222542_AddDependencyGraph
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -242,6 +242,9 @@ partial class _20261203220434_AddDependencyGraph
                 b.Property<Guid>("AnalysisId")
                     .HasColumnType("uuid");
 
+                b.Property<string>("DependencyPaths")
+                    .HasColumnType("jsonb");
+
                 b.Property<int?>("EndLine")
                     .HasColumnType("integer");
 
@@ -368,6 +371,10 @@ partial class _20261203220434_AddDependencyGraph
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<List<string>>("DisabledRules")
+                    .IsRequired()
+                    .HasColumnType("text[]");
 
                 b.Property<string>("MainBranch")
                     .IsRequired()

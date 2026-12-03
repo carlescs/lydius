@@ -6,24 +6,24 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Lydius.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261203220434_AddDependencyGraph : Migration
+public partial class _20261203215011_AddProjectDisabledRules : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AddColumn<List<string>>(
-            name: "DependsOn",
-            table: "dependencies",
+            name: "DisabledRules",
+            table: "projects",
             type: "text[]",
             nullable: false,
-            defaultValueSql: "'{}'"); // analyses stored before this column have no links
+            defaultValueSql: "'{}'");
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(
-            name: "DependsOn",
-            table: "dependencies");
+            name: "DisabledRules",
+            table: "projects");
     }
 }

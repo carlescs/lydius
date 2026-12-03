@@ -1,17 +1,15 @@
-# 0019 — Dependency list and tree
+# 0021 — Dependency list and tree
 
 Status: accepted
 
 ## Context
 
-Every analysis already uploads its dependencies (package, version, direct or transitive, lockfile), but the dashboard never showed them. People want to see what a project depends on, and, for a vulnerable transitive package, which direct dependency pulls it in. That needs the links between packages, which the lockfile parsers did not keep.
+Every analysis already uploads its dependencies (package, version, direct or transitive, lockfile), but the dashboard never showed them. People want to see what a project depends on, and, for a vulnerable transitive package, which direct dependency pulls it in. That needs the links between packages for the whole lockfile, not only the shortest paths to vulnerable packages that findings carry (ADR 0019).
 
 ## Decision
 
-- **The parsers record each package's own dependencies** (`Dependency.DependsOn`, a list of `PackageRef(name, version)` from the same lockfile):
-  - npm v2/v3: each package's `dependencies`, `optionalDependencies` and `peerDependencies`, resolved the way Node does (the package's own `node_modules`, then each enclosing one, up to the top level). npm v1: `requires`, resolved in the entry's nested `dependencies`, then each enclosing level. Links to local code and packages that are not installed are left out.
-  - NuGet: each package's `dependencies`, resolved to the version the same target installs; merged across targets.
-  - The same package and version installed in several folders is now reported once (direct if any copy is), with the union of its links.
+- **Each dependency lists the packages it depends on** (`Dependency.DependsOn`, `PackageRef`s from the same lockfile), taken from the dependency graph the parsers already build for dependency paths (ADR 0019; `DependencyGraph.Link`): the children of every install of the package, local projects left out. Resolution is therefore the same as for paths (Node's lookup for npm, per target framework for NuGet).
+  - The same package and version installed in several places is now reported once (direct if any install is), with the union of its links.
 - **Upload:** `UploadedDependency.DependsOn` (optional, at most 1,000 per package), so older CLIs keep working. Stored as `dependencies.DependsOn`, a `text[]` of `name@version` keys; existing rows get an empty array.
 - **API:** `GET /api/analyses/{id}/dependencies` returns every dependency of the analysis with the ids of its children (resolved within the lockfile, ignoring case) and the advisories affecting it, and `hasGraph` (false when no links were uploaded). Same read policy as the other dashboard reads (ADR 0015). The whole list comes in one response: lockfiles hold hundreds to a few thousand packages, and the tree needs the whole graph anyway.
 - **Advisories per dependency** are read back from the SCA findings of the same analysis: the finding's lockfile and the package and versions its message starts with. The message format lives in one place, `ScaFindingMessage` (Core), used by the analyzer to build it and the API to parse it.

@@ -150,6 +150,24 @@
     @apply flex flex-wrap justify-end gap-2;
   }
 
+  /* Tabs: a nav > ul.tabs > li > a.tab; mark the current one with `.tab-active` (routerLinkActive). */
+  .tabs-scroll {
+    @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  }
+
+  .tabs {
+    /* The border is on the list, so the links' -mb-px overlaps it without overflowing the nav. */
+    @apply flex w-max min-w-full gap-1 border-b border-line;
+  }
+
+  .tab {
+    @apply -mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors hover:text-fg hover:no-underline;
+  }
+
+  .tab-active {
+    @apply border-primary text-fg;
+  }
+
   .page-header {
     @apply flex flex-wrap items-center justify-between gap-3;
   }

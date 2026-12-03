@@ -25,6 +25,9 @@ public sealed class ScanCommandTests
         Assert.Equal(("main", "abc1234def"), (upload.Branch, upload.CommitSha));
         Assert.Equal(["GHSA-ghhp-997w-qr28", "GHSA-5crp-9r3c-p9vr"], upload.Findings.Select(f => f.RuleId));
         Assert.Equal(4, upload.Dependencies.Count);
+        Assert.Equal(
+            [[new PackageRef("Microsoft.Extensions.Logging", "8.0.0"), new PackageRef("System.Text.Encodings.Web", "4.5.0")]],
+            upload.Findings[0].DependencyPaths);
         Assert.Equal((new Uri(Server), "lyd_test"), Assert.Single(server.Connections));
         Assert.Contains("Scanning", output, StringComparison.Ordinal);
         Assert.Contains("(main @ abc1234)", output, StringComparison.Ordinal);
@@ -42,6 +45,9 @@ public sealed class ScanCommandTests
         Assert.Equal(ExitCodes.GateFailed, exitCode);
         Assert.Contains("NEW  CRITICAL  GHSA-ghhp-997w-qr28  packages.lock.json", output, StringComparison.Ordinal);
         Assert.Contains("NEW  HIGH      GHSA-5crp-9r3c-p9vr  packages.lock.json", output, StringComparison.Ordinal);
+        Assert.Contains("via: Microsoft.Extensions.Logging@8.0.0 > System.Text.Encodings.Web@4.5.0", output, StringComparison.Ordinal);
+        Assert.Contains("via: Newtonsoft.Json@12.0.3 (direct dependency)", output, StringComparison.Ordinal);
+        Assert.Contains("via: Fixture.Shared > Newtonsoft.Json@12.0.3", output, StringComparison.Ordinal);
         Assert.Contains("Compared with main @ 0123456: 2 new, 0 existing, 0 fixed.", output, StringComparison.Ordinal);
         Assert.Contains("Quality gate: FAILED - 2 new critical or high issue(s).", output, StringComparison.Ordinal);
     }
@@ -105,6 +111,42 @@ public sealed class ScanCommandTests
             server.Uploads.Single().Findings.Select(f => (f.RuleId, f.Line ?? 0)));
         Assert.Contains("Analyzed 1 C# file(s), without project information.", output, StringComparison.Ordinal);
         Assert.DoesNotContain(key, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Leaves_out_the_rules_the_project_turned_off()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Billing.cs"),
+            """
+            class Billing
+            {
+                const string AdminPassword = "hunter2";
+                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        server.DisabledRules.Add("csharp/weak-hash");
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(["csharp/hardcoded-credential"], server.Uploads.Single().Findings.Select(f => f.RuleId));
+        Assert.Contains("Rules turned off for this project: csharp/weak-hash", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("MD5", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_server_without_rule_selection_turns_no_rule_off()
+    {
+        var handler = new FakeHttpHandler();
+        var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
+
+        var disabled = await client.GetDisabledRulesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(disabled);
+        Assert.Equal(["/api/project/rules"], handler.Requests);
     }
 
     [Fact]

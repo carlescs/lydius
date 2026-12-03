@@ -1,7 +1,9 @@
 using System.Linq.Expressions;
+using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +42,9 @@ internal static class DashboardEndpoints
                         .FirstOrDefault()))
                 .ToListAsync(ct));
 
+        // The rules a scan can run; projects turn them off one by one (ADR 0020).
+        api.MapGet("/rules", () => RuleCatalog.All);
+
         api.MapGet("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
         {
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
@@ -73,7 +78,7 @@ internal static class DashboardEndpoints
                 .Select(b => new BranchSummary(b.Id, b.Name, b.IsMain, b.Count, b.Latest))
                 .ToList();
 
-            return Results.Ok(new ProjectDetail(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered));
+            return Results.Ok(new ProjectDetail(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered, project.DisabledRules));
         });
 
         api.MapGet("/branches/{id:guid}/analyses", async (Guid id, int? page, int? pageSize, LydiusDbContext db, CancellationToken ct) =>
@@ -182,6 +187,7 @@ internal static class DashboardEndpoints
                     f.EndLine,
                     f.SnippetStartLine,
                     f.Snippet,
+                    f.DependencyPaths,
                     Analysis = db.Analyses
                         .Where(a => a.Id == f.AnalysisId)
                         .Select(a => new
@@ -202,6 +208,7 @@ internal static class DashboardEndpoints
                     detail.Item,
                     detail.EndLine,
                     detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
+                    DependencyPathsJson.Deserialize(detail.DependencyPaths),
                     detail.Analysis.Summary,
                     detail.Analysis.ProjectId,
                     detail.Analysis.ProjectName));
@@ -230,7 +237,7 @@ internal static class DashboardEndpoints
             // Advisories by (lockfile, package, version), read back from the SCA findings' messages.
             var advisories = scaFindings
                 .SelectMany(f => ScaFindingMessage.AffectedPackages(f.Message)
-                    .Select(p => (Key: (f.FilePath, DependencyRecord.Key(p.Name, p.Version)), Advisory: new DependencyAdvisory(f.RuleId, f.Severity, f.Id))))
+                    .Select(p => (Key: (f.FilePath, DependencyRecord.Key(p.Name, p.Version!)), Advisory: new DependencyAdvisory(f.RuleId, f.Severity, f.Id))))
                 .ToLookup(x => x.Key, x => x.Advisory, ManifestKeyComparer.Instance);
 
             var items = new List<DependencyItem>(dependencies.Count);

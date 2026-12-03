@@ -1,0 +1,5 @@
+# Findings Betterleaks ignores, as commit:path:rule:line (the format of the pinned version in ci.yml).
+# Both are a placeholder credential URL from PR #22 (a rule description, then this file's first comment),
+# removed since but still in the history the CI scan reads.
+32ea1718c9d96767d4b36b6951ec241ed088004d:src/Lydius.Core/Rules/RuleCatalog.cs:generic-credential-uri:62
+4c669f2313ac827d6d288014deab58049188f2ea:.betterleaksignore:generic-credential-uri:2

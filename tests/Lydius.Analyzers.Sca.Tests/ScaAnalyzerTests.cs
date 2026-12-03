@@ -38,6 +38,26 @@ public sealed class ScaAnalyzerTests
         Assert.StartsWith("minimist 0.0.8, 1.2.5 is affected by GHSA-xvch-5gv4-984h (CVE-2021-44906)", minimist.Message, StringComparison.Ordinal);
         Assert.EndsWith("Fixed in 0.2.4, 1.2.6.", minimist.Message, StringComparison.Ordinal);
         Assert.Equal(new Uri("https://osv.dev/vulnerability/GHSA-xvch-5gv4-984h"), minimist.HelpUri);
+        Assert.Equal(
+            [[new PackageRef("minimist", "1.2.5")], [new PackageRef("mkdirp", "0.5.1"), new PackageRef("minimist", "0.0.8")]],
+            minimist.DependencyPaths);
+    }
+
+    [Fact]
+    public async Task Findings_show_how_a_transitive_dependency_gets_in()
+    {
+        var analyzer = new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures());
+
+        var result = await analyzer.ScanAsync(new Workspace(TestPaths.Fixture("sca", "nuget-app")), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+        var encodings = Assert.Single(result.Findings, f => f.RuleId == "GHSA-ghhp-997w-qr28");
+        Assert.Equal(
+            [[new PackageRef("Microsoft.Extensions.Logging", "8.0.0"), new PackageRef("System.Text.Encodings.Web", "4.5.0")]],
+            encodings.DependencyPaths);
+        var newtonsoft = Assert.Single(result.Findings, f => f.RuleId == "GHSA-5crp-9r3c-p9vr");
+        Assert.Equal(
+            [[new PackageRef("Newtonsoft.Json", "12.0.3")], [new PackageRef("Fixture.Shared", null), new PackageRef("Newtonsoft.Json", "12.0.3")]],
+            newtonsoft.DependencyPaths);
     }
 
     [Fact]

@@ -28,6 +28,8 @@ export interface ProjectDetail {
   readonly mainBranch: string;
   readonly createdAt: string;
   readonly branches: readonly BranchSummary[];
+  /** Ids of the rules turned off for this project (`GET /api/rules`); every other rule runs. */
+  readonly disabledRules: readonly string[];
 }
 
 /** Body of `POST /api/admin/projects`. The main branch defaults to `main`. */
@@ -37,11 +39,15 @@ export interface CreateProjectRequest {
   readonly mainBranch: string | null;
 }
 
-/** Body of `PATCH /api/admin/projects/{id}`: fields left out keep their value; `repoUrl: ''` removes it. */
+/**
+ * Body of `PATCH /api/admin/projects/{id}`: fields left out keep their value; `repoUrl: ''` removes it,
+ * and `disabledRules` replaces the rules turned off (`[]` turns every rule on).
+ */
 export interface UpdateProjectRequest {
   readonly name?: string;
   readonly repoUrl?: string;
   readonly mainBranch?: string;
+  readonly disabledRules?: readonly string[];
 }
 
 /** Response of `PATCH /api/admin/projects/{id}`. */
@@ -50,6 +56,7 @@ export interface ProjectSettings {
   readonly name: string;
   readonly repoUrl: string | null;
   readonly mainBranch: string;
+  readonly disabledRules: readonly string[];
 }
 
 /** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */
