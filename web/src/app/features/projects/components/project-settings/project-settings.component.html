@@ -1,6 +1,4 @@
-<section class="settings" aria-labelledby="project-settings">
-  <h2 id="project-settings">Settings</h2>
-
+<div class="settings">
   @if (error(); as message) {
     <p class="message error" role="alert">{{ message }}</p>
   }
@@ -40,7 +38,7 @@
 
   <div class="card zone">
     <div>
-      <h3>CI token</h3>
+      <h2>CI token</h2>
       <p class="muted">Issue a new token if the current one leaked. The old one stops working.</p>
     </div>
     <button type="button" (click)="rotateToken()" [disabled]="busy()">Issue new token</button>
@@ -48,11 +46,11 @@
 
   <div class="card zone">
     <div>
-      <h3>Delete project</h3>
+      <h2>Delete project</h2>
       <p class="muted">Removes every branch, analysis and issue of this project.</p>
     </div>
     <button type="button" class="danger" (click)="delete()" [disabled]="busy()">
       Delete project
     </button>
   </div>
-</section>
+</div>

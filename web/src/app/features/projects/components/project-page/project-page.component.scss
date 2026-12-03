@@ -2,6 +2,13 @@
   font-size: 0.875rem;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .branch-picker {
   display: flex;
   align-items: center;

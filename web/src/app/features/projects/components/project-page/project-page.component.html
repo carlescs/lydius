@@ -12,18 +12,23 @@
           }}</a>
         }
       </div>
-      @if (detail.branches.length > 0) {
-        <label class="branch-picker">
-          Branch
-          <select #picker (change)="selectBranch(picker.value)">
-            @for (b of detail.branches; track b.id) {
-              <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
-              </option>
-            }
-          </select>
-        </label>
-      }
+      <div class="header-actions">
+        @if (detail.branches.length > 0) {
+          <label class="branch-picker">
+            Branch
+            <select #picker (change)="selectBranch(picker.value)">
+              @for (b of detail.branches; track b.id) {
+                <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
+                  {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+        @if (isAdmin()) {
+          <a class="button" [routerLink]="['/projects', detail.id, 'settings']">Settings</a>
+        }
+      </div>
     </header>
 
     @if (detail.branches.length === 0) {
@@ -97,10 +102,6 @@
       } @else {
         <p class="message">Loading…</p>
       }
-    }
-
-    @if (isAdmin()) {
-      <app-project-settings [project]="detail" (saved)="project.reload()" (deleted)="onDeleted()" />
     }
   } @else {
     <p class="message">Loading…</p>

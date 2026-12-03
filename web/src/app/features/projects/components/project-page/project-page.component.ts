@@ -13,22 +13,14 @@ import { PagerComponent } from '../../../../components/pager/pager.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
 import { ProjectsService } from '../../services/projects.service';
-import { ProjectSettingsComponent } from '../project-settings/project-settings.component';
 
 /**
  * `/projects/:projectId?branch=<name>&page=<n>`: a project's branches and one branch's history.
- * Admins also change the project's settings, token and existence here.
+ * Admins also get a link to the project's settings page.
  */
 @Component({
   selector: 'app-project-page',
-  imports: [
-    DatePipe,
-    RouterLink,
-    GateBadgeComponent,
-    PagerComponent,
-    ShortShaPipe,
-    ProjectSettingsComponent,
-  ],
+  imports: [DatePipe, RouterLink, GateBadgeComponent, PagerComponent, ShortShaPipe],
   templateUrl: './project-page.component.html',
   styleUrl: './project-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,9 +62,5 @@ export class ProjectPageComponent {
       queryParams: { page: page > 1 ? page : null },
       queryParamsHandling: 'merge',
     });
-  }
-
-  protected onDeleted(): void {
-    void this.router.navigateByUrl('/projects');
   }
 }
