@@ -22,8 +22,13 @@ internal static partial class PasskeyEndpoints
         var auth = api.MapGroup("/auth");
 
         // Options for a discoverable credential: the browser offers the passkeys it holds for this site, no user name needed.
-        auth.MapPost("/passkey/options", async (HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies) =>
+        auth.MapPost("/passkey/options", async (HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, IConfiguration configuration, ILogger<PasskeyUserStore> logger) =>
         {
+            if (WrongOrigin(context, configuration, logger) is { } wrongOrigin)
+            {
+                return wrongOrigin;
+            }
+
             var options = await handler.MakeRequestOptionsAsync(null, context);
             ceremonies.Begin(context, PasskeyCeremonies.SignIn, options.AssertionState);
             return Results.Text(options.RequestOptionsJson, "application/json");
@@ -75,8 +80,13 @@ internal static partial class PasskeyEndpoints
                 .ToList();
         });
 
-        passkeys.MapPost("/options", async (HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, CancellationToken ct) =>
+        passkeys.MapPost("/options", async (HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, IConfiguration configuration, ILogger<PasskeyUserStore> logger, CancellationToken ct) =>
         {
+            if (WrongOrigin(context, configuration, logger) is { } wrongOrigin)
+            {
+                return wrongOrigin;
+            }
+
             var id = UserAccounts.GetUserId(context.User);
             var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
             if (user is null)
@@ -183,6 +193,31 @@ internal static partial class PasskeyEndpoints
 
         return api;
     }
+
+    /// <summary>
+    /// Refuses to start a ceremony the browser would reject or the server could not verify: the page's origin (which
+    /// browsers send with every POST) is not the one passkeys are made for. This happens behind a reverse proxy that
+    /// does not pass on the public host or scheme, so the answer says which setting fixes it.
+    /// </summary>
+    private static IResult? WrongOrigin(HttpContext context, IConfiguration configuration, ILogger logger)
+    {
+        var origin = context.Request.Headers.Origin.ToString();
+        var expected = Passkeys.ExpectedOrigin(context.Request, configuration);
+        if (origin.Length == 0 || string.Equals(origin, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        LogWrongOrigin(logger, origin, expected);
+        return Results.Problem(
+            $"Passkeys on this server are set up for {expected}, but this page is {origin}. "
+            + $"An admin must set Lydius:PublicUrl to {origin}: behind a reverse proxy the API cannot see its public address.",
+            statusCode: StatusCodes.Status409Conflict);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message =
+        "A passkey request came from {Origin}, but passkeys are set up for {Expected}. Set Lydius:PublicUrl to the dashboard's public address.")]
+    private static partial void LogWrongOrigin(ILogger logger, string origin, string expected);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Passkey sign-in failed: {Reason}")]
     private static partial void LogSignInFailed(ILogger logger, string reason);

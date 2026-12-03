@@ -50,7 +50,7 @@ docker compose -f deploy/docker-compose.yml logs api | grep "setup token"
 
 Set `Lydius:SetupToken` (e.g. `Lydius__SetupToken`) to choose the token yourself; it is then not logged. Restarting the API logs a generated token again. Admins add more users under **Users**. Use `POST /api/admin/users/{id}/password` with the admin key if the last admin's password is lost.
 
-Users can add **passkeys** on their account page (fingerprint, face, device PIN or a password manager) and then sign in without a password. Passkeys are tied to the dashboard's host name. Behind a reverse proxy that terminates TLS, set `Lydius:PublicUrl` to the dashboard's public address, otherwise browsers' passkey answers are refused.
+Users can add **passkeys** on their account page (fingerprint, face, device PIN or a password manager) and then sign in without a password. Passkeys are tied to the dashboard's host name. Behind a reverse proxy (a Synology NAS, nginx, Traefik...), set `Lydius:PublicUrl` to the dashboard's public address, e.g. `Lydius__PublicUrl=https://lydius.example.com`. The API cannot otherwise tell its public host and scheme, and passkeys made for the wrong one are refused. When they don't match, the account page says which value to set.
 
 ## Scanning
 
