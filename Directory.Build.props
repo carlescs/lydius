@@ -9,7 +9,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Authors>Lydius</Authors>
     <Product>Lydius</Product>
-    <Version>0.1.0</Version>
+    <!-- Real versions come from git tags (vX.Y.Z) and are passed by CI: -p:Version=1.2.3 -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

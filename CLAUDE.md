@@ -16,6 +16,7 @@ dotnet ef migrations add <Name> --project src/Lydius.Data --output-dir Migration
 cd web && npm start                            # http://localhost:4200, proxies /api to :5080
 cd web && npm test
 cd web && npx prettier --write "src/**/*.{ts,html,scss}"
+node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
 ```
 
 ## Conventions
@@ -32,3 +33,5 @@ cd web && npx prettier --write "src/**/*.{ts,html,scss}"
 - Every C# rule needs positive and negative cases in `RuleTests` (a test enforces it). Rule tests compile source-only, so they also cover unresolved types; credential-shaped test snippets contain `@@` (removed before analysis) so the repository's own scan stays clean.
 - Angular: see `docs/adr/0002-frontend-structure.md` (standalone + OnPush + signals, separate `.ts/.html/.scss`, `components/services/pipes/directives/models` folders, repeated inside each feature). Feature services return `httpResource`s keyed by signals; page state (filters, page, branch) lives in the query string and reaches pages as inputs (ADR 0006). Spec helpers go in `web/src/app/testing/`.
 - Commits: no `Co-Authored-By` trailers.
+- Commit messages **and PR titles** follow Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `build:`, `ci:`, `chore:`; `!` or a `BREAKING CHANGE:` footer for breaking changes). CI rejects others; PRs are squash-merged, so the title becomes the commit on `main`. Enable the local hook with `git config core.hooksPath .githooks`.
+- Releases are automatic (ADR 0010): `feat` → minor, `fix`/`perf` → patch. Every push to `main` publishes `edge` images; a release also tags the images, pushes the CLI package and creates the GitHub release. Never create `v*` tags by hand; use the Release workflow ("Run workflow") for manual versions.

@@ -1,0 +1,19 @@
+# Betterleaks config for the "Secrets scan" CI job. Keeps every built-in rule and only drops
+# known false positives of the low-confidence generic rules:
+# - test suites and fixtures (tests/, *.spec.ts): fake values, built with tests/Shared/FakeSecrets.cs
+# - the local-dev-only PostgreSQL password and admin key in deploy/, appsettings.Development.json
+#   and the CI workflow's database service
+# Keep this list narrow: a filter that evaluates to true discards the finding.
+filter = '''
+(finding["rule_id"] == "generic-password" || finding["rule_id"] == "generic-api-key") && filter.matchesAny(attributes["path"], [
+  `^tests/`,
+  `\.spec\.ts$`,
+  `^deploy/docker-compose\.yml$`,
+  `^src/[^/]+/appsettings\.Development\.json$`,
+  `^\.github/workflows/ci\.yml$`
+])
+'''
+
+# Must come after the top-level keys: everything below a table header belongs to that table.
+[extend]
+useDefault = true
