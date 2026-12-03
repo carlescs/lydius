@@ -1,10 +1,22 @@
 @if (pageCount() > 1) {
-  <nav class="pager" aria-label="Pagination">
-    <button type="button" [disabled]="page() <= 1" (click)="pageChange.emit(page() - 1)">
+  <nav class="mt-3 flex items-center justify-between gap-3 sm:justify-end" aria-label="Pagination">
+    <button
+      type="button"
+      class="btn"
+      [disabled]="page() <= 1"
+      (click)="pageChange.emit(page() - 1)"
+    >
       Previous
     </button>
-    <span class="range">{{ first() }}–{{ last() }} of {{ total() }}</span>
-    <button type="button" [disabled]="page() >= pageCount()" (click)="pageChange.emit(page() + 1)">
+    <span class="text-sm text-fg-muted tabular-nums"
+      >{{ first() }}–{{ last() }} of {{ total() }}</span
+    >
+    <button
+      type="button"
+      class="btn"
+      [disabled]="page() >= pageCount()"
+      (click)="pageChange.emit(page() + 1)"
+    >
       Next
     </button>
   </nav>

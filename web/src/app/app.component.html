@@ -1,4 +1,19 @@
-<app-header />
-<main class="content">
-  <router-outlet />
-</main>
+@if (!user()) {
+  <!-- Setup and sign-in: nothing to navigate to yet. -->
+  <header class="flex h-14 items-center bg-surface-inverse px-4 text-fg-inverse">
+    <app-brand />
+  </header>
+  <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+    <router-outlet />
+  </main>
+} @else {
+  <app-sidebar />
+  <div
+    class="transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-60 lg:data-[compact]:pl-16"
+    [attr.data-compact]="compact() || null"
+  >
+    <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <router-outlet />
+    </main>
+  </div>
+}

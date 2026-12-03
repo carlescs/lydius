@@ -6,7 +6,6 @@ import { FindingFacets, FindingFilter } from '../../models/finding.model';
 @Component({
   selector: 'app-findings-filters',
   templateUrl: './findings-filters.component.html',
-  styleUrl: './findings-filters.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FindingsFiltersComponent {

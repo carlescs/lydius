@@ -30,7 +30,6 @@ import { ProjectSettingsComponent } from '../project-settings/project-settings.c
     ProjectSettingsComponent,
   ],
   templateUrl: './project-page.component.html',
-  styleUrl: './project-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectPageComponent {

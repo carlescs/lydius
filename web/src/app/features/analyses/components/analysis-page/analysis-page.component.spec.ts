@@ -96,7 +96,7 @@ describe('AnalysisPageComponent', () => {
     expect(element.querySelector('h1')?.textContent).toContain('0123456');
     expect(element.textContent).toContain('1 new critical or high issue(s).');
     expect(element.textContent).toContain('compared with');
-    expect(element.querySelector('.meta a')?.getAttribute('href')).toBe('/analyses/a1');
+    expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe('/analyses/a1');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('New');

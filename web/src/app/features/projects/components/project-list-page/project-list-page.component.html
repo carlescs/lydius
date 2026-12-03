@@ -1,15 +1,29 @@
-<section class="projects">
+<section class="flex flex-col gap-4">
   <header class="page-header">
     <h1>Projects</h1>
-    <button type="button" (click)="reload()" [disabled]="projects.isLoading()">Refresh</button>
+    <div class="flex gap-2">
+      <button
+        type="button"
+        class="btn"
+        (click)="reload()"
+        [disabled]="projects.isLoading()"
+        aria-label="Refresh"
+        title="Refresh"
+      >
+        <app-icon name="refresh" class="size-4" />
+        <span class="hidden sm:inline">Refresh</span>
+      </button>
+      @if (isAdmin()) {
+        <button type="button" class="btn btn-primary" (click)="add()">
+          <app-icon name="plus" class="size-4" />
+          Add project
+        </button>
+      }
+    </div>
   </header>
 
-  @if (newToken(); as token) {
-    <app-project-token [token]="token" (dismissed)="newToken.set(null)" />
-  }
-
   @if (projects.error()) {
-    <p class="message error" role="alert">Could not load projects. Is the API running?</p>
+    <p class="message-error" role="alert">Could not load projects. Is the API running?</p>
   } @else if (projects.isLoading() && projects.value().length === 0) {
     <p class="message">Loading…</p>
   } @else {
@@ -18,7 +32,8 @@
       <p class="message">
         No projects yet.
         @if (isAdmin()) {
-          Add one below, then run <code>lydius scan</code> in CI with its token.
+          Add one with <strong>Add project</strong>, then run <code>lydius scan</code> in CI with
+          its token.
         } @else {
           An admin adds them; CI then runs <code>lydius scan</code> with the project's token.
         }
@@ -30,19 +45,21 @@
             <tr>
               <th scope="col">Project</th>
               <th scope="col">Quality gate</th>
-              <th scope="col">Last analysis of main</th>
-              <th scope="col" class="numeric">Open issues</th>
-              <th scope="col" class="numeric">Branches</th>
+              <th scope="col" class="hidden md:table-cell">Last analysis of main</th>
+              <th scope="col" class="numeric">Open<span class="hidden sm:inline"> issues</span></th>
+              <th scope="col" class="numeric hidden sm:table-cell">Branches</th>
             </tr>
           </thead>
           <tbody>
             @for (project of items; track project.id) {
               @let latest = project.latestMainAnalysis;
               <tr>
-                <td>
-                  <a [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+                <td class="sm:max-w-64">
+                  <a class="font-medium break-words" [routerLink]="['/projects', project.id]">{{
+                    project.name
+                  }}</a>
                   @if (project.repoUrl) {
-                    <div class="sub">{{ project.repoUrl }}</div>
+                    <div class="sub hidden truncate sm:block">{{ project.repoUrl }}</div>
                   }
                 </td>
                 <td>
@@ -52,7 +69,7 @@
                     <span class="muted">Not analyzed</span>
                   }
                 </td>
-                <td>
+                <td class="hidden md:table-cell">
                   @if (latest) {
                     <a [routerLink]="['/analyses', latest.id]">{{
                       latest.createdAt | date: 'medium'
@@ -67,16 +84,12 @@
                 <td class="numeric">
                   {{ latest ? latest.newIssues + latest.existingIssues : '—' }}
                 </td>
-                <td class="numeric">{{ project.branchCount }}</td>
+                <td class="numeric hidden sm:table-cell">{{ project.branchCount }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
     }
-  }
-
-  @if (isAdmin()) {
-    <app-new-project-form (created)="onCreated($event)" />
   }
 </section>

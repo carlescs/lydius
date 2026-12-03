@@ -1,24 +1,36 @@
-<section class="sign-in">
+<section class="mx-auto flex max-w-sm flex-col gap-4 sm:pt-8">
   <h1>Sign in</h1>
-  <form class="card form" [formGroup]="form" (ngSubmit)="signIn()" novalidate>
+  <form class="card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="signIn()" novalidate>
     <label class="field">
-      <span class="label">User name</span>
-      <input type="text" formControlName="userName" autocomplete="username" required />
+      <span class="field-label">User name</span>
+      <input
+        class="input"
+        type="text"
+        formControlName="userName"
+        autocomplete="username"
+        required
+      />
     </label>
     <label class="field">
-      <span class="label">Password</span>
-      <input type="password" formControlName="password" autocomplete="current-password" required />
+      <span class="field-label">Password</span>
+      <input
+        class="input"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        required
+      />
     </label>
 
     @if (error(); as message) {
-      <p class="message error" role="alert">{{ message }}</p>
+      <p class="message-error" role="alert">{{ message }}</p>
     }
 
     <div class="actions">
-      <button type="submit" class="primary" [disabled]="submitting()">
+      <button type="submit" class="btn btn-primary w-full sm:w-auto" [disabled]="submitting()">
         {{ submitting() ? 'Signing in…' : 'Sign in' }}
       </button>
     </div>
   </form>
-  <p class="message">Accounts are created by an admin.</p>
+  <p class="message text-sm">Accounts are created by an admin.</p>
 </section>

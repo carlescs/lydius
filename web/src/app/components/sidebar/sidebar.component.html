@@ -1,0 +1,119 @@
+<!-- Mobile top bar -->
+<header
+  class="sticky top-0 z-30 flex h-14 items-center gap-2 bg-surface-inverse px-2 text-fg-inverse shadow-sm lg:hidden"
+>
+  <button
+    #menuButton
+    type="button"
+    class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md hover:bg-white/10"
+    aria-controls="sidebar"
+    [attr.aria-expanded]="drawerOpen()"
+    aria-label="Open navigation"
+    (click)="sidebar.toggleOpen()"
+  >
+    <app-icon name="menu" />
+  </button>
+  <app-brand />
+</header>
+
+<!-- Backdrop behind the open drawer -->
+@if (drawerOpen()) {
+  <div
+    class="fixed inset-0 z-40 bg-black/50 motion-safe:animate-fade-in lg:hidden"
+    aria-hidden="true"
+    (click)="sidebar.close()"
+  ></div>
+}
+
+<aside
+  id="sidebar"
+  class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] -translate-x-full flex-col bg-surface-inverse text-fg-inverse transition-[translate,width] duration-200 ease-out data-[open]:translate-x-0 data-[open]:shadow-2xl motion-reduce:transition-none lg:w-60 lg:max-w-none lg:translate-x-0 lg:data-[compact]:w-16"
+  aria-label="Sidebar"
+  [attr.data-open]="drawerOpen() || null"
+  [attr.data-compact]="compact() || null"
+  [attr.inert]="offscreen() ? '' : null"
+  [attr.role]="drawerOpen() ? 'dialog' : null"
+  [attr.aria-modal]="drawerOpen() || null"
+  [cdkTrapFocus]="drawerOpen()"
+  [cdkTrapFocusAutoCapture]="drawerOpen()"
+>
+  <div
+    class="flex h-14 shrink-0 items-center gap-2 border-b border-white/10 px-4"
+    [class.justify-center]="compact()"
+    [class.px-0]="compact()"
+  >
+    <app-brand [compact]="compact()" />
+    <button
+      type="button"
+      class="ml-auto inline-flex size-10 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 lg:hidden"
+      aria-label="Close navigation"
+      (click)="sidebar.close()"
+    >
+      <app-icon name="close" />
+    </button>
+  </div>
+
+  <nav class="flex-1 overflow-x-hidden overflow-y-auto p-3" aria-label="Main">
+    <ul class="flex flex-col gap-1">
+      @for (item of navItems(); track item.path) {
+        <li>
+          <a
+            class="flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-fg-inverse/75 no-underline transition-colors hover:bg-white/10 hover:text-fg-inverse hover:no-underline"
+            [class.justify-center]="compact()"
+            [routerLink]="item.path"
+            routerLinkActive="bg-white/10 !text-fg-inverse"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+            ariaCurrentWhenActive="page"
+            [attr.title]="compact() ? item.label : null"
+          >
+            <app-icon [name]="item.icon" />
+            <span class="truncate" [class.sr-only]="compact()">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <div class="flex shrink-0 flex-col gap-1 border-t border-white/10 p-3">
+    @if (user(); as current) {
+      <a
+        class="flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-fg-inverse/75 no-underline transition-colors hover:bg-white/10 hover:text-fg-inverse hover:no-underline"
+        [class.justify-center]="compact()"
+        routerLink="/account"
+        routerLinkActive="bg-white/10 !text-fg-inverse"
+        ariaCurrentWhenActive="page"
+        [attr.title]="compact() ? 'Account' : null"
+      >
+        <app-icon name="user" />
+        <span class="truncate" [class.sr-only]="compact()">{{
+          current.displayName || current.userName
+        }}</span>
+      </a>
+      <button
+        type="button"
+        class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm font-medium text-fg-inverse/75 transition-colors hover:bg-white/10 hover:text-fg-inverse"
+        [class.justify-center]="compact()"
+        [attr.title]="compact() ? 'Sign out' : null"
+        (click)="signOut()"
+      >
+        <app-icon name="sign-out" />
+        <span [class.sr-only]="compact()">Sign out</span>
+      </button>
+    }
+
+    <button
+      type="button"
+      class="hidden h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm text-fg-inverse/60 transition-colors hover:bg-white/10 hover:text-fg-inverse lg:flex"
+      [class.justify-center]="compact()"
+      aria-controls="sidebar"
+      [attr.aria-expanded]="!compact()"
+      [attr.title]="compact() ? 'Expand sidebar' : null"
+      (click)="sidebar.toggleCollapsed()"
+    >
+      <app-icon [name]="compact() ? 'expand' : 'collapse'" />
+      <span [class.sr-only]="compact()">{{
+        compact() ? 'Expand sidebar' : 'Collapse sidebar'
+      }}</span>
+    </button>
+  </div>
+</aside>
