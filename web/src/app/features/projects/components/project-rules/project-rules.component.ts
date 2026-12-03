@@ -81,7 +81,8 @@ export class ProjectRulesComponent {
     this.error.set(null);
     this.notice.set(null);
     try {
-      await this.projects.update(this.project().id, { disabledRules: [...this.disabled()].sort() });
+      const disabledRules = [...this.disabled()].sort((a, b) => a.localeCompare(b));
+      await this.projects.update(this.project().id, { disabledRules });
       this.notice.set('Rules saved. They apply from the next scan.');
       this.saved.emit();
     } catch (error) {
