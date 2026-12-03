@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../../../services/auth.service';
 import { currentUser } from '../../../../testing/fixtures';
+import { FakeWebAuthn, provideFakeWebAuthn } from '../../../../testing/webauthn';
 import { SignInPageComponent } from './sign-in-page.component';
 
 @Component({ template: '' })
@@ -76,5 +77,137 @@ describe('SignInPageComponent', () => {
     expect(
       element.querySelector<HTMLInputElement>('input[formcontrolname="password"]')?.value,
     ).toBe('');
+  });
+
+  it('offers no passkey button when the browser cannot use passkeys', async () => {
+    fixture = TestBed.createComponent(SignInPageComponent);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('passkey');
+  });
+});
+
+describe('SignInPageComponent with passkeys', () => {
+  let http: HttpTestingController;
+  let webAuthn: FakeWebAuthn;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [SignInPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: '**', component: BlankComponent }]),
+        provideFakeWebAuthn(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    webAuthn = TestBed.inject(FakeWebAuthn);
+  });
+
+  afterEach(() => http.verify());
+
+  const requestOptions = { challenge: 'abc', rpId: 'localhost' };
+
+  async function render(returnUrl?: string): Promise<ComponentFixture<SignInPageComponent>> {
+    const fixture = TestBed.createComponent(SignInPageComponent);
+    fixture.componentRef.setInput('returnUrl', returnUrl);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  function passkeyButton(fixture: ComponentFixture<SignInPageComponent>): HTMLButtonElement {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('passkey'),
+    )!;
+  }
+
+  async function settle(fixture: ComponentFixture<SignInPageComponent>): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  it('signs in with a passkey and returns to the page that asked for it', async () => {
+    const fixture = await render('/projects');
+
+    passkeyButton(fixture).click();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+    const signIn = http.expectOne('/api/auth/passkey/sign-in');
+    expect(signIn.request.body).toEqual(webAuthn.credential);
+    signIn.flush(currentUser());
+    await settle(fixture);
+
+    expect(webAuthn.requests[0].options).toEqual(requestOptions);
+    expect(TestBed.inject(Router).url).toBe('/projects');
+    expect(TestBed.inject(AuthService).user()?.userName).toBe('ada');
+  });
+
+  it('stays on the page without an error when the user cancels', async () => {
+    webAuthn.credential = null;
+    const fixture = await render();
+
+    passkeyButton(fixture).click();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+
+    http.expectNone('/api/auth/passkey/sign-in');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+    expect(passkeyButton(fixture).disabled).toBe(false);
+  });
+
+  it('shows why the server refused the passkey', async () => {
+    const fixture = await render();
+
+    passkeyButton(fixture).click();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+    http
+      .expectOne('/api/auth/passkey/sign-in')
+      .flush(
+        { detail: 'This passkey is not registered on this server.' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await settle(fixture);
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+    ).toContain('not registered');
+  });
+
+  it('offers passkeys in autofill and stops when the user picks another way', async () => {
+    webAuthn.hasAutofill = true;
+    const fixture = await render();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+
+    const autofill = webAuthn.requests[0];
+    expect(autofill.autofill).toBe(true);
+    expect(autofill.signal?.aborted).toBe(false);
+
+    passkeyButton(fixture).click();
+    await settle(fixture);
+
+    expect(autofill.signal?.aborted).toBe(true);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/sign-in').flush(currentUser());
+    await settle(fixture);
+  });
+
+  it('keeps quiet when the autofill request fails in the background', async () => {
+    webAuthn.hasAutofill = true;
+    const fixture = await render();
+    await settle(fixture);
+    http
+      .expectOne('/api/auth/passkey/options')
+      .flush(null, { status: 429, statusText: 'Too Many Requests' });
+    await settle(fixture);
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
   });
 });

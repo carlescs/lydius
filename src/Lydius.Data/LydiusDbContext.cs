@@ -26,6 +26,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<UserPasskey> UserPasskeys => Set<UserPasskey>();
+
     public DbSet<SetupToken> SetupTokens => Set<SetupToken>();
 
     /// <summary>ASP.NET Core Data Protection keys, shared by API replicas so sign-in cookies survive restarts.</summary>
@@ -141,6 +143,17 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.DisplayName).HasMaxLength(200);
             user.Property(u => u.PasswordHash).HasMaxLength(500);
             user.Property(u => u.SecurityStamp).HasMaxLength(64);
+            user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserPasskey>(passkey =>
+        {
+            passkey.ToTable("user_passkeys");
+            passkey.HasKey(p => p.CredentialId);
+            // WebAuthn allows ids up to 1023 bytes.
+            passkey.Property(p => p.CredentialId).HasMaxLength(1023);
+            passkey.Property(p => p.Name).HasMaxLength(200);
+            passkey.HasIndex(p => p.UserId);
         });
 
         modelBuilder.Entity<SetupToken>(token =>

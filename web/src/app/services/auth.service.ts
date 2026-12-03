@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CreateAdminRequest, CurrentUser, Session } from '../models/session.model';
 import { ApiService } from './api.service';
+import { WebAuthnService } from './webauthn.service';
 
 const signedOut: Session = { user: null, setupRequired: false };
 
@@ -12,6 +13,7 @@ const signedOut: Session = { user: null, setupRequired: false };
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
+  private readonly webAuthn = inject(WebAuthnService);
   private readonly state = signal<Session | undefined>(undefined);
   private loading?: Promise<Session>;
 
@@ -41,6 +43,28 @@ export class AuthService {
   async signIn(userName: string, password: string): Promise<CurrentUser> {
     const user = await firstValueFrom(
       this.api.post<CurrentUser>('/auth/sign-in', { userName, password }),
+    );
+    this.state.set({ user, setupRequired: false });
+    return user;
+  }
+
+  /**
+   * Signs in with a passkey the browser holds for this site; no user name needed. With `autofill`
+   * it waits until the user picks a passkey in the user name field's suggestions. Resolves to null
+   * when the user cancels (or `signal` aborts the request).
+   */
+  async signInWithPasskey(
+    options: { autofill?: boolean; signal?: AbortSignal } = {},
+  ): Promise<CurrentUser | null> {
+    const requestOptions = await firstValueFrom(
+      this.api.post<PublicKeyCredentialRequestOptionsJSON>('/auth/passkey/options', {}),
+    );
+    const credential = await this.webAuthn.get(requestOptions, options);
+    if (!credential) {
+      return null;
+    }
+    const user = await firstValueFrom(
+      this.api.post<CurrentUser>('/auth/passkey/sign-in', credential),
     );
     this.state.set({ user, setupRequired: false });
     return user;

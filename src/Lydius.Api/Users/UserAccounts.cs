@@ -96,8 +96,11 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
     public static void SetPassword(User user, string password)
     {
         user.PasswordHash = Hasher.HashPassword(user, password);
-        user.SecurityStamp = NewStamp();
+        RenewSecurityStamp(user);
     }
+
+    /// <summary>Ends every session of the user but the ones signed in again afterwards.</summary>
+    public static void RenewSecurityStamp(User user) => user.SecurityStamp = NewStamp();
 
     /// <summary>The user for these credentials, or null. Upgrades the stored hash when the hasher asks for it.</summary>
     public async Task<User?> VerifyAsync(string? userName, string? password, CancellationToken ct)

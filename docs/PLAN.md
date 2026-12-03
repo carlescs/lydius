@@ -100,6 +100,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
 | User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012) |
+| UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
 | SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
 
 ## Milestones
@@ -148,6 +149,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Project management for admins in the dashboard: add a project (its token shown once), edit name, repository and main branch, issue a new token, delete (ADR 0014)
 - [x] Sign-in required: the dashboard and its read endpoints are for signed-in users (or the admin key); signed-out visitors go to `/sign-in` (ADR 0015)
 - [x] Dashboard restyled with Tailwind CSS: collapsible sidebar (a drawer on phones), layouts that work on small screens, adding projects and users, confirmations and other dialogs as Angular CDK modals (ADR 0016)
+- [x] Passkeys: users add them on their account page and sign in with them (button or autofill), verified by ASP.NET Core Identity's passkey handler; sign-in and setup pages get a split layout with a brand panel (ADR 0017)
 
 ## Working agreements
 
@@ -165,4 +167,5 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Multi-tenant from day one, or single-tenant self-hosted first?
 - Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it? The statuses exist and the gate honours them, but nothing sets them yet. Users now exist (ADR 0012), so "who" can be any signed-in user or admins only.
 - ~~Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012).~~ Reads need a signed-in user or the admin key (ADR 0015).
-- SSO (OIDC) next to local passwords: when?
+- SSO (OIDC) next to local passwords and passkeys: when?
+- Passkey-only accounts (no password), and should admins be able to see or remove a user's passkeys?

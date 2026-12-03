@@ -16,6 +16,8 @@ const ICONS = {
     'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
   refresh: 'M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5',
   plus: 'M12 5v14M5 12h14',
+  key: 'M10.7 12.3 21 2M18 5l2.5 2.5M15 8l2 2M7.5 20a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z',
+  check: 'm5 12 5 5L20 7',
 } as const;
 
 export type IconName = keyof typeof ICONS;

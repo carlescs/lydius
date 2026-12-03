@@ -1,0 +1,78 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { IconComponent } from '../../../../components/icon/icon.component';
+import { apiErrorMessage } from '../../../../services/api.service';
+import { DialogService } from '../../../../services/dialog.service';
+import { MAX_PASSKEY_NAME_LENGTH, Passkey } from '../../models/passkey.model';
+import { PasskeysService } from '../../services/passkeys.service';
+
+/** The signed-in user's passkeys on the account page: list, add, remove (ADR 0017). */
+@Component({
+  selector: 'app-passkeys-card',
+  imports: [DatePipe, ReactiveFormsModule, IconComponent],
+  templateUrl: './passkeys-card.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PasskeysCardComponent {
+  private readonly service = inject(PasskeysService);
+  private readonly dialogs = inject(DialogService);
+
+  protected readonly supported = this.service.supported();
+  protected readonly passkeys = this.service.passkeys();
+  protected readonly maxNameLength = MAX_PASSKEY_NAME_LENGTH;
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    name: ['', Validators.maxLength(MAX_PASSKEY_NAME_LENGTH)],
+  });
+
+  protected async add(): Promise<void> {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.start();
+    try {
+      const added = await this.service.add(this.form.getRawValue().name.trim());
+      if (added) {
+        this.form.reset();
+        this.notice.set(`Passkey “${added.name}” added. Use it the next time you sign in.`);
+        this.passkeys.reload();
+      }
+    } catch (error) {
+      this.error.set(apiErrorMessage(error, 'Could not add the passkey.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(passkey: Passkey): Promise<void> {
+    const confirmed = await this.dialogs.confirm({
+      title: 'Remove passkey',
+      message: `You will no longer be able to sign in with “${passkey.name}”, and your other sessions will be signed out. Also delete it from your device or password manager.`,
+      confirmLabel: 'Remove passkey',
+      danger: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    this.start();
+    try {
+      await this.service.remove(passkey.id);
+      this.notice.set(`Passkey “${passkey.name}” removed.`);
+      this.passkeys.reload();
+    } catch (error) {
+      this.error.set(apiErrorMessage(error, 'Could not remove the passkey.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private start(): void {
+    this.busy.set(true);
+    this.error.set(null);
+    this.notice.set(null);
+  }
+}
