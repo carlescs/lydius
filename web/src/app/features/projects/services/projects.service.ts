@@ -3,6 +3,7 @@ import { inject, Injectable, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AnalysisSummary, PagedResult } from '../../../models/analysis.model';
 import { ApiService } from '../../../services/api.service';
+import { DependencyList } from '../models/dependency.model';
 import {
   CreateProjectRequest,
   ProjectDetail,
@@ -46,6 +47,14 @@ export class ProjectsService {
             params: { page: page(), pageSize: ProjectsService.historyPageSize },
           }
         : undefined;
+    });
+  }
+
+  /** All dependencies found by an analysis. No request while `analysisId` is empty. */
+  dependencies(analysisId: Signal<string | undefined>) {
+    return httpResource<DependencyList>(() => {
+      const id = analysisId();
+      return id ? this.api.url(`/analyses/${encodeURIComponent(id)}/dependencies`) : undefined;
     });
   }
 

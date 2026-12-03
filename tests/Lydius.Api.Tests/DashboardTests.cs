@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Lydius.Api.Dashboard;
 using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
 using Lydius.Testing;
 
@@ -73,6 +74,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         {
             $"/api/projects/{missing}", $"/api/branches/{missing}/analyses",
             $"/api/analyses/{missing}", $"/api/analyses/{missing}/findings", $"/api/analyses/{missing}/findings/1",
+            $"/api/analyses/{missing}/dependencies",
         })
         {
             var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -213,6 +215,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         [
             "/api/projects", $"/api/projects/{projectId}", $"/api/branches/{branchId}/analyses",
             $"/api/analyses/{analysisId}", $"/api/analyses/{analysisId}/findings", $"/api/analyses/{analysisId}/findings/{findingId}",
+            $"/api/analyses/{analysisId}/dependencies",
         ];
 
         using var anonymous = server.CreateClient(bearerToken: null);
@@ -231,6 +234,73 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
             Assert.True((await member.GetAsync(uri, Ct)).StatusCode == HttpStatusCode.OK, $"signed in {path}");
         }
     }
+
+    [Fact]
+    public async Task Dependencies_link_to_their_children_and_the_advisories_affecting_them()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        UploadedDependency[] dependencies =
+        [
+            new(Ecosystem.Npm, "mkdirp", "0.5.1", true, "web/package-lock.json", [new("minimist", "0.0.8"), new("not-installed", "1.0.0")]),
+            new(Ecosystem.Npm, "minimist", "0.0.8", false, "web/package-lock.json"),
+            new(Ecosystem.NuGet, "Newtonsoft.Json", "12.0.3", true, "api/packages.lock.json", [new("system.text.json", "8.0.0")]),
+            new(Ecosystem.NuGet, "System.Text.Json", "8.0.0", false, "api/packages.lock.json"),
+            new(Ecosystem.NuGet, "minimist", "0.0.8", true, "api/packages.lock.json"), // same key, other lockfile: not linked
+        ];
+        UploadedFinding[] findings =
+        [
+            ScaFinding("GHSA-low", Severity.Low, "web/package-lock.json", "minimist", "0.0.8"),
+            ScaFinding("GHSA-crit", Severity.Critical, "web/package-lock.json", "minimist", "0.0.8", "1.2.5"),
+            ScaFinding("GHSA-json", Severity.High, "api/packages.lock.json", "newtonsoft.json", "12.0.3"),
+        ];
+        using var upload = server.CreateClient(token);
+        var response = await upload.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest("main", "a1a1a1a", findings, dependencies), Ct);
+        var analysisId = (await response.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!.AnalysisId;
+
+        using var client = await ReaderAsync();
+        var list = (await client.GetFromJsonAsync<DependencyList>($"/api/analyses/{analysisId}/dependencies", Ct))!;
+
+        Assert.True(list.HasGraph);
+        Assert.Equal(
+            ["api/packages.lock.json minimist", "api/packages.lock.json Newtonsoft.Json", "api/packages.lock.json System.Text.Json",
+             "web/package-lock.json minimist", "web/package-lock.json mkdirp"],
+            list.Items.Select(d => $"{d.ManifestPath} {d.Name}"));
+        var byName = list.Items.ToDictionary(d => $"{d.ManifestPath} {d.Name}");
+        Assert.Equal([byName["web/package-lock.json minimist"].Id], byName["web/package-lock.json mkdirp"].DependsOn);
+        Assert.Equal([byName["api/packages.lock.json System.Text.Json"].Id], byName["api/packages.lock.json Newtonsoft.Json"].DependsOn);
+        Assert.Equal(["GHSA-crit", "GHSA-low"], byName["web/package-lock.json minimist"].Advisories.Select(a => a.Id));
+        Assert.Equal(Severity.Critical, byName["web/package-lock.json minimist"].Advisories[0].Severity);
+        Assert.Equal(["GHSA-json"], byName["api/packages.lock.json Newtonsoft.Json"].Advisories.Select(a => a.Id));
+        Assert.Empty(byName["api/packages.lock.json minimist"].Advisories);
+    }
+
+    [Fact]
+    public async Task Dependencies_from_older_clis_have_no_graph()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        using var upload = server.CreateClient(token);
+        var response = await upload.PostAsJsonAsync(
+            "/api/analyses",
+            new AnalysisUploadRequest("main", "a1a1a1a", [], [new UploadedDependency(Ecosystem.Npm, "lodash", "4.17.20", true, "package-lock.json")]),
+            Ct);
+        var analysisId = (await response.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!.AnalysisId;
+
+        using var client = await ReaderAsync();
+        var list = (await client.GetFromJsonAsync<DependencyList>($"/api/analyses/{analysisId}/dependencies", Ct))!;
+
+        Assert.False(list.HasGraph);
+        Assert.Empty(Assert.Single(list.Items).DependsOn);
+    }
+
+    private static UploadedFinding ScaFinding(string advisory, Severity severity, string lockfile, string package, params string[] versions) => new(
+        advisory,
+        FindingKind.Sca,
+        severity,
+        ScaFindingMessage.Format(package, versions, $"{advisory}. No fixed version is available."),
+        lockfile,
+        Line: null,
+        Fingerprint.Compute(advisory, lockfile, package, null).Value,
+        HelpUri: null);
 
     private async Task<ProjectDetail> GetProjectAsync(Guid id)
     {

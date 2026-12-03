@@ -34,6 +34,14 @@
               </select>
             </label>
           }
+          @if (selectedBranch()?.latestAnalysis) {
+            <a
+              class="btn"
+              [routerLink]="['/projects', detail.id, 'dependencies']"
+              [queryParams]="{ branch: selectedBranch()!.isMain ? null : selectedBranch()!.name }"
+              >Dependencies</a
+            >
+          }
           @if (isAdmin()) {
             <a class="btn" [routerLink]="['/settings/projects', detail.id]">Settings</a>
           }

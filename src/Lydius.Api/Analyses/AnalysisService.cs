@@ -76,6 +76,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 Version = d.Version,
                 IsDirect = d.IsDirect,
                 ManifestPath = d.ManifestPath,
+                DependsOn = [.. (d.DependsOn ?? []).Select(c => DependencyRecord.Key(c.Name, c.Version)).Distinct(StringComparer.Ordinal)],
             })],
         };
         db.Analyses.Add(analysis);

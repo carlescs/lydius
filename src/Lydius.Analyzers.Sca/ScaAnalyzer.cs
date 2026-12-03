@@ -64,7 +64,7 @@ public sealed class ScaAnalyzer(IAdvisorySource advisories) : IAnalyzer
     internal static Finding CreateFinding(IReadOnlyList<Dependency> dependencies, AdvisoryMatch match)
     {
         var dependency = dependencies[0];
-        var versions = string.Join(", ", dependencies.Select(d => d.Version).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal));
+        var versions = dependencies.Select(d => d.Version).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal);
         var aliases = match.Aliases.Count > 0 ? $" ({string.Join(", ", match.Aliases)})" : string.Empty;
         var summary = string.IsNullOrWhiteSpace(match.Summary) ? string.Empty : $": {match.Summary.Trim()}";
         var remedy = match.FixedVersions.Count > 0
@@ -76,7 +76,7 @@ public sealed class ScaAnalyzer(IAdvisorySource advisories) : IAnalyzer
             RuleId = match.AdvisoryId,
             Kind = FindingKind.Sca,
             Severity = match.Severity,
-            Message = $"{dependency.Name} {versions} is affected by {match.AdvisoryId}{aliases}{summary}.{remedy}",
+            Message = ScaFindingMessage.Format(dependency.Name, versions, $"{match.AdvisoryId}{aliases}{summary}.{remedy}"),
             Location = new SourceLocation(dependency.ManifestPath),
 
             // Identity is advisory + lockfile + package. The version is left out on purpose: bumping to
