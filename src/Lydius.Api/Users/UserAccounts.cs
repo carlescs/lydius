@@ -152,9 +152,10 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
 
     private static string NewStamp() => Guid.NewGuid().ToString("N");
 
+    // Only passed to the hasher, which ignores it; never stored.
     private static readonly User DummyUser = new()
     {
-        UserName = "-", NormalizedUserName = "-", PasswordHash = "-", SecurityStamp = "-",
+        UserName = string.Empty, NormalizedUserName = string.Empty, PasswordHash = string.Empty, SecurityStamp = string.Empty,
     };
 
     private static readonly string DummyHash = Hasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
