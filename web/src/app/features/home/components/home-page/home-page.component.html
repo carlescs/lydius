@@ -1,13 +1,22 @@
-<section class="home">
+<section class="flex flex-col items-start gap-4">
   <h1>Overview</h1>
-  <p class="lead">
+  <p class="max-w-[60ch] text-fg-muted">
     Static analysis, dependency scanning and secrets detection, run in your CI and tracked here.
   </p>
 
-  <p class="status" [attr.data-status]="status().kind" role="status">
-    <span class="dot" aria-hidden="true"></span>
+  <p
+    class="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-sm"
+    role="status"
+  >
+    <span
+      class="size-2 rounded-full"
+      [class.bg-success]="status().kind === 'online'"
+      [class.bg-danger]="status().kind === 'offline'"
+      [class.bg-fg-muted]="status().kind === 'loading'"
+      aria-hidden="true"
+    ></span>
     {{ status().text }}
   </p>
 
-  <a class="cta" routerLink="/projects">View projects</a>
+  <a class="btn btn-primary px-4 py-2" routerLink="/projects">View projects</a>
 </section>

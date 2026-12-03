@@ -12,12 +12,12 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
-  it('renders the header and a router outlet', async () => {
+  it('renders the sidebar and a router outlet', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('app-header')).toBeTruthy();
+    expect(element.querySelector('app-sidebar')).toBeTruthy();
     expect(element.querySelector('router-outlet')).toBeTruthy();
   });
 });

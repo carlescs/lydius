@@ -36,7 +36,6 @@ const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s)
     FindingsTableComponent,
   ],
   templateUrl: './analysis-page.component.html',
-  styleUrl: './analysis-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AnalysisPageComponent {

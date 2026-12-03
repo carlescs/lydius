@@ -1,21 +1,30 @@
-<section class="setup">
+<section class="mx-auto flex max-w-xl flex-col gap-4">
   <h1>Set up Lydius</h1>
 
-  <ol class="steps" aria-label="Setup steps">
+  <ol class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-fg-muted" aria-label="Setup steps">
     @for (item of steps; track item.id; let index = $index) {
       <li
-        class="step"
-        [class.current]="isCurrent(item.id)"
-        [class.past]="isPast(item.id)"
+        class="flex items-center gap-2"
+        [class.font-semibold]="isCurrent(item.id)"
+        [class.text-fg]="isCurrent(item.id)"
         [attr.aria-current]="isCurrent(item.id) ? 'step' : null"
       >
-        <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
+        <span
+          class="inline-grid size-6 place-items-center rounded-full border border-line text-xs"
+          [class.border-primary]="isCurrent(item.id)"
+          [class.bg-primary]="isCurrent(item.id)"
+          [class.text-on-primary]="isCurrent(item.id)"
+          [class.border-success]="isPast(item.id)"
+          [class.text-success]="isPast(item.id)"
+          aria-hidden="true"
+          >{{ index + 1 }}</span
+        >
         {{ item.label }}
       </li>
     }
   </ol>
 
-  <div class="card">
+  <div class="card flex flex-col gap-3 [&_ul]:list-disc [&_ul]:pl-5">
     @switch (step()) {
       @case ('welcome') {
         <h2>Welcome</h2>
@@ -28,22 +37,24 @@
           starts, in a line beginning <em>“Lydius has no users yet”</em>. With Docker Compose, from
           the <code>deploy</code> folder:
         </p>
-        <pre><code>docker compose logs api | grep "setup token"</code></pre>
-        <p class="muted">
+        <pre
+          class="rounded-md bg-surface-muted px-3 py-2 break-all whitespace-pre-wrap"
+        ><code>docker compose logs api | grep "setup token"</code></pre>
+        <p class="text-fg-muted">
           If the server sets <code>Lydius:SetupToken</code>, use that value instead.
         </p>
         <div class="actions">
-          <button type="button" class="primary" (click)="start()">Get started</button>
+          <button type="button" class="btn btn-primary" (click)="start()">Get started</button>
         </div>
       }
       @case ('admin') {
         <h2>Create the admin account</h2>
-        <form class="form" [formGroup]="form" (ngSubmit)="createAdmin()" novalidate>
+        <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="createAdmin()" novalidate>
           <label class="field">
-            <span class="label">Setup token</span>
+            <span class="field-label">Setup token</span>
             <input
               type="text"
-              class="token"
+              class="input font-mono tracking-wider"
               formControlName="setupToken"
               autocomplete="off"
               spellcheck="false"
@@ -51,28 +62,37 @@
               aria-describedby="setup-token-hint"
               required
             />
-            <span class="hint" id="setup-token-hint">From the API's log at startup.</span>
+            <span class="text-[0.8125rem] text-fg-muted" id="setup-token-hint"
+              >From the API's log at startup.</span
+            >
             @if (form.controls.setupToken.touched && form.controls.setupToken.invalid) {
               <span class="field-error">Enter the setup token.</span>
             }
           </label>
 
           <label class="field">
-            <span class="label">User name</span>
-            <input type="text" formControlName="userName" autocomplete="username" required />
+            <span class="field-label">User name</span>
+            <input
+              class="input"
+              type="text"
+              formControlName="userName"
+              autocomplete="username"
+              required
+            />
             @if (form.controls.userName.touched && form.controls.userName.invalid) {
               <span class="field-error">Letters, digits and . _ - @ only, no spaces.</span>
             }
           </label>
 
           <label class="field">
-            <span class="label">Display name <span class="muted">(optional)</span></span>
-            <input type="text" formControlName="displayName" autocomplete="name" />
+            <span class="field-label">Display name <span class="muted">(optional)</span></span>
+            <input class="input" type="text" formControlName="displayName" autocomplete="name" />
           </label>
 
           <label class="field">
-            <span class="label">Password</span>
+            <span class="field-label">Password</span>
             <input
+              class="input"
               type="password"
               formControlName="password"
               autocomplete="new-password"
@@ -84,8 +104,9 @@
           </label>
 
           <label class="field">
-            <span class="label">Confirm password</span>
+            <span class="field-label">Confirm password</span>
             <input
+              class="input"
               type="password"
               formControlName="confirmPassword"
               autocomplete="new-password"
@@ -97,12 +118,14 @@
           </label>
 
           @if (error(); as message) {
-            <p class="message error" role="alert">{{ message }}</p>
+            <p class="message-error" role="alert">{{ message }}</p>
           }
 
           <div class="actions">
-            <button type="button" (click)="back()" [disabled]="submitting()">Back</button>
-            <button type="submit" class="primary" [disabled]="submitting()">
+            <button type="button" class="btn" (click)="back()" [disabled]="submitting()">
+              Back
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="submitting()">
               {{ submitting() ? 'Creating…' : 'Create admin' }}
             </button>
           </div>
@@ -122,8 +145,8 @@
           <li>Add the people who should use Lydius.</li>
         </ul>
         <div class="actions">
-          <a class="button" routerLink="/users">Add users</a>
-          <a class="button primary" routerLink="/projects">Go to projects</a>
+          <a class="btn" routerLink="/users">Add users</a>
+          <a class="btn btn-primary" routerLink="/projects">Go to projects</a>
         </div>
       }
     }

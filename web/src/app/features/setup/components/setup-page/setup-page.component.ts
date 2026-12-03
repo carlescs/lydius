@@ -27,7 +27,6 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   selector: 'app-setup-page',
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './setup-page.component.html',
-  styleUrl: './setup-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SetupPageComponent {

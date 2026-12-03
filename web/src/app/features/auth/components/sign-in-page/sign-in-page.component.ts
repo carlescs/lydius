@@ -8,7 +8,6 @@ import { AuthService } from '../../../../services/auth.service';
   selector: 'app-sign-in-page',
   imports: [ReactiveFormsModule],
   templateUrl: './sign-in-page.component.html',
-  styleUrl: './sign-in-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SignInPageComponent {

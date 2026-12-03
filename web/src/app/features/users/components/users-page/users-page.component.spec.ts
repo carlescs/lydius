@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../../services/auth.service';
+import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { currentUser } from '../../../../testing/fixtures';
 import { UserSummary } from '../../models/user.model';
 import { UsersPageComponent } from './users-page.component';
@@ -70,6 +71,44 @@ describe('UsersPageComponent', () => {
     expect(button(other, 'Make admin')).toBeTruthy();
   });
 
+  it('adds a user in a dialog', async () => {
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Add user'))!
+      .click();
+    const dialog = await openDialog();
+    const field = (name: string) =>
+      dialog.querySelector<HTMLInputElement>(`input[formControlName="${name}"]`)!;
+    field('userName').value = 'carol';
+    field('userName').dispatchEvent(new Event('input'));
+    field('password').value = 'a long password';
+    field('password').dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    const request = http.expectOne((r) => r.url === '/api/admin/users' && r.method === 'POST');
+    expect(request.request.body).toEqual({
+      userName: 'carol',
+      displayName: null,
+      password: 'a long password',
+      isAdmin: false,
+    });
+    request.flush(user({ id: 'u3', userName: 'carol' }));
+    await settle();
+    http.expectOne('/api/admin/users').flush([user(), user({ id: 'u3', userName: 'carol' })]);
+    await fixture.whenStable();
+
+    expect(await hasOpenDialog()).toBe(false);
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Added carol');
+  });
+
+  it('cancels adding a user', async () => {
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Add user'))!
+      .click();
+    await clickDialogButton('Cancel');
+    expect(await hasOpenDialog()).toBe(false);
+    expect(element.querySelector('[role="status"]')).toBeNull();
+  });
+
   it('promotes a user and reloads the list', async () => {
     button(rows()[1], 'Make admin').click();
     const request = http.expectOne('/api/admin/users/u2');
@@ -83,36 +122,58 @@ describe('UsersPageComponent', () => {
     expect(element.querySelector('[role="status"]')?.textContent).toContain('now an admin');
   });
 
-  it('resets a password inline', async () => {
+  it('resets a password in a dialog', async () => {
     button(rows()[1], 'Reset password').click();
-    await fixture.whenStable();
+    const dialog = await openDialog();
+    expect(dialog.textContent).toContain('Reset the password of bob');
+    const input = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+
+    // Too short: the dialog says so and sends nothing.
+    input.value = 'short';
+    input.dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
     await settle();
-    const input = rows()[1].querySelector<HTMLInputElement>('input[type="password"]')!;
+    expect(dialog.querySelector('.field-error')).toBeTruthy();
+    http.expectNone('/api/admin/users/u2/password');
+
     input.value = 'a new password';
     input.dispatchEvent(new Event('input'));
-    rows()[1].querySelector('form')!.dispatchEvent(new Event('submit'));
-
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
     const request = http.expectOne('/api/admin/users/u2/password');
     expect(request.request.body).toEqual({ password: 'a new password' });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    http.expectOne('/api/admin/users').flush([user()]);
     await fixture.whenStable();
 
+    expect(await hasOpenDialog()).toBe(false);
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Password of bob');
-    expect(rows()[0].querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it('keeps the reset dialog open with the API error', async () => {
+    button(rows()[1], 'Reset password').click();
+    const dialog = await openDialog();
+    const input = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+    input.value = 'a new password';
+    input.dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/admin/users/u2/password')
+      .flush({ detail: 'Nope.' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Nope.');
+    await clickDialogButton('Cancel');
+    expect(await hasOpenDialog()).toBe(false);
+    expect(element.querySelector('[role="status"]')).toBeNull();
   });
 
   it('deletes only after confirmation and shows API errors', async () => {
-    const confirm = vi
-      .spyOn(window, 'confirm')
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-
     button(rows()[1], 'Delete').click();
+    await clickDialogButton('Cancel');
     http.expectNone('/api/admin/users/u2');
 
     button(rows()[1], 'Delete').click();
+    await clickDialogButton('Delete user');
     http
       .expectOne('/api/admin/users/u2')
       .flush(
@@ -122,8 +183,6 @@ describe('UsersPageComponent', () => {
     await settle();
     await fixture.whenStable();
 
-    expect(confirm).toHaveBeenCalledTimes(2);
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('last admin');
-    confirm.mockRestore();
   });
 });

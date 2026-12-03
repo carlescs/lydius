@@ -1,7 +1,11 @@
-<form class="filters" aria-label="Filter findings" (submit)="$event.preventDefault()">
-  <label>
-    Severity
-    <select #severity (change)="setSeverity(severity.value)">
+<form
+  class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
+  aria-label="Filter findings"
+  (submit)="$event.preventDefault()"
+>
+  <label class="flex items-center gap-2 text-sm text-fg-muted">
+    <span class="w-16 shrink-0 sm:w-auto">Severity</span>
+    <select class="input sm:w-auto" #severity (change)="setSeverity(severity.value)">
       <option value="" [selected]="!filter().severity">All</option>
       @for (s of severities(); track s.severity) {
         <option [value]="s.severity" [selected]="s.severity === filter().severity">
@@ -11,9 +15,9 @@
     </select>
   </label>
 
-  <label>
-    Rule
-    <select #rule (change)="setRule(rule.value)">
+  <label class="flex items-center gap-2 text-sm text-fg-muted">
+    <span class="w-16 shrink-0 sm:w-auto">Rule</span>
+    <select class="input sm:w-auto sm:max-w-88" #rule (change)="setRule(rule.value)">
       <option value="" [selected]="!filter().ruleId">All rules</option>
       @for (r of facets().rules; track r.ruleId) {
         <option [value]="r.ruleId" [selected]="r.ruleId === filter().ruleId">
@@ -23,10 +27,11 @@
     </select>
   </label>
 
-  <label class="checkbox">
+  <label class="checkbox text-fg-muted">
     <input
       #newOnly
       type="checkbox"
+      class="size-4 accent-primary"
       [checked]="filter().newOnly"
       (change)="setNewOnly(newOnly.checked)"
     />
@@ -34,6 +39,6 @@
   </label>
 
   @if (hasFilter()) {
-    <button type="button" (click)="clear()">Clear filters</button>
+    <button type="button" class="btn self-start" (click)="clear()">Clear filters</button>
   }
 </form>

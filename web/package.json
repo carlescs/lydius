@@ -5,7 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,css}\"",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
     "test:watch": "ng test"
@@ -13,6 +13,7 @@
   "private": true,
   "packageManager": "npm@10.9.9",
   "dependencies": {
+    "@angular/cdk": "^22.3.2",
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
@@ -26,8 +27,12 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@tailwindcss/postcss": "^4.3.5",
     "jsdom": "^31.0.0",
+    "postcss": "^8.5.34",
     "prettier": "^3.8.1",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
   }

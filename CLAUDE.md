@@ -15,7 +15,7 @@ dotnet ef migrations add <Name> --project src/Lydius.Data --output-dir Migration
 
 cd web && npm start                            # http://localhost:4200, proxies /api to :5080
 cd web && npm test
-cd web && npx prettier --write "src/**/*.{ts,html,scss}"
+cd web && npx prettier --write "src/**/*.{ts,html,css}"
 node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
 ```
 
@@ -31,7 +31,8 @@ node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
 - Never commit a secret-shaped string, not even a fake one: fixtures use `{{name}}` placeholders and tests build values with `tests/Shared/FakeSecrets.cs` (split prefixes like `"sk_" + "live_"`). Push protection and Lydius's own scan would flag them.
 - Every secrets rule needs a positive and a near-miss case in `SecretRuleTests` (a test enforces it). Check a new rule against third-party code (e.g. `web/node_modules`) for false positives.
 - Every C# rule needs positive and negative cases in `RuleTests` (a test enforces it). Rule tests compile source-only, so they also cover unresolved types; credential-shaped test snippets contain `@@` (removed before analysis) so the repository's own scan stays clean.
-- Angular: see `docs/adr/0002-frontend-structure.md` (standalone + OnPush + signals, separate `.ts/.html/.scss`, `components/services/pipes/directives/models` folders, repeated inside each feature). Feature services return `httpResource`s keyed by signals; page state (filters, page, branch) lives in the query string and reaches pages as inputs (ADR 0006). Spec helpers go in `web/src/app/testing/`.
+- Angular: see `docs/adr/0002-frontend-structure.md` (standalone + OnPush + signals, separate `.ts/.html`, `components/services/pipes/directives/models` folders, repeated inside each feature). Feature services return `httpResource`s keyed by signals; page state (filters, page, branch) lives in the query string and reaches pages as inputs (ADR 0006). Spec helpers go in `web/src/app/testing/`.
+- Styling: Tailwind CSS v4 utilities in templates, no component stylesheets; design tokens and shared primitives (`btn`, `input`, `card`, `table`, ...) live in `web/src/styles.css` (ADR 0015). Dialogs use `@angular/cdk/dialog` (`DialogService.confirm()` for confirmations), never `window.confirm()`.
 - Commits: no `Co-Authored-By` trailers.
 - Commit messages **and PR titles** follow Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `build:`, `ci:`, `chore:`; `!` or a `BREAKING CHANGE:` footer for breaking changes). CI rejects others; PRs are squash-merged, so the title becomes the commit on `main`. Enable the local hook with `git config core.hooksPath .githooks`.
 - Releases are automatic (ADR 0010): `feat` → minor, `fix`/`perf` → patch. Every push to `main` publishes `edge` images; a release also tags the images, pushes the CLI package and creates the GitHub release. Never create `v*` tags by hand; use the Release workflow ("Run workflow") for manual versions.

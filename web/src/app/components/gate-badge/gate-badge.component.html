@@ -1,3 +1,6 @@
-<span class="badge" [class.passed]="status() === 'Passed'" [class.failed]="status() === 'Failed'">
+<span
+  class="inline-block rounded-full px-2 text-[0.8125rem] font-semibold whitespace-nowrap"
+  [class]="status() === 'Passed' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'"
+>
   {{ status() === 'Passed' ? 'Passed' : 'Failed' }}
 </span>

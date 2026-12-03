@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectSettingsComponent } from './project-settings.component';
 
@@ -87,31 +88,33 @@ describe('ProjectSettingsComponent', () => {
   });
 
   it('issues a new token after confirmation and shows it once', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-
     button('Issue new token').click();
+    expect((await openDialog()).getAttribute('role')).toBe('alertdialog');
+    await clickDialogButton('Cancel');
     http.expectNone('/api/admin/projects/p1/token');
 
     button('Issue new token').click();
+    await clickDialogButton('Issue new token');
     const request = http.expectOne('/api/admin/projects/p1/token');
     expect(request.request.method).toBe('POST');
     request.flush({ id: 'p1', name: 'alpha', mainBranch: 'main', token: 'new-token-value' });
     await settle();
 
-    const shown = element.querySelector<HTMLInputElement>('input[aria-label="CI token"]');
+    const shown = (await openDialog()).querySelector<HTMLInputElement>(
+      'input[aria-label="CI token"]',
+    );
     expect(shown?.value).toBe('new-token-value');
 
-    button('Done').click();
-    await fixture.whenStable();
-    expect(element.querySelector('input[aria-label="CI token"]')).toBeNull();
+    await clickDialogButton('Done');
+    expect(await hasOpenDialog()).toBe(false);
   });
 
   it('deletes after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const deleted = vi.fn();
     fixture.componentInstance.deleted.subscribe(deleted);
 
     button('Delete project').click();
+    await clickDialogButton('Delete project');
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
