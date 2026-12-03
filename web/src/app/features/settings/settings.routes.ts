@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { adminGuard } from '../../guards/auth.guard';
 import { SettingsLayoutComponent } from './components/settings-layout/settings-layout.component';
 
-/** `/settings`: project and user management, for admins only. */
+/** `/settings`: project, user and rule management, for admins only. */
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
@@ -18,6 +18,10 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'users',
         loadChildren: () => import('../users/users.routes').then((m) => m.USERS_ROUTES),
+      },
+      {
+        path: 'rules',
+        loadChildren: () => import('../rules/rules.routes').then((m) => m.RULES_ROUTES),
       },
     ],
   },

@@ -46,6 +46,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             project.Property(p => p.MainBranch).HasMaxLength(255);
             project.Property(p => p.TokenHash).HasMaxLength(64);
             project.HasIndex(p => p.TokenHash).IsUnique();
+            project.Property(p => p.DisabledRules).HasColumnType("text[]");
             project.HasMany(p => p.Branches).WithOne(b => b.Project).HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 

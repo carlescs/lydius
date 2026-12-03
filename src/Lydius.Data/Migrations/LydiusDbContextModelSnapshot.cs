@@ -370,6 +370,10 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<List<string>>("DisabledRules")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
                 b.Property<string>("MainBranch")
                     .IsRequired()
                     .HasMaxLength(255)

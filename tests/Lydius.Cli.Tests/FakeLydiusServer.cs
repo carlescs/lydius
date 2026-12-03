@@ -34,6 +34,11 @@ internal sealed class FakeLydiusServer : ILydiusServer
             return GitHub;
         });
 
+    /// <summary>What <see cref="GetDisabledRulesAsync"/> answers.</summary>
+    public List<string> DisabledRules { get; } = [];
+
+    public Task<IReadOnlyList<string>> GetDisabledRulesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(DisabledRules);
+
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>
         advisories.QueryAsync(packages, ct);
 

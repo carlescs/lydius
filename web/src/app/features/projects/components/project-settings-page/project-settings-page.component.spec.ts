@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { clickDialogButton } from '../../../../testing/dialogs';
+import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectSettingsPageComponent } from './project-settings-page.component';
 
@@ -16,6 +17,7 @@ describe('ProjectSettingsPageComponent', () => {
     mainBranch: 'main',
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
+    disabledRules: [],
   };
 
   beforeEach(() => {
@@ -31,12 +33,20 @@ describe('ProjectSettingsPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  async function render(): Promise<ComponentFixture<ProjectSettingsPageComponent>> {
+  async function render(tab?: string): Promise<ComponentFixture<ProjectSettingsPageComponent>> {
     const fixture = TestBed.createComponent(ProjectSettingsPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('tab', tab);
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/projects/p1').flush(detail);
+    if (tab === 'rules') {
+      // The rules tab loads the catalog once the project is shown.
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne('/api/rules').flush(ruleDefinitions());
+    }
     await fixture.whenStable();
     return fixture;
   }
@@ -51,6 +61,28 @@ describe('ProjectSettingsPageComponent', () => {
     const view = [...element.querySelectorAll('a')].find((a) => a.textContent?.includes('View'));
     expect(view?.getAttribute('href')).toBe('/projects/p1');
     expect(element.querySelector('app-project-settings')).toBeTruthy();
+  });
+
+  it('opens the General tab by default and links to the Rules tab', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['General', 'Rules']);
+    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect(tabs[1].getAttribute('href')).toBe('/?tab=rules');
+    expect(element.querySelector('app-project-settings')).toBeTruthy();
+    expect(element.querySelector('app-project-rules')).toBeNull();
+  });
+
+  it('shows the project rules on the Rules tab', async () => {
+    const fixture = await render('rules');
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
+    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
+    expect(element.querySelector('app-project-settings')).toBeNull();
+    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(4);
   });
 
   it('reloads the project after saving', async () => {
