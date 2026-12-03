@@ -32,7 +32,8 @@ public sealed record OsvSeverity(string Type, string Score);
 
 public sealed record OsvAffected
 {
-    public required OsvPackage Package { get; init; }
+    /// <summary>Optional in OSV: an entry can describe only GIT ranges of a repository, with no package.</summary>
+    public OsvPackage? Package { get; init; }
 
     public IReadOnlyList<OsvRange> Ranges { get; init; } = [];
 

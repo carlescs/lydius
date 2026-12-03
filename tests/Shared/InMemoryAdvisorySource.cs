@@ -28,7 +28,8 @@ internal sealed class InMemoryAdvisorySource(IEnumerable<OsvAdvisory> advisories
                 var affected = false;
                 foreach (var entry in advisory.Affected)
                 {
-                    if (!EcosystemExtensions.TryParseOsvName(entry.Package.Ecosystem, out var ecosystem)
+                    if (entry.Package is null
+                        || !EcosystemExtensions.TryParseOsvName(entry.Package.Ecosystem, out var ecosystem)
                         || ecosystem != package.Ecosystem
                         || ecosystem.NormalizePackageName(entry.Package.Name) != ecosystem.NormalizePackageName(package.Name))
                     {

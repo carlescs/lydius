@@ -26,6 +26,23 @@ internal sealed class FakeOsv
         return json.ToJsonString();
     }
 
+    /// <summary>
+    /// Returns the fixture with an extra "affected" entry that has no "package", only a GIT range, as OSV allows
+    /// (https://ossf.github.io/osv-schema/#affectedpackage-field).
+    /// </summary>
+    public static string WithPackagelessAffected(string id, DateTimeOffset? modified = null)
+    {
+        var json = JsonNode.Parse(Fixture(id))!;
+        if (modified is not null)
+        {
+            json["modified"] = modified.Value.ToString("O");
+        }
+
+        json["affected"]!.AsArray().Add(JsonNode.Parse(
+            """{ "ranges": [{ "type": "GIT", "repo": "https://github.com/example/repo", "events": [{ "introduced": "0" }, { "fixed": "abc123" }] }] }"""));
+        return json.ToJsonString();
+    }
+
     public FakeOsv WithArchive(string ecosystem, params (string Id, string Json)[] advisories)
     {
         using var buffer = new MemoryStream();
