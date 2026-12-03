@@ -4,21 +4,29 @@ using System.Text;
 using System.Text.Encodings.Web;
 using Lydius.Data;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Lydius.Api.Auth;
 
 /// <summary>
-/// Two bearer schemes: a server admin key (from configuration, for managing projects) and per-project
-/// CI tokens (for uploads and advisory lookups). Read-only dashboard endpoints are not protected yet.
+/// Two bearer schemes, a server admin key (from configuration, for automation) and per-project CI tokens (for uploads
+/// and advisory lookups), plus a session cookie for people signed in to the dashboard (ADR 0012). Admin endpoints take
+/// the admin key or a signed-in admin. Read-only dashboard endpoints are not protected yet.
 /// </summary>
 internal static class LydiusAuthentication
 {
     public const string AdminScheme = "AdminKey";
     public const string ProjectScheme = "ProjectToken";
+    public const string CookieScheme = "Session";
+    public const string CookieName = "lydius.session";
+    public const string AdminRole = "admin";
+    public const string SecurityStampClaim = "lydius:security_stamp";
     public const string AdminPolicy = "Admin";
     public const string ProjectPolicy = "Project";
+    public const string UserPolicy = "User";
     public const string ProjectIdClaim = "lydius:project_id";
     public const string ProjectNameClaim = "lydius:project_name";
 
@@ -26,12 +34,30 @@ internal static class LydiusAuthentication
     {
         services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.SectionName));
 
-        services.AddAuthentication()
+        // Keys in the database: sessions survive restarts and every API replica can read every cookie.
+        services.AddDataProtection().SetApplicationName("Lydius").PersistKeysToDbContext<LydiusDbContext>();
+
+        services.AddAuthentication(CookieScheme)
             .AddScheme<AuthenticationSchemeOptions, AdminKeyHandler>(AdminScheme, null)
-            .AddScheme<AuthenticationSchemeOptions, ProjectTokenHandler>(ProjectScheme, null);
+            .AddScheme<AuthenticationSchemeOptions, ProjectTokenHandler>(ProjectScheme, null)
+            .AddCookie(CookieScheme, options =>
+            {
+                options.Cookie.Name = CookieName;
+                options.Cookie.HttpOnly = true;
+                // Strict keeps the cookie off every cross-site request, which is what protects the JSON endpoints from CSRF.
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                options.ExpireTimeSpan = TimeSpan.FromDays(7);
+                options.SlidingExpiration = true;
+                // An API answers with status codes, never with redirects to a login page.
+                options.Events.OnRedirectToLogin = context => WriteStatus(context.Response, StatusCodes.Status401Unauthorized);
+                options.Events.OnRedirectToAccessDenied = context => WriteStatus(context.Response, StatusCodes.Status403Forbidden);
+                options.Events.OnValidatePrincipal = SessionValidator.ValidateAsync;
+            });
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(AdminPolicy, policy => policy.AddAuthenticationSchemes(AdminScheme).RequireAuthenticatedUser())
+            .AddPolicy(AdminPolicy, policy => policy.AddAuthenticationSchemes(AdminScheme, CookieScheme).RequireRole(AdminRole))
+            .AddPolicy(UserPolicy, policy => policy.AddAuthenticationSchemes(CookieScheme).RequireAuthenticatedUser())
             .AddPolicy(ProjectPolicy, policy => policy.AddAuthenticationSchemes(ProjectScheme).RequireAuthenticatedUser());
 
         return services;
@@ -39,6 +65,12 @@ internal static class LydiusAuthentication
 
     public static Guid GetProjectId(this ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(ProjectIdClaim) ?? throw new InvalidOperationException("Not authenticated with a project token."));
+
+    private static Task WriteStatus(HttpResponse response, int status)
+    {
+        response.StatusCode = status;
+        return Task.CompletedTask;
+    }
 
     internal static string? ReadBearerToken(HttpRequest request)
     {
@@ -83,7 +115,7 @@ internal sealed class AdminKeyHandler(
             return Task.FromResult(AuthenticateResult.Fail("Invalid admin API key."));
         }
 
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Role, "admin")], Scheme.Name);
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Role, LydiusAuthentication.AdminRole)], Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
     }
 }

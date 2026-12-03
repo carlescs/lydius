@@ -39,6 +39,10 @@ cd web && npm install && npm start
 
 The API applies EF Core migrations on startup (set `Lydius:MigrateOnStartup` to `false` to run them as a separate step; see ADR 0011). `npm start` serves the dashboard on http://localhost:4200 with live reload and proxies `/api` to the API.
 
+## First run
+
+Open the dashboard. While the server has no users it shows the setup assistant, which creates the first admin account and signs you in. Do this before exposing the server to others: until it is done, anyone who can reach the server can complete it. Admins add more users under **Users**. Use `POST /api/admin/users/{id}/password` with the admin key if the last admin's password is lost.
+
 ## Scanning
 
 1. Create a project (once). The response contains the project's CI token; it is shown only this once.
@@ -49,7 +53,7 @@ The API applies EF Core migrations on startup (set `Lydius:MigrateOnStartup` to 
      -d '{"name": "my-app", "repoUrl": "https://github.com/acme/my-app", "mainBranch": "main"}'
    ```
 
-   The admin key is the server's `Lydius:AdminApiKey` setting (`dev-admin-key` in Development and Docker Compose). A lost token can be replaced with `POST /api/admin/projects/{id}/token`.
+   A signed-in admin can call the same endpoint from the browser. The admin key is the server's `Lydius:AdminApiKey` setting (`dev-admin-key` in Development and Docker Compose). A lost token can be replaced with `POST /api/admin/projects/{id}/token`.
 
 2. Scan in CI:
 

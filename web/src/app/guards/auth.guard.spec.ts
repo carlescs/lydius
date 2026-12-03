@@ -1,0 +1,75 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Session } from '../models/session.model';
+import { AuthService } from '../services/auth.service';
+import { currentUser } from '../testing/fixtures';
+import { adminGuard, setupCompleteGuard, setupRequiredGuard, signedInGuard } from './auth.guard';
+
+@Component({ template: '' })
+class BlankComponent {}
+
+describe('auth guards', () => {
+  let http: HttpTestingController;
+  let router: Router;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'setup', component: BlankComponent, canActivate: [setupRequiredGuard] },
+          { path: 'sign-in', component: BlankComponent },
+          {
+            path: '',
+            canActivateChild: [setupCompleteGuard],
+            children: [
+              { path: '', component: BlankComponent },
+              { path: 'account', component: BlankComponent, canActivate: [signedInGuard] },
+              { path: 'users', component: BlankComponent, canActivate: [adminGuard] },
+            ],
+          },
+        ]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => http.verify());
+
+  async function navigate(url: string, session: Session): Promise<string> {
+    const loaded = TestBed.inject(AuthService).session();
+    http.expectOne('/api/auth/session').flush(session);
+    await loaded;
+    await router.navigateByUrl(url);
+    return router.url;
+  }
+
+  it('sends every page to the setup assistant while setup is required', async () => {
+    expect(await navigate('/users', { user: null, setupRequired: true })).toBe('/setup');
+  });
+
+  it('closes the setup assistant once setup is done', async () => {
+    expect(await navigate('/setup', { user: null, setupRequired: false })).toBe('/');
+  });
+
+  it('sends signed-out visitors to sign in and back', async () => {
+    expect(await navigate('/account', { user: null, setupRequired: false })).toBe(
+      '/sign-in?returnUrl=%2Faccount',
+    );
+  });
+
+  it('keeps other users out of admin pages', async () => {
+    expect(
+      await navigate('/users', { user: currentUser({ isAdmin: false }), setupRequired: false }),
+    ).toBe('/');
+  });
+
+  it('lets admins into admin pages', async () => {
+    expect(await navigate('/users', { user: currentUser(), setupRequired: false })).toBe('/users');
+  });
+});

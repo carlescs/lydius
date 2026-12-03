@@ -1,0 +1,64 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { CreateAdminRequest, CurrentUser, Session } from '../models/session.model';
+import { ApiService } from './api.service';
+
+const signedOut: Session = { user: null, setupRequired: false };
+
+/**
+ * Who is signed in, and whether the server still needs its setup assistant. Loaded once from
+ * `GET /api/auth/session` (route guards wait for it) and kept up to date by the actions below.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly api = inject(ApiService);
+  private readonly state = signal<Session | undefined>(undefined);
+  private loading?: Promise<Session>;
+
+  readonly user = computed(() => this.state()?.user ?? null);
+  readonly isAdmin = computed(() => this.user()?.isAdmin ?? false);
+  readonly setupRequired = computed(() => this.state()?.setupRequired ?? false);
+
+  /** The session, fetched on first use. When the API is unreachable, the app carries on as signed out. */
+  session(): Promise<Session> {
+    const current = this.state();
+    if (current) {
+      return Promise.resolve(current);
+    }
+    this.loading ??= firstValueFrom(this.api.get<Session>('/auth/session')).then(
+      (session) => {
+        this.state.set(session);
+        return session;
+      },
+      () => {
+        this.loading = undefined; // try again on the next navigation
+        return signedOut;
+      },
+    );
+    return this.loading;
+  }
+
+  async signIn(userName: string, password: string): Promise<CurrentUser> {
+    const user = await firstValueFrom(
+      this.api.post<CurrentUser>('/auth/sign-in', { userName, password }),
+    );
+    this.state.set({ user, setupRequired: false });
+    return user;
+  }
+
+  async signOut(): Promise<void> {
+    await firstValueFrom(this.api.post<void>('/auth/sign-out', {}));
+    this.state.set(signedOut);
+  }
+
+  /** Runs the setup assistant's last step: creates the first admin, who is then signed in. */
+  async createFirstAdmin(request: CreateAdminRequest): Promise<CurrentUser> {
+    const user = await firstValueFrom(this.api.post<CurrentUser>('/setup/admin', request));
+    this.state.set({ user, setupRequired: false });
+    return user;
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    return firstValueFrom(this.api.post<void>('/auth/password', { currentPassword, newPassword }));
+  }
+}

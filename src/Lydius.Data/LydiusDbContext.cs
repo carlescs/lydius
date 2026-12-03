@@ -1,9 +1,10 @@
 using Lydius.Data.Entities;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Data;
 
-public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) : DbContext(options)
+public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
     public DbSet<Project> Projects => Set<Project>();
 
@@ -22,6 +23,11 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
     public DbSet<AdvisoryPackage> AdvisoryPackages => Set<AdvisoryPackage>();
 
     public DbSet<AdvisorySyncState> AdvisorySyncStates => Set<AdvisorySyncState>();
+
+    public DbSet<User> Users => Set<User>();
+
+    /// <summary>ASP.NET Core Data Protection keys, shared by API replicas so sign-in cookies survive restarts.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -122,6 +128,20 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             package.Property(p => p.AffectedJson).HasColumnType("jsonb");
             package.HasIndex(p => new { p.Ecosystem, p.Name });
         });
+
+        modelBuilder.Entity<User>(user =>
+        {
+            user.ToTable("users");
+            user.HasKey(u => u.Id);
+            user.Property(u => u.UserName).HasMaxLength(100);
+            user.Property(u => u.NormalizedUserName).HasMaxLength(100);
+            user.HasIndex(u => u.NormalizedUserName).IsUnique();
+            user.Property(u => u.DisplayName).HasMaxLength(200);
+            user.Property(u => u.PasswordHash).HasMaxLength(500);
+            user.Property(u => u.SecurityStamp).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");
 
         modelBuilder.Entity<AdvisorySyncState>(state =>
         {

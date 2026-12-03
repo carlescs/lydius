@@ -1,8 +1,10 @@
+using System.Threading.RateLimiting;
 using Lydius.Api.Advisories;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dashboard;
 using Lydius.Api.Endpoints;
+using Lydius.Api.Users;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +15,16 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLydiusAuthentication(builder.Configuration);
 builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<UserAccounts>();
+builder.Services.AddRateLimiter(options =>
+{
+    // Slows password guessing: a few sign-in attempts per minute and client address.
+    var permits = builder.Configuration.GetValue("Lydius:SignInAttemptsPerMinute", 10);
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) }));
+});
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
@@ -24,6 +36,7 @@ app.UseExceptionHandler();
 app.UseWebAppStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -39,7 +52,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
 app.MapWebApp();
 
 await app.RunAsync();

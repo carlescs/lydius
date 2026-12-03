@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lydius.Api.Tests;
 
@@ -50,6 +51,7 @@ public sealed class WebAppTests : IClassFixture<WebAppTests.WebAppFactory>
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Lydius", "Host=localhost;Database=lydius_tests");
             builder.UseSetting("Lydius:MigrateOnStartup", "false");
+            builder.ConfigureServices(InMemoryKeyRepository.Use);
             builder.UseWebRoot(webRoot);
         }
 

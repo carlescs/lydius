@@ -1,0 +1,108 @@
+<section class="setup">
+  <h1>Set up Lydius</h1>
+
+  <ol class="steps" aria-label="Setup steps">
+    @for (item of steps; track item.id; let index = $index) {
+      <li
+        class="step"
+        [class.current]="isCurrent(item.id)"
+        [class.past]="isPast(item.id)"
+        [attr.aria-current]="isCurrent(item.id) ? 'step' : null"
+      >
+        <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
+        {{ item.label }}
+      </li>
+    }
+  </ol>
+
+  <div class="card">
+    @switch (step()) {
+      @case ('welcome') {
+        <h2>Welcome</h2>
+        <p>
+          This server has no users yet. The assistant creates the first <strong>admin</strong>
+          account, which can then add other users, create projects and hand out their CI tokens.
+        </p>
+        <p class="muted">
+          Until the assistant is finished, anyone who can reach this server can complete it, so do
+          it before exposing the server to others.
+        </p>
+        <div class="actions">
+          <button type="button" class="primary" (click)="start()">Get started</button>
+        </div>
+      }
+      @case ('admin') {
+        <h2>Create the admin account</h2>
+        <form class="form" [formGroup]="form" (ngSubmit)="createAdmin()" novalidate>
+          <label class="field">
+            <span class="label">User name</span>
+            <input type="text" formControlName="userName" autocomplete="username" required />
+            @if (form.controls.userName.touched && form.controls.userName.invalid) {
+              <span class="field-error">Letters, digits and . _ - @ only, no spaces.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="label">Display name <span class="muted">(optional)</span></span>
+            <input type="text" formControlName="displayName" autocomplete="name" />
+          </label>
+
+          <label class="field">
+            <span class="label">Password</span>
+            <input
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              required
+            />
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <span class="field-error">At least {{ minPasswordLength }} characters.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="label">Confirm password</span>
+            <input
+              type="password"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+              required
+            />
+            @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
+              <span class="field-error">The passwords do not match.</span>
+            }
+          </label>
+
+          @if (error(); as message) {
+            <p class="message error" role="alert">{{ message }}</p>
+          }
+
+          <div class="actions">
+            <button type="button" (click)="back()" [disabled]="submitting()">Back</button>
+            <button type="submit" class="primary" [disabled]="submitting()">
+              {{ submitting() ? 'Creating…' : 'Create admin' }}
+            </button>
+          </div>
+        </form>
+      }
+      @case ('done') {
+        <h2>All set</h2>
+        <p>
+          You are signed in as <strong>{{ user()?.displayName || user()?.userName }}</strong>.
+        </p>
+        <p>Next steps:</p>
+        <ul>
+          <li>
+            Create a project with <code>POST /api/admin/projects</code> and run
+            <code>lydius scan</code> in CI with its token.
+          </li>
+          <li>Add the people who should use Lydius.</li>
+        </ul>
+        <div class="actions">
+          <a class="button" routerLink="/users">Add users</a>
+          <a class="button primary" routerLink="/projects">Go to projects</a>
+        </div>
+      }
+    }
+  </div>
+</section>
