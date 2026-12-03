@@ -57,7 +57,7 @@ Key rules:
 | Frontend | Angular 22: standalone components, signals, SCSS, one file per template/style/class (see ADR 0002) |
 | Tests | xUnit v3 on Microsoft.Testing.Platform + fixture repos with known vulnerabilities; Vitest for the web app |
 | Local dev | Docker Compose (Postgres, API serving the dashboard, worker) |
-| CI | GitHub Actions: build, test, run `lydius scan` on itself |
+| CI | GitHub Actions: build, test, image smoke tests, secrets scan; semantic releases from Conventional Commits to ghcr.io and GitHub Packages (see ADR 0010); later run `lydius scan` on itself |
 
 ## Repo structure
 
@@ -77,6 +77,7 @@ Key rules:
 │  └─ fixtures/                  # small sample repos with known issues
 ├─ rules/                        # declarative rule definitions (YAML)
 ├─ deploy/                      # docker-compose.yml + Dockerfiles
+├─ scripts/                     # release (versioning, commit lint) and CI helpers, plain Node
 ├─ docs/
 │  ├─ PLAN.md                    # this file
 │  └─ adr/                       # architecture decision records

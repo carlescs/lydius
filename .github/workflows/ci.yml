@@ -1,16 +1,88 @@
 name: CI
 
+# Runs on pull requests, and as the first stage of the Release workflow for pushes to main
+# (so main is not built twice).
+#
+# Actions are pinned to commit SHAs (the comment names the version); Dependabot keeps both up to date.
 on:
-  push:
   pull_request:
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  dotnet:
-    name: .NET build & test
+  commits:
+    name: Conventional commits
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Test release and CI scripts
+        run: node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
+      - name: Lint commit messages
+        shell: bash
+        # Event values reach the script through the environment, never interpolated into it.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            range="$BASE_SHA..$HEAD_SHA"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            range="$BEFORE_SHA..$GITHUB_SHA"
+          else
+            echo "No commit range to lint (manual run or new branch)"; exit 0
+          fi
+          node scripts/release/lint-commits.mjs --range "$range"
+
+  secrets:
+    name: Secrets scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # v1.10.1, pinned by digest.
+      BETTERLEAKS: ghcr.io/betterleaks/betterleaks@sha256:f345c1ac502abc51ec334c3d815ad18a79fb1509555fc4496b2cb88e760681b3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Scans the whole git history (not just the working tree), so a secret that was committed
+      # and later deleted still fails the build. Uses Betterleaks' built-in rules plus the
+      # false-positive filter in .betterleaks.toml. Independent of Lydius's own secrets analyzer,
+      # so a bug in our rules can't hide a leak in this repository.
+      - name: Betterleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo "$BETTERLEAKS" \
+            git --config .betterleaks.toml --redact -v .
+      # Guards the config: a fake GitHub token generated at runtime must still be caught, so the
+      # filter can't silently drop the built-in rules.
+      - name: Check the config still detects secrets
+        run: |
+          mkdir -p "$RUNNER_TEMP/canary"
+          token="ghp_$(head -c 512 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 36)"
+          echo "GITHUB_TOKEN=$token" > "$RUNNER_TEMP/canary/env.txt"
+          if docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/canary:/scan:ro" "$BETTERLEAKS" \
+               dir --config /repo/.betterleaks.toml --redact /scan; then
+            echo "::error::Betterleaks did not flag the canary token; check .betterleaks.toml"; exit 1
+          fi
+
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18-alpine
@@ -29,30 +101,202 @@ jobs:
       # Database-backed tests create and drop their own databases on this server.
       LYDIUS_TEST_POSTGRES: Host=localhost;Port=5432;Username=lydius;Password=lydius;Database=postgres
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: dotnet restore Lydius.slnx
-      - run: dotnet build Lydius.slnx --no-restore -c Release
-      - run: dotnet test --solution Lydius.slnx --no-build -c Release
+      # Versions are central (Directory.Packages.props), so it plus the project files decide what gets restored.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Build
+        run: dotnet build Lydius.slnx -c Release
+      - name: Test
+        run: |
+          dotnet test --solution Lydius.slnx -c Release --no-build \
+            --results-directory "$RUNNER_TEMP/test-results" --results-directory-layout per-module --report-xunit-junit
+      # Totals in the job summary, and each failed test annotated on its source line.
+      - name: Test report
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/junit-summary.mjs --title "Backend tests" "$RUNNER_TEMP/test-results"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: backend-test-results
+          path: ${{ runner.temp }}/test-results
+          retention-days: 7
 
-  web:
-    name: Web build & test
+  frontend:
+    name: Frontend (Angular)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx prettier --check "src/**/*.{ts,html,scss}"
-      - run: npm test
+      # No lifecycle scripts, and only tools from the lockfile (npm run, never an on-demand npx install).
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run format:check
       - run: npm run build
+      - name: Test
+        run: npm test -- --reporters default --reporters junit --output-file "$RUNNER_TEMP/test-results/junit.xml"
+      - name: Test report
+        if: ${{ !cancelled() }}
+        run: node ../scripts/ci/junit-summary.mjs --title "Frontend tests" --base . "$RUNNER_TEMP/test-results"
 
-  # TODO(M2): run `lydius scan` on this repository against a Lydius server once uploads exist.
+  # Builds and smoke-tests both images (API + dashboard, worker) for both published architectures, each on a native
+  # runner (no emulation), so arm64 problems show up before main. Builds from source, so it doesn't wait for the
+  # backend/frontend jobs.
+  docker-build:
+    name: Docker images (${{ matrix.arch }})
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
+      # v0.76.2, pinned by digest.
+      TRIVY: ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Reads the release cache for the same image and architecture too, but writes its own scope: a cache export
+      # replaces its scope's index, so sharing a scope with the release build would keep evicting each other's layers.
+      - name: Build API image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/api.Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: lydius:ci
+          build-args: VERSION=${{ env.VERSION }}
+          cache-from: |
+            type=gha,scope=pr-api-${{ matrix.arch }}
+            type=gha,scope=release-api-${{ matrix.arch }}
+          cache-to: type=gha,scope=pr-api-${{ matrix.arch }},mode=max
+      - name: Build worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/worker.Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: lydius-worker:ci
+          build-args: VERSION=${{ env.VERSION }}
+          cache-from: |
+            type=gha,scope=pr-worker-${{ matrix.arch }}
+            type=gha,scope=release-worker-${{ matrix.arch }}
+          cache-to: type=gha,scope=pr-worker-${{ matrix.arch }},mode=max
+      # Runs the stack like deploy/docker-compose.yml: PostgreSQL, the API (Development applies the migrations) and the
+      # worker. The API must become ready (database reachable), report the build's version and serve the dashboard;
+      # the worker must still be running once the API is up.
+      - name: Smoke test
+        run: |
+          # Throwaway credentials, generated per run.
+          pg_password=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          db="Host=postgres;Port=5432;Database=lydius;Username=lydius;Password=$pg_password"
+          docker network create lydius
+          docker run -d --name postgres --network lydius \
+            -e POSTGRES_DB=lydius -e POSTGRES_USER=lydius -e POSTGRES_PASSWORD="$pg_password" \
+            --health-cmd "pg_isready -U lydius -d lydius" --health-interval 2s \
+            postgres:18-alpine
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ] && break
+            sleep 2
+          done
+          docker run -d --name api --network lydius -p 5080:8080 \
+            -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=8080 \
+            -e ConnectionStrings__Lydius="$db" -e Lydius__AdminApiKey="ci-$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            lydius:ci
+          ready=false
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Running}}' api)" = true ] || break
+            curl -fsS http://localhost:5080/health/ready >/dev/null 2>&1 && { ready=true; break; }
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            echo "::error::API did not become ready"; docker inspect -f '{{json .State}}' api; exit 1
+          fi
+          info=$(curl -fsS http://localhost:5080/api/info)
+          echo "$info"
+          echo "$info" | grep -q "\"$VERSION\"" || { echo "::error::/api/info did not report version $VERSION"; exit 1; }
+          curl -fsS http://localhost:5080/ | grep -qi '<app-root' || { echo "::error::The dashboard is not served at /"; exit 1; }
+
+          docker run -d --name worker --network lydius \
+            -e DOTNET_ENVIRONMENT=Development -e ConnectionStrings__Lydius="$db" \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            lydius-worker:ci
+          sleep 15
+          if [ "$(docker inspect -f '{{.State.Running}}' worker)" != true ]; then
+            echo "::error::Worker exited"; docker inspect -f '{{json .State}}' worker; exit 1
+          fi
+      - name: Container logs
+        if: ${{ !cancelled() }}
+        run: |
+          for c in api worker; do
+            echo "::group::$c"; docker logs "$c" 2>&1 | tail -n 200 || true; echo "::endgroup::"
+          done
+      # Known vulnerabilities with a fix available, in the OS packages and the .NET dependencies. Report only: a CVE
+      # published in a base image shouldn't block unrelated PRs. Critical ones are flagged as warnings on the run.
+      - name: Vulnerability scan
+        if: matrix.arch == 'amd64'
+        run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
+              image --cache-dir /cache --scanners vuln --ignore-unfixed --no-progress "$@"
+          }
+          echo "### Vulnerability scan (fixable, high and critical)" >> "$GITHUB_STEP_SUMMARY"
+          for image in lydius:ci lydius-worker:ci; do
+            name=${image%%:*}
+            trivy --severity HIGH,CRITICAL --format table --output "/cache/$name.txt" "$image"
+            trivy --severity HIGH,CRITICAL --format json --output "/cache/$name.json" --skip-db-update "$image"
+            sudo chmod -R a+r "$RUNNER_TEMP/trivy"
+            cat "$RUNNER_TEMP/trivy/$name.txt"
+            counts=$(jq -r '[.Results[]?.Vulnerabilities[]?] | "\(map(select(.Severity == "CRITICAL")) | length) \(map(select(.Severity == "HIGH")) | length)"' "$RUNNER_TEMP/trivy/$name.json")
+            read -r critical high <<< "$counts"
+            if [ "$critical" -gt 0 ]; then
+              echo "::warning title=Vulnerability scan ($name)::$critical critical vulnerabilities with a fix available (see the job summary)"
+            fi
+            {
+              echo "**$name**: **$critical** critical, **$high** high"
+              if [ $((critical + high)) -gt 0 ]; then
+                echo; echo '<details><summary>Report</summary>'; echo; echo '```'; cat "$RUNNER_TEMP/trivy/$name.txt"; echo '```'; echo '</details>'
+              fi
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # The single check branch protection should require: passes only when every architecture built and passed the
+  # smoke test.
+  docker:
+    name: Docker images (build only)
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: docker-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All architectures passed
+        env:
+          RESULT: ${{ needs.docker-build.result }}
+        run: |
+          echo "docker-build: $RESULT"
+          [ "$RESULT" = success ]

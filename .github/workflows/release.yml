@@ -1,0 +1,338 @@
+name: Release
+
+# Every push to main runs CI, then:
+#   - computes the next semantic version from Conventional Commits since the last vX.Y.Z tag
+#     (feat → minor, fix/perf → patch, breaking → major; before 1.0 breaking bumps minor),
+#   - publishes two multi-arch images, built on native amd64 and arm64 runners and always tagged "edge" + sha:
+#       ghcr.io/<owner>/lydius         API + dashboard
+#       ghcr.io/<owner>/lydius-worker  OSV advisory sync
+#   - packs the CLI (.NET tool Lydius.Cli),
+#   - when a release is due, also tags the images X.Y.Z / X.Y / X / latest, pushes the CLI package to GitHub
+#     Packages, and creates the git tag + GitHub release with generated notes and the .nupkg attached.
+# "Run workflow" creates a release by hand (auto/patch/minor/major, an explicit version, or a prerelease).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/ISSUE_TEMPLATE/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (auto = derive from commits; falls back to patch)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      version:
+        description: Explicit version (e.g. 1.4.0) — overrides bump
+        type: string
+        required: false
+      prerelease:
+        description: Prerelease identifier (e.g. rc, beta) — creates X.Y.Z-rc.N
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Determine version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: ci
+    outputs:
+      release: ${{ steps.next.outputs.release }}
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      prerelease: ${{ steps.next.outputs.prerelease }}
+      build-version: ${{ steps.build.outputs.version }}
+    steps:
+      - name: Only main can be released
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases can only be created from main (got $GITHUB_REF)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Compute next version
+        id: next
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+          EXPLICIT: ${{ inputs.version }}
+          PRE: ${{ inputs.prerelease }}
+        run: |
+          args=(--bump "$BUMP" --notes-file release-notes.md)
+          [ -n "$EXPLICIT" ] && args+=(--version "$EXPLICIT")
+          [ -n "$PRE" ] && args+=(--prerelease "$PRE")
+          [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && args+=(--manual)
+          node scripts/release/next-version.mjs "${args[@]}"
+      - name: Version used for this build
+        id: build
+        env:
+          RELEASE: ${{ steps.next.outputs.release }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            # Not a release: a sortable dev version based on the commit count.
+            echo "version=0.0.0-edge.$(git rev-list --count HEAD)+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Summary
+        env:
+          RELEASE: ${{ steps.next.outputs.release }}
+          TAG: ${{ steps.next.outputs.tag }}
+          BUMP: ${{ steps.next.outputs.bump }}
+          PREVIOUS: ${{ steps.next.outputs.previous }}
+        run: |
+          {
+            echo "### Version"
+            if [ "$RELEASE" = "true" ]; then
+              echo "Releasing **$TAG** (bump: $BUMP, previous: ${PREVIOUS:-none})"
+              echo; cat release-notes.md
+            else
+              echo "No release: no feat/fix/perf/breaking commits since ${PREVIOUS:-the beginning}. Publishing **edge** images only."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.next.outputs.release == 'true'
+        with:
+          name: release-notes
+          path: release-notes.md
+
+  # One native runner per image and architecture (no QEMU), each pushing its image by digest; "publish" then tags a
+  # manifest list per image.
+  image:
+    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        image: [api, worker]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - image: api
+            name: lydius
+            title: Lydius
+          - image: worker
+            name: lydius-worker
+            title: Lydius Worker
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ matrix.name }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.version=${{ needs.version.outputs.build-version }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/${{ matrix.image }}.Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
+          build-args: VERSION=${{ needs.version.outputs.build-version }}
+          # Own scope per image and architecture, so builds don't replace each other's cache index; PRs read it, see ci.yml.
+          cache-from: type=gha,scope=release-${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,scope=release-${{ matrix.image }}-${{ matrix.arch }},mode=max
+          provenance: true
+          sbom: true
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          digest="$DIGEST"
+          touch "$RUNNER_TEMP/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ${{ matrix.image }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [version, image]
+    strategy:
+      matrix:
+        include:
+          - image: api
+            name: lydius
+          - image: worker
+            name: lydius-worker
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-${{ matrix.image }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=edge
+            type=sha,format=short
+            type=semver,pattern={{version}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' && needs.version.outputs.prerelease == 'false' }}
+            type=semver,pattern={{major}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' && needs.version.outputs.prerelease == 'false' && !startsWith(needs.version.outputs.version, '0.') }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.release == 'true' && needs.version.outputs.prerelease == 'false' }}
+      # Copies both per-architecture images (with their provenance and SBOM attestations) under every tag.
+      - name: Create manifest list
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          [ "$(ls | wc -l)" -eq 2 ] || { echo "::error::Expected 2 image digests, got: $(ls)"; exit 1; }
+          tags=$(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          # shellcheck disable=SC2086 # tags and digests are meant to split into arguments
+          docker buildx imagetools create $tags $(printf "$IMAGE@sha256:%s " *)
+          docker buildx imagetools inspect "$IMAGE:edge"
+      - name: Summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Image $IMAGE"
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The CLI ships as a .NET tool. Every build packs it (kept as a workflow artifact); releases also push it to
+  # GitHub Packages (nuget.pkg.github.com/<owner>) and attach it to the GitHub release.
+  cli:
+    name: CLI package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.build-version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Pack
+        run: |
+          dotnet pack src/Lydius.Cli/Lydius.Cli.csproj -c Release -o "$RUNNER_TEMP/nupkg" \
+            -p:Version="$VERSION" \
+            -p:RepositoryUrl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -p:RepositoryType=git
+      - name: Check the tool installs and runs
+        run: |
+          dotnet tool install Lydius.Cli --tool-path "$RUNNER_TEMP/tool" --add-source "$RUNNER_TEMP/nupkg" \
+            --version "$VERSION"
+          "$RUNNER_TEMP/tool/lydius" --help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-package
+          path: ${{ runner.temp }}/nupkg/*.nupkg
+          if-no-files-found: error
+          retention-days: 30
+      - name: Push to GitHub Packages
+        if: needs.version.outputs.release == 'true'
+        env:
+          NUGET_API_KEY: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet nuget push "$RUNNER_TEMP/nupkg/*.nupkg" \
+            --source "https://nuget.pkg.github.com/$GITHUB_REPOSITORY_OWNER/index.json" \
+            --api-key "$NUGET_API_KEY" --skip-duplicate
+
+  release:
+    name: Tag & GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [version, publish, cli]
+    if: needs.version.outputs.release == 'true'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-package
+          path: nupkg
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          {
+            echo
+            echo "### Docker"
+            echo '```bash'
+            echo "docker pull ${REGISTRY}/lydius:${VERSION}"
+            echo "docker pull ${REGISTRY}/lydius-worker:${VERSION}"
+            echo '```'
+            echo
+            echo "### CLI"
+            echo '```bash'
+            echo "dotnet tool install --global Lydius.Cli --version ${VERSION} --add-source https://nuget.pkg.github.com/${OWNER}/index.json"
+            echo '```'
+          } >> release-notes.md
+          flags=()
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease) || flags+=(--latest)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Lydius $TAG" --notes-file release-notes.md "${flags[@]}" nupkg/*.nupkg
