@@ -30,7 +30,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({branch.Id.ToString()}, 0))", ct);
 
         // Rules the project turned off count neither way: their findings are dropped (an older CLI may still
-        // send them), and their findings in the baseline are not "fixed" (ADR 0019).
+        // send them), and their findings in the baseline are not "fixed" (ADR 0020).
         var disabled = project.DisabledRules.ToHashSet(StringComparer.Ordinal);
         var findings = request.Findings.Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled)).ToList();
 
@@ -83,6 +83,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 EndLine = f.EndLine,
                 SnippetStartLine = f.Snippet?.StartLine,
                 Snippet = f.Snippet?.Text,
+                DependencyPaths = DependencyPathsJson.Serialize(f.DependencyPaths),
                 Message = Truncate(f.Message),
                 HelpUri = f.HelpUri?.AbsoluteUri,
                 IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),

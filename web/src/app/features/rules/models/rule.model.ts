@@ -3,7 +3,7 @@ import { Severity } from '../../../models/analysis.model';
 /** The family of analyzer a rule belongs to. */
 export type RuleKind = 'Sast' | 'Secret' | 'Sca';
 
-/** A rule as listed by `GET /api/rules`. Projects turn rules off by id (ADR 0019). */
+/** A rule as listed by `GET /api/rules`. Projects turn rules off by id (ADR 0020). */
 export interface RuleDefinition {
   readonly id: string;
   readonly kind: RuleKind;

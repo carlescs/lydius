@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Lydius.Api.Dashboard;
 using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
 using Lydius.Testing;
 
@@ -173,7 +174,12 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
             EndLine = 13,
             Snippet = new CodeSnippet(8, "line 8\nline 9\nline 10\nline 11\nvar sql = \"SELECT \" +\n    name;\nline 14"),
         };
-        var upload = await UploadAsync(token, "main", "a1a1a1a", sql, Finding("GHSA-1", Severity.Low));
+        IReadOnlyList<IReadOnlyList<PackageRef>> paths =
+        [
+            [new PackageRef("express", "4.17.0"), new PackageRef("qs", "6.5.0")],
+            [new PackageRef("My.Library", null), new PackageRef("qs", "6.5.0")],
+        ];
+        var upload = await UploadAsync(token, "main", "a1a1a1a", sql, Finding("GHSA-1", Severity.Low) with { DependencyPaths = paths });
 
         using var client = await ReaderAsync();
         var items = (await client.GetFromJsonAsync<FindingsPage>($"/api/analyses/{upload.AnalysisId}/findings", Ct))!.Items;
@@ -185,8 +191,10 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         Assert.Equal(("csharp/sql-injection", "src/Db.cs", 12, 13), (detail!.Finding.RuleId, detail.Finding.FilePath, detail.Finding.Line, detail.EndLine));
         Assert.Equal(sql.Snippet, detail.Snippet);
         Assert.Equal((upload.AnalysisId, "main", projectId, name), (detail.Analysis.Id, detail.Analysis.BranchName, detail.ProjectId, detail.ProjectName));
+        Assert.Empty(detail.DependencyPaths);
         Assert.Null(sca!.Snippet);
         Assert.Null(sca.EndLine);
+        Assert.Equal(paths, sca.DependencyPaths);
     }
 
     [Fact]

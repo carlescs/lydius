@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
@@ -41,7 +42,7 @@ internal static class DashboardEndpoints
                         .FirstOrDefault()))
                 .ToListAsync(ct));
 
-        // The rules a scan can run; projects turn them off one by one (ADR 0019).
+        // The rules a scan can run; projects turn them off one by one (ADR 0020).
         api.MapGet("/rules", () => RuleCatalog.All);
 
         api.MapGet("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
@@ -186,6 +187,7 @@ internal static class DashboardEndpoints
                     f.EndLine,
                     f.SnippetStartLine,
                     f.Snippet,
+                    f.DependencyPaths,
                     Analysis = db.Analyses
                         .Where(a => a.Id == f.AnalysisId)
                         .Select(a => new
@@ -206,6 +208,7 @@ internal static class DashboardEndpoints
                     detail.Item,
                     detail.EndLine,
                     detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
+                    DependencyPathsJson.Deserialize(detail.DependencyPaths),
                     detail.Analysis.Summary,
                     detail.Analysis.ProjectId,
                     detail.Analysis.ProjectName));

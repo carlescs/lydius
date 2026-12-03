@@ -1,4 +1,4 @@
-# 0019 — Rule catalog and rule selection per project
+# 0020 — Rule catalog and rule selection per project
 
 Status: accepted (amends ADR 0018)
 

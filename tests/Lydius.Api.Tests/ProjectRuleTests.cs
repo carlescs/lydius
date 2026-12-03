@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Tests;
 
-/// <summary>The rule catalog and the rules a project turns off (ADR 0019).</summary>
+/// <summary>The rule catalog and the rules a project turns off (ADR 0020).</summary>
 public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

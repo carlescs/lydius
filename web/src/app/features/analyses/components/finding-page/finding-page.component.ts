@@ -3,15 +3,17 @@ import { RouterLink } from '@angular/router';
 import { CodeViewerComponent } from '../../../../components/code-viewer/code-viewer.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { PackageRefPipe } from '../../pipes/package-ref.pipe';
 import { AnalysesService } from '../../services/analyses.service';
 
 /**
  * `/analyses/:analysisId/findings/:findingId`: one finding, with the lines of code it points at.
  * Code comes from the CLI (a few lines around the finding), as the server never sees the repository.
+ * A vulnerable dependency shows its dependency paths instead: how it gets into the project.
  */
 @Component({
   selector: 'app-finding-page',
-  imports: [RouterLink, CodeViewerComponent, SeverityBadgeComponent, ShortShaPipe],
+  imports: [RouterLink, CodeViewerComponent, SeverityBadgeComponent, ShortShaPipe, PackageRefPipe],
   templateUrl: './finding-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

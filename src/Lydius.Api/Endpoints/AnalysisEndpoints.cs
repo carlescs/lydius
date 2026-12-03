@@ -26,7 +26,7 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
-        // The CLI asks which rules the token's project turned off before it scans (ADR 0019).
+        // The CLI asks which rules the token's project turned off before it scans (ADR 0020).
         api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
         {
             var projectId = user.GetProjectId();

@@ -30,6 +30,12 @@ public sealed class FindingRecord
     /// <summary>The lines around the finding as uploaded by the CLI (secrets masked), for the dashboard.</summary>
     public string? Snippet { get; set; }
 
+    /// <summary>
+    /// For a vulnerable dependency, how it gets into the project: the CLI's <c>dependencyPaths</c> as JSON
+    /// (lists of <c>{ name, version }</c>), or null.
+    /// </summary>
+    public string? DependencyPaths { get; set; }
+
     public required string Message { get; set; }
 
     public string? HelpUri { get; set; }

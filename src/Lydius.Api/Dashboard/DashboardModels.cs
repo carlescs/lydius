@@ -1,4 +1,5 @@
 using Lydius.Core.Contracts;
+using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
 
 namespace Lydius.Api.Dashboard;
@@ -60,10 +61,15 @@ public sealed record FindingItem(
 /// <summary>One finding with the code around it, for its page in the dashboard.</summary>
 /// <param name="EndLine">Last line when the finding spans several.</param>
 /// <param name="Snippet">Null when the finding has no line or the CLI uploaded no code.</param>
+/// <param name="DependencyPaths">
+/// For a vulnerable dependency, how it gets into the project: paths from a direct dependency (or local
+/// project) to the vulnerable package, shortest first. Empty for other findings and older CLIs.
+/// </param>
 public sealed record FindingDetail(
     FindingItem Finding,
     int? EndLine,
     CodeSnippet? Snippet,
+    IReadOnlyList<IReadOnlyList<PackageRef>> DependencyPaths,
     AnalysisSummary Analysis,
     Guid ProjectId,
     string ProjectName);

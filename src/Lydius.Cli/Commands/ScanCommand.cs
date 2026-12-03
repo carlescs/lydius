@@ -204,7 +204,7 @@ internal static class ScanCommand
         ];
     }
 
-    /// <summary>Findings of the rules the project left on (ADR 0019).</summary>
+    /// <summary>Findings of the rules the project left on (ADR 0020).</summary>
     internal static List<Finding> Enabled(IEnumerable<Finding> findings, IReadOnlyCollection<string> disabled) =>
         [.. findings.Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))];
 
