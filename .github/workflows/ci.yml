@@ -7,6 +7,10 @@ name: CI
 on:
   pull_request:
   workflow_call:
+    # A called workflow gets only the secrets its caller passes on (the Release workflow passes this one).
+    secrets:
+      LYDIUS_TOKEN:
+        required: false
   workflow_dispatch:
 
 permissions:

@@ -50,6 +50,9 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
+    # Without this the scan sees no token on main and is skipped.
+    secrets:
+      LYDIUS_TOKEN: ${{ secrets.LYDIUS_TOKEN }}
 
   version:
     name: Determine version
