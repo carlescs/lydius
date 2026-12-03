@@ -2,9 +2,9 @@
 // Checks commit messages against Conventional Commits.
 //   node scripts/release/lint-commits.mjs --range <from>..<to>   (CI)
 //   node scripts/release/lint-commits.mjs --message-file <path>  (git commit-msg hook)
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { lintMessage } from './conventional.mjs';
+import { git } from './git.mjs';
 
 const i = name => process.argv.indexOf(`--${name}`);
 const messages = [];
@@ -15,7 +15,7 @@ if (i('message-file') !== -1) {
   messages.push({ sha: 'new commit', message: text });
 } else if (i('range') !== -1) {
   const range = process.argv[i('range') + 1];
-  const raw = execFileSync('git', ['log', range, '--no-merges', '--format=%H%x1f%B%x1e'], { encoding: 'utf8' });
+  const raw = git('log', range, '--no-merges', '--format=%H%x1f%B%x1e');
   for (const entry of raw.split('\x1e').map(s => s.trim()).filter(Boolean)) {
     const [sha, message = ''] = entry.split('\x1f');
     messages.push({ sha: sha.slice(0, 7), message: message.trim() });

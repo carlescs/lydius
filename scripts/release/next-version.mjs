@@ -4,9 +4,9 @@
 // Usage: node scripts/release/next-version.mjs [--bump auto|patch|minor|major] [--version X.Y.Z]
 //                                             [--prerelease rc] [--manual] [--notes-file path]
 // Writes key=value lines (release, version, tag, previous, bump, prerelease) to $GITHUB_OUTPUT or stdout.
-import { execFileSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { bumpFromCommits, compareVersions, formatVersion, increment, parseVersion, releaseNotes } from './conventional.mjs';
+import { git } from './git.mjs';
 
 function arg(name, fallback = null) {
   const i = process.argv.indexOf(`--${name}`);
@@ -14,8 +14,6 @@ function arg(name, fallback = null) {
   const value = process.argv[i + 1];
   return value === undefined || value.startsWith('--') ? true : value;
 }
-
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
 function fail(message) {
   console.error(`::error::${message}`);
