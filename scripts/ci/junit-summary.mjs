@@ -20,10 +20,26 @@ export function decodeXml(text) {
   });
 }
 
+const NAME_CHAR = /[\w:-]/;
+
+// Reports are machine-written, so attributes are always name="value" without spaces around "=". A single pass over
+// the text (no regular expression), so a hostile report can't make it backtrack.
 function attributes(text) {
   const attrs = {};
-  // Reports are machine-written, so attributes are always name="value" without spaces around "=".
-  for (const m of text.matchAll(/([\w:-]+)=(?:"([^"]*)"|'([^']*)')/g)) attrs[m[1]] = decodeXml(m[2] ?? m[3]);
+  let i = 0;
+  while ((i = text.indexOf('=', i)) !== -1) {
+    const quote = text[i + 1];
+    if (quote !== '"' && quote !== "'") {
+      i++;
+      continue;
+    }
+    let start = i;
+    while (start > 0 && NAME_CHAR.test(text[start - 1])) start--;
+    const end = text.indexOf(quote, i + 2);
+    if (end === -1) break;
+    if (start < i) attrs[text.slice(start, i)] = decodeXml(text.slice(i + 2, end));
+    i = end + 1;
+  }
   return attrs;
 }
 
@@ -56,9 +72,13 @@ export function parseJUnit(xml) {
 export function sourceLocation(text) {
   const dotnet = /\bin (\S+\.cs):line (\d+)/.exec(text);
   if (dotnet) return { file: dotnet[1], line: Number(dotnet[2]) };
-  // Path and extension are checked separately, so the pattern has no overlapping quantifiers to backtrack on.
-  for (const m of text.matchAll(/(?:❯|at )\s*\(?([^\s():]+):(\d+)(?::(\d+))?/g)) {
-    if (/\.[cm]?[jt]sx?$/.test(m[1])) return { file: m[1], line: Number(m[2]), col: m[3] ? Number(m[3]) : undefined };
+  // Token by token after a "❯" or "at" marker; each token is matched with an anchored pattern, so nothing backtracks.
+  const tokens = text.split(/\s+/);
+  for (let k = 1; k < tokens.length; k++) {
+    if (tokens[k - 1] !== '❯' && tokens[k - 1] !== 'at') continue;
+    const token = tokens[k].replace(/^\(/, '').replace(/\)$/, '');
+    const m = /^([^():]+):(\d+)(?::(\d+))?$/.exec(token);
+    if (m && /\.[cm]?[jt]sx?$/.test(m[1])) return { file: m[1], line: Number(m[2]), col: m[3] ? Number(m[3]) : undefined };
   }
   return null;
 }
