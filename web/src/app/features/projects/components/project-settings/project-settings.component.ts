@@ -15,7 +15,7 @@ import { ProjectDetail } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
 
-/** A project's settings, CI token and deletion. Admins only. */
+/** A project's settings, CI token and deletion, shown on its settings page. Admins only. */
 @Component({
   selector: 'app-project-settings',
   imports: [ReactiveFormsModule],

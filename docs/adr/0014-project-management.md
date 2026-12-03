@@ -15,7 +15,7 @@ Projects could only be created, and their tokens rotated, through `/api/admin/pr
   - `POST /api/admin/projects/{id}/token`: new token; the old one stops working.
   - `DELETE /api/admin/projects/{id}`: removes the project with its branches, analyses, findings and issues (cascading foreign keys). There is no undo, so the dashboard asks for confirmation.
 - **Changing the main branch** moves the `IsMain` flag to the branch of that name, if it was analyzed already, in the same transaction. New branches then take their baseline from it. Analyses already stored keep the baselines and gates they were computed with.
-- **Dashboard.** Admins add projects under **Projects**. The new token is shown once, with a copy button, until dismissed. The project page has a **Settings** section for editing, issuing a new token and deleting.
+- **Dashboard.** Admins add projects under **Projects**. The new token is shown once, with a copy button, until dismissed. Each project has a **Settings** page (`/projects/{id}/settings`, linked from the project page for admins) for editing, issuing a new token and deleting.
 
 ## Consequences
 

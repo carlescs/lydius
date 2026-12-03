@@ -17,22 +17,27 @@
             >
           }
         </div>
-        @if (detail.branches.length > 0) {
-          <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
-            Branch
-            <select
-              class="input sm:w-auto sm:max-w-64"
-              #picker
-              (change)="selectBranch(picker.value)"
-            >
-              @for (b of detail.branches; track b.id) {
-                <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                  {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
-                </option>
-              }
-            </select>
-          </label>
-        }
+        <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          @if (detail.branches.length > 0) {
+            <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
+              Branch
+              <select
+                class="input sm:w-auto sm:max-w-64"
+                #picker
+                (change)="selectBranch(picker.value)"
+              >
+                @for (b of detail.branches; track b.id) {
+                  <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
+                    {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (isAdmin()) {
+            <a class="btn" [routerLink]="['/projects', detail.id, 'settings']">Settings</a>
+          }
+        </div>
       </header>
     </div>
 
@@ -117,10 +122,6 @@
       } @else {
         <p class="message">Loading…</p>
       }
-    }
-
-    @if (isAdmin()) {
-      <app-project-settings [project]="detail" (saved)="project.reload()" (deleted)="onDeleted()" />
     }
   } @else {
     <p class="message">Loading…</p>

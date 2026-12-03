@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { clickDialogButton } from '../../../../testing/dialogs';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
 import { ProjectDetail } from '../../models/project.model';
@@ -129,30 +128,25 @@ describe('ProjectPageComponent', () => {
       .flush({ items: [], total: 0, page: 1, pageSize: 20 });
   }
 
-  it('shows the settings to admins only', async () => {
+  it('links admins to the settings page', async () => {
+    await loadSession(http, currentUser());
+    const fixture = await render();
+    flushHistory();
+    await fixture.whenStable();
+
+    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === 'Settings',
+    );
+    expect(link?.getAttribute('href')).toBe('/projects/p1/settings');
+  });
+
+  it('shows no settings link to other users', async () => {
     await loadSession(http, currentUser({ isAdmin: false }));
     const fixture = await render();
     flushHistory();
     await fixture.whenStable();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('app-project-settings')).toBeNull();
-  });
-
-  it('shows admins the settings and leaves the page once the project is deleted', async () => {
-    await loadSession(http, currentUser());
-    const fixture = await render();
-    flushHistory();
-    await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
-    expect(element.querySelector('app-project-settings')).toBeTruthy();
-    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Delete'))!.click();
-    await clickDialogButton('Delete project');
-    http.expectOne('/api/admin/projects/p1').flush(null, { status: 204, statusText: 'No Content' });
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(navigate).toHaveBeenCalledWith('/projects');
-    vi.restoreAllMocks();
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
+    expect(links.some((a) => a.textContent?.trim() === 'Settings')).toBe(false);
   });
 });
