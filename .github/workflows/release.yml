@@ -45,6 +45,11 @@ env:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
+    # A called workflow can't get more than this; its Lydius scan job reports to GitHub.
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
 
   version:
     name: Determine version
