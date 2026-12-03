@@ -37,7 +37,7 @@ dotnet run --project src/Lydius.Api
 cd web && npm install && npm start
 ```
 
-In Development the API applies EF Core migrations on startup. `npm start` serves the dashboard on http://localhost:4200 with live reload and proxies `/api` to the API.
+The API applies EF Core migrations on startup (set `Lydius:MigrateOnStartup` to `false` to run them as a separate step; see ADR 0011). `npm start` serves the dashboard on http://localhost:4200 with live reload and proxies `/api` to the API.
 
 ## Scanning
 

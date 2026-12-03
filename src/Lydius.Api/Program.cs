@@ -28,8 +28,12 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+}
 
-    // Convenience for local dev only; production applies migrations as a deploy step.
+// Brings the schema up to date before serving (ADR 0011). EF Core takes a database lock, so replicas starting
+// together migrate once. Turn off with Lydius:MigrateOnStartup=false to apply migrations as a separate step.
+if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
+{
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<LydiusDbContext>().Database.MigrateAsync();
 }
