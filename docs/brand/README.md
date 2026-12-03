@@ -1,11 +1,11 @@
 # Brand assets
 
 - `lydius-icon.svg`: the app icon (master, 512×512). Every raster icon is rendered from it.
-- `lydius-mark.svg`: the mark alone, without the tile. The stem uses `currentColor`, so it follows the surrounding text colour (the dashboard header inlines it).
+- `lydius-mark.svg`: the mark alone, without the tile, for dark backgrounds (the dashboard header inlines it).
 
-The mark is a geometric "L" with a gold dot: the name comes from *lapis Lydius*, the touchstone used to test gold.
+The name comes from *lapis Lydius*, the touchstone: a dark stone that gold is rubbed against, judged by the streak it leaves next to reference streaks. The icon is that stone: a gold streak between two fainter reference streaks.
 
-Colours: tile gradient `#5b74ff` → `#2a3fd1` (around the dashboard's `--color-primary`, `#3d5afe`), mark `#ffffff`, dot `#ffc24b`.
+Colours: stone gradient `#262c4a` → `#0e1120`, reference streaks `#7088ff` at 60% (the dashboard's dark-mode `--color-primary`), gold streak `#ffc24b`.
 
 ## Regenerating the icons
 

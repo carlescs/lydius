@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="138 116 236 280" width="236" height="280">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="119 119 274 274" width="274" height="274">
   <title>Lydius</title>
-  <path d="M174 152V360H334" fill="none" stroke="currentColor" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="334" cy="176" r="40" fill="#ffc24b"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M141 247L247 141M265 371L371 265" stroke="#7088ff" stroke-opacity="0.6" stroke-width="44"/>
+    <path d="M157 355L355 157" stroke="#ffc24b" stroke-width="60"/>
+  </g>
 </svg>
