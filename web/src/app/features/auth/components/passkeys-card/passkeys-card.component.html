@@ -57,7 +57,7 @@
     <p class="message" role="status">{{ message }}</p>
   }
 
-  @if (supported) {
+  @if (!unavailableReason) {
     <form
       class="flex flex-col gap-2 sm:flex-row sm:items-end"
       [formGroup]="form"
@@ -81,6 +81,6 @@
       </button>
     </form>
   } @else {
-    <p class="message text-sm">This browser cannot create passkeys.</p>
+    <p class="message text-sm" role="note">{{ unavailableReason }}</p>
   }
 </section>
