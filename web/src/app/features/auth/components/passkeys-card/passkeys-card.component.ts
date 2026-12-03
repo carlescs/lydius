@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IconComponent } from '../../../../components/icon/icon.component';
-import { apiErrorMessage } from '../../../../services/api.service';
+import { passkeyErrorMessage } from '../../../../services/webauthn.service';
 import { DialogService } from '../../../../services/dialog.service';
 import { MAX_PASSKEY_NAME_LENGTH, Passkey } from '../../models/passkey.model';
 import { PasskeysService } from '../../services/passkeys.service';
@@ -18,7 +18,7 @@ export class PasskeysCardComponent {
   private readonly service = inject(PasskeysService);
   private readonly dialogs = inject(DialogService);
 
-  protected readonly supported = this.service.supported();
+  protected readonly unavailableReason = this.service.unavailableReason();
   protected readonly passkeys = this.service.passkeys();
   protected readonly maxNameLength = MAX_PASSKEY_NAME_LENGTH;
   protected readonly busy = signal(false);
@@ -42,7 +42,7 @@ export class PasskeysCardComponent {
         this.passkeys.reload();
       }
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not add the passkey.'));
+      this.error.set(passkeyErrorMessage(error, 'Could not add the passkey.'));
     } finally {
       this.busy.set(false);
     }
@@ -64,7 +64,7 @@ export class PasskeysCardComponent {
       this.notice.set(`Passkey “${passkey.name}” removed.`);
       this.passkeys.reload();
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not remove the passkey.'));
+      this.error.set(passkeyErrorMessage(error, 'Could not remove the passkey.'));
     } finally {
       this.busy.set(false);
     }

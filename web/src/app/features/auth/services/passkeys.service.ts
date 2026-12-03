@@ -11,9 +11,9 @@ export class PasskeysService {
   private readonly api = inject(ApiService);
   private readonly webAuthn = inject(WebAuthnService);
 
-  /** Whether this browser can create passkeys. */
-  supported(): boolean {
-    return this.webAuthn.supported();
+  /** Why passkeys cannot be created on this page, or null when they can. */
+  unavailableReason(): string | null {
+    return this.webAuthn.unavailableReason();
   }
 
   /** The user's passkeys, oldest first. Call from an injection context. */

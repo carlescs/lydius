@@ -9,7 +9,13 @@ export class FakeWebAuthn {
   isSupported = true;
   hasAutofill = false;
   credential: Record<string, unknown> | null = { id: 'cred-1', type: 'public-key' };
+  /** When set, `get` and `create` fail with it, as the browser does. */
+  error?: unknown;
   readonly requests: { options: unknown; autofill?: boolean; signal?: AbortSignal }[] = [];
+
+  unavailableReason(): string | null {
+    return this.isSupported ? null : 'This browser cannot create passkeys.';
+  }
 
   supported(): boolean {
     return this.isSupported;
@@ -28,12 +34,12 @@ export class FakeWebAuthn {
       // Like the browser: wait until the user picks a passkey, or the request is aborted.
       return new Promise((resolve) => signal?.addEventListener('abort', () => resolve(null)));
     }
-    return Promise.resolve(this.credential);
+    return this.error ? Promise.reject(this.error) : Promise.resolve(this.credential);
   }
 
   create(options: unknown): Promise<unknown> {
     this.requests.push({ options });
-    return Promise.resolve(this.credential);
+    return this.error ? Promise.reject(this.error) : Promise.resolve(this.credential);
   }
 }
 

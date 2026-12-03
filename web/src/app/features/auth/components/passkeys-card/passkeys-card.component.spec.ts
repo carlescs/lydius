@@ -115,4 +115,18 @@ describe('PasskeysCardComponent', () => {
     expect(element.querySelector('form')).toBeNull();
     expect(element.textContent).toContain('cannot create passkeys');
   });
+
+  it('says what the browser refused instead of a generic error', async () => {
+    webAuthn.error = new DOMException('This is an invalid domain.', 'SecurityError');
+    await render([]);
+
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle();
+    http.expectOne('/api/auth/passkeys/options').flush({ challenge: 'abc' });
+    await settle();
+
+    const alert = element.querySelector('[role="alert"]')?.textContent;
+    expect(alert).toContain('This is an invalid domain.');
+    expect(alert).toContain('host name');
+  });
 });

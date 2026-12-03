@@ -13,7 +13,7 @@ import { Router } from '@angular/router';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { AuthService } from '../../../../services/auth.service';
-import { WebAuthnService } from '../../../../services/webauthn.service';
+import { passkeyErrorMessage, WebAuthnService } from '../../../../services/webauthn.service';
 
 /** Sign-in with a passkey (button or the user name field's autofill) or a password (ADR 0017). */
 @Component({
@@ -76,7 +76,7 @@ export class SignInPageComponent {
         await this.router.navigateByUrl(this.safeReturnUrl());
       }
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not sign in with the passkey.'));
+      this.error.set(passkeyErrorMessage(error, 'Could not sign in with the passkey.'));
     } finally {
       this.busy.set(null);
     }
@@ -95,7 +95,7 @@ export class SignInPageComponent {
     } catch (error) {
       // The user never asked for this request: only a refused passkey they picked is worth showing.
       if (error instanceof HttpErrorResponse && error.status === 401) {
-        this.error.set(apiErrorMessage(error, 'Could not sign in with the passkey.'));
+        this.error.set(passkeyErrorMessage(error, 'Could not sign in with the passkey.'));
       }
     }
   }

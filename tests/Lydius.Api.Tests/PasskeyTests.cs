@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Lydius.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Tests;
@@ -121,6 +123,41 @@ public sealed class PasskeyTests(LydiusTestServer server) : IClassFixture<Lydius
         Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(browser, authenticator)).StatusCode);
         owner.Dispose();
         stranger.Dispose();
+    }
+
+    [Fact]
+    public async Task Says_which_setting_to_change_when_the_page_is_not_where_passkeys_are_set_up()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, owner) = await server.CreateSignedInUserAsync(isAdmin: false);
+        using var browser = server.CreateClient();
+        owner.DefaultRequestHeaders.Add("Origin", "https://lydius.example");
+        browser.DefaultRequestHeaders.Add("Origin", "https://lydius.example");
+
+        // Behind a TLS-terminating proxy the API sees http://localhost, not the page's https origin.
+        var register = await owner.PostAsync(new Uri("/api/auth/passkeys/options", UriKind.Relative), null, ct);
+        var signIn = await browser.PostAsync(new Uri("/api/auth/passkey/options", UriKind.Relative), null, ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, register.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, signIn.StatusCode);
+        var detail = (await register.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("detail").GetString();
+        Assert.Contains("set up for http://localhost", detail, StringComparison.Ordinal);
+        Assert.Contains("Lydius:PublicUrl to https://lydius.example", detail, StringComparison.Ordinal);
+        owner.Dispose();
+    }
+
+    [Fact]
+    public async Task Passkeys_follow_the_public_url_behind_a_proxy()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var proxied = server.WithWebHostBuilder(b => b.UseSetting("Lydius:PublicUrl", "https://lydius.example/"));
+        using var browser = proxied.CreateClient();
+        browser.DefaultRequestHeaders.Add("Origin", "https://lydius.example");
+
+        var options = await browser.PostAsync(new Uri("/api/auth/passkey/options", UriKind.Relative), null, ct);
+
+        Assert.Equal(HttpStatusCode.OK, options.StatusCode);
+        Assert.Equal("lydius.example", (await options.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("rpId").GetString());
     }
 
     private static async Task<HttpResponseMessage> RegisterAsync(HttpClient client, SoftwareAuthenticator authenticator, string? name = null)

@@ -47,12 +47,15 @@ internal static class Passkeys
             return false;
         }
 
-        var request = context.HttpContext.Request;
-        var expected = publicUrl is null
-            ? $"{request.Scheme}://{request.Host}"
-            : publicUrl.GetLeftPart(UriPartial.Authority);
-        return string.Equals(context.Origin, expected, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(context.Origin, ExpectedOrigin(context.HttpContext.Request, publicUrl), StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>The origin passkeys are made for: <c>Lydius:PublicUrl</c>'s, or the request's when it is not set.</summary>
+    public static string ExpectedOrigin(HttpRequest request, IConfiguration configuration) =>
+        ExpectedOrigin(request, PublicUrl(configuration));
+
+    private static string ExpectedOrigin(HttpRequest request, Uri? publicUrl) =>
+        publicUrl is null ? $"{request.Scheme}://{request.Host}" : publicUrl.GetLeftPart(UriPartial.Authority);
 
     private static Uri? PublicUrl(IConfiguration configuration) =>
         Uri.TryCreate(configuration["Lydius:PublicUrl"], UriKind.Absolute, out var url) ? url : null;
