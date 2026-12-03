@@ -13,7 +13,9 @@ export const routes: Routes = [
     canActivateChild: [setupCompleteGuard],
     children: [
       {
-        path: '',
+        // Mounted at its own path: an empty-path lazy group would also match "/" and show a blank
+        // page there instead of letting `signedInGuard` send the visitor to sign in.
+        path: 'sign-in',
         loadChildren: () => import('./features/auth/auth.routes').then((m) => m.SIGN_IN_ROUTES),
       },
       {
