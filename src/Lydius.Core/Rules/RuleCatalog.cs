@@ -59,7 +59,7 @@ public static class RuleCatalog
         Secret("secret/google-api-key", "Google API key", Severity.High, "Google API keys."),
         Secret("secret/npm-token", "npm token", Severity.High, "npm access tokens."),
         Secret("secret/jwt", "JSON Web Token", Severity.Medium, "Signed JSON Web Tokens."),
-        Secret("secret/url-credentials", "Password in a URL", Severity.High, "Passwords in URLs such as https://user:password@host."),
+        Secret("secret/url-credentials", "Password in a URL", Severity.High, "Passwords written into URLs, before the host name."),
         Secret("secret/generic", "Possible secret", Severity.High, "High-entropy values assigned to password, secret, token or key variables."),
     ];
 
