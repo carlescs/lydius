@@ -15,7 +15,10 @@ import { SidebarService } from './services/sidebar.service';
 })
 export class AppComponent {
   /** Navigation is only for signed-in users (ADR 0015); setup and sign-in get the brand panel. */
-  protected readonly user = inject(AuthService).user;
+  private readonly auth = inject(AuthService);
+  /** Nothing is shown until the session is known, so signed-in users never see the sign-in layout flash by. */
+  protected readonly loaded = this.auth.loaded;
+  protected readonly user = this.auth.user;
   protected readonly compact = inject(SidebarService).compact;
   protected readonly highlights = [
     'Static analysis for C#',

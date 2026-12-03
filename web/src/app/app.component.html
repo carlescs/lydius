@@ -1,4 +1,6 @@
-@if (!user()) {
+@if (!loaded()) {
+  <!-- Until the session is known: an empty page, not the sign-in layout. -->
+} @else if (!user()) {
   <!-- Setup and sign-in: a brand panel beside the page on wide screens, a brand bar above it on small ones. -->
   <div class="flex min-h-dvh">
     <aside

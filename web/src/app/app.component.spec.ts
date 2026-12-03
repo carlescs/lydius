@@ -25,6 +25,16 @@ describe('AppComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('shows nothing until the session is known', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-brand')).toBeNull();
+    expect(element.querySelector('app-sidebar')).toBeNull();
+    expect(element.querySelector('router-outlet')).toBeNull();
+  });
+
   it('gives signed-in users the sidebar and a router outlet', async () => {
     await loadSession(http, currentUser());
     const element = await render();

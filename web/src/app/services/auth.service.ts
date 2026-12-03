@@ -15,8 +15,11 @@ export class AuthService {
   private readonly api = inject(ApiService);
   private readonly webAuthn = inject(WebAuthnService);
   private readonly state = signal<Session | undefined>(undefined);
+  private readonly answered = signal(false);
   private loading?: Promise<Session>;
 
+  /** Whether the first `session()` call has had its answer (or failed): until then, who is signed in is unknown. */
+  readonly loaded = this.answered.asReadonly();
   readonly user = computed(() => this.state()?.user ?? null);
   readonly isAdmin = computed(() => this.user()?.isAdmin ?? false);
   readonly setupRequired = computed(() => this.state()?.setupRequired ?? false);
@@ -30,10 +33,12 @@ export class AuthService {
     this.loading ??= firstValueFrom(this.api.get<Session>('/auth/session')).then(
       (session) => {
         this.state.set(session);
+        this.answered.set(true);
         return session;
       },
       () => {
         this.loading = undefined; // try again on the next navigation
+        this.answered.set(true);
         return signedOut;
       },
     );
