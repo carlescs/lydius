@@ -92,6 +92,54 @@ public sealed class AdvisorySyncServiceTests(PostgresDatabase database) : IClass
         Assert.Equal(["lodash", "lodash-es", "lodash-template", "lodash.template"], names);
     }
 
+    [Fact]
+    public async Task Affected_entries_without_a_package_are_skipped_not_the_whole_advisory()
+    {
+        var osv = new FakeOsv().WithArchive(
+            "NuGet", ("GHSA-5crp-9r3c-p9vr", FakeOsv.WithPackagelessAffected("GHSA-5crp-9r3c-p9vr")));
+
+        var result = await CreateService(osv).SyncAsync(Ecosystem.NuGet, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result.AdvisoriesWritten);
+        await using var db = database.CreateDbContext();
+        var package = await db.AdvisoryPackages.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(("GHSA-5crp-9r3c-p9vr", "newtonsoft.json"), (package.AdvisoryId, package.Name));
+    }
+
+    [Fact]
+    public async Task Incremental_sync_stores_advisories_with_packageless_entries_and_records_progress()
+    {
+        var osv = new FakeOsv().WithArchive("NuGet", ("GHSA-ghhp-997w-qr28", FakeOsv.Fixture("GHSA-ghhp-997w-qr28")));
+        var service = CreateService(osv);
+        await service.SyncAsync(Ecosystem.NuGet, TestContext.Current.CancellationToken);
+        osv.WithModifiedIndex("NuGet", (Later, "GHSA-5crp-9r3c-p9vr"))
+            .WithAdvisory("NuGet", "GHSA-5crp-9r3c-p9vr", FakeOsv.WithPackagelessAffected("GHSA-5crp-9r3c-p9vr", Later));
+
+        var result = await service.SyncAsync(Ecosystem.NuGet, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SyncResult(Ecosystem.NuGet, WasFullSync: false, 1), result);
+        await using var db = database.CreateDbContext();
+        Assert.True(await db.Advisories.AnyAsync(a => a.Id == "GHSA-5crp-9r3c-p9vr", TestContext.Current.CancellationToken));
+        Assert.Equal(Later, (await db.AdvisorySyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastModified);
+    }
+
+    [Fact]
+    public async Task Incremental_sync_skips_an_unreadable_advisory_instead_of_failing()
+    {
+        var osv = new FakeOsv().WithArchive("NuGet", ("GHSA-ghhp-997w-qr28", FakeOsv.Fixture("GHSA-ghhp-997w-qr28")));
+        var service = CreateService(osv);
+        await service.SyncAsync(Ecosystem.NuGet, TestContext.Current.CancellationToken);
+        osv.WithModifiedIndex("NuGet", (Later, "BROKEN-1"), (Later.AddSeconds(-1), "GHSA-5crp-9r3c-p9vr"))
+            .WithAdvisory("NuGet", "BROKEN-1", "{ nope")
+            .WithAdvisory("NuGet", "GHSA-5crp-9r3c-p9vr", FakeOsv.Modified("GHSA-5crp-9r3c-p9vr", Later.AddSeconds(-1)));
+
+        var result = await service.SyncAsync(Ecosystem.NuGet, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SyncResult(Ecosystem.NuGet, WasFullSync: false, 1), result);
+        await using var db = database.CreateDbContext();
+        Assert.Equal(Later, (await db.AdvisorySyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastModified);
+    }
+
     private AdvisorySyncService CreateService(FakeOsv osv, int fullSyncThreshold = 2000)
     {
         var options = Options.Create(new AdvisorySyncOptions { BatchSize = 2, FullSyncThreshold = fullSyncThreshold });

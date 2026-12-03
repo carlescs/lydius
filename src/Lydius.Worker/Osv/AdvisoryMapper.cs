@@ -16,7 +16,8 @@ internal static class AdvisoryMapper
         var packages = new List<AdvisoryPackage>();
         foreach (var affected in osv.Affected)
         {
-            if (EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
+            // Entries without a package (GIT ranges only) can't match a dependency, so they aren't stored.
+            if (affected.Package is not null && EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
             {
                 packages.Add(new AdvisoryPackage
                 {

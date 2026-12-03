@@ -85,7 +85,7 @@ internal sealed partial class OsvClient(HttpClient http, ILogger<OsvClient> logg
         }
     }
 
-    /// <summary>One advisory, or null if OSV no longer has it.</summary>
+    /// <summary>One advisory, or null if OSV no longer has it or it can't be read (logged and skipped, like in <see cref="GetAllAsync"/>).</summary>
     public async Task<OsvAdvisory?> GetAsync(Ecosystem ecosystem, string id, CancellationToken ct)
     {
         using var response = await http.GetAsync(Url(ecosystem, $"{Uri.EscapeDataString(id)}.json"), ct);
@@ -96,7 +96,16 @@ internal sealed partial class OsvClient(HttpClient http, ILogger<OsvClient> logg
 
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
-        return await OsvJson.DeserializeAsync(stream, ct);
+        try
+        {
+            return await OsvJson.DeserializeAsync(stream, ct);
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            // One bad document must not fail the whole incremental sync (and block its progress forever).
+            LogInvalidEntry(logger, ex, id);
+            return null;
+        }
     }
 
     private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>

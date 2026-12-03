@@ -47,7 +47,7 @@ public sealed class AffectedVersionMatcherTests
         var advisory = OsvJson.Deserialize(File.ReadAllText(TestPaths.Fixture("osv", advisoryId + ".json")));
 
         var results = advisory.Affected
-            .Where(a => a.Package.Ecosystem == ecosystemName && a.Package.Name == package)
+            .Where(a => a.Package?.Ecosystem == ecosystemName && a.Package.Name == package)
             .Select(a => AffectedVersionMatcher.Evaluate(ecosystem, a, version))
             .ToList();
 

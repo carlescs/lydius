@@ -57,6 +57,26 @@ public sealed class OsvClientTests
     }
 
     [Fact]
+    public async Task Reads_advisories_whose_affected_entries_have_no_package()
+    {
+        var osv = new FakeOsv().WithAdvisory("NuGet", "GHSA-5crp-9r3c-p9vr", FakeOsv.WithPackagelessAffected("GHSA-5crp-9r3c-p9vr"));
+
+        var advisory = await osv.CreateClient().GetAsync(Ecosystem.NuGet, "GHSA-5crp-9r3c-p9vr", TestContext.Current.CancellationToken);
+
+        Assert.NotNull(advisory);
+        Assert.Equal(2, advisory.Affected.Count);
+        Assert.Null(advisory.Affected[1].Package);
+    }
+
+    [Fact]
+    public async Task Returns_null_for_an_unreadable_advisory()
+    {
+        var osv = new FakeOsv().WithAdvisory("npm", "BROKEN-1", "{ nope");
+
+        Assert.Null(await osv.CreateClient().GetAsync(Ecosystem.Npm, "BROKEN-1", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Returns_null_for_missing_advisory()
     {
         var osv = new FakeOsv();

@@ -17,7 +17,7 @@ internal static class AdvisorySeed
             var packages = new List<AdvisoryPackage>();
             foreach (var affected in osv.Affected)
             {
-                if (EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
+                if (affected.Package is not null && EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
                 {
                     packages.Add(new AdvisoryPackage
                     {
