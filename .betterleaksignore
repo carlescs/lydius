@@ -1,4 +1,5 @@
-# Exact secret values Betterleaks ignores everywhere (SHA-256 of the value; see .betterleaks.toml for path filters).
-# "password": the placeholder in https://user:password@host, in a rule description in commit 32ea171 (PR #22),
-# which stays in the history the CI scan reads.
-5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8
+# Findings Betterleaks ignores, as commit:path:rule:line (the format of the pinned version in ci.yml).
+# Both are a placeholder credential URL from PR #22 (a rule description, then this file's first comment),
+# removed since but still in the history the CI scan reads.
+32ea1718c9d96767d4b36b6951ec241ed088004d:src/Lydius.Core/Rules/RuleCatalog.cs:generic-credential-uri:62
+4c669f2313ac827d6d288014deab58049188f2ea:.betterleaksignore:generic-credential-uri:2
