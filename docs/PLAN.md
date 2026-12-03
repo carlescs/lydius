@@ -126,7 +126,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
-- [x] Dependencies of a project (`/projects/:id/dependencies?branch=…&view=tree`), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0019)
+- [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0019)
 
 ### M4 — Secrets
 - [x] Rules for common key formats (cloud keys, tokens, private keys) + entropy check (14 rules; see ADR 0007)

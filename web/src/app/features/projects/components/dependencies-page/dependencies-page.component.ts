@@ -15,18 +15,26 @@ import { matches } from '../../services/dependency-graph';
 import { ProjectsService } from '../../services/projects.service';
 import { DependencyGridComponent } from '../dependency-grid/dependency-grid.component';
 import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.component';
+import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 const toView = (value: unknown): DependencyView => (value === 'tree' ? 'tree' : 'grid');
 const toSort = (value: unknown): DependencySort => (value === 'severity' ? 'severity' : 'name');
 
 /**
  * `/projects/:projectId/dependencies?branch=…&view=tree&q=…&lockfile=…&vulnerable=true&sort=severity&page=2`:
- * the packages found by the latest analysis of a branch (the main branch by default), as a grid or
+ * the dependencies tab of a project: the packages found by the latest analysis of a branch (the main branch by default), as a grid or
  * as a tree. All page state lives in the query string, so views can be linked and reloaded.
  */
 @Component({
   selector: 'app-dependencies-page',
-  imports: [DatePipe, RouterLink, ShortShaPipe, DependencyGridComponent, DependencyTreeComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    ShortShaPipe,
+    DependencyGridComponent,
+    DependencyTreeComponent,
+    ProjectHeaderComponent,
+  ],
   templateUrl: './dependencies-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

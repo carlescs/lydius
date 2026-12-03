@@ -2,52 +2,11 @@
   @if (project.error()) {
     <p class="message-error" role="alert">Could not load this project.</p>
   } @else if (project.value(); as detail) {
-    <div>
-      <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
-      <header class="page-header">
-        <div class="min-w-0">
-          <h1 class="break-words">{{ detail.name }}</h1>
-          @if (detail.repoUrl) {
-            <a
-              class="block truncate text-sm"
-              [href]="detail.repoUrl"
-              rel="noopener noreferrer"
-              target="_blank"
-              >{{ detail.repoUrl }}</a
-            >
-          }
-        </div>
-        <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-          @if (detail.branches.length > 0) {
-            <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
-              Branch
-              <select
-                class="input sm:w-auto sm:max-w-64"
-                #picker
-                (change)="selectBranch(picker.value)"
-              >
-                @for (b of detail.branches; track b.id) {
-                  <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                    {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
-                  </option>
-                }
-              </select>
-            </label>
-          }
-          @if (selectedBranch()?.latestAnalysis) {
-            <a
-              class="btn"
-              [routerLink]="['/projects', detail.id, 'dependencies']"
-              [queryParams]="{ branch: selectedBranch()!.isMain ? null : selectedBranch()!.name }"
-              >Dependencies</a
-            >
-          }
-          @if (isAdmin()) {
-            <a class="btn" [routerLink]="['/settings/projects', detail.id]">Settings</a>
-          }
-        </div>
-      </header>
-    </div>
+    <app-project-header
+      [project]="detail"
+      [selectedBranch]="selectedBranch()"
+      (branchChange)="selectBranch($event)"
+    />
 
     @if (detail.branches.length === 0) {
       <p class="message">

@@ -2,43 +2,21 @@
   @if (project.error()) {
     <p class="message-error" role="alert">Could not load this project.</p>
   } @else if (project.value(); as detail) {
-    <div>
-      <p class="breadcrumb break-words">
-        <a routerLink="/projects">Projects</a> /
-        <a [routerLink]="['/projects', detail.id]" [queryParams]="{ branch: branch() ?? null }">{{
-          detail.name
-        }}</a>
+    <app-project-header
+      [project]="detail"
+      [selectedBranch]="selectedBranch()"
+      (branchChange)="selectBranch($event)"
+    />
+
+    @if (analysis(); as a) {
+      <p class="text-sm text-fg-muted">
+        Found by the
+        <a [routerLink]="['/analyses', a.id]"
+          >analysis of <code>{{ a.commitSha | shortSha }}</code></a
+        >
+        on {{ a.branchName }}, {{ a.createdAt | date: 'medium' }}
       </p>
-      <header class="page-header">
-        <div class="min-w-0">
-          <h1>Dependencies</h1>
-          @if (analysis(); as a) {
-            <p class="mt-1 text-sm text-fg-muted">
-              Found by the
-              <a [routerLink]="['/analyses', a.id]"
-                >analysis of <code>{{ a.commitSha | shortSha }}</code></a
-              >, {{ a.createdAt | date: 'medium' }}
-            </p>
-          }
-        </div>
-        @if (detail.branches.length > 0) {
-          <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
-            Branch
-            <select
-              class="input sm:w-auto sm:max-w-64"
-              #picker
-              (change)="selectBranch(picker.value)"
-            >
-              @for (b of detail.branches; track b.id) {
-                <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                  {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
-                </option>
-              }
-            </select>
-          </label>
-        }
-      </header>
-    </div>
+    }
 
     @if (!analysis()) {
       <p class="message">

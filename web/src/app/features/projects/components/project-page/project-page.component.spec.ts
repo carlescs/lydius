@@ -140,7 +140,7 @@ describe('ProjectPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
 
-  it('links to the dependencies of the selected branch', async () => {
+  it('has tabs for the analyses and the dependencies, keeping the branch', async () => {
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
@@ -149,6 +149,8 @@ describe('ProjectPageComponent', () => {
       (a) => a.textContent?.trim() === 'Dependencies',
     );
     expect(link?.getAttribute('href')).toBe('/projects/p1/dependencies?branch=feature%2Fx');
+    const tabs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')];
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['Analyses', 'Dependencies']);
   });
 
   it('shows no settings link to other users', async () => {
