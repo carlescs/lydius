@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,20 +10,22 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from '../../../../services/api.service';
-import { ProjectDetail, ProjectToken } from '../../models/project.model';
+import { DialogService } from '../../../../services/dialog.service';
+import { ProjectDetail } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
-import { ProjectTokenComponent } from '../project-token/project-token.component';
+import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
 
 /** A project's settings, CI token and deletion, shown on its settings page. Admins only. */
 @Component({
   selector: 'app-project-settings',
-  imports: [ReactiveFormsModule, ProjectTokenComponent],
+  imports: [ReactiveFormsModule],
   templateUrl: './project-settings.component.html',
-  styleUrl: './project-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectSettingsComponent {
   private readonly projects = inject(ProjectsService);
+  private readonly dialogs = inject(DialogService);
+  private readonly dialog = inject(Dialog);
 
   readonly project = input.required<ProjectDetail>();
   /** The settings were saved; the page reloads the project. */
@@ -33,7 +36,6 @@ export class ProjectSettingsComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
-  protected readonly token = signal<ProjectToken | null>(null);
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.maxLength(200)]],
     repoUrl: [''],
@@ -65,38 +67,51 @@ export class ProjectSettingsComponent {
     }, 'The settings could not be saved.');
   }
 
-  protected rotateToken(): Promise<void> {
-    if (
-      !confirm(`Issue a new CI token for ${this.project().name}? The current one stops working.`)
-    ) {
-      return Promise.resolve();
+  protected async rotateToken(): Promise<void> {
+    const confirmed = await this.dialogs.confirm({
+      title: 'Issue a new CI token?',
+      message: `The current token of ${this.project().name} stops working, so CI needs the new one.`,
+      confirmLabel: 'Issue new token',
+    });
+    if (!confirmed) {
+      return;
     }
-    return this.run(async () => {
-      this.token.set(await this.projects.rotateToken(this.project().id));
-    }, 'Could not issue a new token.');
+    const token = await this.run(
+      () => this.projects.rotateToken(this.project().id),
+      'Could not issue a new token.',
+    );
+    if (token) {
+      await ProjectTokenDialogComponent.show(this.dialog, token);
+    }
   }
 
-  protected delete(): Promise<void> {
+  protected async delete(): Promise<void> {
     const { id, name } = this.project();
-    if (
-      !confirm(`Delete ${name} with all its branches, analyses and issues? This cannot be undone.`)
-    ) {
-      return Promise.resolve();
+    const confirmed = await this.dialogs.confirm({
+      title: `Delete ${name}?`,
+      message: 'All its branches, analyses and issues are deleted too. This cannot be undone.',
+      confirmLabel: 'Delete project',
+      danger: true,
+    });
+    if (!confirmed) {
+      return;
     }
-    return this.run(async () => {
+    await this.run(async () => {
       await this.projects.delete(id);
       this.deleted.emit();
     }, 'Could not delete the project.');
   }
 
-  private async run(action: () => Promise<void>, failure: string): Promise<void> {
+  /** Runs an API call, showing `failure` (or the API's reason) when it fails. */
+  private async run<T>(action: () => Promise<T>, failure: string): Promise<T | undefined> {
     this.busy.set(true);
     this.error.set(null);
     this.notice.set(null);
     try {
-      await action();
+      return await action();
     } catch (error) {
       this.error.set(apiErrorMessage(error, failure));
+      return undefined;
     } finally {
       this.busy.set(false);
     }

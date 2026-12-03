@@ -28,7 +28,7 @@ public sealed class RuleTests
         { "csharp/hardcoded-credential", """class C { System.Net.NetworkCredential M() => new("svc", "Summer2024"); }""" },
         { "csharp/hardcoded-credential", """class C { string M() => "Server=db.prod;Database=x;User Id=app;Pass@@word=Winter2025;"; }""" },
         { "csharp/hardcoded-credential", """class C { string ApiKey { get; } = "k3y-0123456789"; }""" },
-        { "csharp/hardcoded-credential", """class C { void M(Options o) { o.ClientSecret = "s3cr3t@@-value-42"; } } class Options { public string ClientSecret { get; set; } = ""; }""" },
+        { "csharp/hardcoded-credential", """class C { void M(Options o) { o.ClientSecret =@@ "s3cr3t-value-42"; } } class Options { public string ClientSecret { get; set; } = ""; }""" },
         { "csharp/hardcoded-credential", """class C { object M() => new { Password = "admin" }; }""" },
 
         // Weak hashing

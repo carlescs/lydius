@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
 import { ProjectSummary } from '../../models/project.model';
@@ -75,19 +76,23 @@ describe('ProjectListPageComponent', () => {
     await loadSession(http, currentUser({ isAdmin: false }));
     const element = await render([]);
 
-    expect(element.querySelector('app-new-project-form')).toBeNull();
+    expect(element.textContent).not.toContain('Add project');
     expect(element.textContent).toContain('An admin adds them');
   });
 
   it('lets admins add a project and shows its token once', async () => {
     await loadSession(http, currentUser());
     const element = await render([]);
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Add project'))!
+      .click();
+    const form = await openDialog();
     const field = (name: string) =>
-      element.querySelector<HTMLInputElement>(`input[formControlName="${name}"]`)!;
+      form.querySelector<HTMLInputElement>(`input[formControlName="${name}"]`)!;
 
     field('name').value = ' gamma ';
     field('name').dispatchEvent(new Event('input'));
-    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    form.querySelector('form')!.dispatchEvent(new Event('submit'));
 
     const request = http.expectOne('/api/admin/projects');
     expect(request.request.body).toEqual({ name: 'gamma', repoUrl: null, mainBranch: 'main' });
@@ -98,9 +103,13 @@ describe('ProjectListPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
 
-    expect(element.querySelector<HTMLInputElement>('input[aria-label="CI token"]')?.value).toBe(
+    const dialog = await openDialog();
+    expect(dialog.querySelector<HTMLInputElement>('input[aria-label="CI token"]')?.value).toBe(
       'the-new-token',
     );
-    expect(element.textContent).toContain('CI token for gamma');
+    expect(dialog.textContent).toContain('CI token for gamma');
+
+    await clickDialogButton('Done');
+    expect(await hasOpenDialog()).toBe(false);
   });
 });

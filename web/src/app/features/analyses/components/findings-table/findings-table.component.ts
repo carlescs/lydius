@@ -7,7 +7,6 @@ import { FindingItem } from '../../models/finding.model';
   selector: 'app-findings-table',
   imports: [SeverityBadgeComponent],
   templateUrl: './findings-table.component.html',
-  styleUrl: './findings-table.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FindingsTableComponent {

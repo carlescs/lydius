@@ -1,33 +1,40 @@
+<!-- Below `md` the location moves under the message, so the table fits a phone. -->
 <div class="table-scroll">
   <table class="table">
     <thead>
       <tr>
-        <th scope="col">Severity</th>
+        <th scope="col" class="w-px">Severity</th>
         <th scope="col">Finding</th>
-        <th scope="col" class="location">Location</th>
+        <th scope="col" class="hidden min-w-64 md:table-cell">Location</th>
       </tr>
     </thead>
     <tbody>
       @for (f of findings(); track f.id) {
         <tr>
           <td><app-severity-badge [severity]="f.severity" /></td>
-          <td>
-            <div class="message-line">
+          <td class="min-w-48">
+            <div class="break-words">
               @if (f.isNew) {
-                <span class="new">New</span>
+                <span
+                  class="mr-1 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
+                  >New</span
+                >
               }
               {{ f.message }}
             </div>
-            <div class="rule">
-              <span class="kind">{{ f.kind }}</span>
+            <div class="mt-1 text-[0.8125rem] text-fg-muted">
+              <span class="mr-2 tracking-wider uppercase">{{ f.kind }}</span>
               @if (f.helpUri) {
                 <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
               } @else {
                 {{ f.ruleId }}
               }
             </div>
+            <code class="mt-1 block text-[0.8125rem] [overflow-wrap:anywhere] md:hidden"
+              >{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code
+            >
           </td>
-          <td class="location">
+          <td class="hidden [overflow-wrap:anywhere] md:table-cell">
             <code>{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code>
           </td>
         </tr>

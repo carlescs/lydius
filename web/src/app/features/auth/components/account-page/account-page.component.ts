@@ -20,7 +20,6 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   selector: 'app-account-page',
   imports: [ReactiveFormsModule],
   templateUrl: './account-page.component.html',
-  styleUrl: './account-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountPageComponent {

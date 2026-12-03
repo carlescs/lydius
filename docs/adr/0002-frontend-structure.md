@@ -6,7 +6,7 @@
 ## Decision
 
 - Standalone components only (no NgModules), `ChangeDetectionStrategy.OnPush`, signals for state (`signal`, `computed`, `httpResource`).
-- Every component has its own `.ts`, `.html` and `.scss` file — no inline templates or styles.
+- Every component has its own `.ts` and `.html` file — no inline templates. Components have no stylesheet: they use Tailwind utilities (ADR 0016 replaced the per-component `.scss` files).
 - Files keep a type suffix: `*.component.ts`, `*.service.ts`, `*.pipe.ts`, `*.directive.ts`, `*.model.ts`. `angular.json` schematics are configured so `ng generate` follows this.
 - Folder layout under `web/src/app/`:
 

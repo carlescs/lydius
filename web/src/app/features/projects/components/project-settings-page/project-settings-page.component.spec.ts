@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { clickDialogButton } from '../../../../testing/dialogs';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectSettingsPageComponent } from './project-settings-page.component';
 
@@ -72,11 +73,11 @@ describe('ProjectSettingsPageComponent', () => {
   it('goes back to the projects once the project is deleted', async () => {
     const fixture = await render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
       .find((b) => b.textContent?.includes('Delete'))!
       .click();
+    await clickDialogButton('Delete project');
     http.expectOne('/api/admin/projects/p1').flush(null, { status: 204, statusText: 'No Content' });
     await new Promise((resolve) => setTimeout(resolve));
 

@@ -22,7 +22,6 @@ import { ProjectsService } from '../../services/projects.service';
   selector: 'app-project-page',
   imports: [DatePipe, RouterLink, GateBadgeComponent, PagerComponent, ShortShaPipe],
   templateUrl: './project-page.component.html',
-  styleUrl: './project-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectPageComponent {

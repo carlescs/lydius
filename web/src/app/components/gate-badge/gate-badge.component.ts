@@ -5,7 +5,6 @@ import { GateStatus } from '../../models/analysis.model';
 @Component({
   selector: 'app-gate-badge',
   templateUrl: './gate-badge.component.html',
-  styleUrl: './gate-badge.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'reason() || null' },
 })

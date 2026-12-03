@@ -1,0 +1,25 @@
+<div class="flex gap-4">
+  @if (options.danger) {
+    <span
+      class="hidden size-10 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger sm:inline-flex"
+    >
+      <app-icon name="warning" />
+    </span>
+  }
+  <div class="flex flex-col gap-2">
+    <h2 id="confirm-dialog-title">{{ options.title }}</h2>
+    <p id="confirm-dialog-message" class="text-sm text-fg-muted">{{ options.message }}</p>
+  </div>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+  <button type="button" class="btn" data-autofocus (click)="ref.close(false)">Cancel</button>
+  <button
+    type="button"
+    class="btn"
+    [class.btn-danger-solid]="options.danger"
+    [class.btn-primary]="!options.danger"
+    (click)="ref.close(true)"
+  >
+    {{ options.confirmLabel }}
+  </button>
+</div>

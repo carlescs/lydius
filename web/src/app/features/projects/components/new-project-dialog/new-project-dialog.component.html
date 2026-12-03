@@ -1,0 +1,38 @@
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="create()" novalidate>
+  <h2 id="new-project-title">Add a project</h2>
+  <label class="field">
+    <span class="field-label">Name</span>
+    <input class="input" type="text" formControlName="name" autocomplete="off" required />
+    @if (form.controls.name.touched && form.controls.name.invalid) {
+      <span class="field-error">A name of 1 to 200 characters is required.</span>
+    }
+  </label>
+  <label class="field">
+    <span class="field-label">Repository URL <span class="muted">(optional)</span></span>
+    <input
+      class="input"
+      type="url"
+      formControlName="repoUrl"
+      autocomplete="off"
+      placeholder="https://github.com/acme/app"
+    />
+  </label>
+  <label class="field">
+    <span class="field-label">Main branch</span>
+    <input class="input" type="text" formControlName="mainBranch" autocomplete="off" required />
+    @if (form.controls.mainBranch.touched && form.controls.mainBranch.invalid) {
+      <span class="field-error">A branch name is required.</span>
+    }
+  </label>
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn" (click)="ref.close()" [disabled]="submitting()">
+      Cancel
+    </button>
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">Add project</button>
+  </div>
+</form>

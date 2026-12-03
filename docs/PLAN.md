@@ -54,7 +54,7 @@ Key rules:
 | C# analysis | Roslyn (`Microsoft.CodeAnalysis.CSharp.Workspaces`) |
 | CLI | `System.CommandLine`, shipped as a .NET global tool |
 | Background jobs | `BackgroundService` in `Lydius.Worker` (no queue needed for the MVP) |
-| Frontend | Angular 22: standalone components, signals, SCSS, one file per template/style/class (see ADR 0002) |
+| Frontend | Angular 22: standalone components, signals, one file per template/class (see ADR 0002); Tailwind CSS v4, collapsible sidebar, Angular CDK dialogs (see ADR 0016) |
 | Tests | xUnit v3 on Microsoft.Testing.Platform + fixture repos with known vulnerabilities; Vitest for the web app |
 | Local dev | Docker Compose (Postgres, API serving the dashboard, worker) |
 | CI | GitHub Actions: build, test, image smoke tests, secrets scan; semantic releases from Conventional Commits to ghcr.io and GitHub Packages (see ADR 0010); later run `lydius scan` on itself |
@@ -147,6 +147,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] User management for admins (`/users`); `/api/admin/*` takes a signed-in admin or the admin key
 - [x] Project management for admins in the dashboard: add a project (its token shown once), edit name, repository and main branch, issue a new token, delete (ADR 0014)
 - [x] Sign-in required: the dashboard and its read endpoints are for signed-in users (or the admin key); signed-out visitors go to `/sign-in` (ADR 0015)
+- [x] Dashboard restyled with Tailwind CSS: collapsible sidebar (a drawer on phones), layouts that work on small screens, adding projects and users, confirmations and other dialogs as Angular CDK modals (ADR 0016)
 
 ## Working agreements
 

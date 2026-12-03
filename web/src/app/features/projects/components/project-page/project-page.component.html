@@ -1,35 +1,45 @@
-<section>
+<section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message error" role="alert">Could not load this project.</p>
+    <p class="message-error" role="alert">Could not load this project.</p>
   } @else if (project.value(); as detail) {
-    <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
-    <header class="page-header">
-      <div>
-        <h1>{{ detail.name }}</h1>
-        @if (detail.repoUrl) {
-          <a class="repo" [href]="detail.repoUrl" rel="noopener noreferrer" target="_blank">{{
-            detail.repoUrl
-          }}</a>
-        }
-      </div>
-      <div class="header-actions">
-        @if (detail.branches.length > 0) {
-          <label class="branch-picker">
-            Branch
-            <select #picker (change)="selectBranch(picker.value)">
-              @for (b of detail.branches; track b.id) {
-                <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                  {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
-                </option>
-              }
-            </select>
-          </label>
-        }
-        @if (isAdmin()) {
-          <a class="button" [routerLink]="['/projects', detail.id, 'settings']">Settings</a>
-        }
-      </div>
-    </header>
+    <div>
+      <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
+      <header class="page-header">
+        <div class="min-w-0">
+          <h1 class="break-words">{{ detail.name }}</h1>
+          @if (detail.repoUrl) {
+            <a
+              class="block truncate text-sm"
+              [href]="detail.repoUrl"
+              rel="noopener noreferrer"
+              target="_blank"
+              >{{ detail.repoUrl }}</a
+            >
+          }
+        </div>
+        <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          @if (detail.branches.length > 0) {
+            <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
+              Branch
+              <select
+                class="input sm:w-auto sm:max-w-64"
+                #picker
+                (change)="selectBranch(picker.value)"
+              >
+                @for (b of detail.branches; track b.id) {
+                  <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
+                    {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (isAdmin()) {
+            <a class="btn" [routerLink]="['/projects', detail.id, 'settings']">Settings</a>
+          }
+        </div>
+      </header>
+    </div>
 
     @if (detail.branches.length === 0) {
       <p class="message">
@@ -38,67 +48,77 @@
     } @else {
       @let current = selectedBranch();
       @if (current?.latestAnalysis; as latest) {
-        <div class="cards">
-          <div class="card">
-            <span class="label">Quality gate</span>
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div
+            class="col-span-2 flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 lg:col-span-1"
+          >
+            <span class="text-[0.8125rem] text-fg-muted">Quality gate</span>
             <app-gate-badge [status]="latest.gate" />
-            <span class="reason">{{ latest.gateReason }}</span>
+            <span class="text-[0.8125rem] text-fg-muted">{{ latest.gateReason }}</span>
           </div>
-          <div class="card">
-            <span class="label">New issues</span>
-            <span class="value">{{ latest.newIssues }}</span>
+          <div
+            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3"
+          >
+            <span class="text-[0.8125rem] text-fg-muted">New issues</span>
+            <span class="text-2xl font-semibold tabular-nums">{{ latest.newIssues }}</span>
           </div>
-          <div class="card">
-            <span class="label">Existing issues</span>
-            <span class="value">{{ latest.existingIssues }}</span>
+          <div
+            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3"
+          >
+            <span class="text-[0.8125rem] text-fg-muted">Existing issues</span>
+            <span class="text-2xl font-semibold tabular-nums">{{ latest.existingIssues }}</span>
           </div>
-          <div class="card">
-            <span class="label">Fixed</span>
-            <span class="value">{{ latest.fixedIssues }}</span>
+          <div
+            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3"
+          >
+            <span class="text-[0.8125rem] text-fg-muted">Fixed</span>
+            <span class="text-2xl font-semibold tabular-nums">{{ latest.fixedIssues }}</span>
           </div>
         </div>
       }
 
-      <h2>History of {{ current?.name }}</h2>
+      <h2 class="mt-2 break-words">History of {{ current?.name }}</h2>
       @if (history.error()) {
-        <p class="message error" role="alert">Could not load the analysis history.</p>
+        <p class="message-error" role="alert">Could not load the analysis history.</p>
       } @else if (history.value(); as result) {
-        <div class="table-scroll">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Analyzed</th>
-                <th scope="col">Commit</th>
-                <th scope="col">Quality gate</th>
-                <th scope="col" class="numeric">New</th>
-                <th scope="col" class="numeric">Existing</th>
-                <th scope="col" class="numeric">Fixed</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (a of result.items; track a.id) {
+        <div>
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
                 <tr>
-                  <td>
-                    <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
-                  </td>
-                  <td>
-                    <code>{{ a.commitSha | shortSha }}</code>
-                  </td>
-                  <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                  <td class="numeric">{{ a.newIssues }}</td>
-                  <td class="numeric">{{ a.existingIssues }}</td>
-                  <td class="numeric">{{ a.fixedIssues }}</td>
+                  <th scope="col">Analyzed</th>
+                  <th scope="col" class="hidden sm:table-cell">Commit</th>
+                  <th scope="col">Quality gate</th>
+                  <th scope="col" class="numeric">New</th>
+                  <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
+                  <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (a of result.items; track a.id) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
+                    </td>
+                    <td class="hidden sm:table-cell">
+                      <code>{{ a.commitSha | shortSha }}</code>
+                    </td>
+                    <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
+                    <td class="numeric">{{ a.newIssues }}</td>
+                    <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                    <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pager
+            [page]="result.page"
+            [pageSize]="result.pageSize"
+            [total]="result.total"
+            (pageChange)="goToPage($event)"
+          />
         </div>
-        <app-pager
-          [page]="result.page"
-          [pageSize]="result.pageSize"
-          [total]="result.total"
-          (pageChange)="goToPage($event)"
-        />
       } @else {
         <p class="message">Loading…</p>
       }
