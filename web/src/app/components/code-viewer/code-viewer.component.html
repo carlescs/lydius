@@ -1,0 +1,10 @@
+<div class="overflow-hidden rounded-lg border border-line">
+  <!-- Monaco renders into this element; its height follows the content (see fitHeight). -->
+  <div #editor class="max-h-[32rem]" [class.hidden]="!ready()"></div>
+  @if (!ready()) {
+    <pre
+      class="overflow-x-auto bg-surface-muted p-3 font-mono text-[0.8125rem] leading-5"
+      data-testid="code-fallback"
+    ><code>{{ code() }}</code></pre>
+  }
+</div>

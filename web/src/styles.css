@@ -200,4 +200,13 @@
   .dialog-panel {
     @apply flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-4 overflow-y-auto rounded-xl border border-line bg-surface p-5 text-fg shadow-2xl motion-safe:animate-dialog-in sm:p-6;
   }
+
+  /* Lines a finding points at, in the Monaco code viewer (decoration class names must be global). */
+  .code-viewer-highlight {
+    background: color-mix(in srgb, var(--color-severity-high) 18%, transparent);
+  }
+
+  .code-viewer-highlight-gutter {
+    @apply ml-1 w-1 bg-severity-high;
+  }
 }

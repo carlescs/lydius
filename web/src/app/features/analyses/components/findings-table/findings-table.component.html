@@ -20,7 +20,7 @@
                   >New</span
                 >
               }
-              {{ f.message }}
+              <a [routerLink]="['/analyses', analysisId(), 'findings', f.id]">{{ f.message }}</a>
             </div>
             <div class="mt-1 text-[0.8125rem] text-fg-muted">
               <span class="mr-2 tracking-wider uppercase">{{ f.kind }}</span>

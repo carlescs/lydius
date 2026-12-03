@@ -102,6 +102,7 @@ describe('AnalysisPageComponent', () => {
     expect(rows[0].textContent).toContain('New');
     expect(rows[0].textContent).toContain('Critical');
     expect(rows[1].textContent).toContain('package-lock.json:12');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/findings/1');
   });
 
   it('sends the filter from the query string to the API', async () => {

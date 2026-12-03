@@ -1,0 +1,9 @@
+/* Web workers: bundled separately by the Angular builder (`webWorkerTsConfig`). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2022", "webworker"],
+    "types": []
+  },
+  "include": ["src/**/*.worker.ts", "src/monaco-editor.d.ts"]
+}

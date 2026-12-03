@@ -68,7 +68,7 @@
           <p class="message">No findings match these filters.</p>
         } @else {
           <div>
-            <app-findings-table [findings]="result.items" />
+            <app-findings-table [analysisId]="analysisId()" [findings]="result.items" />
             <app-pager
               [page]="result.page"
               [pageSize]="result.pageSize"

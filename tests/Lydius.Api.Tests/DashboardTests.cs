@@ -72,7 +72,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         foreach (var path in new[]
         {
             $"/api/projects/{missing}", $"/api/branches/{missing}/analyses",
-            $"/api/analyses/{missing}", $"/api/analyses/{missing}/findings",
+            $"/api/analyses/{missing}", $"/api/analyses/{missing}/findings", $"/api/analyses/{missing}/findings/1",
         })
         {
             var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -161,15 +161,58 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Finding_detail_has_the_snippet_lines_and_the_analysis()
+    {
+        var name = $"dash-{Guid.NewGuid():N}";
+        var (projectId, token) = await server.CreateProjectAsync(name);
+        var sql = Finding("csharp/sql-injection", Severity.High) with
+        {
+            Kind = FindingKind.Sast,
+            FilePath = "src/Db.cs",
+            Line = 12,
+            EndLine = 13,
+            Snippet = new CodeSnippet(8, "line 8\nline 9\nline 10\nline 11\nvar sql = \"SELECT \" +\n    name;\nline 14"),
+        };
+        var upload = await UploadAsync(token, "main", "a1a1a1a", sql, Finding("GHSA-1", Severity.Low));
+
+        using var client = await ReaderAsync();
+        var items = (await client.GetFromJsonAsync<FindingsPage>($"/api/analyses/{upload.AnalysisId}/findings", Ct))!.Items;
+        var detail = await client.GetFromJsonAsync<FindingDetail>(
+            $"/api/analyses/{upload.AnalysisId}/findings/{items.Single(f => f.RuleId == "csharp/sql-injection").Id}", Ct);
+        var sca = await client.GetFromJsonAsync<FindingDetail>(
+            $"/api/analyses/{upload.AnalysisId}/findings/{items.Single(f => f.RuleId == "GHSA-1").Id}", Ct);
+
+        Assert.Equal(("csharp/sql-injection", "src/Db.cs", 12, 13), (detail!.Finding.RuleId, detail.Finding.FilePath, detail.Finding.Line, detail.EndLine));
+        Assert.Equal(sql.Snippet, detail.Snippet);
+        Assert.Equal((upload.AnalysisId, "main", projectId, name), (detail.Analysis.Id, detail.Analysis.BranchName, detail.ProjectId, detail.ProjectName));
+        Assert.Null(sca!.Snippet);
+        Assert.Null(sca.EndLine);
+    }
+
+    [Fact]
+    public async Task Finding_detail_is_not_found_under_another_analysis()
+    {
+        var analysisId = await AnalysisWithFindingsAsync();
+        var other = await AnalysisWithFindingsAsync();
+        var findingId = (await GetFindingsAsync(analysisId, "")).Items[0].Id;
+
+        using var client = await ReaderAsync();
+        var response = await client.GetAsync(new Uri($"/api/analyses/{other}/findings/{findingId}", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Reads_need_a_signed_in_user_or_the_admin_key()
     {
         var (projectId, token) = await server.CreateProjectAsync();
-        var analysisId = (await UploadAsync(token, "main", "a1a1a1a")).AnalysisId;
+        var analysisId = (await UploadAsync(token, "main", "a1a1a1a", Finding("A", Severity.Low))).AnalysisId;
         var branchId = (await GetProjectAsync(projectId)).Branches.Single().Id;
+        var findingId = (await GetFindingsAsync(analysisId, "")).Items.Single().Id;
         string[] paths =
         [
             "/api/projects", $"/api/projects/{projectId}", $"/api/branches/{branchId}/analyses",
-            $"/api/analyses/{analysisId}", $"/api/analyses/{analysisId}/findings",
+            $"/api/analyses/{analysisId}", $"/api/analyses/{analysisId}/findings", $"/api/analyses/{analysisId}/findings/{findingId}",
         ];
 
         using var anonymous = server.CreateClient(bearerToken: null);

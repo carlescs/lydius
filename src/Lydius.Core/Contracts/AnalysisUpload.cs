@@ -18,6 +18,11 @@ public sealed record AnalysisUploadRequest(
     public const int MaxDependencies = 50_000;
 }
 
+/// <param name="EndLine">Last line of the finding when it spans several; null for one line or none.</param>
+/// <param name="Snippet">
+/// The lines around the finding, with secrets masked, for the dashboard. Null when the finding has no line,
+/// or the scan ran with <c>--no-snippets</c> (and from CLIs older than this field).
+/// </param>
 public sealed record UploadedFinding(
     string RuleId,
     FindingKind Kind,
@@ -26,21 +31,35 @@ public sealed record UploadedFinding(
     string FilePath,
     int? Line,
     string Fingerprint,
-    Uri? HelpUri)
+    Uri? HelpUri,
+    int? EndLine = null,
+    CodeSnippet? Snippet = null)
 {
-    public static UploadedFinding From(Finding finding)
+    public static UploadedFinding From(Finding finding) => From(finding, null);
+
+    public static UploadedFinding From(Finding finding, CodeSnippet? snippet)
     {
         ArgumentNullException.ThrowIfNull(finding);
+        var (start, end) = (finding.Location.StartLine, finding.Location.EndLine);
         return new(
             finding.RuleId,
             finding.Kind,
             finding.Severity,
             finding.Message,
             finding.Location.FilePath,
-            finding.Location.StartLine,
+            start,
             finding.Fingerprint.Value,
-            finding.HelpUri);
+            finding.HelpUri,
+            end > start ? end : null,
+            snippet);
     }
+}
+
+/// <summary>Consecutive lines of a source file, starting at line <paramref name="StartLine"/> (1-based).</summary>
+public sealed record CodeSnippet(int StartLine, string Text)
+{
+    /// <summary>Longest snippet text the server accepts, in characters.</summary>
+    public const int MaxLength = 16_000;
 }
 
 public sealed record UploadedDependency(Ecosystem Ecosystem, string Name, string Version, bool IsDirect, string ManifestPath)

@@ -108,6 +108,55 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Uploads_the_code_around_findings_with_secrets_masked()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        var key = FakeSecrets.Get("stripe-secret-key");
+        // Too short for the secret rules: only the credential finding on its line masks it, in every snippet.
+        var weak = "hunt" + "er2";
+        var body = string.Concat(Enumerable.Range(1, 10).Select(i => $"    int F{i}() => {i};\n"));
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Billing.cs"),
+            "class Billing\n{\n" + body
+                + $"    const string Password = \"{key}\";\n"
+                + $"    const string AdminPassword = \"{weak}\";\n"
+                + "    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}\n",
+            TestContext.Current.CancellationToken);
+
+        await RunAsync(Scan(repo.Path));
+
+        var findings = server.Uploads.Single().Findings;
+        Assert.Equal(["secret/stripe-secret-key", "csharp/hardcoded-credential", "csharp/weak-hash"], findings.Select(f => f.RuleId));
+        Assert.All(findings, f => Assert.NotNull(f.Snippet));
+        Assert.All(findings, f => Assert.DoesNotContain(key, f.Snippet!.Text, StringComparison.Ordinal));
+        Assert.All(findings, f => Assert.DoesNotContain(weak, f.Snippet!.Text, StringComparison.Ordinal));
+
+        // Four lines of context before the weak hash (line 15); the file ends a line after it.
+        var hash = findings[2];
+        Assert.Equal((15, 11), (hash.Line, hash.Snippet!.StartLine));
+        var lines = hash.Snippet.Text.Split('\n');
+        Assert.Equal(6, lines.Length);
+        Assert.Equal("    int F9() => 9;", lines[0]);
+        Assert.Equal("    const string AdminPassword = \"*******\";", lines[3]);
+        Assert.Equal("}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task No_snippets_uploads_no_code()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Hashing.cs"),
+            "class Hashing { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }",
+            TestContext.Current.CancellationToken);
+
+        await RunAsync(Scan(repo.Path, "--no-snippets"));
+
+        var finding = Assert.Single(server.Uploads.Single().Findings);
+        Assert.Equal((1, null), (finding.Line, finding.Snippet));
+    }
+
+    [Fact]
     public async Task Csharp_problems_are_warnings()
     {
         using var repo = await GitRepository.CreateAsync("main");

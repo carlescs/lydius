@@ -21,6 +21,15 @@ public sealed class FindingRecord
 
     public int? Line { get; set; }
 
+    /// <summary>Last line when the finding spans several.</summary>
+    public int? EndLine { get; set; }
+
+    /// <summary>Line number of the first line of <see cref="Snippet"/>.</summary>
+    public int? SnippetStartLine { get; set; }
+
+    /// <summary>The lines around the finding as uploaded by the CLI (secrets masked), for the dashboard.</summary>
+    public string? Snippet { get; set; }
+
     public required string Message { get; set; }
 
     public string? HelpUri { get; set; }

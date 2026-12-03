@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203174120_AddUserPasskeys";
+    public override string LastMigrationId => "20261203212223_AddFindingSnippets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -240,6 +240,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AnalysisId")
                     .HasColumnType("uuid");
 
+                b.Property<int?>("EndLine")
+                    .HasColumnType("integer");
+
                 b.Property<string>("FilePath")
                     .IsRequired()
                     .HasMaxLength(1000)
@@ -279,6 +282,13 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
+
+                b.Property<string>("Snippet")
+                    .HasMaxLength(16000)
+                    .HasColumnType("character varying(16000)");
+
+                b.Property<int?>("SnippetStartLine")
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
