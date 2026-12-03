@@ -9,16 +9,17 @@ import {
 import { MIN_PASSWORD_LENGTH } from '../../../../models/session.model';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { AuthService } from '../../../../services/auth.service';
+import { PasskeysCardComponent } from '../passkeys-card/passkeys-card.component';
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const { newPassword, confirmPassword } = group.value as Record<string, string>;
   return newPassword === confirmPassword ? null : { mismatch: true };
 }
 
-/** The signed-in user's details and a form to change their password. */
+/** The signed-in user's details, a form to change their password, and their passkeys. */
 @Component({
   selector: 'app-account-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PasskeysCardComponent],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

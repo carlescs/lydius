@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203162534_AddUsers";
+    public override string LastMigrationId => "20261203174120_AddUserPasskeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -452,6 +452,61 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("users");
             });
 
+        modelBuilder.Entity("Lydius.Data.Entities.UserPasskey", b =>
+            {
+                b.Property<byte[]>("CredentialId")
+                    .HasMaxLength(1023)
+                    .HasColumnType("bytea");
+
+                b.Property<byte[]>("AttestationObject")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<byte[]>("ClientDataJson")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsBackedUp")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsBackupEligible")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsUserVerified")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<byte[]>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<long>("SignCount")
+                    .HasColumnType("bigint");
+
+                b.PrimitiveCollection<string[]>("Transports")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("CredentialId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("user_passkeys");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {
                 var id = b.Property<int>("Id")
@@ -540,6 +595,17 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ProjectId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.UserPasskey", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.Advisory", b =>

@@ -1,0 +1,207 @@
+using System.Buffers.Text;
+using System.Text.Json;
+using Lydius.Api.Auth;
+using Lydius.Data;
+using Lydius.Data.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lydius.Api.Users;
+
+/// <summary>
+/// Signing in with a passkey, and the signed-in user's own passkeys (ADR 0017). Each ceremony is two calls: one for
+/// the options the browser passes to <c>navigator.credentials</c>, one with the browser's answer (the credential's
+/// <c>toJSON()</c>).
+/// </summary>
+internal static partial class PasskeyEndpoints
+{
+    public sealed record AddPasskeyRequest(string? Name, JsonElement Credential);
+
+    public static IEndpointRouteBuilder MapPasskeyEndpoints(this IEndpointRouteBuilder api)
+    {
+        var auth = api.MapGroup("/auth");
+
+        // Options for a discoverable credential: the browser offers the passkeys it holds for this site, no user name needed.
+        auth.MapPost("/passkey/options", async (HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies) =>
+        {
+            var options = await handler.MakeRequestOptionsAsync(null, context);
+            ceremonies.Begin(context, PasskeyCeremonies.SignIn, options.AssertionState);
+            return Results.Text(options.RequestOptionsJson, "application/json");
+        }); // Not rate limited: it checks nothing, and the sign-in page asks for options on every visit (autofill).
+
+        auth.MapPost("/passkey/sign-in", async (JsonElement credential, HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, TimeProvider time, ILogger<PasskeyUserStore> logger, CancellationToken ct) =>
+        {
+            var state = ceremonies.Take(context, PasskeyCeremonies.SignIn);
+            if (state is null)
+            {
+                return Expired();
+            }
+
+            var result = await handler.PerformAssertionAsync(new PasskeyAssertionContext
+            {
+                CredentialJson = credential.GetRawText(),
+                AssertionState = state,
+                HttpContext = context,
+            });
+            if (!result.Succeeded)
+            {
+                LogSignInFailed(logger, result.Failure.Message);
+                return Results.Problem(
+                    "This passkey is not registered on this server, or it could not be verified.",
+                    statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            var now = time.GetUtcNow();
+            var verified = result.Passkey;
+            var passkey = await db.UserPasskeys.SingleAsync(p => p.CredentialId == verified.CredentialId, ct);
+            passkey.SignCount = verified.SignCount;
+            passkey.IsBackedUp = verified.IsBackedUp;
+            passkey.IsUserVerified = verified.IsUserVerified;
+            passkey.LastUsedAt = now;
+            var user = result.User;
+            user.LastSignInAt = now;
+            await db.SaveChangesAsync(ct);
+            await SessionValidator.SignInAsync(context, user);
+            return Results.Ok(UserAccounts.ToCurrentUser(user));
+        }).RequireRateLimiting(AuthEndpoints.SignInRateLimit);
+
+        var passkeys = auth.MapGroup("/passkeys").RequireAuthorization(LydiusAuthentication.UserPolicy);
+
+        passkeys.MapGet("/", async (HttpContext context, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            return (await db.UserPasskeys.AsNoTracking().Where(p => p.UserId == id).OrderBy(p => p.CreatedAt).ToListAsync(ct))
+                .Select(Passkeys.ToSummary)
+                .ToList();
+        });
+
+        passkeys.MapPost("/options", async (HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            // The browser shows these names when it lists passkeys; the id ties a passkey to this account.
+            var options = await handler.MakeCreationOptionsAsync(
+                new PasskeyUserEntity { Id = user.Id.ToString(), Name = user.UserName, DisplayName = user.DisplayName ?? user.UserName },
+                context);
+            ceremonies.Begin(context, PasskeyCeremonies.Registration(user.Id), options.AttestationState);
+            return Results.Text(options.CreationOptionsJson, "application/json");
+        });
+
+        passkeys.MapPost("/", async (AddPasskeyRequest request, HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, TimeProvider time, ILogger<PasskeyUserStore> logger, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var name = string.IsNullOrWhiteSpace(request.Name) ? "Passkey" : request.Name.Trim();
+            if (name.Length > Passkeys.MaxNameLength)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [$"At most {Passkeys.MaxNameLength} characters."] });
+            }
+
+            var state = ceremonies.Take(context, PasskeyCeremonies.Registration(user.Id));
+            if (state is null || request.Credential.ValueKind != JsonValueKind.Object)
+            {
+                return Expired();
+            }
+
+            if (await db.UserPasskeys.CountAsync(p => p.UserId == user.Id, ct) >= Passkeys.MaxPerUser)
+            {
+                return Results.Problem($"An account can have at most {Passkeys.MaxPerUser} passkeys. Remove one first.", statusCode: StatusCodes.Status409Conflict);
+            }
+
+            var result = await handler.PerformAttestationAsync(new PasskeyAttestationContext
+            {
+                CredentialJson = request.Credential.GetRawText(),
+                AttestationState = state,
+                HttpContext = context,
+            });
+            if (!result.Succeeded || result.UserEntity.Id != user.Id.ToString())
+            {
+                LogRegistrationFailed(logger, result.Failure?.Message ?? "the passkey was made for another account");
+                return Results.Problem("The passkey could not be verified. Try again.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var info = result.Passkey;
+            var passkey = new UserPasskey
+            {
+                CredentialId = info.CredentialId,
+                UserId = user.Id,
+                Name = name,
+                PublicKey = info.PublicKey,
+                SignCount = info.SignCount,
+                Transports = info.Transports ?? [],
+                IsUserVerified = info.IsUserVerified,
+                IsBackupEligible = info.IsBackupEligible,
+                IsBackedUp = info.IsBackedUp,
+                AttestationObject = info.AttestationObject,
+                ClientDataJson = info.ClientDataJson,
+                CreatedAt = time.GetUtcNow(),
+            };
+            db.UserPasskeys.Add(passkey);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // The handler refuses known ids; this is a registration racing another one with the same credential.
+                return Results.Problem("This passkey is already registered.", statusCode: StatusCodes.Status409Conflict);
+            }
+
+            return Results.Created($"/api/auth/passkeys/{Base64Url.EncodeToString(passkey.CredentialId)}", Passkeys.ToSummary(passkey));
+        }).RequireRateLimiting(AuthEndpoints.SignInRateLimit);
+
+        passkeys.MapDelete("/{passkeyId}", async (string passkeyId, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            var credentialId = TryDecode(passkeyId);
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
+            var passkey = credentialId is null || user is null
+                ? null
+                : await db.UserPasskeys.SingleOrDefaultAsync(p => p.UserId == user.Id && p.CredentialId == credentialId, ct);
+            if (passkey is null)
+            {
+                return Results.NotFound();
+            }
+
+            // A removed passkey may be on a lost device: end the sessions it could have started. This one gets a fresh cookie.
+            db.UserPasskeys.Remove(passkey);
+            UserAccounts.RenewSecurityStamp(user!);
+            await db.SaveChangesAsync(ct);
+            await SessionValidator.SignInAsync(context, user!);
+            return Results.NoContent();
+        });
+
+        return api;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Passkey sign-in failed: {Reason}")]
+    private static partial void LogSignInFailed(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Passkey registration failed: {Reason}")]
+    private static partial void LogRegistrationFailed(ILogger logger, string reason);
+
+    private static IResult Expired() =>
+        Results.Problem("The passkey request expired or was already used. Try again.", statusCode: StatusCodes.Status400BadRequest);
+
+    private static byte[]? TryDecode(string value)
+    {
+        try
+        {
+            return Base64Url.DecodeFromChars(value);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+}

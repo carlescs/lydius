@@ -17,6 +17,8 @@ builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddScoped<AnalysisService>();
 builder.Services.AddScoped<UserAccounts>();
 builder.Services.AddScoped<SetupTokens>();
+builder.Services.AddLydiusPasskeys();
+builder.Services.AddScoped<PasskeyCeremonies>();
 builder.Services.AddHostedService<SetupTokenAnnouncer>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -54,7 +56,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
 app.MapWebApp();
 
 await app.RunAsync();

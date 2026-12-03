@@ -1,0 +1,86 @@
+<section class="card flex flex-col gap-4" aria-labelledby="passkeys-title">
+  <div class="flex flex-col gap-1">
+    <h2 id="passkeys-title">Passkeys</h2>
+    <p class="message text-sm">
+      Sign in with your fingerprint, face or device PIN instead of your password. Passkeys cannot be
+      phished or reused on other sites.
+    </p>
+  </div>
+
+  @if (passkeys.error()) {
+    <p class="message-error" role="alert">Could not load your passkeys.</p>
+  } @else if (passkeys.isLoading() && passkeys.value().length === 0) {
+    <p class="message">Loading…</p>
+  } @else if (passkeys.value().length === 0) {
+    <p class="message text-sm">You have no passkeys yet.</p>
+  } @else {
+    <ul class="divide-y divide-line rounded-md border border-line">
+      @for (passkey of passkeys.value(); track passkey.id) {
+        <li class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+          <span
+            class="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-fg-muted"
+          >
+            <app-icon name="key" class="size-4" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="font-medium break-words">{{ passkey.name }}</div>
+            <div class="sub">
+              Added {{ passkey.createdAt | date: 'mediumDate' }} ·
+              {{
+                passkey.lastUsedAt
+                  ? 'last used ' + (passkey.lastUsedAt | date: 'medium')
+                  : 'never used'
+              }}
+              @if (passkey.isBackedUp) {
+                · synced
+              }
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-danger"
+            (click)="remove(passkey)"
+            [disabled]="busy()"
+            [attr.aria-label]="'Remove passkey ' + passkey.name"
+          >
+            Remove
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+
+  @if (supported) {
+    <form
+      class="flex flex-col gap-2 sm:flex-row sm:items-end"
+      [formGroup]="form"
+      (ngSubmit)="add()"
+      novalidate
+    >
+      <label class="field flex-1">
+        <span class="field-label">Name <span class="muted">(optional)</span></span>
+        <input
+          class="input"
+          type="text"
+          formControlName="name"
+          placeholder="For example, Work laptop"
+          [attr.maxlength]="maxNameLength"
+          autocomplete="off"
+        />
+      </label>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">
+        <app-icon name="plus" class="size-4" />
+        Add a passkey
+      </button>
+    </form>
+  } @else {
+    <p class="message text-sm">This browser cannot create passkeys.</p>
+  }
+</section>

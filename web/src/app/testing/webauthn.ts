@@ -1,0 +1,43 @@
+import { Provider } from '@angular/core';
+import { WebAuthnService } from '../services/webauthn.service';
+
+/**
+ * A stand-in for the browser's WebAuthn API: `get` and `create` answer with `credential` (null
+ * acts like the user cancelling the browser's prompt) and record the options they were given.
+ */
+export class FakeWebAuthn {
+  isSupported = true;
+  hasAutofill = false;
+  credential: Record<string, unknown> | null = { id: 'cred-1', type: 'public-key' };
+  readonly requests: { options: unknown; autofill?: boolean; signal?: AbortSignal }[] = [];
+
+  supported(): boolean {
+    return this.isSupported;
+  }
+
+  autofillSupported(): Promise<boolean> {
+    return Promise.resolve(this.hasAutofill);
+  }
+
+  get(
+    options: unknown,
+    { autofill, signal }: { autofill?: boolean; signal?: AbortSignal } = {},
+  ): Promise<unknown> {
+    this.requests.push({ options, autofill, signal });
+    if (autofill) {
+      // Like the browser: wait until the user picks a passkey, or the request is aborted.
+      return new Promise((resolve) => signal?.addEventListener('abort', () => resolve(null)));
+    }
+    return Promise.resolve(this.credential);
+  }
+
+  create(options: unknown): Promise<unknown> {
+    this.requests.push({ options });
+    return Promise.resolve(this.credential);
+  }
+}
+
+/** Provides a `FakeWebAuthn` as the `WebAuthnService`; inject `FakeWebAuthn` to configure it. */
+export function provideFakeWebAuthn(): Provider[] {
+  return [FakeWebAuthn, { provide: WebAuthnService, useExisting: FakeWebAuthn }];
+}
