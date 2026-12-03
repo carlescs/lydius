@@ -12,7 +12,8 @@
         "type": "Direct",
         "requested": "[8.0.0, )",
         "resolved": "8.0.0",
-        "contentHash": "x"
+        "contentHash": "x",
+        "dependencies": { "System.Text.Encodings.Web": "4.5.0" }
       },
       "System.Text.Encodings.Web": {
         "type": "Transitive",

@@ -26,6 +26,7 @@ describe('FindingPageComponent', () => {
     },
     endLine: 13,
     snippet: { startLine: 8, text: 'a\nb\nc\nd\nvar sql = "SELECT " +\n  name;\ne' },
+    dependencyPaths: [],
     analysis: analysisSummary({ id: 'a2', branchName: 'feature/x', commitSha: 'abcdef0123456' }),
     projectId: 'p1',
     projectName: 'alpha',
@@ -102,13 +103,65 @@ describe('FindingPageComponent', () => {
   it('says when a finding has no line', async () => {
     const element = await render({
       ...detail,
-      finding: { ...detail.finding, kind: 'Sca', filePath: 'package-lock.json', line: null },
+      finding: { ...detail.finding, kind: 'Secret', line: null },
       endLine: null,
       snippet: null,
     });
 
     expect(element.textContent).toContain('not tied to a line of code');
-    expect(element.textContent).toContain('package-lock.json');
+  });
+
+  const vulnerable: FindingDetail = {
+    ...detail,
+    finding: {
+      ...detail.finding,
+      ruleId: 'GHSA-xvch-5gv4-984h',
+      kind: 'Sca',
+      filePath: 'web/package-lock.json',
+      line: null,
+    },
+    endLine: null,
+    snippet: null,
+    dependencyPaths: [
+      [{ name: 'minimist', version: '1.2.5' }],
+      [
+        { name: '@acme/widgets', version: '2.1.0' },
+        { name: 'mkdirp', version: '0.5.1' },
+        { name: 'minimist', version: '0.0.8' },
+      ],
+      [
+        { name: 'My.Library', version: null },
+        { name: 'minimist', version: '1.2.5' },
+      ],
+    ],
+  };
+
+  it('shows how a vulnerable dependency gets into the project', async () => {
+    const element = await render(vulnerable);
+
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Dependency paths');
+    expect(element.textContent).toContain('web/package-lock.json');
+    const paths = [...element.querySelectorAll('[data-testid="dependency-paths"] > li')].map((li) =>
+      [...li.querySelectorAll('code')].map((code) => code.textContent?.trim()),
+    );
+    expect(paths).toEqual([
+      ['minimist@1.2.5'],
+      ['@acme/widgets@2.1.0', 'mkdirp@0.5.1', 'minimist@0.0.8'],
+      ['My.Library', 'minimist@1.2.5'],
+    ]);
+    const items = element.querySelectorAll('[data-testid="dependency-paths"] > li');
+    expect(items[0].textContent).toContain('(direct dependency)');
+    expect(items[1].textContent).not.toContain('(direct dependency)');
+    expect(items[2].textContent).toContain('(project)');
+    expect(element.textContent).not.toContain('Affected code');
+    expect(editors.length).toBe(0);
+  });
+
+  it('explains a vulnerable dependency without paths', async () => {
+    const element = await render({ ...vulnerable, dependencyPaths: [] });
+
+    expect(element.textContent).toContain('did not say how the package gets into the project');
+    expect(element.querySelector('[data-testid="dependency-paths"]')).toBeNull();
   });
 
   it('reports a finding that cannot be loaded', async () => {

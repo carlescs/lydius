@@ -7,6 +7,8 @@ namespace Lydius.Analyzers.Sca.Lockfiles;
 /// Reads npm <c>package-lock.json</c>. Lockfile versions 2 and 3 use the flat <c>packages</c> map;
 /// version 1 uses the nested <c>dependencies</c> tree. Direct dependencies are those declared by the
 /// root package (taken from the lockfile's root entry, or the sibling <c>package.json</c> for v1).
+/// The dependency graph follows Node's resolution: a package's dependency is the nearest install of that
+/// name in a <c>node_modules</c> folder at or above it (v1: in its own or an enclosing <c>dependencies</c>).
 /// </summary>
 public static class NpmLockfileParser
 {
@@ -17,7 +19,11 @@ public static class NpmLockfileParser
     /// <param name="json">Content of package-lock.json.</param>
     /// <param name="manifestPath">Workspace-relative path, used in results and errors.</param>
     /// <param name="packageJson">Content of the sibling package.json, if any. Only needed for lockfile v1.</param>
-    public static IReadOnlyList<Dependency> Parse(string json, string manifestPath, string? packageJson = null)
+    public static IReadOnlyList<Dependency> Parse(string json, string manifestPath, string? packageJson = null) =>
+        Read(json, manifestPath, packageJson).Dependencies;
+
+    /// <inheritdoc cref="Parse"/>
+    public static ParsedLockfile Read(string json, string manifestPath, string? packageJson = null)
     {
         JsonDocument document;
         try
@@ -33,22 +39,198 @@ public static class NpmLockfileParser
         {
             var root = document.RootElement;
             var results = new HashSet<Dependency>();
+            var graph = new DependencyGraph();
 
             if (root.TryGetProperty("packages", out var packages) && packages.ValueKind == JsonValueKind.Object)
             {
                 ParsePackagesMap(packages, manifestPath, results);
+                BuildPackagesGraph(packages, graph);
             }
             else if (root.TryGetProperty("dependencies", out var tree) && tree.ValueKind == JsonValueKind.Object)
             {
                 var direct = ReadDeclaredNames(packageJson, manifestPath);
                 ParseDependencyTree(tree, manifestPath, direct, isTopLevel: true, results);
+                BuildTreeGraph(tree, direct, [], graph);
             }
             else
             {
                 throw new LockfileFormatException($"{manifestPath} has neither \"packages\" nor \"dependencies\".");
             }
 
-            return [.. results.OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Version, StringComparer.Ordinal)];
+            return new ParsedLockfile(
+                [.. results.OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Version, StringComparer.Ordinal)],
+                graph);
+        }
+    }
+
+    /// <summary>v2/v3: nodes are the installs in <c>packages</c>; workspace members are roots, like the root's own dependencies.</summary>
+    private static void BuildPackagesGraph(JsonElement packages, DependencyGraph graph)
+    {
+        var nodes = new Dictionary<string, int>(StringComparer.Ordinal);
+        var links = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var entry in packages.EnumerateObject())
+        {
+            var value = entry.Value;
+            if (entry.Name.Length == 0 || value.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (value.TryGetProperty("link", out var link) && link.ValueKind == JsonValueKind.True)
+            {
+                if (value.TryGetProperty("resolved", out var target) && target.GetString() is { } targetPath)
+                {
+                    links[entry.Name] = targetPath;
+                }
+
+                continue;
+            }
+
+            var version = value.TryGetProperty("version", out var v) && v.GetString() is { Length: > 0 } s ? s : null;
+            var name = value.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } realName ? realName : null;
+            var index = entry.Name.LastIndexOf(NodeModules, StringComparison.Ordinal);
+            if (index >= 0)
+            {
+                if (version is not null)
+                {
+                    nodes[entry.Name] = graph.AddNode(Ecosystem.Npm, name ?? entry.Name[(index + NodeModules.Length)..], version, isRoot: false);
+                }
+            }
+            else
+            {
+                // A workspace member: local code, part of the project itself.
+                nodes[entry.Name] = graph.AddNode(Ecosystem.Npm, name ?? entry.Name, version, isRoot: true);
+            }
+        }
+
+        int? Resolve(string from, string name)
+        {
+            for (var dir = from; ; dir = ParentFolder(dir))
+            {
+                var candidate = dir.Length == 0 ? NodeModules + name : $"{dir}/{NodeModules}{name}";
+                if (links.TryGetValue(candidate, out var target))
+                {
+                    candidate = target;
+                }
+
+                if (nodes.TryGetValue(candidate, out var node))
+                {
+                    return node;
+                }
+
+                if (dir.Length == 0)
+                {
+                    return null;
+                }
+            }
+        }
+
+        foreach (var entry in packages.EnumerateObject())
+        {
+            var isRootPackage = entry.Name.Length == 0;
+            if (entry.Value.ValueKind != JsonValueKind.Object || (!isRootPackage && !nodes.ContainsKey(entry.Name)))
+            {
+                continue;
+            }
+
+            var isLocal = !entry.Name.Contains(NodeModules, StringComparison.Ordinal);
+            foreach (var dependency in DependencyNames(entry.Value, includeDev: isLocal))
+            {
+                if (Resolve(entry.Name, dependency) is not { } child)
+                {
+                    continue;
+                }
+
+                if (isRootPackage)
+                {
+                    graph.MarkRoot(child);
+                }
+                else
+                {
+                    graph.AddEdge(nodes[entry.Name], child);
+                }
+            }
+        }
+    }
+
+    /// <summary>The folder whose <c>node_modules</c> is searched next: above the package at <paramref name="path"/>.</summary>
+    private static string ParentFolder(string path)
+    {
+        var index = path.LastIndexOf(NodeModules, StringComparison.Ordinal);
+        if (index >= 0)
+        {
+            return index == 0 ? string.Empty : path[..(index - 1)];
+        }
+
+        var slash = path.LastIndexOf('/');
+        return slash < 0 ? string.Empty : path[..slash];
+    }
+
+    /// <summary>v1: nodes are the entries of the nested tree; <c>requires</c> resolves in the entry's own, then enclosing, levels.</summary>
+    /// <returns>This level's entries by name.</returns>
+    private static Dictionary<string, int> BuildTreeGraph(
+        JsonElement tree, HashSet<string> direct, List<Dictionary<string, int>> enclosing, DependencyGraph graph)
+    {
+        var isTopLevel = enclosing.Count == 0;
+        var level = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var entry in tree.EnumerateObject())
+        {
+            if (entry.Value.ValueKind == JsonValueKind.Object
+                && entry.Value.TryGetProperty("version", out var versionElement) && versionElement.GetString() is { Length: > 0 } version
+                && !version.StartsWith("file:", StringComparison.Ordinal))
+            {
+                var (name, resolvedVersion) = ParseAlias(entry.Name, version);
+                level[entry.Name] = graph.AddNode(Ecosystem.Npm, name, resolvedVersion, isTopLevel && direct.Contains(entry.Name));
+            }
+        }
+
+        List<Dictionary<string, int>> scopes = [level, .. enclosing];
+        foreach (var entry in tree.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var own = entry.Value.TryGetProperty("dependencies", out var nested) && nested.ValueKind == JsonValueKind.Object
+                ? BuildTreeGraph(nested, direct, scopes, graph)
+                : [];
+
+            if (!level.TryGetValue(entry.Name, out var parent)
+                || !entry.Value.TryGetProperty("requires", out var requires) || requires.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            foreach (var required in requires.EnumerateObject())
+            {
+                foreach (var scope in (IEnumerable<Dictionary<string, int>>)[own, .. scopes])
+                {
+                    if (scope.TryGetValue(required.Name, out var child))
+                    {
+                        graph.AddEdge(parent, child);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return level;
+    }
+
+    private static IEnumerable<string> DependencyNames(JsonElement package, bool includeDev)
+    {
+        foreach (var section in (string[])["dependencies", "optionalDependencies", "peerDependencies", "devDependencies"])
+        {
+            if ((includeDev || section != "devDependencies")
+                && package.TryGetProperty(section, out var deps) && deps.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var dep in deps.EnumerateObject())
+                {
+                    yield return dep.Name;
+                }
+            }
         }
     }
 

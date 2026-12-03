@@ -216,11 +216,12 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
-    public static TheoryData<string> InvalidCode() => ["endLine-before-line", "endLine-without-line", "snippet-line", "snippet-length"];
+    public static TheoryData<string> InvalidCode() =>
+        ["endLine-before-line", "endLine-without-line", "snippet-line", "snippet-length", "paths-empty", "paths-too-many", "paths-no-name"];
 
     [Theory]
     [MemberData(nameof(InvalidCode))]
-    public async Task Invalid_lines_and_snippets_are_rejected(string problem)
+    public async Task Invalid_lines_snippets_and_dependency_paths_are_rejected(string problem)
     {
         var (_, token) = await server.CreateProjectAsync();
         var finding = problem switch
@@ -228,14 +229,26 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
             "endLine-before-line" => CriticalA with { Line = 5, EndLine = 4 },
             "endLine-without-line" => CriticalA with { Line = null, EndLine = 4 },
             "snippet-line" => CriticalA with { Line = 1, Snippet = new CodeSnippet(0, "x") },
-            _ => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
+            "paths-empty" => CriticalA with { DependencyPaths = [[]] },
+            "paths-too-many" => CriticalA with
+            {
+                DependencyPaths = [.. Enumerable.Repeat<IReadOnlyList<PackageRef>>([new PackageRef("a", "1.0.0")], PackageRef.MaxPathsPerFinding + 1)],
+            },
+            "paths-no-name" => CriticalA with { DependencyPaths = [[new PackageRef(" ", "1.0.0")]] },
+            "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
+            _ => throw new ArgumentOutOfRangeException(nameof(problem)),
         };
         using var client = server.CreateClient(token);
 
         var response = await client.PostAsJsonAsync("/api/analyses", Upload("main", "a1a1a1a", finding), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var field = problem.StartsWith("snippet", StringComparison.Ordinal) ? "findings[0].snippet" : "findings[0].endLine";
+        var field = problem.Split('-')[0] switch
+        {
+            "snippet" => "findings[0].snippet",
+            "paths" => "findings[0].dependencyPaths",
+            _ => "findings[0].endLine",
+        };
         Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 

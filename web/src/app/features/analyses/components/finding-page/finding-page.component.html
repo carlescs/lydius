@@ -52,22 +52,63 @@
       </dd>
     </dl>
 
-    <h2 class="mt-2">Affected code</h2>
-    @if (d.snippet; as snippet) {
-      <app-code-viewer
-        [code]="snippet.text"
-        [fileName]="f.filePath"
-        [firstLine]="snippet.startLine"
-        [highlight]="highlight()"
-      />
-    } @else if (f.line) {
-      <p class="message">
-        The scan that reported this finding did not upload code. Scans from Lydius CLI versions that
-        include a few lines around each finding show them here, unless run with
-        <code>--no-snippets</code>.
-      </p>
+    @if (f.kind === 'Sca') {
+      <h2 class="mt-2">
+        {{ d.dependencyPaths.length === 1 ? 'Dependency path' : 'Dependency paths' }}
+      </h2>
+      @if (d.dependencyPaths.length) {
+        <p class="sub">
+          How the vulnerable package gets into <code>{{ f.filePath }}</code>, from what the project
+          references directly. The shortest path from each direct dependency is shown, shortest
+          first.
+        </p>
+        <ul class="flex flex-col gap-2" data-testid="dependency-paths">
+          @for (path of d.dependencyPaths; track $index) {
+            <li class="rounded-md border border-line bg-surface px-3 py-2">
+              <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+                @for (pkg of path; track $index; let first = $first, last = $last) {
+                  <li class="flex min-w-0 items-center gap-1.5">
+                    @if (!first) {
+                      <span class="text-fg-muted" aria-hidden="true">›</span>
+                    }
+                    <code class="[overflow-wrap:anywhere]" [class.font-semibold]="last">{{
+                      pkg | packageRef
+                    }}</code>
+                    @if (first && !pkg.version) {
+                      <span class="sub">(project)</span>
+                    } @else if (first && last) {
+                      <span class="sub">(direct dependency)</span>
+                    }
+                  </li>
+                }
+              </ol>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="message">
+          The scan that reported this finding did not say how the package gets into the project.
+          Scans from Lydius CLI versions that report dependency paths show them here.
+        </p>
+      }
     } @else {
-      <p class="message">This finding is not tied to a line of code.</p>
+      <h2 class="mt-2">Affected code</h2>
+      @if (d.snippet; as snippet) {
+        <app-code-viewer
+          [code]="snippet.text"
+          [fileName]="f.filePath"
+          [firstLine]="snippet.startLine"
+          [highlight]="highlight()"
+        />
+      } @else if (f.line) {
+        <p class="message">
+          The scan that reported this finding did not upload code. Scans from Lydius CLI versions
+          that include a few lines around each finding show them here, unless run with
+          <code>--no-snippets</code>.
+        </p>
+      } @else {
+        <p class="message">This finding is not tied to a line of code.</p>
+      }
     }
   } @else {
     <p class="message">Loading…</p>

@@ -83,6 +83,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             finding.Property(f => f.Message).HasMaxLength(4000);
             finding.Property(f => f.HelpUri).HasMaxLength(2000);
             finding.Property(f => f.Snippet).HasMaxLength(CodeSnippet.MaxLength);
+            finding.Property(f => f.DependencyPaths).HasColumnType("jsonb");
             finding.HasIndex(f => new { f.AnalysisId, f.Fingerprint });
         });
 
