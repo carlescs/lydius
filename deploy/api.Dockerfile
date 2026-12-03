@@ -2,7 +2,7 @@
 # CI passes VERSION (the release version, or 0.0.0-edge.N+sha for builds of main).
 ARG VERSION=0.0.0-dev
 
-FROM node:22-alpine AS web
+FROM node:25-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
