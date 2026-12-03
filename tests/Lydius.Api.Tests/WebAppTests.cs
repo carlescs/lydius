@@ -49,6 +49,7 @@ public sealed class WebAppTests : IClassFixture<WebAppTests.WebAppFactory>
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Lydius", "Host=localhost;Database=lydius_tests");
+            builder.UseSetting("Lydius:MigrateOnStartup", "false");
             builder.UseWebRoot(webRoot);
         }
 

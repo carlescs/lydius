@@ -50,7 +50,7 @@ Key rules:
 | Area | Choice |
 | --- | --- |
 | Backend | .NET 11, ASP.NET Core minimal APIs (see ADR 0001) |
-| Data | PostgreSQL + EF Core (migrations in `Lydius.Data`) |
+| Data | PostgreSQL + EF Core (migrations in `Lydius.Data`, applied by the API on startup; see ADR 0011) |
 | C# analysis | Roslyn (`Microsoft.CodeAnalysis.CSharp.Workspaces`) |
 | CLI | `System.CommandLine`, shipped as a .NET global tool |
 | Background jobs | `BackgroundService` in `Lydius.Worker` (no queue needed for the MVP) |

@@ -205,7 +205,7 @@ jobs:
             type=gha,scope=pr-worker-${{ matrix.arch }}
             type=gha,scope=release-worker-${{ matrix.arch }}
           cache-to: type=gha,scope=pr-worker-${{ matrix.arch }},mode=max
-      # Runs the stack like deploy/docker-compose.yml: PostgreSQL, the API (Development applies the migrations) and the
+      # Runs the stack like deploy/docker-compose.yml: PostgreSQL, the API (in Production, applying the migrations on startup) and the
       # worker. The API must become ready (database reachable), report the build's version and serve the dashboard;
       # the worker must still be running once the API is up.
       - name: Smoke test
@@ -223,7 +223,7 @@ jobs:
             sleep 2
           done
           docker run -d --name api --network lydius -p 5080:8080 \
-            -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=8080 \
+            -e ASPNETCORE_HTTP_PORTS=8080 \
             -e ConnectionStrings__Lydius="$db" -e Lydius__AdminApiKey="ci-$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
             --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
             lydius:ci
