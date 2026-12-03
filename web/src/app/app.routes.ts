@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { setupCompleteGuard, setupRequiredGuard } from './guards/auth.guard';
+import { setupCompleteGuard, setupRequiredGuard, signedInGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -14,31 +14,42 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
+        loadChildren: () => import('./features/auth/auth.routes').then((m) => m.SIGN_IN_ROUTES),
       },
       {
+        // The rest of the app is for signed-in users only (ADR 0015).
         path: '',
-        loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
-      },
-      {
-        path: 'projects',
-        loadChildren: () =>
-          import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
-      },
-      {
-        path: 'analyses',
-        loadChildren: () =>
-          import('./features/analyses/analyses.routes').then((m) => m.ANALYSES_ROUTES),
-      },
-      {
-        path: 'users',
-        loadChildren: () => import('./features/users/users.routes').then((m) => m.USERS_ROUTES),
-      },
-      {
-        path: '**',
-        loadComponent: () =>
-          import('./components/not-found/not-found.component').then((m) => m.NotFoundComponent),
-        title: 'Not found · Lydius',
+        canActivateChild: [signedInGuard],
+        children: [
+          {
+            path: '',
+            loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
+          },
+          {
+            path: '',
+            loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
+          },
+          {
+            path: 'projects',
+            loadChildren: () =>
+              import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
+          },
+          {
+            path: 'analyses',
+            loadChildren: () =>
+              import('./features/analyses/analyses.routes').then((m) => m.ANALYSES_ROUTES),
+          },
+          {
+            path: 'users',
+            loadChildren: () => import('./features/users/users.routes').then((m) => m.USERS_ROUTES),
+          },
+          {
+            path: '**',
+            loadComponent: () =>
+              import('./components/not-found/not-found.component').then((m) => m.NotFoundComponent),
+            title: 'Not found · Lydius',
+          },
+        ],
       },
     ],
   },

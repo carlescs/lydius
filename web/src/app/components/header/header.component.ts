@@ -20,7 +20,6 @@ export class HeaderComponent {
   private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
-  protected readonly setupRequired = this.auth.setupRequired;
   protected readonly navItems = computed<readonly NavItem[]>(() => [
     { label: 'Overview', path: '/', exact: true },
     { label: 'Projects', path: '/projects', exact: false },
@@ -29,6 +28,6 @@ export class HeaderComponent {
 
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
-    await this.router.navigateByUrl('/');
+    await this.router.navigateByUrl('/sign-in');
   }
 }

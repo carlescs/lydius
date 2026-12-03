@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
 // Each guard injects before it awaits: `inject` only works synchronously.
@@ -22,9 +22,14 @@ export const setupRequiredGuard: CanActivateFn = async () => {
 export const signedInGuard: CanActivateFn = async (_route, state) => {
   const [auth, router] = [inject(AuthService), inject(Router)];
   const session = await auth.session();
-  return session.user
-    ? true
-    : router.createUrlTree(['/sign-in'], { queryParams: { returnUrl: state.url } });
+  return session.user ? true : signInUrl(router, state.url);
+};
+
+/** The sign-in page; visitors who are already signed in go to the overview. */
+export const signedOutGuard: CanActivateFn = async () => {
+  const [auth, router] = [inject(AuthService), inject(Router)];
+  const session = await auth.session();
+  return session.user ? router.parseUrl('/') : true;
 };
 
 /** Pages for admins. Signed-out visitors go to sign in; other users get the overview. */
@@ -32,7 +37,15 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
   const [auth, router] = [inject(AuthService), inject(Router)];
   const session = await auth.session();
   if (!session.user) {
-    return router.createUrlTree(['/sign-in'], { queryParams: { returnUrl: state.url } });
+    return signInUrl(router, state.url);
   }
   return session.user.isAdmin ? true : router.parseUrl('/');
 };
+
+/** The sign-in page, coming back to `returnUrl` afterwards (left out for the overview). */
+export function signInUrl(router: Router, returnUrl: string): UrlTree {
+  return router.createUrlTree(
+    ['/sign-in'],
+    returnUrl && returnUrl !== '/' ? { queryParams: { returnUrl } } : {},
+  );
+}

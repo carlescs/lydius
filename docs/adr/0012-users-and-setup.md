@@ -24,7 +24,7 @@ Until now the server knew no people: an admin key from configuration managed pro
 
 ## Consequences
 
-- Read endpoints are still open (ADR 0005, 0006); users only gate admin actions for now. Requiring sign-in to read is a later decision (open question in the plan).
+- ~~Read endpoints are still open (ADR 0005, 0006); users only gate admin actions for now.~~ Reading needs sign-in since ADR 0015.
 - Behind a reverse proxy every client shares one rate-limit partition unless forwarded headers are configured.
 - A lost last admin password is recovered with the admin key: `POST /api/admin/users/{id}/password`.
 - There is no self-registration, SSO or password reset by email.

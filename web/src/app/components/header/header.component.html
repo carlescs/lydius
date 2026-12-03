@@ -13,7 +13,7 @@
     </svg>
     Lydius
   </a>
-  @if (!setupRequired()) {
+  @if (user(); as current) {
     <nav class="nav" aria-label="Main">
       @for (item of navItems(); track item.path) {
         <a
@@ -27,14 +27,10 @@
       }
     </nav>
     <div class="account">
-      @if (user(); as current) {
-        <a class="nav-link" routerLink="/account" routerLinkActive="active">{{
-          current.displayName || current.userName
-        }}</a>
-        <button type="button" class="nav-link sign-out" (click)="signOut()">Sign out</button>
-      } @else {
-        <a class="nav-link" routerLink="/sign-in" routerLinkActive="active">Sign in</a>
-      }
+      <a class="nav-link" routerLink="/account" routerLinkActive="active">{{
+        current.displayName || current.userName
+      }}</a>
+      <button type="button" class="nav-link sign-out" (click)="signOut()">Sign out</button>
     </div>
   }
 </header>

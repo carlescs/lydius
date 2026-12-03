@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Lydius.Api.Auth;
 using Lydius.Core.Findings;
 using Lydius.Data;
 using Lydius.Data.Entities;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Dashboard;
 
-/// <summary>Read-only endpoints for the dashboard. Not authenticated yet (see ADR 0005).</summary>
+/// <summary>Read-only endpoints for the dashboard, for signed-in users or the admin key (ADR 0015).</summary>
 internal static class DashboardEndpoints
 {
     public const int DefaultPageSize = 50;
@@ -16,8 +17,10 @@ internal static class DashboardEndpoints
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId);
 
-    public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder api)
+    public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
+        var api = routes.MapGroup("").RequireAuthorization(LydiusAuthentication.ReaderPolicy);
+
         api.MapGet("/projects", async (LydiusDbContext db, CancellationToken ct) =>
             await db.Projects
                 .AsNoTracking()
@@ -167,7 +170,7 @@ internal static class DashboardEndpoints
             return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
         });
 
-        return api;
+        return routes;
     }
 
     private static (int Page, int PageSize) Paging(int? page, int? pageSize) =>
