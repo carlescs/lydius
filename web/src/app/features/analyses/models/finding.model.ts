@@ -48,6 +48,12 @@ export interface CodeSnippet {
   readonly text: string;
 }
 
+/** A package in a dependency path. `version` is null for a local project (a NuGet project reference). */
+export interface PackageRef {
+  readonly name: string;
+  readonly version: string | null;
+}
+
 /** `GET /api/analyses/{id}/findings/{findingId}`: one finding with the code it points at. */
 export interface FindingDetail {
   readonly finding: FindingItem;
@@ -55,6 +61,12 @@ export interface FindingDetail {
   readonly endLine: number | null;
   /** Null when the finding has no line (dependencies), or the CLI did not upload code. */
   readonly snippet: CodeSnippet | null;
+  /**
+   * For a vulnerable dependency, how it gets into the project: each path goes from a direct
+   * dependency (or local project) to the vulnerable package, shortest first. Empty for other
+   * findings, and for scans by CLI versions that did not report paths.
+   */
+  readonly dependencyPaths: readonly (readonly PackageRef[])[];
   readonly analysis: AnalysisSummary;
   readonly projectId: string;
   readonly projectName: string;

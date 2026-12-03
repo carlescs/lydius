@@ -44,7 +44,15 @@ public sealed class ScaAnalyzer(IAdvisorySource advisories) : IAnalyzer
             .SelectMany(group => group
                 .SelectMany(d => matchesByPackage[new PackageVersion(d.Ecosystem, group.Key.Name, d.Version)].Select(m => (Dependency: d, Match: m)))
                 .GroupBy(x => x.Match.AdvisoryId, StringComparer.Ordinal)
-                .Select(byAdvisory => CreateFinding([.. byAdvisory.Select(x => x.Dependency)], MergeFixedVersions(byAdvisory.Select(x => x.Match).ToList()))))
+                .Select(byAdvisory =>
+                {
+                    List<Dependency> installs = [.. byAdvisory.Select(x => x.Dependency)];
+                    var graph = collection.Graphs.GetValueOrDefault(group.Key.ManifestPath) ?? DependencyGraph.Empty;
+                    return CreateFinding(installs, MergeFixedVersions(byAdvisory.Select(x => x.Match).ToList())) with
+                    {
+                        DependencyPaths = graph.FindPaths(group.Key.Ecosystem, group.Key.Name, installs.Select(d => d.Version)),
+                    };
+                }))
             .OrderByDescending(f => f.Severity)
             .ThenBy(f => f.Location.FilePath, StringComparer.Ordinal)
             .ThenBy(f => f.RuleId, StringComparer.Ordinal)

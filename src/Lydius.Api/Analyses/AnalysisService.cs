@@ -65,6 +65,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 EndLine = f.EndLine,
                 SnippetStartLine = f.Snippet?.StartLine,
                 Snippet = f.Snippet?.Text,
+                DependencyPaths = DependencyPathsJson.Serialize(f.DependencyPaths),
                 Message = Truncate(f.Message),
                 HelpUri = f.HelpUri?.AbsoluteUri,
                 IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),

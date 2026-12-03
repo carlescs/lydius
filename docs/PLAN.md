@@ -93,7 +93,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Project | Id, Name, RepoUrl, MainBranch, TokenHash | One per repository; CI token stored as SHA-256 only |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
-| Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018) |
+| Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet, DependencyPaths | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018); dependency paths (jsonb) show how a vulnerable package gets in (ADR 0019) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect | From lockfiles |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
@@ -116,6 +116,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] OSV sync worker for NuGet and npm advisories (full `all.zip`, then incremental via `modified_id.csv`)
 - [x] Version-range matching, with tests against known vulnerable packages
 - [x] CLI prints findings and exits 1 on critical/high (`--fail-on` to change the threshold; see ADR 0004)
+- [x] Dependency paths: each vulnerable dependency shows how it gets into the project (shortest path from each direct dependency), in the CLI log and on the finding page (ADR 0019)
 
 ### M2 — Server
 - [x] Upload endpoint and persistence (`POST /api/analyses`, project token auth; projects created via `POST /api/admin/projects`)

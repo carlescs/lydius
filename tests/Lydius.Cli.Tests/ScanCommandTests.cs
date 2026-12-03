@@ -25,6 +25,9 @@ public sealed class ScanCommandTests
         Assert.Equal(("main", "abc1234def"), (upload.Branch, upload.CommitSha));
         Assert.Equal(["GHSA-ghhp-997w-qr28", "GHSA-5crp-9r3c-p9vr"], upload.Findings.Select(f => f.RuleId));
         Assert.Equal(4, upload.Dependencies.Count);
+        Assert.Equal(
+            [[new PackageRef("Microsoft.Extensions.Logging", "8.0.0"), new PackageRef("System.Text.Encodings.Web", "4.5.0")]],
+            upload.Findings[0].DependencyPaths);
         Assert.Equal((new Uri(Server), "lyd_test"), Assert.Single(server.Connections));
         Assert.Contains("Scanning", output, StringComparison.Ordinal);
         Assert.Contains("(main @ abc1234)", output, StringComparison.Ordinal);
@@ -42,6 +45,9 @@ public sealed class ScanCommandTests
         Assert.Equal(ExitCodes.GateFailed, exitCode);
         Assert.Contains("NEW  CRITICAL  GHSA-ghhp-997w-qr28  packages.lock.json", output, StringComparison.Ordinal);
         Assert.Contains("NEW  HIGH      GHSA-5crp-9r3c-p9vr  packages.lock.json", output, StringComparison.Ordinal);
+        Assert.Contains("via: Microsoft.Extensions.Logging@8.0.0 > System.Text.Encodings.Web@4.5.0", output, StringComparison.Ordinal);
+        Assert.Contains("via: Newtonsoft.Json@12.0.3 (direct dependency)", output, StringComparison.Ordinal);
+        Assert.Contains("via: Fixture.Shared > Newtonsoft.Json@12.0.3", output, StringComparison.Ordinal);
         Assert.Contains("Compared with main @ 0123456: 2 new, 0 existing, 0 fixed.", output, StringComparison.Ordinal);
         Assert.Contains("Quality gate: FAILED - 2 new critical or high issue(s).", output, StringComparison.Ordinal);
     }

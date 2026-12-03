@@ -65,6 +65,7 @@ internal static class ScanReport
             var location = finding.Location.StartLine is { } line ? $"{finding.Location.FilePath}:{line}" : finding.Location.FilePath;
             output.WriteLine($"  {marker,-3}  {Label(finding.Severity),-8}  {finding.RuleId}  {location}");
             output.WriteLine($"                 {finding.Message}");
+            WriteDependencyPaths(output, finding);
             if (finding.HelpUri is not null)
             {
                 output.WriteLine($"                 {finding.HelpUri}");
@@ -79,6 +80,25 @@ internal static class ScanReport
             .Where(x => x.Count > 0)
             .Select(x => $"{x.Count} {x.Severity.ToString().ToLowerInvariant()}");
         output.WriteLine($"{findings.Count} finding(s): {string.Join(", ", counts)}.");
+    }
+
+    /// <summary>How many dependency paths a finding shows in the log; the dashboard shows all that were found.</summary>
+    internal const int PathsShown = 3;
+
+    private static void WriteDependencyPaths(TextWriter output, Finding finding)
+    {
+        foreach (var path in finding.DependencyPaths.Take(PathsShown))
+        {
+            output.WriteLine(path.Count == 1
+                ? $"                 via: {path[0]} (direct dependency)"
+                : $"                 via: {string.Join(" > ", path)}");
+        }
+
+        if (finding.DependencyPaths.Count > PathsShown)
+        {
+            var more = finding.DependencyPaths.Count - PathsShown;
+            output.WriteLine($"                 and {more} more path{(more == 1 ? string.Empty : "s")}");
+        }
     }
 
     public static void WriteResult(TextWriter output, AnalysisUploadResponse result)
