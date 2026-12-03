@@ -20,15 +20,26 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
         return matches;
     }
 
+    public async Task<IReadOnlyList<string>> GetDisabledRulesAsync(CancellationToken ct)
+    {
+        var body = await SendAsync<ProjectRulesResponse>(
+            () => http.GetAsync(new Uri("api/project/rules", UriKind.Relative), ct), "the rules request", ct, notFoundIsEmpty: true);
+        return body?.DisabledRules ?? [];
+    }
+
     public Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct) =>
         PostAsync<AnalysisUploadResponse>("api/analyses", analysis, "the analysis upload", ct);
 
-    private async Task<T> PostAsync<T>(string path, object body, string what, CancellationToken ct)
+    private async Task<T> PostAsync<T>(string path, object body, string what, CancellationToken ct) =>
+        (await SendAsync<T>(() => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), body, ct), what, ct))!;
+
+    /// <param name="notFoundIsEmpty">Answer null to a 404, from a server that predates the endpoint.</param>
+    private async Task<T?> SendAsync<T>(Func<Task<HttpResponseMessage>> send, string what, CancellationToken ct, bool notFoundIsEmpty = false)
     {
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync(new Uri(path, UriKind.Relative), body, ct);
+            response = await send();
         }
         catch (HttpRequestException ex)
         {
@@ -44,6 +55,11 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 throw new LydiusServerException("The Lydius server rejected the project token (401). Check --token / LYDIUS_TOKEN.");
+            }
+
+            if (notFoundIsEmpty && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return default;
             }
 
             if (!response.IsSuccessStatusCode)

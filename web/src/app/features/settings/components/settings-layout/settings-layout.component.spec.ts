@@ -18,6 +18,7 @@ describe('SettingsLayoutComponent', () => {
             children: [
               { path: 'projects', component: SectionPage },
               { path: 'users', component: SectionPage },
+              { path: 'rules', component: SectionPage },
             ],
           },
         ]),
@@ -35,7 +36,8 @@ describe('SettingsLayoutComponent', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/settings/projects',
       '/settings/users',
+      '/settings/rules',
     ]);
-    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
   });
 });

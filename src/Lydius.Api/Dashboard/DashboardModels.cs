@@ -35,7 +35,8 @@ public sealed record ProjectDetail(
     string? RepoUrl,
     string MainBranch,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<BranchSummary> Branches);
+    IReadOnlyList<BranchSummary> Branches,
+    IReadOnlyList<string> DisabledRules);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

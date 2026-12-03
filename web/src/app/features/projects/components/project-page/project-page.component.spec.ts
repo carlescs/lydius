@@ -32,6 +32,7 @@ describe('ProjectPageComponent', () => {
         latestAnalysis: analysisSummary({ id: 'a3', branchId: 'b-pr', gate: 'Failed' }),
       },
     ],
+    disabledRules: [],
   };
 
   beforeEach(() => {

@@ -13,6 +13,7 @@ Admins managed users from a **Users** entry in the sidebar, added projects from 
   - `/settings/projects`: every project with its main branch and creation date, **Add project** (the token is still shown once), and a link to each project's settings.
   - `/settings/projects/{id}`: the project's settings, new CI token and deletion, as before; deleting returns to `/settings/projects`.
   - `/settings/users`: user management, as before.
+  - `/settings/rules`: the rule catalog; a project's settings page has General and Rules tabs (ADR 0019).
 - **Components stay in their features.** The projects and users features export the routes (`PROJECT_SETTINGS_ROUTES`, `USERS_ROUTES`) that the settings routes load; the settings feature only holds the layout.
 - **The Projects list is for reading.** Admins see a **Manage projects** link there instead of **Add project**, and the project page's **Settings** button opens the project in the settings.
 - **Old URLs redirect**: `/users` to `/settings/users`, `/projects/{id}/settings` to `/settings/projects/{id}`, so bookmarks keep working.

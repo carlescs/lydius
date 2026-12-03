@@ -1,5 +1,6 @@
 using Lydius.Api.Auth;
 using Lydius.Api.Users;
+using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -11,13 +12,16 @@ internal static class AdminEndpoints
 {
     public sealed record CreateProjectRequest(string Name, string? RepoUrl, string? MainBranch);
 
-    /// <summary>Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.</summary>
-    public sealed record UpdateProjectRequest(string? Name, string? RepoUrl, string? MainBranch);
+    /// <summary>
+    /// Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.
+    /// <c>DisabledRules</c> replaces the list of rules turned off (catalog ids); an empty list turns every rule on.
+    /// </summary>
+    public sealed record UpdateProjectRequest(string? Name, string? RepoUrl, string? MainBranch, IReadOnlyList<string>? DisabledRules = null);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
 
-    public sealed record ProjectSettings(Guid Id, string Name, string? RepoUrl, string MainBranch);
+    public sealed record ProjectSettings(Guid Id, string Name, string? RepoUrl, string MainBranch, IReadOnlyList<string> DisabledRules);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -70,6 +74,14 @@ internal static class AdminEndpoints
                 return Results.ValidationProblem(errors);
             }
 
+            if (request.DisabledRules?.Where(r => r is null || RuleCatalog.Find(r) is null).ToList() is { Count: > 0 } unknown)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["disabledRules"] = [$"Unknown rules: {string.Join(", ", unknown.Select(r => r ?? "null"))}."],
+                });
+            }
+
             if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
             {
                 return NameTaken(name);
@@ -87,10 +99,15 @@ internal static class AdminEndpoints
             project.Name = name;
             project.RepoUrl = repoUrl;
             project.MainBranch = mainBranch;
+            if (request.DisabledRules is not null)
+            {
+                project.DisabledRules = [.. request.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+            }
+
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
 
-            return Results.Ok(new ProjectSettings(project.Id, project.Name, project.RepoUrl, project.MainBranch));
+            return Results.Ok(new ProjectSettings(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.DisabledRules));
         });
 
         admin.MapDelete("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>

@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Core.Contracts;
+using Lydius.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Endpoints;
 
@@ -21,6 +23,15 @@ internal static class AnalysisEndpoints
             var normalized = request with { Findings = request.Findings ?? [], Dependencies = request.Dependencies ?? [] };
             var response = await service.ProcessAsync(user.GetProjectId(), normalized, DashboardUrl(http, configuration), ct);
             return Results.Created($"/api/analyses/{response.AnalysisId}", response);
+        })
+        .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
+
+        // The CLI asks which rules the token's project turned off before it scans (ADR 0019).
+        api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var projectId = user.GetProjectId();
+            var disabled = await db.Projects.Where(p => p.Id == projectId).Select(p => p.DisabledRules).SingleAsync(ct);
+            return new ProjectRulesResponse(disabled);
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 

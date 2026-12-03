@@ -9,7 +9,36 @@
         <a class="btn" [routerLink]="['/projects', detail.id]">View project</a>
       </header>
     </div>
-    <app-project-settings [project]="detail" (saved)="project.reload()" (deleted)="onDeleted()" />
+    <nav class="tabs-scroll" aria-label="Project settings">
+      <ul class="tabs">
+        @for (link of tabs; track link.id) {
+          <li>
+            <a
+              class="tab"
+              [class.tab-active]="link.id === currentTab()"
+              [routerLink]="[]"
+              [queryParams]="{ tab: link.id === 'general' ? null : link.id }"
+              [attr.aria-current]="link.id === currentTab() ? 'page' : null"
+            >
+              <app-icon [name]="link.icon" class="size-4" />
+              {{ link.label }}
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+    @switch (currentTab()) {
+      @case ('rules') {
+        <app-project-rules [project]="detail" (saved)="project.reload()" />
+      }
+      @default {
+        <app-project-settings
+          [project]="detail"
+          (saved)="project.reload()"
+          (deleted)="onDeleted()"
+        />
+      }
+    }
   } @else {
     <p class="message">Loading…</p>
   }

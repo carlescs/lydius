@@ -90,7 +90,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| Project | Id, Name, RepoUrl, MainBranch, TokenHash | One per repository; CI token stored as SHA-256 only |
+| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0019) |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018) |
@@ -152,6 +152,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Dashboard restyled with Tailwind CSS: collapsible sidebar (a drawer on phones), layouts that work on small screens, adding projects and users, confirmations and other dialogs as Angular CDK modals (ADR 0016)
 - [x] Passkeys: users add them on their account page and sign in with them (button or autofill), verified by ASP.NET Core Identity's passkey handler; sign-in and setup pages get a split layout with a brand panel (ADR 0017)
 - [x] Settings menu for admins: project and user management move from the Projects list and the Users page to `/settings` (projects, users), with redirects from the old pages (ADR 0018)
+- [x] Rule catalog and rule selection per project: **Settings → Rules** lists every rule; a project's settings get General and Rules tabs to turn rules off; the CLI and the server leave out their findings (ADR 0019)
 
 ## Working agreements
 

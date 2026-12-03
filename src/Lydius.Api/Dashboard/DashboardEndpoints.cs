@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Lydius.Api.Auth;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,9 @@ internal static class DashboardEndpoints
                         .FirstOrDefault()))
                 .ToListAsync(ct));
 
+        // The rules a scan can run; projects turn them off one by one (ADR 0019).
+        api.MapGet("/rules", () => RuleCatalog.All);
+
         api.MapGet("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
         {
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
@@ -73,7 +77,7 @@ internal static class DashboardEndpoints
                 .Select(b => new BranchSummary(b.Id, b.Name, b.IsMain, b.Count, b.Latest))
                 .ToList();
 
-            return Results.Ok(new ProjectDetail(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered));
+            return Results.Ok(new ProjectDetail(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered, project.DisabledRules));
         });
 
         api.MapGet("/branches/{id:guid}/analyses", async (Guid id, int? page, int? pageSize, LydiusDbContext db, CancellationToken ct) =>

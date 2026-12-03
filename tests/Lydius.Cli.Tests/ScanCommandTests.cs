@@ -108,6 +108,42 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Leaves_out_the_rules_the_project_turned_off()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Billing.cs"),
+            """
+            class Billing
+            {
+                const string AdminPassword = "hunter2";
+                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        server.DisabledRules.Add("csharp/weak-hash");
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(["csharp/hardcoded-credential"], server.Uploads.Single().Findings.Select(f => f.RuleId));
+        Assert.Contains("Rules turned off for this project: csharp/weak-hash", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("MD5", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_server_without_rule_selection_turns_no_rule_off()
+    {
+        var handler = new FakeHttpHandler();
+        var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
+
+        var disabled = await client.GetDisabledRulesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(disabled);
+        Assert.Equal(["/api/project/rules"], handler.Requests);
+    }
+
+    [Fact]
     public async Task Uploads_the_code_around_findings_with_secrets_masked()
     {
         using var repo = await GitRepository.CreateAsync("main");

@@ -10,6 +10,7 @@ using Lydius.Cli.Snippets;
 using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 
 namespace Lydius.Cli.Commands;
 
@@ -127,6 +128,12 @@ internal static class ScanCommand
 
             try
             {
+                var disabled = (await lydius.GetDisabledRulesAsync(ct)).ToHashSet(StringComparer.Ordinal);
+                if (disabled.Count > 0)
+                {
+                    output.WriteLine($"Rules turned off for this project: {string.Join(", ", disabled.Order(StringComparer.Ordinal))}");
+                }
+
                 var sca = await new ScaAnalyzer(lydius).ScanAsync(workspace, options, ct);
                 ScanReport.WriteProblems(error, sca.Problems);
                 ScanReport.WriteDependencies(output, sca);
@@ -139,7 +146,7 @@ internal static class ScanCommand
                 ScanReport.WriteProblems(error, csharp.Problems);
                 ScanReport.WriteCSharpScan(output, csharp);
 
-                var findings = Merge(sca.Findings, secrets.Findings, csharp.Findings);
+                var findings = Merge(Enabled(sca.Findings, disabled), Enabled(secrets.Findings, disabled), Enabled(csharp.Findings, disabled));
                 var snippets = parseResult.GetValue(noSnippetsOption)
                     ? new Dictionary<Finding, CodeSnippet>()
                     : await SnippetCollector.CollectAsync(workspace.RootPath, findings, ct);
@@ -196,6 +203,10 @@ internal static class ScanCommand
             .. csharp.Where(f => f.RuleId != CSharpAnalyzer.HardcodedCredentialRuleId || !secretLines.Contains((f.Location.FilePath, f.Location.StartLine))),
         ];
     }
+
+    /// <summary>Findings of the rules the project left on (ADR 0019).</summary>
+    internal static List<Finding> Enabled(IEnumerable<Finding> findings, IReadOnlyCollection<string> disabled) =>
+        [.. findings.Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))];
 
     private static Uri? ParseServerVariable(CliEnvironment environment, TextWriter error)
     {

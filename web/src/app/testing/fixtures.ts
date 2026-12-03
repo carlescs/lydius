@@ -1,4 +1,5 @@
 import { AnalysisSummary } from '../models/analysis.model';
+import { RuleDefinition } from '../features/rules/models/rule.model';
 import { CurrentUser } from '../models/session.model';
 
 /** Builds an analysis summary for specs; override what the test cares about. */
@@ -22,4 +23,42 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
 /** Builds a signed-in user for specs. */
 export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
   return { id: 'u1', userName: 'ada', displayName: 'Ada', isAdmin: true, ...overrides };
+}
+
+/** A small rule catalog for specs, as `GET /api/rules` lists it. */
+export function ruleDefinitions(): RuleDefinition[] {
+  return [
+    {
+      id: 'sca/vulnerable-dependency',
+      kind: 'Sca',
+      name: 'Vulnerable dependency',
+      description: 'Packages with a known advisory.',
+      severity: null,
+      helpUri: 'https://osv.dev/',
+    },
+    {
+      id: 'csharp/sql-injection',
+      kind: 'Sast',
+      name: 'SQL injection',
+      description: 'SQL built from strings.',
+      severity: 'High',
+      helpUri: 'https://cwe.mitre.org/data/definitions/89.html',
+    },
+    {
+      id: 'csharp/weak-hash',
+      kind: 'Sast',
+      name: 'Weak hash algorithm',
+      description: 'MD5 and SHA-1.',
+      severity: 'Medium',
+      helpUri: null,
+    },
+    {
+      id: 'secret/jwt',
+      kind: 'Secret',
+      name: 'JSON Web Token',
+      description: 'Signed JSON Web Tokens.',
+      severity: 'Medium',
+      helpUri: null,
+    },
+  ];
 }

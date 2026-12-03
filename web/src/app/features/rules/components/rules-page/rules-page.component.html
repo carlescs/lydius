@@ -1,0 +1,58 @@
+<section class="flex flex-col gap-4">
+  <header class="flex flex-col gap-1">
+    <h2>Rules</h2>
+    <p class="text-sm text-fg-muted">
+      Every rule runs on every project unless the project turns it off in its settings.
+    </p>
+  </header>
+
+  @if (rules.error()) {
+    <p class="message-error" role="alert">Could not load the rules.</p>
+  } @else if (rules.isLoading() && rules.value().length === 0) {
+    <p class="message">Loading…</p>
+  } @else {
+    @for (group of groups(); track group.kind) {
+      <div class="flex flex-col gap-2">
+        <h3 class="text-sm font-semibold">
+          {{ group.label }} <span class="muted">({{ group.rules.length }})</span>
+        </h3>
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">Severity</th>
+                <th scope="col" class="hidden md:table-cell">Finds</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (rule of group.rules; track rule.id) {
+                <tr>
+                  <td class="min-w-60">
+                    @if (rule.helpUri) {
+                      <a [href]="rule.helpUri" target="_blank" rel="noopener">{{ rule.name }}</a>
+                    } @else {
+                      {{ rule.name }}
+                    }
+                    <div class="sub">
+                      <code class="break-all">{{ rule.id }}</code>
+                    </div>
+                    <div class="sub md:hidden">{{ rule.description }}</div>
+                  </td>
+                  <td>
+                    @if (rule.severity) {
+                      <app-severity-badge [severity]="rule.severity" />
+                    } @else {
+                      <span class="sub whitespace-nowrap">Per advisory</span>
+                    }
+                  </td>
+                  <td class="hidden md:table-cell">{{ rule.description }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  }
+</section>
