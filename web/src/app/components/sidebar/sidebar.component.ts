@@ -25,7 +25,8 @@ interface NavItem {
 
 /**
  * The app's navigation. From the `lg` breakpoint a sidebar beside the page, collapsible to icons;
- * below it a top bar whose menu button opens the sidebar as a drawer over the page.
+ * below it a top bar whose menu button opens the sidebar as a drawer over the page. Shown to
+ * signed-in users only (see AppComponent).
  */
 @Component({
   selector: 'app-sidebar',
@@ -74,6 +75,6 @@ export class SidebarComponent {
 
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
-    await this.router.navigateByUrl('/');
+    await this.router.navigateByUrl('/sign-in');
   }
 }

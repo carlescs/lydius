@@ -46,6 +46,13 @@ export class AuthService {
     return user;
   }
 
+  /** Forgets the user after the API rejected their session (expired, signed out elsewhere, user deleted). */
+  sessionEnded(): void {
+    if (this.state()?.user) {
+      this.state.set(signedOut);
+    }
+  }
+
   async signOut(): Promise<void> {
     await firstValueFrom(this.api.post<void>('/auth/sign-out', {}));
     this.state.set(signedOut);

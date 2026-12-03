@@ -62,6 +62,17 @@ describe('SidebarComponent', () => {
     expect(linkTexts()).toEqual(['Overview', 'Projects', 'Users']);
   });
 
+  it('ends on the sign-in page after signing out', async () => {
+    await render(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    button('Sign out').click();
+    http.expectOne('/api/auth/sign-out').flush(null);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(navigate).toHaveBeenCalledWith('/sign-in');
+  });
+
   describe('on mobile', () => {
     beforeEach(() => render(false));
 

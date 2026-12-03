@@ -13,6 +13,7 @@ import { SidebarService } from './services/sidebar.service';
   host: { class: 'block min-h-dvh' },
 })
 export class AppComponent {
-  protected readonly setupRequired = inject(AuthService).setupRequired;
+  /** Navigation is only for signed-in users (ADR 0015); setup and sign-in get the brand bar. */
+  protected readonly user = inject(AuthService).user;
   protected readonly compact = inject(SidebarService).compact;
 }

@@ -1,5 +1,5 @@
-@if (setupRequired()) {
-  <!-- The setup assistant has nothing to navigate to yet. -->
+@if (!user()) {
+  <!-- Setup and sign-in: nothing to navigate to yet. -->
   <header class="flex h-14 items-center bg-surface-inverse px-4 text-fg-inverse">
     <app-brand />
   </header>

@@ -7,7 +7,7 @@
 
 - **Admin key** — one server-wide bearer key from configuration (`Lydius:AdminApiKey`). It protects `/api/admin/*`: creating projects and rotating their tokens. With no key configured, admin endpoints reject every request.
 - **Project tokens** — each project has one CI token (`lyd_` + 256 random bits, base64url). It is returned once, at creation or rotation; the server stores only its SHA-256 hash. It authorizes `POST /api/analyses` and `POST /api/advisories/query` for that project only. A plain hash is enough because tokens are random, not passwords.
-- Read endpoints for the dashboard stay open until users/SSO exist (open question in the plan).
+- ~~Read endpoints for the dashboard stay open until users/SSO exist (open question in the plan).~~ They need sign-in since ADR 0015.
 
 Projects are created explicitly by an admin; an upload never creates a project. Branches are created on first upload.
 

@@ -1,5 +1,5 @@
 /*
- * Global styles: Tailwind, the design tokens and a few shared primitives (ADR 0015).
+ * Global styles: Tailwind, the design tokens and a few shared primitives (ADR 0016).
  * Pages and components style themselves with utility classes in their templates.
  */
 @import 'tailwindcss';

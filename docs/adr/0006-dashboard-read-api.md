@@ -9,7 +9,7 @@ M3 adds the dashboard: a projects list, each branch's analysis history and an an
 ## Decision
 
 - Read models live in the API (`Lydius.Api.Dashboard`), not in `Lydius.Core.Contracts`: only the dashboard uses them, the CLI never does.
-- Endpoints, all `GET` and open like other reads (ADR 0005):
+- Endpoints, all `GET` and open like other reads (ADR 0005; since ADR 0015 they need sign-in or the admin key):
   - `/api/projects`: every project with its branch count and the latest analysis of its main branch.
   - `/api/projects/{id}`: the project and its branches, main first, then most recently analyzed, each with its latest analysis.
   - `/api/branches/{id}/analyses?page&pageSize`: history, newest first.

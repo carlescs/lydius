@@ -99,18 +99,6 @@
         <app-icon name="sign-out" />
         <span [class.sr-only]="compact()">Sign out</span>
       </button>
-    } @else {
-      <a
-        class="flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-fg-inverse/75 no-underline transition-colors hover:bg-white/10 hover:text-fg-inverse hover:no-underline"
-        [class.justify-center]="compact()"
-        routerLink="/sign-in"
-        routerLinkActive="bg-white/10 !text-fg-inverse"
-        ariaCurrentWhenActive="page"
-        [attr.title]="compact() ? 'Sign in' : null"
-      >
-        <app-icon name="sign-in" />
-        <span [class.sr-only]="compact()">Sign in</span>
-      </a>
     }
 
     <button
