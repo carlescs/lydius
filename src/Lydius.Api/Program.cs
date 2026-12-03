@@ -16,6 +16,8 @@ builder.Services.AddLydiusAuthentication(builder.Configuration);
 builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddScoped<AnalysisService>();
 builder.Services.AddScoped<UserAccounts>();
+builder.Services.AddScoped<SetupTokens>();
+builder.Services.AddHostedService<SetupTokenAnnouncer>();
 builder.Services.AddRateLimiter(options =>
 {
     // Slows password guessing: a few sign-in attempts per minute and client address.

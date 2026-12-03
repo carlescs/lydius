@@ -26,6 +26,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<SetupToken> SetupTokens => Set<SetupToken>();
+
     /// <summary>ASP.NET Core Data Protection keys, shared by API replicas so sign-in cookies survive restarts.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -139,6 +141,14 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.DisplayName).HasMaxLength(200);
             user.Property(u => u.PasswordHash).HasMaxLength(500);
             user.Property(u => u.SecurityStamp).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<SetupToken>(token =>
+        {
+            token.ToTable("setup_tokens");
+            token.HasKey(t => t.Id);
+            token.Property(t => t.Id).ValueGeneratedNever();
+            token.Property(t => t.Token).HasMaxLength(64);
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");

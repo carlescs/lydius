@@ -61,6 +61,7 @@ describe('SetupPageComponent', () => {
 
   it('checks the form before calling the API', async () => {
     await click('Get started');
+    type('setupToken', '');
     type('userName', 'has space');
     type('password', 'short');
     type('confirmPassword', 'different');
@@ -70,11 +71,13 @@ describe('SetupPageComponent', () => {
     expect(element.textContent).toContain('no spaces');
     expect(element.textContent).toContain('At least 8 characters');
     expect(element.textContent).toContain('do not match');
+    expect(element.textContent).toContain('Enter the setup token');
     http.expectNone('/api/setup/admin');
   });
 
   it('creates the first admin and shows the next steps', async () => {
     await click('Get started');
+    type('setupToken', ' ABCD-EFGH-JKMN-PQRS-TUVW ');
     type('displayName', '  Ada Admin ');
     type('password', 'correct horse');
     type('confirmPassword', 'correct horse');
@@ -82,6 +85,7 @@ describe('SetupPageComponent', () => {
     await submit();
     const request = http.expectOne('/api/setup/admin');
     expect(request.request.body).toEqual({
+      setupToken: 'ABCD-EFGH-JKMN-PQRS-TUVW',
       userName: 'admin',
       displayName: 'Ada Admin',
       password: 'correct horse',
@@ -97,8 +101,27 @@ describe('SetupPageComponent', () => {
     expect(element.querySelector('a[href="/users"]')).toBeTruthy();
   });
 
+  it('shows a wrong setup token', async () => {
+    await click('Get started');
+    type('setupToken', 'WRONG');
+    type('password', 'correct horse');
+    type('confirmPassword', 'correct horse');
+
+    await submit();
+    http
+      .expectOne('/api/setup/admin')
+      .flush(
+        { errors: { setupToken: ["Wrong setup token. Copy it from the API's log."] } },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await settle();
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Wrong setup token');
+  });
+
   it('shows the error when setup was already completed elsewhere', async () => {
     await click('Get started');
+    type('setupToken', 'ABCD');
     type('password', 'correct horse');
     type('confirmPassword', 'correct horse');
 

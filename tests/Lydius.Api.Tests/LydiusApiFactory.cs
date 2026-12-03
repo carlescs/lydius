@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Lydius.Api.Users;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
@@ -25,8 +26,15 @@ internal sealed class InMemoryKeyRepository : IXmlRepository
 {
     private readonly List<XElement> elements = [];
 
-    public static void Use(IServiceCollection services) =>
+    /// <summary>Keys in memory and no setup-token announcement at startup: both would need the database.</summary>
+    public static void Use(IServiceCollection services)
+    {
         services.Configure<KeyManagementOptions>(options => options.XmlRepository = new InMemoryKeyRepository());
+        foreach (var announcer in services.Where(d => d.ImplementationType == typeof(SetupTokenAnnouncer)).ToList())
+        {
+            services.Remove(announcer);
+        }
+    }
 
     public IReadOnlyCollection<XElement> GetAllElements()
     {

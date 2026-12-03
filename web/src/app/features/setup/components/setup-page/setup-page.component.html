@@ -23,9 +23,14 @@
           This server has no users yet. The assistant creates the first <strong>admin</strong>
           account, which can then add other users, create projects and hand out their CI tokens.
         </p>
+        <p>
+          You will need the <strong>setup token</strong>. The API writes it to its log when it
+          starts, in a line beginning <em>“Lydius has no users yet”</em>. With Docker Compose, from
+          the <code>deploy</code> folder:
+        </p>
+        <pre><code>docker compose logs api | grep "setup token"</code></pre>
         <p class="muted">
-          Until the assistant is finished, anyone who can reach this server can complete it, so do
-          it before exposing the server to others.
+          If the server sets <code>Lydius:SetupToken</code>, use that value instead.
         </p>
         <div class="actions">
           <button type="button" class="primary" (click)="start()">Get started</button>
@@ -34,6 +39,24 @@
       @case ('admin') {
         <h2>Create the admin account</h2>
         <form class="form" [formGroup]="form" (ngSubmit)="createAdmin()" novalidate>
+          <label class="field">
+            <span class="label">Setup token</span>
+            <input
+              type="text"
+              class="token"
+              formControlName="setupToken"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+              aria-describedby="setup-token-hint"
+              required
+            />
+            <span class="hint" id="setup-token-hint">From the API's log at startup.</span>
+            @if (form.controls.setupToken.touched && form.controls.setupToken.invalid) {
+              <span class="field-error">Enter the setup token.</span>
+            }
+          </label>
+
           <label class="field">
             <span class="label">User name</span>
             <input type="text" formControlName="userName" autocomplete="username" required />

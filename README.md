@@ -41,7 +41,14 @@ The API applies EF Core migrations on startup (set `Lydius:MigrateOnStartup` to 
 
 ## First run
 
-Open the dashboard. While the server has no users it shows the setup assistant, which creates the first admin account and signs you in. Do this before exposing the server to others: until it is done, anyone who can reach the server can complete it. Admins add more users under **Users**. Use `POST /api/admin/users/{id}/password` with the admin key if the last admin's password is lost.
+Open the dashboard. While the server has no users it shows the setup assistant, which creates the first admin account and signs you in. It asks for a **setup token**, which the API writes to its log at startup:
+
+```bash
+docker compose -f deploy/docker-compose.yml logs api | grep "setup token"
+# warn: ... Lydius has no users yet. Open the dashboard and enter this setup token to create the first admin: ABCD-EFGH-JKMN-PQRS-TUVW
+```
+
+Set `Lydius:SetupToken` (e.g. `Lydius__SetupToken`) to choose the token yourself; it is then not logged. Restarting the API logs a generated token again. Admins add more users under **Users**. Use `POST /api/admin/users/{id}/password` with the admin key if the last admin's password is lost.
 
 ## Scanning
 

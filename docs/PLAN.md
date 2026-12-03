@@ -100,6 +100,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
 | User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012) |
+| SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
 
 ## Milestones
 
@@ -142,7 +143,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)
-- [x] Setup assistant: creates the first admin while the server has no users
+- [x] Setup assistant: creates the first admin while the server has no users, with a setup token from the API's log or `Lydius:SetupToken` (ADR 0013)
 - [x] User management for admins (`/users`); `/api/admin/*` takes a signed-in admin or the admin key
 
 ## Working agreements

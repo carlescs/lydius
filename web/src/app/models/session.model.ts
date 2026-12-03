@@ -14,6 +14,8 @@ export interface Session {
 
 /** Body of `POST /api/setup/admin`. */
 export interface CreateAdminRequest {
+  /** From the API's log at startup, or the server's `Lydius:SetupToken` setting. */
+  readonly setupToken: string;
   readonly userName: string;
   readonly displayName: string | null;
   readonly password: string;

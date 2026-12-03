@@ -1,6 +1,6 @@
 # 0012 — Users, sign-in and the setup assistant
 
-Status: accepted
+Status: accepted; the setup assistant now needs a setup token (ADR 0013)
 
 ## Context
 
@@ -12,11 +12,11 @@ Until now the server knew no people: an admin key from configuration managed pro
 - **Sign-in uses a session cookie** (`lydius.session`): HttpOnly, `SameSite=Strict`, 7 days sliding. The dashboard is served from the API's origin (ADR 0003) and `ng serve` proxies `/api`, so the cookie is always first-party. `SameSite=Strict` plus JSON request bodies is the CSRF protection; there is no antiforgery token. The cookie handler answers 401/403 instead of redirecting.
 - **Every request with a session re-reads the user.** A deleted user, a new password (which changes the security stamp) or a removed admin role takes effect at once. Changing your own password keeps the current session and ends the others.
 - **Data Protection keys are stored in PostgreSQL** (`data_protection_keys`), so cookies survive restarts and every API replica accepts them.
-- **The setup assistant.** While the `users` table is empty, `GET /api/auth/session` reports `setupRequired: true` and the dashboard sends every page to `/setup`: a welcome, the first admin account, then next steps. `POST /api/setup/admin` creates that admin and signs them in; it runs under a PostgreSQL advisory lock, so two browsers racing through it create one admin, and it answers 409 once any user exists. The assistant is open to anyone who reaches the server until it is completed (as with most self-hosted tools); the welcome step says so. Operators who cannot accept that window should complete it before exposing the server.
+- **The setup assistant.** While the `users` table is empty, `GET /api/auth/session` reports `setupRequired: true` and the dashboard sends every page to `/setup`: a welcome, the first admin account, then next steps. `POST /api/setup/admin` creates that admin and signs them in; it runs under a PostgreSQL advisory lock, so two browsers racing through it create one admin, and it answers 409 once any user exists. ~~The assistant is open to anyone who reaches the server until it is completed.~~ Superseded by ADR 0013: it asks for a setup token from the API's log or configuration.
 - **Endpoints**
   - `GET /api/auth/session` (open): `{ user, setupRequired }`.
   - `POST /api/auth/sign-in`, `POST /api/auth/sign-out`, `POST /api/auth/password` (signed in; needs the current password).
-  - `POST /api/setup/admin` (open while there are no users).
+  - `POST /api/setup/admin` (while there are no users, with the setup token; ADR 0013).
   - `/api/admin/users`: list, create, `PATCH` (display name, admin), reset password, delete.
 - **`/api/admin/*` accepts the admin key or a signed-in admin.** The key stays for automation and recovery; signed-in users who are not admins get 403.
 - **Guard rails**: the last admin cannot be demoted or deleted, and admins cannot demote or delete themselves. These checks share the setup's advisory lock, so concurrent changes cannot leave no admin.

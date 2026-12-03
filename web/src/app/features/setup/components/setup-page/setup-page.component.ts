@@ -20,7 +20,8 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 
 /**
  * The initial configuration assistant, shown while the server has no users: a welcome, the first
- * admin account, then what to do next. The admin is signed in when the account is created.
+ * admin account (with the setup token from the API's log), then what to do next. The admin is
+ * signed in when the account is created.
  */
 @Component({
   selector: 'app-setup-page',
@@ -45,6 +46,7 @@ export class SetupPageComponent {
 
   protected readonly form = inject(NonNullableFormBuilder).group(
     {
+      setupToken: ['', Validators.required],
       userName: ['admin', [Validators.required, Validators.pattern(USER_NAME_PATTERN)]],
       displayName: [''],
       password: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)]],
@@ -75,11 +77,12 @@ export class SetupPageComponent {
       this.form.markAllAsTouched();
       return;
     }
-    const { userName, displayName, password } = this.form.getRawValue();
+    const { setupToken, userName, displayName, password } = this.form.getRawValue();
     this.submitting.set(true);
     this.error.set(null);
     try {
       await this.auth.createFirstAdmin({
+        setupToken: setupToken.trim(),
         userName: userName.trim(),
         displayName: displayName.trim() || null,
         password,

@@ -21,11 +21,17 @@ internal static class AuthEndpoints
     {
         var auth = api.MapGroup("/auth");
 
-        auth.MapGet("/session", async (HttpContext context, UserAccounts accounts, LydiusDbContext db, CancellationToken ct) =>
+        auth.MapGet("/session", async (HttpContext context, UserAccounts accounts, SetupTokens setupTokens, LydiusDbContext db, CancellationToken ct) =>
         {
             var id = UserAccounts.GetUserId(context.User);
             var user = id is null ? null : await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
             var setupRequired = user is null && !await accounts.AnyAsync(ct);
+            if (setupRequired)
+            {
+                // The assistant is about to ask for the token: make sure there is one in the log.
+                await setupTokens.EnsureAsync(always: false, ct);
+            }
+
             return new SessionResponse(user is null ? null : UserAccounts.ToCurrentUser(user), setupRequired);
         });
 

@@ -59,7 +59,12 @@ describe('AuthService', () => {
     await session;
     expect(auth.setupRequired()).toBe(true);
 
-    const created = auth.createFirstAdmin({ userName: 'admin', displayName: null, password: 'pw' });
+    const created = auth.createFirstAdmin({
+      setupToken: 'T',
+      userName: 'admin',
+      displayName: null,
+      password: 'pw',
+    });
     http.expectOne('/api/setup/admin').flush(currentUser({ userName: 'admin' }));
     await created;
 
