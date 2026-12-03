@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard } from '../../guards/auth.guard';
+import { ManageProjectsPageComponent } from './components/manage-projects-page/manage-projects-page.component';
 import { ProjectListPageComponent } from './components/project-list-page/project-list-page.component';
 import { ProjectPageComponent } from './components/project-page/project-page.component';
 import { ProjectSettingsPageComponent } from './components/project-settings-page/project-settings-page.component';
@@ -7,10 +7,16 @@ import { ProjectSettingsPageComponent } from './components/project-settings-page
 export const PROJECTS_ROUTES: Routes = [
   { path: '', component: ProjectListPageComponent, title: 'Projects · Lydius' },
   { path: ':projectId', component: ProjectPageComponent, title: 'Project · Lydius' },
+  // A project's settings moved under the settings.
+  { path: ':projectId/settings', redirectTo: '/settings/projects/:projectId' },
+];
+
+/** `/settings/projects`; the settings already admit admins only. */
+export const PROJECT_SETTINGS_ROUTES: Routes = [
+  { path: '', component: ManageProjectsPageComponent, title: 'Projects · Settings · Lydius' },
   {
-    path: ':projectId/settings',
+    path: ':projectId',
     component: ProjectSettingsPageComponent,
-    canActivate: [adminGuard],
     title: 'Project settings · Lydius',
   },
 ];

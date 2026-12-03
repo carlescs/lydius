@@ -137,7 +137,7 @@ describe('ProjectPageComponent', () => {
     const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
       (a) => a.textContent?.trim() === 'Settings',
     );
-    expect(link?.getAttribute('href')).toBe('/projects/p1/settings');
+    expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
 
   it('shows no settings link to other users', async () => {

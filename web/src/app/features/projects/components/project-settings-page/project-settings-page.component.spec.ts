@@ -41,13 +41,15 @@ describe('ProjectSettingsPageComponent', () => {
     return fixture;
   }
 
-  it('shows the settings with a way back to the project', async () => {
+  it('shows the settings with ways back to the projects and to the project', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h1')?.textContent).toContain('Settings');
+    expect(element.querySelector('h2')?.textContent).toContain('alpha');
     const links = [...element.querySelectorAll('.breadcrumb a')].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/projects', '/projects/p1']);
+    expect(links).toEqual(['/settings/projects']);
+    const view = [...element.querySelectorAll('a')].find((a) => a.textContent?.includes('View'));
+    expect(view?.getAttribute('href')).toBe('/projects/p1');
     expect(element.querySelector('app-project-settings')).toBeTruthy();
   });
 
@@ -67,7 +69,7 @@ describe('ProjectSettingsPageComponent', () => {
 
     http.expectOne('/api/projects/p1').flush({ ...detail, name: 'beta' });
     await fixture.whenStable();
-    expect(element.querySelector('.breadcrumb')?.textContent).toContain('beta');
+    expect(element.querySelector('h2')?.textContent).toContain('beta');
   });
 
   it('goes back to the projects once the project is deleted', async () => {
@@ -81,6 +83,6 @@ describe('ProjectSettingsPageComponent', () => {
     http.expectOne('/api/admin/projects/p1').flush(null, { status: 204, statusText: 'No Content' });
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(navigate).toHaveBeenCalledWith('/projects');
+    expect(navigate).toHaveBeenCalledWith('/settings/projects');
   });
 });

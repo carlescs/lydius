@@ -41,4 +41,24 @@ describe('app routes', () => {
     await router.navigateByUrl('/sign-in');
     expect(router.url).toBe('/');
   });
+
+  it('opens the settings on their projects section for admins', async () => {
+    await loadSession(http, currentUser());
+    await router.navigateByUrl('/settings');
+    expect(router.url).toBe('/settings/projects');
+  });
+
+  it('keeps other users out of the settings', async () => {
+    await loadSession(http, currentUser({ isAdmin: false }));
+    await router.navigateByUrl('/settings/users');
+    expect(router.url).toBe('/');
+  });
+
+  it('sends the old management pages to their place in the settings', async () => {
+    await loadSession(http, currentUser());
+    await router.navigateByUrl('/users');
+    expect(router.url).toBe('/settings/users');
+    await router.navigateByUrl('/projects/p1/settings');
+    expect(router.url).toBe('/settings/projects/p1');
+  });
 });

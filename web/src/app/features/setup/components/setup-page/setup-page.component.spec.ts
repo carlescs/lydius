@@ -98,7 +98,7 @@ describe('SetupPageComponent', () => {
 
     expect(element.querySelector('[aria-current="step"]')?.textContent).toContain('Done');
     expect(element.textContent).toContain('signed in as Ada Admin');
-    expect(element.querySelector('a[href="/users"]')).toBeTruthy();
+    expect(element.querySelector('a[href="/settings/users"]')).toBeTruthy();
   });
 
   it('shows a wrong setup token', async () => {

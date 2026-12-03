@@ -1,0 +1,60 @@
+<section class="flex flex-col gap-4">
+  <header class="page-header">
+    <h2>Projects</h2>
+    <button type="button" class="btn btn-primary" (click)="add()">
+      <app-icon name="plus" class="size-4" />
+      Add project
+    </button>
+  </header>
+
+  @if (projects.error()) {
+    <p class="message-error" role="alert">Could not load projects.</p>
+  } @else if (projects.isLoading() && projects.value().length === 0) {
+    <p class="message">Loading…</p>
+  } @else {
+    @let items = projects.value();
+    @if (items.length === 0) {
+      <p class="message">
+        No projects yet. Add one with <strong>Add project</strong>, then run
+        <code>lydius scan</code> in CI with its token.
+      </p>
+    } @else {
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Project</th>
+              <th scope="col" class="hidden sm:table-cell">Main branch</th>
+              <th scope="col" class="hidden md:table-cell">Created</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (project of items; track project.id) {
+              <tr>
+                <td class="sm:max-w-64">
+                  <a class="font-medium break-words" [routerLink]="['/projects', project.id]">{{
+                    project.name
+                  }}</a>
+                  @if (project.repoUrl) {
+                    <div class="sub hidden truncate sm:block">{{ project.repoUrl }}</div>
+                  }
+                </td>
+                <td class="hidden sm:table-cell">{{ project.mainBranch }}</td>
+                <td class="hidden md:table-cell">{{ project.createdAt | date: 'mediumDate' }}</td>
+                <td class="text-right">
+                  <a
+                    class="btn"
+                    [routerLink]="['/settings/projects', project.id]"
+                    [attr.aria-label]="'Settings of ' + project.name"
+                    >Settings</a
+                  >
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

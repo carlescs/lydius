@@ -14,10 +14,15 @@
         <span class="hidden sm:inline">Refresh</span>
       </button>
       @if (isAdmin()) {
-        <button type="button" class="btn btn-primary" (click)="add()">
-          <app-icon name="plus" class="size-4" />
-          Add project
-        </button>
+        <a
+          class="btn"
+          routerLink="/settings/projects"
+          aria-label="Manage projects"
+          title="Manage projects"
+        >
+          <app-icon name="settings" class="size-4" />
+          <span class="hidden sm:inline">Manage projects</span>
+        </a>
       }
     </div>
   </header>
@@ -32,8 +37,8 @@
       <p class="message">
         No projects yet.
         @if (isAdmin()) {
-          Add one with <strong>Add project</strong>, then run <code>lydius scan</code> in CI with
-          its token.
+          Add one under <a routerLink="/settings/projects">Settings</a>, then run
+          <code>lydius scan</code> in CI with its token.
         } @else {
           An admin adds them; CI then runs <code>lydius scan</code> with the project's token.
         }
