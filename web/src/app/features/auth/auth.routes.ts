@@ -6,7 +6,7 @@ import { SignInPageComponent } from './components/sign-in-page/sign-in-page.comp
 /** The only page open to signed-out visitors (once setup is done). */
 export const SIGN_IN_ROUTES: Routes = [
   {
-    path: 'sign-in',
+    path: '',
     component: SignInPageComponent,
     canActivate: [signedOutGuard],
     title: 'Sign in · Lydius',
