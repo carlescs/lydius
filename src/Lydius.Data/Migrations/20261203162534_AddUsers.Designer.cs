@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 [DbContext(typeof(LydiusDbContext))]
-[Migration("20261203162110_AddSetupToken")]
-partial class _20261203162110_AddSetupToken
+[Migration("20261203162534_AddUsers")]
+partial class _20261203162534_AddUsers
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

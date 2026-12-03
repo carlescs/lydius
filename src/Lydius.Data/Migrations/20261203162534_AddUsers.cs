@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261203160348_AddUsers : Migration
+public partial class _20261203162534_AddUsers : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -24,6 +24,19 @@ public partial class _20261203160348_AddUsers : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_data_protection_keys", x => x.Id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "setup_tokens",
+            columns: table => new
+            {
+                Id = table.Column<int>(type: "integer", nullable: false),
+                Token = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_setup_tokens", x => x.Id);
             });
 
         migrationBuilder.CreateTable(
@@ -57,6 +70,9 @@ public partial class _20261203160348_AddUsers : Migration
     {
         migrationBuilder.DropTable(
             name: "data_protection_keys");
+
+        migrationBuilder.DropTable(
+            name: "setup_tokens");
 
         migrationBuilder.DropTable(
             name: "users");
