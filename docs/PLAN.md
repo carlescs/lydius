@@ -155,6 +155,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] PR comment summarizing new issues (built by the server, one comment per pull request, updated by later scans)
 - [x] Merge request analysis: the upload names the merge (pull) request, and every scan of it is compared with the latest analysis of its target branch; GitLab merge requests get a commit status, a summary note and a discussion on each new issue on an added line, resolved when it is gone (ADR 0025)
 - [x] GitHub and Azure DevOps pull requests get the same summary and line comments as GitLab, from the CLI with the CI's token (ADR 0026)
+- [x] The summary comment is posted on every scanned pull or merge request, clean ones included, so a passed gate shows in the conversation too (ADR 0029)
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)

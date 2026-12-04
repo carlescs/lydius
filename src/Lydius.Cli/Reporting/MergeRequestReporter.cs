@@ -5,8 +5,8 @@ using Lydius.Core.Text;
 namespace Lydius.Cli.Reporting;
 
 /// <summary>
-/// Comments on a pull or merge request, the same way on every host: one summary comment that later scans
-/// update, and a thread on each new issue that sits on a line the request adds. Threads of issues that
+/// Comments on a pull or merge request, the same way on every host: one summary comment, posted by the first
+/// scan even when nothing is new and updated by later scans, and a thread on each new issue that sits on a line the request adds. Threads of issues that
 /// are no longer new are resolved, and reopened if they come back. Failures are warnings: the exit code
 /// already carries the gate.
 /// </summary>
@@ -69,14 +69,10 @@ internal static class MergeRequestReporter
             await host.UpdateCommentAsync(mergeRequest, existing, body, ct);
             await output.WriteLineAsync($"{host.Name}: updated the summary comment on {host.Describe(mergeRequest)}.".AsMemory(), ct);
         }
-        else if (result.NewIssues > 0 || result.Gate == GateStatus.Failed)
+        else
         {
             await host.CreateCommentAsync(mergeRequest, body, ct);
             await output.WriteLineAsync($"{host.Name}: commented on {host.Describe(mergeRequest)}.".AsMemory(), ct);
-        }
-        else
-        {
-            await output.WriteLineAsync($"{host.Name}: no new issues, so no comment on {host.Describe(mergeRequest)}.".AsMemory(), ct);
         }
     }
 
