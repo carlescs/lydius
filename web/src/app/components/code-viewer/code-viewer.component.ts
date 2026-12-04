@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -11,14 +12,13 @@ import {
 } from '@angular/core';
 import type { editor } from 'monaco-editor/editor/editor.api';
 import { Monaco, MonacoLoaderService } from '../../services/monaco-loader.service';
+import { ThemeService } from '../../services/theme.service';
 
 /** Lines `start` to `end` (inclusive) of the file, as numbered in the viewer. */
 export interface LineRange {
   readonly start: number;
   readonly end: number;
 }
-
-const DARK = '(prefers-color-scheme: dark)';
 
 /**
  * Read-only code, shown with the Monaco editor: syntax colouring picked from the file name, line
@@ -32,6 +32,7 @@ const DARK = '(prefers-color-scheme: dark)';
 })
 export class CodeViewerComponent {
   private readonly loader = inject(MonacoLoaderService);
+  private readonly scheme = inject(ThemeService).scheme;
 
   readonly code = input.required<string>();
   /** File name or path, used to pick the language (`src/Db.cs` → C#). */
@@ -49,15 +50,11 @@ export class CodeViewerComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const dark = window.matchMedia?.(DARK);
-    const followScheme = () => this.monaco?.editor.setTheme(dark?.matches ? 'vs-dark' : 'vs');
-    dark?.addEventListener('change', followScheme);
 
     this.loader.load().then(
       (monaco) => {
         if (destroyRef.destroyed) return;
         this.monaco = monaco;
-        followScheme();
         this.ready.set(true);
       },
       () => {
@@ -65,13 +62,18 @@ export class CodeViewerComponent {
       },
     );
 
+    // Monaco's theme is global; every viewer sets the same one, following the user's theme.
+    effect(() => {
+      if (!this.ready()) return;
+      this.monaco!.editor.setTheme(this.scheme() === 'dark' ? 'vs-dark' : 'vs');
+    });
+
     afterRenderEffect(() => {
       if (!this.ready()) return;
       this.render(this.code(), this.fileName(), this.firstLine(), this.highlight());
     });
 
     destroyRef.onDestroy(() => {
-      dark?.removeEventListener('change', followScheme);
       this.editor?.getModel()?.dispose();
       this.editor?.dispose();
     });

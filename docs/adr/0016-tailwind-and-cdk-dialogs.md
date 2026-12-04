@@ -10,7 +10,7 @@ The dashboard was styled with a global SCSS file of design tokens and one `.scss
 
 - **Tailwind CSS v4**, wired in through PostCSS (`web/.postcssrc.json`), as Angular recommends. Components style themselves with utility classes in their templates and have **no stylesheet** of their own; `ng generate` creates none (`"style": "none"`). This replaces the `.scss` part of ADR 0002.
 - **One global stylesheet**, `web/src/styles.css`, holds:
-  - the design tokens as a Tailwind `@theme` (`bg-surface`, `text-fg-muted`, `border-line`, `bg-severity-high`, ...). Colours are CSS variables that a `prefers-color-scheme: dark` block overrides, so dark mode needs no `dark:` variants;
+  - the design tokens as a Tailwind `@theme` (`bg-surface`, `text-fg-muted`, `border-line`, `bg-severity-high`, ...). Colours are CSS variables that a `prefers-color-scheme: dark` block overrides, so dark mode needs no `dark:` variants (ADR 0027 replaces the media query with the user's theme, `<html data-theme>`);
   - base styles for headings, links and code;
   - a few shared primitives in `@layer components`, for markup that repeats on every page: `btn` (`btn-primary`, `btn-danger`, `btn-danger-solid`), `input`, `field`/`field-label`/`field-error`, `form-grid`, `card`, `table`/`table-scroll`, `page-header`, `message`/`message-error`, `dialog-panel`. Anything else is written as utilities where it is used.
 - Prettier sorts the classes (`prettier-plugin-tailwindcss`).

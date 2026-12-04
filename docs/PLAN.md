@@ -162,6 +162,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Passkeys: users add them on their account page and sign in with them (button or autofill), verified by ASP.NET Core Identity's passkey handler; sign-in and setup pages get a split layout with a brand panel (ADR 0017)
 - [x] Settings menu for admins: project and user management move from the Projects list and the Users page to `/settings` (projects, users), with redirects from the old pages (ADR 0018)
 - [x] Rule catalog and rule selection per project: **Settings → Rules** lists every rule; a project's settings get General and Rules tabs to turn rules off; the CLI and the server leave out their findings (ADR 0020)
+- [x] Light, dark and system themes: each user picks one on their account page, saved on the server and applied on every device (ADR 0027)
 
 ## Working agreements
 

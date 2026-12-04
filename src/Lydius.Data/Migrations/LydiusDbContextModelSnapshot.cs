@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204065129_AddAnalysisMergeRequest";
+    public override string LastMigrationId => "20261204082158_AddUserTheme";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -467,6 +467,13 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
+
+                b.Property<string>("Theme")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("system");
 
                 b.Property<string>("UserName")
                     .IsRequired()

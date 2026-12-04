@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CreateAdminRequest, CurrentUser, Session } from '../models/session.model';
+import { Theme } from '../models/theme.model';
 import { ApiService } from './api.service';
 import { WebAuthnService } from './webauthn.service';
 
@@ -91,6 +92,13 @@ export class AuthService {
   async createFirstAdmin(request: CreateAdminRequest): Promise<CurrentUser> {
     const user = await firstValueFrom(this.api.post<CurrentUser>('/setup/admin', request));
     this.state.set({ user, setupRequired: false });
+    return user;
+  }
+
+  /** Saves the signed-in user's theme; the session's user follows. */
+  async setTheme(theme: Theme): Promise<CurrentUser> {
+    const user = await firstValueFrom(this.api.put<CurrentUser>('/auth/preferences', { theme }));
+    this.state.update((session) => ({ setupRequired: false, ...session, user }));
     return user;
   }
 

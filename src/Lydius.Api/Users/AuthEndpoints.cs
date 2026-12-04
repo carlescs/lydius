@@ -1,5 +1,6 @@
 using Lydius.Api.Auth;
 using Lydius.Data;
+using Lydius.Data.Entities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,8 @@ internal static class AuthEndpoints
     public sealed record SignInRequest(string? UserName, string? Password);
 
     public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
+    public sealed record PreferencesRequest(string? Theme);
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
@@ -82,6 +85,29 @@ internal static class AuthEndpoints
             await SessionValidator.SignInAsync(context, user);
             return Results.NoContent();
         }).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
+
+        // The signed-in user's own dashboard preferences (ADR 0027).
+        auth.MapPut("/preferences", async (PreferencesRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var id = UserAccounts.GetUserId(context.User);
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            if (request.Theme is null || !UserThemes.All.Contains(request.Theme))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["theme"] = [$"One of {string.Join(", ", UserThemes.All)} is required."],
+                });
+            }
+
+            user.Theme = request.Theme;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(UserAccounts.ToCurrentUser(user));
+        }).RequireAuthorization(LydiusAuthentication.UserPolicy);
 
         return api;
     }
