@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bumpFromCommits, compareVersions, formatVersion, increment, lintMessage, parseCommit, parseVersion, releaseNotes } from './conventional.mjs';
+import { bumpFromCommits, compareVersions, formatVersion, increment, lintMessage, lintPrTitle, parseCommit, parseVersion, releaseNotes } from './conventional.mjs';
 
 test('parses conventional headers', () => {
   assert.deepEqual(parseCommit('feat(sca): add pnpm lockfiles'), { type: 'feat', scope: 'sca', subject: 'add pnpm lockfiles', breaking: false, header: 'feat(sca): add pnpm lockfiles' });
@@ -17,6 +17,18 @@ test('lints messages', () => {
   assert.equal(lintMessage('Add thing').length, 1);
   assert.equal(lintMessage('fix: add thing.').length, 1);
   assert.equal(lintMessage('fix: ' + 'x'.repeat(120)).length, 1);
+});
+
+test('lints pull request titles, counting the squash suffix', () => {
+  assert.deepEqual(lintPrTitle('feat(sca): add pnpm lockfiles', 12), []);
+  assert.equal(lintPrTitle('Add thing', 12).length, 1);
+  assert.equal(lintPrTitle('Merge branch "x" into main', 12).length, 1); // never exempt
+  assert.equal(lintPrTitle('fix: add thing.', 12).length, 1);
+  const title = 'feat: ' + 'x'.repeat(89); // 95 characters: fits alone, not with " (#27)"
+  assert.equal(title.length, 95);
+  assert.deepEqual(lintMessage(title), []);
+  assert.match(lintPrTitle(title, 27)[0], /101-character header .*shorten the title by 1$/);
+  assert.deepEqual(lintPrTitle('feat: ' + 'x'.repeat(88), 27), []);
 });
 
 test('derives the bump from commits', () => {

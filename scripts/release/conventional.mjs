@@ -41,6 +41,25 @@ export function lintMessage(message) {
   return problems;
 }
 
+/**
+ * Problems with a pull request title, empty when valid. PRs are squash-merged, and GitHub makes the commit header
+ * from the title plus " (#number)", so the length limit counts that suffix. Titles are never exempt.
+ */
+export function lintPrTitle(title, number) {
+  const problems = [];
+  const parsed = parseCommit(title.trim());
+  if (!parsed) {
+    problems.push(`title must look like "type(scope)?: subject" with type one of ${TYPES.join(', ')}`);
+  } else if (/[.]$/.test(parsed.subject)) {
+    problems.push('subject must not end with a period');
+  }
+  const header = `${title.trim()} (#${number})`;
+  if (header.length > 100) {
+    problems.push(`the squash commit "${header}" would have a ${header.length}-character header (max 100); shorten the title by ${header.length - 100}`);
+  }
+  return problems;
+}
+
 export function parseVersion(text) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(text.trim());
   if (!m) return null;
