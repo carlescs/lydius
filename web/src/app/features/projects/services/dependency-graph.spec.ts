@@ -21,12 +21,14 @@ describe('dependency graph', () => {
   it('starts each lockfile from its direct dependencies, then packages nothing leads to', () => {
     const graph = buildGraph(items);
 
-    expect(graph.lockfiles.map((l) => l.path)).toEqual([
-      'api/packages.lock.json',
-      'package-lock.json',
+    // npm first, then NuGet.
+    expect(graph.lockfiles.map((l) => [l.ecosystem, l.path])).toEqual([
+      ['npm', 'package-lock.json'],
+      ['NuGet', 'api/packages.lock.json'],
     ]);
-    const npm = graph.lockfiles[1];
-    expect(npm.roots.map((d) => d.name)).toEqual(['lodash', 'mkdirp', 'loop-a', 'orphan']);
+    const npm = graph.lockfiles[0];
+    expect(npm.direct.map((d) => d.name)).toEqual(['lodash', 'mkdirp']);
+    expect(npm.unreached.map((d) => d.name)).toEqual(['loop-a', 'orphan']);
     expect(graph.children.get(1)).toEqual([2]); // unknown ids are dropped
   });
 
@@ -42,7 +44,9 @@ describe('dependency graph', () => {
     expect([...below.entries()]).toEqual([[1, 'Critical']]);
   });
 
-  it('matches by name, lockfile and advisories', () => {
+  it('matches by ecosystem, name, lockfile and advisories', () => {
+    expect(matches(items[6], { ecosystem: 'NuGet', vulnerableOnly: false })).toBe(true);
+    expect(matches(items[0], { ecosystem: 'NuGet', vulnerableOnly: false })).toBe(false);
     expect(matches(items[1], { query: 'MINI', vulnerableOnly: true })).toBe(true);
     expect(matches(items[0], { query: 'mini', vulnerableOnly: false })).toBe(false);
     expect(matches(items[0], { vulnerableOnly: true })).toBe(false);

@@ -28,10 +28,45 @@
       @let list = dependencies.value();
       @if (list.items.length === 0) {
         <p class="message">
-          This analysis found no dependencies. Lydius reads <code>packages.lock.json</code> and
-          <code>package-lock.json</code>.
+          This analysis found no dependencies. Lydius reads <code>package-lock.json</code>,
+          <code>packages.lock.json</code> and, for .NET projects without one, the
+          <code>obj/project.assets.json</code> that <code>dotnet restore</code> writes (restore
+          before scanning).
         </p>
       } @else {
+        @if (ecosystems().length > 1) {
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Ecosystem">
+            <button
+              type="button"
+              class="cursor-pointer rounded-full border px-3 py-1 text-sm font-medium"
+              [class]="
+                !ecosystem()
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-line text-fg-muted hover:text-fg'
+              "
+              [attr.aria-pressed]="!ecosystem()"
+              (click)="setEcosystem(undefined)"
+            >
+              All <span class="tabular-nums opacity-80">{{ items().length }}</span>
+            </button>
+            @for (e of ecosystems(); track e.ecosystem) {
+              <button
+                type="button"
+                class="cursor-pointer rounded-full border px-3 py-1 text-sm font-medium"
+                [class]="
+                  ecosystem() === e.ecosystem
+                    ? 'border-primary bg-primary text-on-primary'
+                    : 'border-line text-fg-muted hover:text-fg'
+                "
+                [attr.aria-pressed]="ecosystem() === e.ecosystem"
+                (click)="setEcosystem(e.ecosystem)"
+              >
+                {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
+              </button>
+            }
+          </div>
+        }
+
         <dl
           class="flex flex-wrap gap-x-8 gap-y-2 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
         >
@@ -70,13 +105,13 @@
             />
             @if (lockfiles().length > 1) {
               <label class="flex items-center gap-2 text-sm text-fg-muted">
-                <span class="w-16 shrink-0 sm:w-auto">Lockfile</span>
+                <span class="w-16 shrink-0 sm:w-auto">Manifest</span>
                 <select
                   class="input sm:w-auto sm:max-w-80"
                   #lock
                   (change)="setLockfile(lock.value)"
                 >
-                  <option value="" [selected]="!lockfile()">All lockfiles</option>
+                  <option value="" [selected]="!lockfile()">All</option>
                   @for (path of lockfiles(); track path) {
                     <option [value]="path" [selected]="path === lockfile()">{{ path }}</option>
                   }

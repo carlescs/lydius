@@ -11,7 +11,10 @@ public sealed record CollectedDependencies(
     IReadOnlyList<string> Problems,
     IReadOnlyDictionary<string, DependencyGraph> Graphs);
 
-/// <summary>Discovers lockfiles in a workspace and parses them.</summary>
+/// <summary>
+/// Discovers lockfiles in a workspace and parses them. A .NET project without a <c>packages.lock.json</c>
+/// is read from the <c>obj/project.assets.json</c> a restore leaves next to it, under the project file's path.
+/// </summary>
 public static class DependencyCollector
 {
     public static async Task<CollectedDependencies> CollectAsync(Workspace workspace, AnalyzerOptions options, CancellationToken ct)
@@ -26,6 +29,20 @@ public static class DependencyCollector
             var relative = workspace.GetRelativePath(path);
             await ParseAsync(relative, problems, dependencies, graphs, async () =>
                 NuGetLockfileParser.Read(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false), relative)).ConfigureAwait(false);
+        }
+
+        foreach (var project in workspace.EnumerateFiles(options).Where(IsProjectFile))
+        {
+            var directory = Path.GetDirectoryName(project)!;
+            var assets = Path.Combine(directory, "obj", NuGetAssetsFileParser.FileName);
+            if (File.Exists(Path.Combine(directory, NuGetLockfileParser.FileName)) || !File.Exists(assets))
+            {
+                continue;
+            }
+
+            var relative = workspace.GetRelativePath(project);
+            await ParseAsync(relative, problems, dependencies, graphs, async () =>
+                NuGetAssetsFileParser.Read(await File.ReadAllTextAsync(assets, ct).ConfigureAwait(false), relative)).ConfigureAwait(false);
         }
 
         foreach (var path in workspace.FindFiles(NpmLockfileParser.FileName, options))
@@ -44,6 +61,11 @@ public static class DependencyCollector
 
         return new CollectedDependencies(dependencies, problems, graphs);
     }
+
+    private static readonly string[] ProjectExtensions = [".csproj", ".fsproj", ".vbproj"];
+
+    private static bool IsProjectFile(string path) =>
+        ProjectExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
     private static async Task ParseAsync(
         string relativePath,

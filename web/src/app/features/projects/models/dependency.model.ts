@@ -3,6 +3,12 @@ import { Severity } from '../../../models/analysis.model';
 /** Package ecosystems, named as in OSV. */
 export type Ecosystem = 'NuGet' | 'npm';
 
+/** Every ecosystem, in the order the dependencies page lists them. */
+export const ECOSYSTEMS: readonly Ecosystem[] = ['npm', 'NuGet'];
+
+/** Where a package comes from, as people know it. */
+export const ECOSYSTEM_LABELS: Readonly<Record<Ecosystem, string>> = { npm: 'npm', NuGet: 'NuGet' };
+
 /** An advisory affecting a dependency: one SCA finding of the same analysis. */
 export interface DependencyAdvisory {
   readonly id: string;
@@ -41,6 +47,8 @@ export type DependencySort = 'name' | 'severity';
 
 /** The dependencies page's filter, kept in the query string. */
 export interface DependencyFilter {
+  /** Only packages from this ecosystem. */
+  readonly ecosystem?: Ecosystem;
   /** Part of a package name, ignoring case. */
   readonly query?: string;
   /** Only this lockfile. */

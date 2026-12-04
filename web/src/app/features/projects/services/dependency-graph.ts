@@ -1,15 +1,24 @@
 import { Severity, SEVERITIES } from '../../../models/analysis.model';
-import { DependencyFilter, DependencyItem } from '../models/dependency.model';
+import {
+  DependencyFilter,
+  DependencyItem,
+  Ecosystem,
+  ECOSYSTEMS,
+} from '../models/dependency.model';
 
 /** Dependencies of one lockfile, with the packages the tree starts from. */
 export interface Lockfile {
   readonly path: string;
+  readonly ecosystem: Ecosystem;
   readonly items: readonly DependencyItem[];
+  /** Direct dependencies: the top of the tree. */
+  readonly direct: readonly DependencyItem[];
   /**
-   * Direct dependencies, then any package no direct one leads to (e.g. brought in by a project
-   * reference), so every package appears somewhere in the tree.
+   * Transitive packages no direct one leads to (e.g. brought in by a project reference, or every
+   * transitive one when the CLI uploaded no links): where the tree starts for the rest, so every
+   * package appears somewhere in it.
    */
-  readonly roots: readonly DependencyItem[];
+  readonly unreached: readonly DependencyItem[];
 }
 
 /** The dependencies of an analysis, indexed for the tree. */
@@ -43,7 +52,11 @@ export function buildGraph(items: readonly DependencyItem[]): DependencyGraph {
   }
 
   const lockfiles = [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(
+      ([a, ga], [b, gb]) =>
+        ECOSYSTEMS.indexOf(ga[0].ecosystem) - ECOSYSTEMS.indexOf(gb[0].ecosystem) ||
+        a.localeCompare(b),
+    )
     .map(([path, group]): Lockfile => {
       const direct = group.filter((d) => d.isDirect).sort(byName);
       const reached = reachable(
@@ -64,7 +77,13 @@ export function buildGraph(items: readonly DependencyItem[]): DependencyGraph {
         extra.push(d);
         for (const id of reachable([d.id], children)) covered.add(id);
       }
-      return { path, items: group, roots: [...direct, ...extra.sort(byName)] };
+      return {
+        path,
+        ecosystem: group[0].ecosystem,
+        items: group,
+        direct,
+        unreached: extra.sort(byName),
+      };
     });
 
   return { byId, lockfiles, children };
@@ -85,13 +104,14 @@ function reachable(start: readonly number[], children: ReadonlyMap<number, reado
 
 /** True when the filter narrows the list at all. */
 export function isFiltering(filter: DependencyFilter): boolean {
-  return !!filter.query || !!filter.lockfile || filter.vulnerableOnly;
+  return !!filter.ecosystem || !!filter.query || !!filter.lockfile || filter.vulnerableOnly;
 }
 
 /** Whether a dependency passes the filter. */
 export function matches(item: DependencyItem, filter: DependencyFilter): boolean {
   const query = filter.query?.trim().toLowerCase();
   return (
+    (!filter.ecosystem || item.ecosystem === filter.ecosystem) &&
     (!query || item.name.toLowerCase().includes(query)) &&
     (!filter.lockfile || item.manifestPath === filter.lockfile) &&
     (!filter.vulnerableOnly || item.advisories.length > 0)

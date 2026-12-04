@@ -111,6 +111,36 @@ public sealed class ScaAnalyzerTests
         }
     }
 
+    [Fact]
+    public async Task Reads_restored_projects_without_a_lockfile_from_their_assets_file()
+    {
+        var root = Directory.CreateTempSubdirectory("lydius-sca-").FullName;
+        try
+        {
+            var assets = File.ReadAllText(TestPaths.Fixture("nuget-assets", "project.assets.json"));
+            Write(root, ".gitignore", "obj/\n");
+            Write(root, "src/App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+            Write(root, "src/App/obj/project.assets.json", assets);
+            Write(root, "src/Locked/Locked.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+            Write(root, "src/Locked/obj/project.assets.json", assets);
+            Write(root, "src/Locked/packages.lock.json", File.ReadAllText(TestPaths.Fixture("sca", "nuget-app", "packages.lock.json")));
+            Write(root, "src/NotRestored/NotRestored.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+
+            var result = await new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures())
+                .ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+            Assert.Empty(result.Problems);
+            Assert.Equal(
+                ["src/App/App.csproj", "src/Locked/packages.lock.json"],
+                result.Dependencies.Select(d => d.ManifestPath).Distinct().Order(StringComparer.Ordinal));
+            Assert.Contains(result.Findings, f => f.RuleId == "GHSA-5crp-9r3c-p9vr" && f.Location.FilePath == "src/App/App.csproj");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static void Write(string root, string relativePath, string content)
     {
         var path = Path.Combine(root, relativePath);
