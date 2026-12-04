@@ -157,6 +157,16 @@ LYDIUS_TOKEN=lyd_... lydius issues --server https://lydius.example.com --severit
 LYDIUS_TOKEN=lyd_... lydius issues show 1234 --server https://lydius.example.com
 ```
 
+### Connecting an assistant (MCP)
+
+Lydius has a Model Context Protocol endpoint at `/mcp`, so an assistant such as Claude can list the projects, read their open issues with the code around each one, and fix them. It is off until an admin turns it on in **Settings → Server**. Then each user makes an access token on their **Account** page (it is shown once, with the command to paste) and adds it to their assistant, for example Claude Code:
+
+```bash
+claude mcp add --transport http lydius https://lydius.example.com/mcp --header "Authorization: Bearer lydp_..."
+```
+
+The tools are read-only: `list_projects`, `list_issues` and `get_issue`. A token reads what its user can read; revoke it on the account page (ADR 0031).
+
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 
 ## Tests

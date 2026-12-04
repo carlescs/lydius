@@ -1,0 +1,145 @@
+@if (tokens.value(); as data) {
+  @if (data.mcpEnabled || data.tokens.length > 0) {
+    <section class="card flex flex-col gap-4" aria-labelledby="access-tokens-title">
+      <div class="flex flex-col gap-1">
+        <h2 id="access-tokens-title">Access tokens</h2>
+        <p class="message text-sm">
+          Connect an assistant such as Claude to Lydius over MCP, so it can read the projects and
+          their open issues, with the code around each one, and fix them. A token reads what you can
+          read and cannot change anything.
+        </p>
+        @if (!data.mcpEnabled) {
+          <p class="message text-sm" role="note">
+            The MCP endpoint is turned off, so these tokens do not work right now.
+            @if (isAdmin()) {
+              Turn it on in <a routerLink="/settings/server">Settings → Server</a>.
+            }
+          </p>
+        }
+      </div>
+
+      @if (created(); as fresh) {
+        <div class="flex flex-col gap-3 rounded-md border border-line p-3" role="status">
+          <p class="text-sm">Copy “{{ fresh.token.name }}” now: it is not shown again.</p>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <input
+              class="input font-mono"
+              type="text"
+              readonly
+              [value]="fresh.value"
+              aria-label="New access token"
+              (focus)="$any($event.target).select()"
+            />
+            <button type="button" class="btn shrink-0" (click)="copy(fresh.value)">
+              {{ copied() ? 'Copied' : 'Copy' }}
+            </button>
+          </div>
+          <label class="field">
+            <span class="field-label">Add it to Claude Code</span>
+            <textarea
+              class="input font-mono text-xs"
+              rows="3"
+              readonly
+              aria-label="Claude Code command"
+              [value]="claudeCommand()"
+              (focus)="$any($event.target).select()"
+            ></textarea>
+          </label>
+          <p class="sub">
+            Other assistants: the endpoint is <code>{{ data.mcpUrl }}</code> (Streamable HTTP), with
+            the header <code>Authorization: Bearer</code> and the token.
+          </p>
+          <div class="actions">
+            <button type="button" class="btn btn-primary w-full sm:w-auto" (click)="done()">
+              Done
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (data.tokens.length === 0) {
+        <p class="message text-sm">You have no access tokens yet.</p>
+      } @else {
+        <ul class="divide-y divide-line rounded-md border border-line">
+          @for (token of data.tokens; track token.id) {
+            <li class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <span
+                class="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-fg-muted"
+              >
+                <app-icon name="key" class="size-4" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="font-medium break-words">
+                  {{ token.name }} <span class="muted font-mono text-sm">…{{ token.hint }}</span>
+                </div>
+                <div class="sub">
+                  Made {{ token.createdAt | date: 'mediumDate' }} ·
+                  {{
+                    token.expiresAt
+                      ? 'expires ' + (token.expiresAt | date: 'mediumDate')
+                      : 'does not expire'
+                  }}
+                  ·
+                  {{
+                    token.lastUsedAt
+                      ? 'last used ' + (token.lastUsedAt | date: 'medium')
+                      : 'never used'
+                  }}
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn btn-danger"
+                (click)="revoke(token)"
+                [disabled]="busy()"
+                [attr.aria-label]="'Revoke token ' + token.name"
+              >
+                Revoke
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (error(); as message) {
+        <p class="message-error" role="alert">{{ message }}</p>
+      }
+      @if (notice(); as message) {
+        <p class="message" role="status">{{ message }}</p>
+      }
+
+      @if (data.mcpEnabled) {
+        <form
+          class="flex flex-col gap-2 sm:flex-row sm:items-end"
+          [formGroup]="form"
+          (ngSubmit)="create()"
+          novalidate
+        >
+          <label class="field flex-1">
+            <span class="field-label">Name <span class="muted">(optional)</span></span>
+            <input
+              class="input"
+              type="text"
+              formControlName="name"
+              placeholder="For example, Claude Code"
+              [attr.maxlength]="maxNameLength"
+              autocomplete="off"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">Expires</span>
+            <select class="input sm:w-auto" formControlName="lifetime">
+              @for (lifetime of lifetimes; track lifetime.label) {
+                <option [value]="lifetime.days ?? 'never'">{{ lifetime.label }}</option>
+              }
+            </select>
+          </label>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">
+            <app-icon name="plus" class="size-4" />
+            Make a token
+          </button>
+        </form>
+      }
+    </section>
+  }
+}

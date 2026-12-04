@@ -35,6 +35,10 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<WebPushKey> WebPushKeys => Set<WebPushKey>();
 
+    public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
+
+    public DbSet<ServerSettings> ServerSettings => Set<ServerSettings>();
+
     /// <summary>ASP.NET Core Data Protection keys, shared by API replicas so sign-in cookies survive restarts.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -157,6 +161,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.NotifyMainGateFailed).HasDefaultValue(true);
             user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PushSubscription>().WithOne(s => s.User).HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            user.HasMany<PersonalAccessToken>().WithOne(t => t.User).HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserPasskey>(passkey =>
@@ -196,6 +201,24 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             key.Property(k => k.Id).ValueGeneratedNever();
             key.Property(k => k.PublicKey).HasMaxLength(100);
             key.Property(k => k.PrivateKey).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<PersonalAccessToken>(token =>
+        {
+            token.ToTable("personal_access_tokens");
+            token.HasKey(t => t.Id);
+            token.Property(t => t.Name).HasMaxLength(PersonalAccessToken.MaxNameLength);
+            token.Property(t => t.TokenHash).HasMaxLength(64);
+            token.HasIndex(t => t.TokenHash).IsUnique();
+            token.Property(t => t.Hint).HasMaxLength(8);
+            token.HasIndex(t => t.UserId);
+        });
+
+        modelBuilder.Entity<ServerSettings>(settings =>
+        {
+            settings.ToTable("server_settings");
+            settings.HasKey(s => s.Id);
+            settings.Property(s => s.Id).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");
