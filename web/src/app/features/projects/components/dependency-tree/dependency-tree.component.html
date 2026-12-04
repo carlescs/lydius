@@ -1,95 +1,113 @@
 <div class="flex flex-col gap-4">
-  @if (lockfiles().length > 0) {
+  @if (ecosystems().length > 0) {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="sub">
-        Direct dependencies first; open a package to see what it depends on. A
+        Direct dependencies at the top; open one to see the transitive packages it brings in. A
         <span class="font-semibold text-fg">!</span> marks packages that pull in a vulnerable one.
       </p>
       <button type="button" class="btn" (click)="collapseAll()">Collapse all</button>
     </div>
   }
 
-  @for (lockfile of lockfiles(); track lockfile.path) {
-    <section class="flex flex-col gap-1">
-      <h3 class="text-sm font-semibold [overflow-wrap:anywhere]">
-        <code>{{ lockfile.path }}</code>
-        <span class="muted"> · {{ lockfile.count }} packages</span>
-      </h3>
-      @if (lockfile.rows.length === 0) {
-        <p class="message">No packages in this lockfile.</p>
-      } @else {
-        <ul
-          role="tree"
-          class="rounded-lg border border-line"
-          [attr.aria-label]="'Dependencies of ' + lockfile.path"
-        >
-          @for (row of lockfile.rows; track row.key) {
-            <li
-              role="treeitem"
-              class="flex min-h-9 items-center gap-2 border-b border-line py-1 pr-3 text-sm last:border-b-0"
-              [style.padding-left.rem]="0.25 + (row.depth - 1) * 1.25"
-              [attr.aria-level]="row.depth"
-              [attr.aria-expanded]="row.expandable ? row.expanded : null"
+  @for (group of ecosystems(); track group.ecosystem) {
+    <section class="flex flex-col gap-3" [attr.aria-label]="group.label + ' dependencies'">
+      @if (ecosystems().length > 1) {
+        <h2 class="text-base font-semibold">{{ group.label }}</h2>
+      }
+      @for (lockfile of group.lockfiles; track lockfile.path) {
+        <section class="flex flex-col gap-1">
+          <h3 class="text-sm font-semibold [overflow-wrap:anywhere]">
+            <code>{{ lockfile.path }}</code>
+            <span class="muted"> · {{ lockfile.count }} packages</span>
+          </h3>
+          @if (lockfile.rows.length === 0) {
+            <p class="message">No packages in this lockfile.</p>
+          } @else {
+            <ul
+              role="tree"
+              class="rounded-lg border border-line"
+              [attr.aria-label]="'Dependencies of ' + lockfile.path"
             >
-              @if (row.expandable) {
-                <button
-                  type="button"
-                  class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg"
-                  [attr.aria-label]="(row.expanded ? 'Close ' : 'Open ') + row.item.name"
-                  [attr.aria-expanded]="row.expanded"
-                  (click)="toggle(row)"
-                  (keydown)="onKey($event, row)"
+              @for (row of lockfile.rows; track row.key) {
+                <li
+                  role="treeitem"
+                  class="flex min-h-9 items-center gap-2 border-b border-line py-1 pr-3 text-sm last:border-b-0"
+                  [style.padding-left.rem]="0.25 + (row.depth - 1) * 1.25"
+                  [attr.aria-level]="row.depth"
+                  [attr.aria-expanded]="row.expandable ? row.expanded : null"
                 >
-                  <app-icon
-                    name="chevron-right"
-                    class="size-4 transition-transform"
-                    [class.rotate-90]="row.expanded"
-                  />
-                </button>
-              } @else {
-                <span class="size-7 shrink-0" aria-hidden="true"></span>
+                  @if (row.expandable) {
+                    <button
+                      type="button"
+                      class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg"
+                      [attr.aria-label]="
+                        (row.expanded ? 'Close ' : 'Open ') +
+                        (row.item?.name ?? 'other transitive packages')
+                      "
+                      [attr.aria-expanded]="row.expanded"
+                      (click)="toggle(row)"
+                      (keydown)="onKey($event, row)"
+                    >
+                      <app-icon
+                        name="chevron-right"
+                        class="size-4 transition-transform"
+                        [class.rotate-90]="row.expanded"
+                      />
+                    </button>
+                  } @else {
+                    <span class="size-7 shrink-0" aria-hidden="true"></span>
+                  }
+                  @if (row.item; as item) {
+                    <span class="min-w-0 [overflow-wrap:anywhere]" [class.opacity-60]="!row.match">
+                      <span class="font-medium">{{ item.name }}</span>
+                      <code class="ml-1.5 text-[0.8125rem] text-fg-muted">{{ item.version }}</code>
+                      @if (row.circular) {
+                        <span class="sub ml-1.5">(circular)</span>
+                      }
+                    </span>
+                  } @else {
+                    <span class="min-w-0 text-fg-muted italic">
+                      Other transitive packages
+                      <span class="sub ml-1.5"
+                        >({{ row.groupSize }}, not reached from a direct dependency)</span
+                      >
+                    </span>
+                  }
+                  <span class="ml-auto flex shrink-0 items-center gap-2">
+                    @if (row.worstBelow; as below) {
+                      <span
+                        class="flex size-5 items-center justify-center rounded-full text-xs font-bold text-white"
+                        [class]="dotColours[below]"
+                        [attr.title]="
+                          'Pulls in a package with a ' + below.toLowerCase() + ' advisory'
+                        "
+                        role="img"
+                        [attr.aria-label]="
+                          'Pulls in a package with a ' + below.toLowerCase() + ' advisory'
+                        "
+                        >!</span
+                      >
+                    }
+                    @if (row.item?.advisories?.length) {
+                      <a
+                        class="no-underline"
+                        [routerLink]="[
+                          '/analyses',
+                          analysisId(),
+                          'findings',
+                          row.item!.advisories[0].findingId,
+                        ]"
+                        [attr.title]="row.item!.advisories.length + ' advisories'"
+                      >
+                        <app-severity-badge [severity]="row.item!.advisories[0].severity" />
+                      </a>
+                    }
+                  </span>
+                </li>
               }
-              <span class="min-w-0 [overflow-wrap:anywhere]" [class.opacity-60]="!row.match">
-                <span class="font-medium">{{ row.item.name }}</span>
-                <code class="ml-1.5 text-[0.8125rem] text-fg-muted">{{ row.item.version }}</code>
-                @if (row.depth === 1 && !row.item.isDirect) {
-                  <span class="sub ml-1.5">(not reached from a direct dependency)</span>
-                }
-                @if (row.circular) {
-                  <span class="sub ml-1.5">(circular)</span>
-                }
-              </span>
-              <span class="ml-auto flex shrink-0 items-center gap-2">
-                @if (row.worstBelow; as below) {
-                  <span
-                    class="flex size-5 items-center justify-center rounded-full text-xs font-bold text-white"
-                    [class]="dotColours[below]"
-                    [attr.title]="'Pulls in a package with a ' + below.toLowerCase() + ' advisory'"
-                    role="img"
-                    [attr.aria-label]="
-                      'Pulls in a package with a ' + below.toLowerCase() + ' advisory'
-                    "
-                    >!</span
-                  >
-                }
-                @if (row.item.advisories.length > 0) {
-                  <a
-                    class="no-underline"
-                    [routerLink]="[
-                      '/analyses',
-                      analysisId(),
-                      'findings',
-                      row.item.advisories[0].findingId,
-                    ]"
-                    [attr.title]="row.item.advisories.length + ' advisories'"
-                  >
-                    <app-severity-badge [severity]="row.item.advisories[0].severity" />
-                  </a>
-                }
-              </span>
-            </li>
+            </ul>
           }
-        </ul>
+        </section>
       }
     </section>
   } @empty {

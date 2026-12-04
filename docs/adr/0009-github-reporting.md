@@ -21,4 +21,4 @@ M6 reports the quality gate to GitHub: a check run with the gate status and a pu
 - Pull requests from forks run with a read-only token and no secrets: no check run, no comment (and no upload). A GitHub App on the server would cover them, and would let teams skip the workflow permissions. It can be added later behind the same summary, since the server already builds the text.
 - Check runs created with `GITHUB_TOKEN` belong to the GitHub Actions app's check suite, next to the workflow's own checks; that is where GitHub shows them.
 - The summary shows paths relative to the scanned directory, annotations relative to the repository root. They match when the repository root is scanned, the common case.
-- Other CI systems (GitLab merge request notes, Azure DevOps) can reuse the summary but need their own posting code. GitLab got it in ADR 0023.
+- Other CI systems (GitLab merge request notes, Azure DevOps) can reuse the summary but need their own posting code. GitLab got it in ADR 0025, Azure DevOps in ADR 0026.

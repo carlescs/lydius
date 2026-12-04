@@ -3,12 +3,19 @@ import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { Severity } from '../../../../models/analysis.model';
-import { DependencyFilter, DependencyItem } from '../../models/dependency.model';
+import {
+  DependencyFilter,
+  DependencyItem,
+  Ecosystem,
+  ECOSYSTEM_LABELS,
+} from '../../models/dependency.model';
 import {
   buildGraph,
   isFiltering,
   leadingTo,
   matches,
+  severityRank,
+  worstAdvisory,
   worstBelow,
 } from '../../services/dependency-graph';
 
@@ -20,11 +27,14 @@ const DOT_COLOURS: Record<Severity, string> = {
   Info: 'bg-severity-info',
 };
 
-/** One visible line of the tree. */
+/** One visible line of the tree: a package, or the group of transitive packages no direct one leads to. */
 interface TreeRow {
   /** The path of ids from the root, joined by `/`: a package can appear under several parents. */
   readonly key: string;
-  readonly item: DependencyItem;
+  /** Undefined for the group line. */
+  readonly item: DependencyItem | undefined;
+  /** For the group line: how many packages it starts from. */
+  readonly groupSize: number;
   readonly depth: number;
   readonly expandable: boolean;
   readonly expanded: boolean;
@@ -42,9 +52,20 @@ interface LockfileRows {
   readonly rows: readonly TreeRow[];
 }
 
+interface EcosystemRows {
+  readonly ecosystem: Ecosystem;
+  readonly label: string;
+  readonly lockfiles: readonly LockfileRows[];
+}
+
+/** Key of a lockfile's group line; package keys are ids, so they never clash. */
+const groupKey = (path: string) => `unreached:${path}`;
+
 /**
- * The dependencies as a tree per lockfile: direct dependencies at the top, each opening onto the
- * packages it depends on. While filtering, only the branches that lead to a match are shown, opened.
+ * The dependencies as a tree per lockfile, lockfiles grouped by ecosystem: direct dependencies at the
+ * top, each opening onto the transitive packages it depends on. Transitive packages no direct one
+ * leads to sit under one group line at the end, so the top level holds only direct dependencies.
+ * While filtering, only the branches that lead to a match are shown, opened.
  */
 @Component({
   selector: 'app-dependency-tree',
@@ -88,7 +109,10 @@ export class DependencyTreeComponent {
   });
 
   protected readonly truncated = computed(() => this.layout().truncated);
-  protected readonly lockfiles = computed(() => this.layout().lockfiles);
+  protected readonly ecosystems = computed(() => this.layout().ecosystems);
+  private readonly rows = computed(() =>
+    this.ecosystems().flatMap((e) => e.lockfiles.flatMap((l) => l.rows)),
+  );
 
   private readonly layout = computed(() => {
     const graph = this.graph();
@@ -96,32 +120,37 @@ export class DependencyTreeComponent {
     const toggled = this.toggled();
     const worst = this.worstBelow();
     const filter = this.filter();
+    const shown = (d: DependencyItem) => !relevant || relevant.shown.has(d.id);
     let total = 0;
     let truncated = false;
 
-    const lockfiles: LockfileRows[] = [];
+    const ecosystems: { ecosystem: Ecosystem; label: string; lockfiles: LockfileRows[] }[] = [];
     for (const lockfile of graph.lockfiles) {
       if (filter.lockfile && lockfile.path !== filter.lockfile) continue;
+      if (filter.ecosystem && lockfile.ecosystem !== filter.ecosystem) continue;
       const rows: TreeRow[] = [];
+      const full = () => {
+        if (total < DependencyTreeComponent.maxRows) return false;
+        truncated = true;
+        return true;
+      };
       const visit = (
         item: DependencyItem,
         depth: number,
         ancestors: readonly number[],
         key: string,
       ) => {
-        if (total >= DependencyTreeComponent.maxRows) {
-          truncated = true;
-          return;
-        }
+        if (full()) return;
         const circular = ancestors.includes(item.id);
-        const children = (graph.children.get(item.id) ?? []).filter(
-          (id) => !relevant || relevant.shown.has(id),
+        const children = (graph.children.get(item.id) ?? []).filter((id) =>
+          shown(graph.byId.get(id)!),
         );
         const expandable = !circular && children.length > 0;
         const expanded = expandable && !!relevant !== toggled.has(key);
         rows.push({
           key,
           item,
+          groupSize: 0,
           depth,
           expandable,
           expanded,
@@ -137,14 +166,49 @@ export class DependencyTreeComponent {
         }
       };
 
-      const roots = lockfile.roots.filter((d) => !relevant || relevant.shown.has(d.id));
-      for (const root of roots) visit(root, 1, [], `${root.id}`);
+      for (const root of lockfile.direct.filter(shown)) visit(root, 1, [], `${root.id}`);
+
+      const unreached = lockfile.unreached.filter(shown);
+      if (unreached.length > 0 && !full()) {
+        const key = groupKey(lockfile.path);
+        const expanded = !!relevant !== toggled.has(key);
+        rows.push({
+          key,
+          item: undefined,
+          groupSize: unreached.length,
+          depth: 1,
+          expandable: true,
+          expanded,
+          circular: false,
+          match: false,
+          worstBelow: unreached
+            .map((d) => worstAdvisory(d) ?? worst.get(d.id))
+            .reduce<Severity | undefined>(
+              (a, b) => (severityRank(b) > severityRank(a) ? b : a),
+              undefined,
+            ),
+        });
+        total++;
+        if (expanded) {
+          for (const root of unreached) visit(root, 2, [], `${key}/${root.id}`);
+        }
+      }
+
       if (rows.length > 0 || !relevant) {
-        lockfiles.push({ path: lockfile.path, count: lockfile.items.length, rows });
+        let group = ecosystems.at(-1);
+        if (group?.ecosystem !== lockfile.ecosystem) {
+          group = {
+            ecosystem: lockfile.ecosystem,
+            label: ECOSYSTEM_LABELS[lockfile.ecosystem] ?? lockfile.ecosystem,
+            lockfiles: [],
+          };
+          ecosystems.push(group);
+        }
+        group.lockfiles.push({ path: lockfile.path, count: lockfile.items.length, rows });
       }
     }
 
-    return { lockfiles, truncated };
+    return { ecosystems: ecosystems as readonly EcosystemRows[], truncated };
   });
 
   protected toggle(row: TreeRow): void {
@@ -164,8 +228,7 @@ export class DependencyTreeComponent {
     this.toggled.set(
       relevant
         ? new Set(
-            this.lockfiles()
-              .flatMap((l) => l.rows)
+            this.rows()
               .filter((r) => r.expanded)
               .map((r) => r.key),
           )

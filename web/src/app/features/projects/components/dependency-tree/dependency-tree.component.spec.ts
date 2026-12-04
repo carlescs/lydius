@@ -86,6 +86,49 @@ describe('DependencyTreeComponent', () => {
     expect(lines(fixture)).toEqual(['1 mkdirp 4.17.20 !']);
   });
 
+  it('keeps only direct dependencies at the top, and groups packages none leads to', () => {
+    const fixture = TestBed.createComponent(DependencyTreeComponent);
+    fixture.componentRef.setInput('items', [
+      dependency({ id: 1, name: 'lodash' }),
+      dependency({ id: 2, name: 'orphan', isDirect: false, dependsOn: [3] }),
+      dependency({ id: 3, name: 'leaf', isDirect: false }),
+      dependency({
+        id: 4,
+        name: 'Newtonsoft.Json',
+        ecosystem: 'NuGet',
+        manifestPath: 'Api/Api.csproj',
+      }),
+    ]);
+    fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('analysisId', 'a1');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect([...element.querySelectorAll('h2')].map((h) => h.textContent?.trim())).toEqual([
+      'npm',
+      'NuGet',
+    ]);
+    expect(lines(fixture)).toEqual([
+      '1 lodash 4.17.20',
+      '1 Other transitive packages (1, not reached from a direct dependency)',
+      '1 Newtonsoft.Json 4.17.20',
+    ]);
+
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Open other transitive packages"]')!
+      .click();
+    fixture.detectChanges();
+    expect(lines(fixture).slice(1, 3)).toEqual([
+      '1 Other transitive packages (1, not reached from a direct dependency)',
+      '2 orphan 4.17.20',
+    ]);
+
+    fixture.componentRef.setInput('filter', { ecosystem: 'NuGet', vulnerableOnly: false });
+    fixture.detectChanges();
+    expect(lines(fixture)).toEqual(['1 Newtonsoft.Json 4.17.20']);
+    expect(element.querySelector('h2')).toBeNull();
+  });
+
   it('says when nothing matches', () => {
     const fixture = render({ query: 'nothing', vulnerableOnly: false });
 
