@@ -15,9 +15,13 @@ export interface AnalysisSummary {
   readonly createdAt: string;
   readonly gate: GateStatus;
   readonly gateReason: string;
+  /** New issues, not counting dismissed ones. */
   readonly newIssues: number;
+  /** Issues also in the baseline, not counting dismissed ones. */
   readonly existingIssues: number;
   readonly fixedIssues: number;
+  /** Issues the analysis reports that are dismissed as false positive or won't fix: they do not count. */
+  readonly dismissedIssues: number;
   readonly baselineAnalysisId: string | null;
   /** The merge (pull) request the scan was for; null for branch scans. */
   readonly mergeRequestId: string | null;

@@ -106,7 +106,8 @@ internal static class ScanReport
         output.WriteLine(result.BaselineAnalysisId is null
             ? $"Analysis uploaded to {result.Project} ({result.Branch}). No baseline yet: this analysis is the baseline."
             : $"Analysis uploaded to {result.Project} ({result.Branch}). Compared with {result.BaselineBranch} @ {Short(result.BaselineCommitSha)}: "
-              + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed.");
+              + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed"
+              + (result.DismissedIssues > 0 ? $" ({result.DismissedIssues} dismissed, not counted)." : "."));
         output.WriteLine($"Quality gate: {(result.Gate == GateStatus.Passed ? "PASSED" : "FAILED")} - {result.GateReason}");
         if (result.AnalysisUrl is not null)
         {

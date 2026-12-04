@@ -78,9 +78,75 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         Assert.Equal((DismissalReason.WontFix, null, "admin key"), (dismissal!.Reason, dismissal.Comment, dismissal.By));
         Assert.Equal(GateStatus.Passed, rescan.Gate);
         Assert.Equal(GateStatus.Passed, merged.Gate);
-        Assert.Equal(1, merged.NewIssues);
+        Assert.Equal((0, 1, 1), (merged.NewIssues, merged.ExistingIssues, merged.DismissedIssues));
         var onMain = await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{merged.AnalysisId}/findings?dismissed=true", Ct);
         Assert.Equal(DismissalReason.WontFix, onMain!.Items.Single().Dismissal?.Reason);
+    }
+
+    [Fact]
+    public async Task A_dismissal_shows_in_every_scan_of_every_branch_and_reopening_clears_it_everywhere()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        var main = await UploadAsync(token, "main", "a1a1a1a", WeakHash, SqlInjection);
+        var feature = await UploadAsync(token, "feature/x", "b2b2b2b", WeakHash, SqlInjection);
+        var later = await UploadAsync(token, "main", "c3c3c3c", WeakHash, SqlInjection);
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var findingId = await FindingIdAsync(admin, feature.AnalysisId, SqlInjection.RuleId);
+
+        await admin.PutAsJsonAsync(DismissalUrl(feature.AnalysisId, findingId), new { reason = "FalsePositive", comment = "Constant." }, Ct);
+        var dismissed = await DismissalsAsync(admin, main.AnalysisId, feature.AnalysisId, later.AnalysisId);
+        await admin.DeleteAsync(new Uri(DismissalUrl(feature.AnalysisId, findingId), UriKind.Relative), Ct);
+        var reopened = await DismissalsAsync(admin, main.AnalysisId, feature.AnalysisId, later.AnalysisId);
+
+        Assert.All(dismissed, d => Assert.Equal((DismissalReason.FalsePositive, "Constant."), (d?.Reason, d?.Comment)));
+        Assert.All(reopened, Assert.Null);
+        await using var db = server.Database.CreateDbContext();
+        Assert.All(await db.Issues.Where(i => i.ProjectId == projectId && i.Fingerprint == SqlInjection.Fingerprint).ToListAsync(Ct),
+            i => Assert.Equal(IssueStatus.Open, i.Status));
+    }
+
+    [Fact]
+    public async Task Dismissed_issues_stop_counting_in_every_analysis_and_count_again_when_reopened()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, "main", "a1a1a1a", WeakHash);
+        var feature = await UploadAsync(token, "feature/x", "b2b2b2b", WeakHash, SqlInjection);
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var findingId = await FindingIdAsync(admin, feature.AnalysisId, SqlInjection.RuleId);
+        var branchId = (await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{feature.AnalysisId}", Ct))!.Analysis.BranchId;
+
+        await admin.PutAsJsonAsync(DismissalUrl(feature.AnalysisId, findingId), new { reason = "WontFix" }, Ct);
+        var dismissed = (await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{feature.AnalysisId}", Ct))!.Analysis;
+        var facets = (await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{feature.AnalysisId}/findings", Ct))!.Facets;
+        var trend = await admin.GetFromJsonAsync<List<TrendPoint>>($"/api/branches/{branchId}/trend", Ct);
+        await admin.DeleteAsync(new Uri(DismissalUrl(feature.AnalysisId, findingId), UriKind.Relative), Ct);
+        var reopened = (await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{feature.AnalysisId}", Ct))!.Analysis;
+
+        Assert.Equal((GateStatus.Failed, 1, 1, 0), (feature.Gate, feature.NewIssues, feature.ExistingIssues, feature.DismissedIssues));
+        Assert.Equal((GateStatus.Passed, 0, 1, 1), (dismissed.Gate, dismissed.NewIssues, dismissed.ExistingIssues, dismissed.DismissedIssues));
+        Assert.Equal("No new critical or high issues.", dismissed.GateReason);
+        Assert.Equal((2, 1, 0), (facets.Total, facets.DismissedCount, facets.NewCount));
+        Assert.Equal([Severity.Medium], facets.Severities.Select(c => c.Severity));
+        Assert.Equal([WeakHash.RuleId], facets.Rules.Select(r => r.RuleId));
+        Assert.Equal([Severity.Medium], Assert.Single(trend!).Severities.Select(c => c.Severity));
+        Assert.Equal((GateStatus.Failed, 1, 1, 0), (reopened.Gate, reopened.NewIssues, reopened.ExistingIssues, reopened.DismissedIssues));
+        Assert.Equal(feature.GateReason, reopened.GateReason);
+    }
+
+    [Fact]
+    public async Task The_overview_leaves_dismissed_findings_out()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        var main = await UploadAsync(token, "main", "a1a1a1a", WeakHash, SqlInjection);
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var findingId = await FindingIdAsync(admin, main.AnalysisId, SqlInjection.RuleId);
+
+        await admin.PutAsJsonAsync(DismissalUrl(main.AnalysisId, findingId), new { reason = "FalsePositive" }, Ct);
+        var overview = await admin.GetFromJsonAsync<Overview>("/api/overview", Ct);
+
+        var health = overview!.Projects.Single(p => p.Id == projectId);
+        Assert.Equal([new SeverityCount(Severity.Medium, 1)], health.Severities.Where(c => c.Count > 0));
+        Assert.Equal((1, 1), (health.LatestMainAnalysis!.ExistingIssues, health.LatestMainAnalysis.DismissedIssues));
     }
 
     [Fact]
@@ -125,6 +191,19 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
             (noReason.StatusCode, badReason.StatusCode, longComment.StatusCode, wrongAnalysis.StatusCode, signedOut.StatusCode, projectToken.StatusCode));
         await using var db = server.Database.CreateDbContext();
         Assert.Equal(IssueStatus.Open, await db.Issues.Where(i => i.LastSeenAnalysisId == analysis.AnalysisId).Select(i => i.Status).SingleAsync(Ct));
+    }
+
+    /// <summary>The dismissal of the SQL injection finding in each analysis.</summary>
+    private static async Task<List<IssueDismissal?>> DismissalsAsync(HttpClient client, params Guid[] analysisIds)
+    {
+        var dismissals = new List<IssueDismissal?>();
+        foreach (var id in analysisIds)
+        {
+            var page = await client.GetFromJsonAsync<FindingsPage>($"/api/analyses/{id}/findings", Ct);
+            dismissals.Add(page!.Items.Single(f => f.RuleId == SqlInjection.RuleId).Dismissal);
+        }
+
+        return dismissals;
     }
 
     private static string DismissalUrl(Guid analysisId, long findingId) => $"/api/analyses/{analysisId}/findings/{findingId}/dismissal";

@@ -115,9 +115,12 @@ public enum GateStatus
 /// <param name="BaselineBranch">
 /// Branch of the baseline: the merge request's target branch; otherwise the same branch, or the main branch for a new branch.
 /// </param>
-/// <param name="NewFingerprints">Fingerprints of findings not present in the baseline.</param>
+/// <param name="NewIssues">New issues, not counting dismissed ones (ADR 0033).</param>
+/// <param name="ExistingIssues">Issues also in the baseline, not counting dismissed ones.</param>
+/// <param name="NewFingerprints">Fingerprints of findings not present in the baseline, leaving out dismissed ones: they get no annotations or line comments.</param>
 /// <param name="AnalysisUrl">The analysis in the dashboard.</param>
 /// <param name="Summary">GitHub-flavored Markdown summary (gate, new and fixed issues), for pull request comments and check runs.</param>
+/// <param name="DismissedIssues">Issues this scan reports that are dismissed as false positive or won't fix; absent from older servers.</param>
 public sealed record AnalysisUploadResponse(
     Guid AnalysisId,
     string Project,
@@ -132,4 +135,5 @@ public sealed record AnalysisUploadResponse(
     int FixedIssues,
     IReadOnlyList<string> NewFingerprints,
     Uri? AnalysisUrl,
-    string Summary);
+    string Summary,
+    int DismissedIssues = 0);

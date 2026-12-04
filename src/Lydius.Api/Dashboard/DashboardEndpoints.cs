@@ -21,7 +21,7 @@ internal static class DashboardEndpoints
 
     internal static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch);
+        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -110,7 +110,7 @@ internal static class DashboardEndpoints
                 {
                     Summary = new AnalysisSummary(
                         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch),
+                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues),
                     a.Branch.ProjectId,
                     ProjectName = a.Branch.Project!.Name,
                     Baseline = db.Analyses
@@ -160,17 +160,18 @@ internal static class DashboardEndpoints
                 })
                 .ToListAsync(ct);
             var items = rows.Select(r => r.Item with { Dismissal = r.Dismissal?.ToContract() }).ToList();
-            var dismissedCount = await all.CountAsync(
-                f => db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status)), ct);
+            var total = await all.CountAsync(ct);
 
-            var severityCounts = await all.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
-            var ruleCounts = await all.GroupBy(f => f.RuleId).Select(g => new RuleCount(g.Key, g.Count())).ToListAsync(ct);
+            // Dismissed findings do not count (ADR 0033): the severity, rule and new counts leave them out.
+            var counted = all.Where(f => !db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status)));
+            var severityCounts = await counted.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+            var ruleCounts = await counted.GroupBy(f => f.RuleId).Select(g => new RuleCount(g.Key, g.Count())).ToListAsync(ct);
             var facets = new FindingFacets(
                 [.. severityCounts.OrderByDescending(s => s.Key).Select(s => new SeverityCount(s.Key, s.Count))],
                 [.. ruleCounts.OrderByDescending(r => r.Count).ThenBy(r => r.RuleId, StringComparer.Ordinal)],
-                await all.CountAsync(f => f.IsNew, ct),
-                severityCounts.Sum(s => s.Count),
-                dismissedCount);
+                await counted.CountAsync(f => f.IsNew, ct),
+                total,
+                total - severityCounts.Sum(s => s.Count));
 
             return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
         });
@@ -236,7 +237,7 @@ internal static class DashboardEndpoints
                         {
                             Summary = new AnalysisSummary(
                                 a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch),
+                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues),
                             a.Branch.ProjectId,
                             ProjectName = a.Branch.Project!.Name,
                         })

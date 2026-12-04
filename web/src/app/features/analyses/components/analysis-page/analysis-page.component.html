@@ -53,6 +53,12 @@
         <dt>Fixed</dt>
         <dd>{{ a.fixedIssues }}</dd>
       </div>
+      @if (a.dismissedIssues) {
+        <div title="Dismissed as false positive or won't fix: not counted">
+          <dt>Dismissed</dt>
+          <dd class="text-fg-muted">{{ a.dismissedIssues }}</dd>
+        </div>
+      }
     </dl>
 
     <nav class="tabs-scroll mt-2" aria-label="Analysis">

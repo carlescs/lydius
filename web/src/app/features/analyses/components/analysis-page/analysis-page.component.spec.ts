@@ -98,12 +98,30 @@ describe('AnalysisPageComponent', () => {
     expect(element.textContent).toContain('1 new critical or high issue(s).');
     expect(element.textContent).toContain('compared with');
     expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe('/analyses/a1');
+    expect(element.querySelector('dl')?.textContent).not.toContain('Dismissed');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('New');
     expect(rows[0].textContent).toContain('Critical');
     expect(rows[1].textContent).toContain('package-lock.json:12');
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/findings/1');
+  });
+
+  it('counts dismissed issues on their own', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: { ...detail.analysis, newIssues: 0, dismissedIssues: 2 },
+    });
+    http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
+    await fixture.whenStable();
+
+    const stats = (fixture.nativeElement as HTMLElement).querySelector('dl')!;
+    expect(stats.textContent).toContain('Dismissed');
+    expect(stats.lastElementChild?.textContent).toContain('2');
   });
 
   it('names the merge request a scan was for', async () => {

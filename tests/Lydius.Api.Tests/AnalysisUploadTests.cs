@@ -192,7 +192,8 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         var result = await UploadAsync(token, Upload("main", "c3c3c3c", HighB));
 
         Assert.Equal(GateStatus.Passed, result.Gate);
-        Assert.Equal(1, result.NewIssues);
+        Assert.Equal((0, 0, 1), (result.NewIssues, result.ExistingIssues, result.DismissedIssues));
+        Assert.Empty(result.NewFingerprints); // no annotations or line comments for dismissed issues
     }
 
     [Fact]
@@ -257,7 +258,7 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
     }
 
     [Fact]
-    public async Task Summary_marks_triaged_new_issues()
+    public async Task Summary_counts_dismissed_issues_apart_and_does_not_list_them()
     {
         var (projectId, token) = await server.CreateProjectAsync();
         await UploadAsync(token, Upload("main", "a1a1a1a", HighB));
@@ -272,7 +273,8 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         var result = await UploadAsync(token, Upload("main", "c3c3c3c", HighB));
 
         Assert.StartsWith("### ✅ Lydius quality gate: passed", result.Summary, StringComparison.Ordinal);
-        Assert.Contains("Problem B _(triaged: not counted)_", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("**0 new**, 0 existing, 0 fixed (1 dismissed, not counted).", result.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("Problem B", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
