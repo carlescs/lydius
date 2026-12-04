@@ -121,6 +121,86 @@ public sealed class DependencyGraph
         return paths;
     }
 
+    /// <summary>
+    /// The dependencies with <see cref="Dependency.DependsOn"/> filled in from the graph, and the same
+    /// package and version installed in several places merged into one (direct if any install is).
+    /// Order is kept, by first install.
+    /// </summary>
+    public IReadOnlyList<Dependency> Link(IReadOnlyList<Dependency> dependencies)
+    {
+        ArgumentNullException.ThrowIfNull(dependencies);
+
+        // (normalized name, version) -> children of every install of it.
+        var children = new Dictionary<(string Name, string Version), HashSet<PackageRef>>(KeyComparer.Instance);
+        foreach (var node in nodes)
+        {
+            if (node.Package.Version is not { } version)
+            {
+                continue;
+            }
+
+            var key = (node.NormalizedName, version);
+            if (!children.TryGetValue(key, out var set))
+            {
+                children[key] = set = new HashSet<PackageRef>(PackageRefComparer.Instance);
+            }
+
+            foreach (var child in node.Children)
+            {
+                // Local projects have no version and are not dependencies.
+                if (nodes[child].Package.Version is not null)
+                {
+                    set.Add(nodes[child].Package);
+                }
+            }
+        }
+
+        var merged = new Dictionary<(string Name, string Version), Dependency>(KeyComparer.Instance);
+        var order = new List<(string Name, string Version)>();
+        foreach (var dependency in dependencies)
+        {
+            var key = (dependency.Ecosystem.NormalizePackageName(dependency.Name), dependency.Version);
+            if (merged.TryGetValue(key, out var existing))
+            {
+                merged[key] = existing with { IsDirect = existing.IsDirect || dependency.IsDirect };
+                continue;
+            }
+
+            order.Add(key);
+            merged[key] = dependency with
+            {
+                DependsOn = children.TryGetValue(key, out var set)
+                    ? [.. set.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Version, StringComparer.Ordinal)]
+                    : [],
+            };
+        }
+
+        return [.. order.Select(k => merged[k])];
+    }
+
+    private sealed class KeyComparer : IEqualityComparer<(string Name, string Version)>
+    {
+        public static readonly KeyComparer Instance = new();
+
+        public bool Equals((string Name, string Version) x, (string Name, string Version) y) =>
+            StringComparer.Ordinal.Equals(x.Name, y.Name) && StringComparer.OrdinalIgnoreCase.Equals(x.Version, y.Version);
+
+        public int GetHashCode((string Name, string Version) obj) =>
+            HashCode.Combine(StringComparer.Ordinal.GetHashCode(obj.Name), StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Version));
+    }
+
+    private sealed class PackageRefComparer : IEqualityComparer<PackageRef>
+    {
+        public static readonly PackageRefComparer Instance = new();
+
+        public bool Equals(PackageRef? x, PackageRef? y) =>
+            x is not null && y is not null
+            && StringComparer.OrdinalIgnoreCase.Equals(x.Name, y.Name) && StringComparer.OrdinalIgnoreCase.Equals(x.Version, y.Version);
+
+        public int GetHashCode(PackageRef obj) =>
+            HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Name), StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Version ?? string.Empty));
+    }
+
     private sealed class Node(PackageRef package, string normalizedName, bool isRoot)
     {
         public PackageRef Package { get; } = package;

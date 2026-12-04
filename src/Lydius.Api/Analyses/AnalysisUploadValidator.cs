@@ -115,6 +115,14 @@ internal static partial class AnalysisUploadValidator
             {
                 Add($"dependencies[{i}]", "Name (≤300), version (≤200) and manifest path (≤1000) are required.");
             }
+            else if (d.DependsOn is { } children
+                && (children.Count > UploadedDependency.MaxDependsOn
+                    || children.Any(c => c is null
+                        || string.IsNullOrWhiteSpace(c.Name) || c.Name.Length > 300
+                        || string.IsNullOrWhiteSpace(c.Version) || c.Version.Length > 200)))
+            {
+                Add($"dependencies[{i}].dependsOn", $"At most {UploadedDependency.MaxDependsOn} packages, each with a name (≤300) and a version (≤200).");
+            }
         }
 
         return errors.ToDictionary(e => e.Key, e => e.Value.ToArray());

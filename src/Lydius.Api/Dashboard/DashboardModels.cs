@@ -84,3 +84,25 @@ public sealed record RuleCount(string RuleId, int Count);
 public sealed record FindingFacets(IReadOnlyList<SeverityCount> Severities, IReadOnlyList<RuleCount> Rules, int NewCount, int Total);
 
 public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets);
+
+/// <summary>An advisory affecting a dependency: one SCA finding of the same analysis.</summary>
+public sealed record DependencyAdvisory(string Id, Severity Severity, long FindingId);
+
+/// <summary>One dependency of an analysis.</summary>
+/// <param name="DependsOn">Ids of the dependencies (of the same lockfile) this one depends on.</param>
+/// <param name="Advisories">Advisories that affect this package and version, most severe first.</param>
+public sealed record DependencyItem(
+    long Id,
+    Ecosystem Ecosystem,
+    string Name,
+    string Version,
+    bool IsDirect,
+    string ManifestPath,
+    IReadOnlyList<long> DependsOn,
+    IReadOnlyList<DependencyAdvisory> Advisories);
+
+/// <summary>
+/// <c>GET /api/analyses/{id}/dependencies</c>: all dependencies of an analysis, ordered by lockfile and name.
+/// <paramref name="HasGraph"/> is false when the CLI uploaded no links between them (older CLIs), so no tree can be drawn.
+/// </summary>
+public sealed record DependencyList(IReadOnlyList<DependencyItem> Items, bool HasGraph);

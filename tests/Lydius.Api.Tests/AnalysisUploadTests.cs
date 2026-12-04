@@ -148,7 +148,11 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         var (_, token) = await server.CreateProjectAsync();
         var upload = Upload("main", "ABCDEF1234", CriticalA) with
         {
-            Dependencies = [new UploadedDependency(Ecosystem.Npm, "lodash", "4.17.20", true, "package-lock.json")],
+            Dependencies =
+            [
+                new UploadedDependency(Ecosystem.Npm, "@acme/widgets", "2.1.0", true, "package-lock.json", [new("lodash", "4.17.20"), new("lodash", "4.17.20")]),
+                new UploadedDependency(Ecosystem.Npm, "lodash", "4.17.20", true, "package-lock.json"),
+            ],
         };
 
         var result = await UploadAsync(token, upload);
@@ -158,7 +162,25 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
             .SingleAsync(a => a.Id == result.AnalysisId, TestContext.Current.CancellationToken);
         Assert.Equal("abcdef1234", analysis.CommitSha);
         Assert.Equal("A", Assert.Single(analysis.Findings).RuleId);
-        Assert.Equal("lodash", Assert.Single(analysis.Dependencies).Name);
+        Assert.Equal(["@acme/widgets", "lodash"], analysis.Dependencies.Select(d => d.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["lodash@4.17.20"], analysis.Dependencies.Single(d => d.Name == "@acme/widgets").DependsOn);
+        Assert.Empty(analysis.Dependencies.Single(d => d.Name == "lodash").DependsOn);
+    }
+
+    [Fact]
+    public async Task Invalid_dependency_links_are_rejected()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var upload = Upload("main", "a1a1a1a") with
+        {
+            Dependencies = [new UploadedDependency(Ecosystem.Npm, "mkdirp", "0.5.1", true, "package-lock.json", [new("minimist", "")])],
+        };
+        using var client = server.CreateClient(token);
+
+        var response = await client.PostAsJsonAsync("/api/analyses", upload, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("dependencies[0].dependsOn", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

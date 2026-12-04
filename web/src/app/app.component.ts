@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { BrandComponent } from './components/brand/brand.component';
 import { IconComponent } from './components/icon/icon.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
+import { AppUpdateService } from './services/app-update.service';
 import { AuthService } from './services/auth.service';
 import { SidebarService } from './services/sidebar.service';
 
@@ -20,6 +21,7 @@ export class AppComponent {
   protected readonly loaded = this.auth.loaded;
   protected readonly user = this.auth.user;
   protected readonly compact = inject(SidebarService).compact;
+  protected readonly update = inject(AppUpdateService);
   protected readonly highlights = [
     'Static analysis for C#',
     'Vulnerable npm and NuGet dependencies',

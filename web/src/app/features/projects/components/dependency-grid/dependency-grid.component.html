@@ -1,0 +1,85 @@
+<div>
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col" [attr.aria-sort]="sort() === 'name' ? 'ascending' : null">
+            <button
+              type="button"
+              class="cursor-pointer uppercase hover:text-fg"
+              [class.text-fg]="sort() === 'name'"
+              (click)="sortChange.emit('name')"
+            >
+              Package
+            </button>
+          </th>
+          <th scope="col">Version</th>
+          <th scope="col" class="hidden sm:table-cell">Type</th>
+          @if (showLockfile()) {
+            <th scope="col" class="hidden md:table-cell">Lockfile</th>
+          }
+          <th scope="col" [attr.aria-sort]="sort() === 'severity' ? 'descending' : null">
+            <button
+              type="button"
+              class="cursor-pointer uppercase hover:text-fg"
+              [class.text-fg]="sort() === 'severity'"
+              (click)="sortChange.emit('severity')"
+            >
+              Advisories
+            </button>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (d of rows(); track d.id) {
+          <tr>
+            <td class="min-w-40 [overflow-wrap:anywhere]">
+              <span class="font-medium">{{ d.name }}</span>
+              <span class="ml-2 text-xs tracking-wider text-fg-muted uppercase">{{
+                d.ecosystem
+              }}</span>
+              <div class="sub sm:hidden">{{ d.isDirect ? 'Direct' : 'Transitive' }}</div>
+            </td>
+            <td>
+              <code class="[overflow-wrap:anywhere]">{{ d.version }}</code>
+            </td>
+            <td class="hidden sm:table-cell">
+              @if (d.isDirect) {
+                <span class="font-medium">Direct</span>
+              } @else {
+                <span class="text-fg-muted">Transitive</span>
+              }
+            </td>
+            @if (showLockfile()) {
+              <td class="hidden [overflow-wrap:anywhere] md:table-cell">
+                <code>{{ d.manifestPath }}</code>
+              </td>
+            }
+            <td>
+              @if (d.advisories.length > 0) {
+                <div class="flex flex-col items-start gap-1">
+                  <app-severity-badge [severity]="d.advisories[0].severity" />
+                  <span class="text-[0.8125rem] [overflow-wrap:anywhere]">
+                    @for (a of d.advisories; track a.id; let last = $last) {
+                      <a [routerLink]="['/analyses', analysisId(), 'findings', a.findingId]">{{
+                        a.id
+                      }}</a>{{ last ? '' : ', ' }}
+                    }
+                  </span>
+                </div>
+              } @else {
+                <span class="text-fg-muted">None</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pager
+    [page]="currentPage()"
+    [pageSize]="pageSize"
+    [total]="items().length"
+    (pageChange)="pageChange.emit($event)"
+  />
+</div>

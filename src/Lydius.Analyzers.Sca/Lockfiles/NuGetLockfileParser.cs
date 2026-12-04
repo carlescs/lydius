@@ -65,7 +65,8 @@ public static class NuGetLockfileParser
                 .Select(p => new Dependency(Ecosystem.NuGet, p.Key.Name, p.Key.Version, p.Value, manifestPath))
                 .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(d => d.Version, StringComparer.Ordinal)];
-            return new ParsedLockfile(dependencies, BuildGraph(targets));
+            var graph = BuildGraph(targets);
+            return new ParsedLockfile(graph.Link(dependencies), graph);
         }
     }
 

@@ -13,7 +13,7 @@
         "requested": "[8.0.0, )",
         "resolved": "8.0.0",
         "contentHash": "x",
-        "dependencies": { "System.Text.Encodings.Web": "4.5.0" }
+        "dependencies": { "System.Text.Encodings.Web": "4.5.0", "Not.Installed": "1.0.0" }
       },
       "System.Text.Encodings.Web": {
         "type": "Transitive",
@@ -29,7 +29,8 @@
       "newtonsoft.json": {
         "type": "Transitive",
         "resolved": "12.0.3",
-        "contentHash": "x"
+        "contentHash": "x",
+        "dependencies": { "runtime.native.system": "4.3.0" }
       },
       "runtime.native.System": {
         "type": "Transitive",

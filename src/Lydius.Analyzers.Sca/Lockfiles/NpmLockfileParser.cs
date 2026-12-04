@@ -58,7 +58,7 @@ public static class NpmLockfileParser
             }
 
             return new ParsedLockfile(
-                [.. results.OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Version, StringComparer.Ordinal)],
+                graph.Link([.. results.OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Version, StringComparer.Ordinal)]),
                 graph);
         }
     }

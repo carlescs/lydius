@@ -4,15 +4,23 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AppComponent } from './app.component';
 import { currentUser } from './testing/fixtures';
+import { FakeSwUpdate, provideFakeSwUpdate } from './testing/service-worker';
 import { loadSession } from './testing/session';
 
 describe('AppComponent', () => {
   let http: HttpTestingController;
+  let updates: FakeSwUpdate;
 
   beforeEach(() => {
+    updates = new FakeSwUpdate();
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeSwUpdate(updates),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -50,5 +58,20 @@ describe('AppComponent', () => {
     expect(element.querySelector('app-sidebar')).toBeNull();
     expect(element.querySelector('app-brand')).toBeTruthy();
     expect(element.querySelector('router-outlet')).toBeTruthy();
+  });
+
+  it('offers a reload once a new version is ready', async () => {
+    await loadSession(http, currentUser());
+    const fixture = TestBed.createComponent(AppComponent);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).not.toContain('new version');
+
+    updates.announceNewVersion();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'A new version of Lydius is available.',
+    );
   });
 });

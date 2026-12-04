@@ -1,0 +1,164 @@
+<section class="flex flex-col gap-4">
+  @if (project.error()) {
+    <p class="message-error" role="alert">Could not load this project.</p>
+  } @else if (project.value(); as detail) {
+    <app-project-header
+      [project]="detail"
+      [selectedBranch]="selectedBranch()"
+      (branchChange)="selectBranch($event)"
+    />
+
+    @if (analysis(); as a) {
+      <p class="text-sm text-fg-muted">
+        Found by the
+        <a [routerLink]="['/analyses', a.id]"
+          >analysis of <code>{{ a.commitSha | shortSha }}</code></a
+        >
+        on {{ a.branchName }}, {{ a.createdAt | date: 'medium' }}
+      </p>
+    }
+
+    @if (!analysis()) {
+      <p class="message">
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+      </p>
+    } @else if (dependencies.error()) {
+      <p class="message-error" role="alert">Could not load the dependencies.</p>
+    } @else if (dependencies.hasValue()) {
+      @let list = dependencies.value();
+      @if (list.items.length === 0) {
+        <p class="message">
+          This analysis found no dependencies. Lydius reads <code>packages.lock.json</code> and
+          <code>package-lock.json</code>.
+        </p>
+      } @else {
+        <dl
+          class="flex flex-wrap gap-x-8 gap-y-2 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
+        >
+          <div>
+            <dt>Packages</dt>
+            <dd>{{ counts().total }}</dd>
+          </div>
+          <div>
+            <dt>Direct</dt>
+            <dd>{{ counts().direct }}</dd>
+          </div>
+          <div>
+            <dt>Transitive</dt>
+            <dd>{{ counts().total - counts().direct }}</dd>
+          </div>
+          <div>
+            <dt>With advisories</dt>
+            <dd [class.text-danger]="counts().vulnerable > 0">{{ counts().vulnerable }}</dd>
+          </div>
+        </dl>
+
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <form
+            class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
+            aria-label="Filter dependencies"
+            (submit)="$event.preventDefault()"
+          >
+            <input
+              #search
+              type="search"
+              class="input sm:w-64"
+              placeholder="Search packages"
+              aria-label="Search packages"
+              [value]="q() ?? ''"
+              (input)="setQuery(search.value)"
+            />
+            @if (lockfiles().length > 1) {
+              <label class="flex items-center gap-2 text-sm text-fg-muted">
+                <span class="w-16 shrink-0 sm:w-auto">Lockfile</span>
+                <select
+                  class="input sm:w-auto sm:max-w-80"
+                  #lock
+                  (change)="setLockfile(lock.value)"
+                >
+                  <option value="" [selected]="!lockfile()">All lockfiles</option>
+                  @for (path of lockfiles(); track path) {
+                    <option [value]="path" [selected]="path === lockfile()">{{ path }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label class="checkbox text-fg-muted">
+              <input
+                #vulnerableOnly
+                type="checkbox"
+                class="size-4 accent-primary"
+                [checked]="vulnerable()"
+                (change)="setVulnerableOnly(vulnerableOnly.checked)"
+              />
+              With advisories only
+            </label>
+            @if (hasFilter()) {
+              <button type="button" class="btn self-start" (click)="clearFilters()">
+                Clear filters
+              </button>
+            }
+          </form>
+
+          <div
+            class="inline-flex self-start rounded-md border border-line p-0.5"
+            role="group"
+            aria-label="View"
+          >
+            <button
+              type="button"
+              class="cursor-pointer rounded px-3 py-1 text-sm font-medium"
+              [class]="
+                view() === 'grid' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
+              "
+              [attr.aria-pressed]="view() === 'grid'"
+              (click)="setView('grid')"
+            >
+              Grid
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded px-3 py-1 text-sm font-medium"
+              [class]="
+                view() === 'tree' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
+              "
+              [attr.aria-pressed]="view() === 'tree'"
+              (click)="setView('tree')"
+            >
+              Tree
+            </button>
+          </div>
+        </div>
+
+        @if (view() === 'tree') {
+          @if (!list.hasGraph) {
+            <p class="message" role="status">
+              This analysis was uploaded by an older CLI that does not record which package depends
+              on which, so only the top of the tree is shown. Upgrade the CLI to see the whole tree.
+            </p>
+          }
+          <app-dependency-tree
+            [items]="list.items"
+            [filter]="filter()"
+            [analysisId]="analysis()!.id"
+          />
+        } @else if (filtered().length === 0) {
+          <p class="message">No dependencies match these filters.</p>
+        } @else {
+          <app-dependency-grid
+            [items]="filtered()"
+            [analysisId]="analysis()!.id"
+            [sort]="sort()"
+            [page]="page()"
+            (sortChange)="setSort($event)"
+            (pageChange)="goToPage($event)"
+          />
+        }
+      }
+    } @else {
+      <p class="message">Loading…</p>
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

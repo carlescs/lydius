@@ -95,7 +95,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet, DependencyPaths | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018); dependency paths (jsonb) show how a vulnerable package gets in (ADR 0019) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
-| Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect | From lockfiles |
+| Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect, ManifestPath, DependsOn | From lockfiles; DependsOn holds `name@version` keys of the packages it depends on (ADR 0021) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
@@ -127,6 +127,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
+- [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021)
+- [x] Installable as an app: complete web app manifest with maskable icons, and a service worker that caches the app shell (never API data) and offers a reload when a new version is ready (see ADR 0022)
 
 ### M4 — Secrets
 - [x] Rules for common key formats (cloud keys, tokens, private keys) + entropy check (14 rules; see ADR 0007)
