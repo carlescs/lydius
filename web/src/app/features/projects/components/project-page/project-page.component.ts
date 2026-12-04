@@ -10,6 +10,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
+import { AnalysisSummary } from '../../../../models/analysis.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
@@ -41,6 +42,17 @@ export class ProjectPageComponent {
   readonly branch = input<string | undefined>();
   /** Query parameter: history page, from 1. */
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
+
+  /** The latest analysis's issue counts; each opens that analysis's issues, filtered to match. */
+  protected readonly issuePanels: readonly {
+    readonly label: string;
+    readonly count: keyof Pick<AnalysisSummary, 'newIssues' | 'existingIssues' | 'fixedIssues'>;
+    readonly queryParams: Record<string, string | boolean>;
+  }[] = [
+    { label: 'New issues', count: 'newIssues', queryParams: { newOnly: true } },
+    { label: 'Existing issues', count: 'existingIssues', queryParams: {} },
+    { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
+  ];
 
   protected readonly project = this.service.project(this.projectId);
 
