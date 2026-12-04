@@ -4,6 +4,7 @@ using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dashboard;
 using Lydius.Api.Endpoints;
+using Lydius.Api.Notifications;
 using Lydius.Api.Users;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,14 @@ builder.Services.AddScoped<SetupTokens>();
 builder.Services.AddLydiusPasskeys();
 builder.Services.AddScoped<PasskeyCeremonies>();
 builder.Services.AddHostedService<SetupTokenAnnouncer>();
+// Web push notifications to users' devices (ADR 0028).
+builder.Services.AddHttpClient(WebPushSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<PushServiceHosts>();
+builder.Services.AddSingleton<PushNotificationQueue>();
+builder.Services.AddScoped<WebPushKeys>();
+builder.Services.AddScoped<WebPushSender>();
+builder.Services.AddScoped<PushNotifier>();
+builder.Services.AddHostedService<PushNotificationWorker>();
 builder.Services.AddRateLimiter(options =>
 {
     // Slows password guessing: a few sign-in attempts per minute and client address.
@@ -56,7 +65,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
 app.MapWebApp();
 
 await app.RunAsync();

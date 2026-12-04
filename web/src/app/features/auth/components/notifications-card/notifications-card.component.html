@@ -1,0 +1,99 @@
+<section class="card flex flex-col gap-4" aria-labelledby="notifications-title">
+  <div class="flex flex-col gap-1">
+    <h2 id="notifications-title">Notifications</h2>
+    <p class="message text-sm">
+      Get a notification on your phone or computer when a quality gate fails, even while Lydius is
+      closed. Tapping it opens the analysis.
+    </p>
+  </div>
+
+  <fieldset class="flex flex-col gap-2">
+    <legend class="field-label mb-2">Notify me when</legend>
+    <label class="checkbox">
+      <input
+        #main
+        type="checkbox"
+        class="size-4 accent-primary"
+        [checked]="preferences().mainGateFailed"
+        (change)="toggle('mainGateFailed', main)"
+      />
+      The quality gate fails on a project’s main branch
+    </label>
+    <label class="checkbox">
+      <input
+        #mergeRequest
+        type="checkbox"
+        class="size-4 accent-primary"
+        [checked]="preferences().mergeRequestGateFailed"
+        (change)="toggle('mergeRequestGateFailed', mergeRequest)"
+      />
+      The quality gate fails on a merge request
+    </label>
+  </fieldset>
+
+  @if (devices.error()) {
+    <p class="message-error" role="alert">Could not load your devices.</p>
+  } @else if (devices.value().length > 0) {
+    <ul class="divide-y divide-line rounded-md border border-line" aria-label="Devices">
+      @for (device of devices.value(); track device.id) {
+        <li class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+          <span
+            class="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-fg-muted"
+          >
+            <app-icon name="bell" class="size-4" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="font-medium break-words">
+              {{ device.name }}
+              @if (isThisBrowser(device)) {
+                <span class="muted text-sm font-normal">(this device)</span>
+              }
+            </div>
+            <div class="sub">
+              Added {{ device.createdAt | date: 'mediumDate' }} ·
+              {{
+                device.lastSentAt
+                  ? 'last notified ' + (device.lastSentAt | date: 'medium')
+                  : 'not notified yet'
+              }}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-danger"
+            (click)="remove(device)"
+            [disabled]="busy()"
+            [attr.aria-label]="'Stop notifications on ' + device.name"
+          >
+            {{ isThisBrowser(device) ? 'Turn off' : 'Remove' }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+
+  <div class="flex flex-col gap-2 sm:flex-row">
+    @if (!thisDevice()) {
+      @if (unavailableReason(); as reason) {
+        <p class="message flex-1 text-sm" role="note">{{ reason }}</p>
+      } @else {
+        <button type="button" class="btn btn-primary" (click)="enable()" [disabled]="busy()">
+          <app-icon name="bell" class="size-4" />
+          Turn on for this device
+        </button>
+      }
+    }
+    @if (devices.value().length > 0) {
+      <button type="button" class="btn" (click)="test()" [disabled]="busy()">
+        Send a test notification
+      </button>
+    }
+  </div>
+</section>

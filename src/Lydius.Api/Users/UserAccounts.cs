@@ -7,7 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Users;
 
 /// <summary>The signed-in user as the dashboard sees it.</summary>
-public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme);
+public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, NotificationPreferences Notifications);
+
+/// <summary>Which events the user's devices are notified of (ADR 0028).</summary>
+public sealed record NotificationPreferences(bool MainGateFailed, bool MergeRequestGateFailed);
 
 /// <summary>A user in the admin list.</summary>
 public sealed record UserSummary(
@@ -28,7 +31,7 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
 
     public static string Normalize(string userName) => userName.Trim().ToLowerInvariant();
 
-    public static CurrentUser ToCurrentUser(User user) => new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.Theme);
+    public static CurrentUser ToCurrentUser(User user) => new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.Theme, new NotificationPreferences(user.NotifyMainGateFailed, user.NotifyMergeRequestGateFailed));
 
     public static UserSummary ToSummary(User user) =>
         new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.CreatedAt, user.LastSignInAt);

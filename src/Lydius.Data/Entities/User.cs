@@ -27,6 +27,12 @@ public sealed class User
 
     /// <summary>The dashboard's colour theme for this user: <c>system</c> (follow the device), <c>light</c> or <c>dark</c>.</summary>
     public string Theme { get; set; } = UserThemes.System;
+
+    /// <summary>Push a notification to the user's devices when the quality gate fails on a project's main branch (ADR 0028).</summary>
+    public bool NotifyMainGateFailed { get; set; } = true;
+
+    /// <summary>Push a notification when the quality gate fails on a merge request.</summary>
+    public bool NotifyMergeRequestGateFailed { get; set; }
 }
 
 /// <summary>The values of <see cref="User.Theme"/>.</summary>

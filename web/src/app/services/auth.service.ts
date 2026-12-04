@@ -1,6 +1,11 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CreateAdminRequest, CurrentUser, Session } from '../models/session.model';
+import {
+  CreateAdminRequest,
+  CurrentUser,
+  NotificationPreferences,
+  Session,
+} from '../models/session.model';
 import { Theme } from '../models/theme.model';
 import { ApiService } from './api.service';
 import { WebAuthnService } from './webauthn.service';
@@ -96,8 +101,17 @@ export class AuthService {
   }
 
   /** Saves the signed-in user's theme; the session's user follows. */
-  async setTheme(theme: Theme): Promise<CurrentUser> {
-    const user = await firstValueFrom(this.api.put<CurrentUser>('/auth/preferences', { theme }));
+  setTheme(theme: Theme): Promise<CurrentUser> {
+    return this.savePreferences({ theme });
+  }
+
+  /** Saves which events the signed-in user is notified of (ADR 0028); the session's user follows. */
+  setNotifications(notifications: Partial<NotificationPreferences>): Promise<CurrentUser> {
+    return this.savePreferences({ notifications });
+  }
+
+  private async savePreferences(body: object): Promise<CurrentUser> {
+    const user = await firstValueFrom(this.api.put<CurrentUser>('/auth/preferences', body));
     this.state.update((session) => ({ setupRequired: false, ...session, user }));
     return user;
   }
