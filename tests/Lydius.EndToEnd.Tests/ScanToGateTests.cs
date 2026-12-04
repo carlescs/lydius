@@ -3,6 +3,7 @@ extern alias cli;
 using System.CommandLine;
 using cli::Lydius.Cli;
 using cli::Lydius.Cli.GitHub;
+using cli::Lydius.Cli.Reporting;
 using cli::Lydius.Cli.Server;
 using Lydius.Data.Entities;
 using Lydius.Testing;
@@ -51,6 +52,33 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
     }
 
     [Fact]
+    public async Task Every_scan_of_a_merge_request_answers_for_what_it_introduces()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        CopyFixture("npm-app", "web");
+        Assert.Equal(ExitCodes.Success, (await ScanAsync(token, "main", "1111111")).ExitCode);
+
+        // A merge request adds vulnerable .NET packages. Pushing again without fixing them still fails:
+        // each scan is compared with the target branch, not with the request's previous scan.
+        CopyFixture("nuget-app", "api");
+        string[] mergeRequest = ["--merge-request", "8", "--target-branch", "main"];
+        var first = await ScanAsync(token, "feature/api", "2222222", extra: mergeRequest);
+        var second = await ScanAsync(token, "feature/api", "3333333", extra: mergeRequest);
+
+        foreach (var scan in new[] { first, second })
+        {
+            Assert.Equal(ExitCodes.GateFailed, scan.ExitCode);
+            Assert.Contains("for merge request 8 into main", scan.Output, StringComparison.Ordinal);
+            Assert.Contains("Compared with main @ 1111111: 2 new, 1 existing, 0 fixed.", scan.Output, StringComparison.Ordinal);
+        }
+
+        // Without the merge request, the branch's second scan is compared with its first and passes.
+        var branchScan = await ScanAsync(token, "feature/api", "4444444");
+        Assert.Equal(ExitCodes.Success, branchScan.ExitCode);
+        Assert.Contains("Compared with feature/api @ 3333333: 0 new", branchScan.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_wrong_token_is_an_error_not_a_gate_failure()
     {
         CopyFixture("npm-app", "web");
@@ -84,32 +112,36 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         File.Delete(eventFile);
 
         Assert.Equal(ExitCodes.GateFailed, result.ExitCode);
-        var (repository, run) = Assert.Single(github.CheckRuns);
-        Assert.Equal(("acme/shop", "2222222222", "failure"), (repository, run.HeadSha, run.Conclusion));
+        var run = Assert.Single(github.CheckRuns);
+        Assert.Equal(("acme/shop", "2222222222", "failure"), (github.Context!.Repository, run.HeadSha, run.Conclusion));
         Assert.Equal(["api/packages.lock.json", "api/packages.lock.json"], run.Output.Annotations.Select(a => a.Path));
         Assert.StartsWith("http://localhost/analyses/", run.DetailsUrl!.AbsoluteUri, StringComparison.Ordinal);
 
         var (number, body) = Assert.Single(github.Comments);
-        Assert.Equal(12, number);
-        Assert.StartsWith(GitHubReporter.CommentMarker + "\n### ❌ Lydius quality gate: failed", body, StringComparison.Ordinal);
+        Assert.Equal("12", number);
+        Assert.StartsWith(MergeRequestReporter.SummaryMarker + "\n### ❌ Lydius quality gate: failed", body, StringComparison.Ordinal);
         Assert.Contains("Compared with `main` @ `1111111`: **2 new**, 1 existing, 0 fixed.", body, StringComparison.Ordinal);
         Assert.Contains("| 🔴 Critical | `GHSA-ghhp-997w-qr28` | `api/packages.lock.json` |", body, StringComparison.Ordinal);
         Assert.Contains("[Open the analysis in Lydius](" + run.DetailsUrl.AbsoluteUri + ")", body, StringComparison.Ordinal);
     }
 
     private async Task<(int ExitCode, string Output, string Error)> ScanAsync(
-        string token, string branch, string? commit, IGitHubClient? github = null, Dictionary<string, string>? variables = null)
+        string token, string branch, string? commit, RecordingGitHub? github = null, Dictionary<string, string>? variables = null, string[]? extra = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         var environment = new CliEnvironment(
             name => variables?.GetValueOrDefault(name),
             (_, t) => new LydiusApiClient(server.CreateClient(t)),
-            (_, _) => github ?? throw new InvalidOperationException("Not in GitHub Actions: no GitHub calls expected."));
+            context => github is null
+                ? throw new InvalidOperationException("Not in GitHub Actions: no GitHub calls expected.")
+                : github.ConnectTo(context),
+            _ => throw new InvalidOperationException("Not in GitLab CI: no GitLab calls expected."),
+            _ => throw new InvalidOperationException("Not in Azure Pipelines: no Azure DevOps calls expected."));
 
         string[] revision = commit is null ? ["--branch", branch] : ["--branch", branch, "--commit", commit];
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", workspace, "--server", "http://localhost", "--token", token, .. revision],
+            ["scan", "--path", workspace, "--server", "http://localhost", "--token", token, .. revision, .. extra ?? []],
             new InvocationConfiguration { Output = output, Error = error },
             environment,
             TestContext.Current.CancellationToken);
@@ -130,29 +162,55 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
 
     public void Dispose() => Directory.Delete(workspace, recursive: true);
 
+    /// <summary>Records check runs and summary comments; the pull request has no diff and no comments yet.</summary>
     private sealed class RecordingGitHub : IGitHubClient
     {
-        public List<(string Repository, CheckRun Run)> CheckRuns { get; } = [];
+        public GitHubContext? Context { get; private set; }
 
-        public List<(int Number, string Body)> Comments { get; } = [];
+        public List<CheckRun> CheckRuns { get; } = [];
 
-        public Task<long> CreateCheckRunAsync(string repository, CheckRun run, CancellationToken ct)
+        public List<(string Number, string Body)> Comments { get; } = [];
+
+        public string Name => "GitHub";
+
+        public string? PermissionHint => null;
+
+        public RecordingGitHub ConnectTo(GitHubContext context)
         {
-            CheckRuns.Add((repository, run));
+            Context = context;
+            return this;
+        }
+
+        public string Describe(string mergeRequest) => $"pull request #{mergeRequest}";
+
+        public Task<long> CreateCheckRunAsync(CheckRun run, CancellationToken ct)
+        {
+            CheckRuns.Add(run);
             return Task.FromResult(1L);
         }
 
-        public Task UpdateCheckRunAsync(string repository, long checkRunId, CheckRunOutput output, CancellationToken ct) => Task.CompletedTask;
+        public Task UpdateCheckRunAsync(long checkRunId, CheckRunOutput output, CancellationToken ct) => Task.CompletedTask;
 
-        public Task<IReadOnlyList<IssueComment>> ListCommentsAsync(string repository, int issueNumber, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<IssueComment>>([]);
+        public Task<IReadOnlyList<HostComment>> ListCommentsAsync(string mergeRequest, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<HostComment>>([]);
 
-        public Task CreateCommentAsync(string repository, int issueNumber, string body, CancellationToken ct)
+        public Task CreateCommentAsync(string mergeRequest, string body, CancellationToken ct)
         {
-            Comments.Add((issueNumber, body));
+            Comments.Add((mergeRequest, body));
             return Task.CompletedTask;
         }
 
-        public Task UpdateCommentAsync(string repository, long commentId, string body, CancellationToken ct) => Task.CompletedTask;
+        public Task UpdateCommentAsync(string mergeRequest, HostComment comment, string body, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<ChangedLines?> GetChangedLinesAsync(string mergeRequest, string commit, CancellationToken ct) =>
+            Task.FromResult<ChangedLines?>(new ChangedLines(commit, new Dictionary<string, ChangedFile>()));
+
+        public Task<IReadOnlyList<HostThread>> ListLineThreadsAsync(string mergeRequest, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<HostThread>>([]);
+
+        public Task CreateLineThreadAsync(string mergeRequest, ChangedLines changes, string path, int line, string body, CancellationToken ct) =>
+            throw new InvalidOperationException("Lockfile findings have no line.");
+
+        public Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct) => Task.CompletedTask;
     }
 }

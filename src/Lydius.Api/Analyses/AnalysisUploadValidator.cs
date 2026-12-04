@@ -31,6 +31,23 @@ internal static partial class AnalysisUploadValidator
             Add("commitSha", "A commit SHA of 7 to 64 hex characters is required.");
         }
 
+        if (request.MergeRequest is { } mergeRequest)
+        {
+            if (string.IsNullOrWhiteSpace(mergeRequest.Id) || mergeRequest.Id.Trim().Length > MergeRequestRef.MaxIdLength || mergeRequest.Id.Any(char.IsControl))
+            {
+                Add("mergeRequest.id", $"1 to {MergeRequestRef.MaxIdLength} characters.");
+            }
+
+            if (string.IsNullOrWhiteSpace(mergeRequest.TargetBranch) || mergeRequest.TargetBranch.Trim().Length > 255 || mergeRequest.TargetBranch.Any(char.IsControl))
+            {
+                Add("mergeRequest.targetBranch", "A branch name of 1 to 255 characters is required.");
+            }
+            else if (!string.IsNullOrWhiteSpace(request.Branch) && string.Equals(mergeRequest.TargetBranch.Trim(), request.Branch.Trim(), StringComparison.Ordinal))
+            {
+                Add("mergeRequest.targetBranch", "Must differ from the scanned branch.");
+            }
+        }
+
         var findings = request.Findings ?? [];
         var dependencies = request.Dependencies ?? [];
         if (findings.Count > AnalysisUploadRequest.MaxFindings)

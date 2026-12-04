@@ -15,8 +15,14 @@ public sealed class Analysis
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>The analysis this one was compared with (same branch, or the main branch for a new branch).</summary>
+    /// <summary>The analysis this one was compared with (the merge request's target branch; otherwise the same branch, or the main branch for a new branch).</summary>
     public Guid? BaselineAnalysisId { get; set; }
+
+    /// <summary>The merge (pull) request number this scan was for, as text; null for branch scans.</summary>
+    public string? MergeRequestId { get; set; }
+
+    /// <summary>The merge request's target branch, which the analysis was compared with; null for branch scans.</summary>
+    public string? TargetBranch { get; set; }
 
     public GateStatus GateStatus { get; set; }
 

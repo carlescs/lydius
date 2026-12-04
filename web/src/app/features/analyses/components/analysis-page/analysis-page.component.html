@@ -18,6 +18,9 @@
           </h1>
           <p class="mt-1 text-sm text-fg-muted">
             {{ a.createdAt | date: 'medium' }} ·
+            @if (a.mergeRequestId) {
+              merge request {{ a.mergeRequestId }} into {{ a.targetBranch }} ·
+            }
             @if (a.baselineAnalysisId) {
               compared with
               <a [routerLink]="['/analyses', a.baselineAnalysisId]"

@@ -72,14 +72,14 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
    lydius scan --path .
    ```
 
-   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update. Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
+   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update, plus a review comment on each new issue that sits on a line the pull request adds (marked fixed when a later scan no longer reports it as new). Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
 
    ```yaml
    on: [push, pull_request]
    permissions:
      contents: read
      checks: write          # the check run
-     pull-requests: write   # the summary comment
+     pull-requests: write   # the comments
    jobs:
      lydius:
        runs-on: ubuntu-latest
@@ -96,11 +96,42 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
              GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
    ```
 
+   In GitLab CI, set `LYDIUS_GITLAB_TOKEN` (a project access token with the `api` scope and the Developer role, stored as a masked CI/CD variable; `CI_JOB_TOKEN` cannot write comments) and Lydius reports to GitLab: a **Lydius** commit status in the pipeline, and in merge request pipelines one summary comment that later scans update, plus a discussion on each new issue that sits on a line the merge request adds. When a later scan no longer reports an issue as new, its discussion is resolved. Without the token, or with `--no-gitlab`, it only sets the exit code.
+
+   ```yaml
+   lydius:
+     image: mcr.microsoft.com/dotnet/sdk:11.0
+     rules:
+       - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+       - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+     script:
+       - dotnet tool install --global Lydius.Cli --add-source https://your.feed/v3/index.json
+       - ~/.dotnet/tools/lydius scan --path .
+     variables:
+       LYDIUS_SERVER_URL: https://lydius.example.com
+       # LYDIUS_TOKEN and LYDIUS_GITLAB_TOKEN: masked CI/CD variables
+   ```
+
+   In Azure Pipelines (Azure Repos Git), map the build token into the step and Lydius reports to Azure DevOps: a **lydius** status on the pull request (or the commit), one summary comment that later scans update, and a comment thread on each new issue on a line the pull request adds, resolved when it is gone. The project's build service needs "Contribute to pull requests" on the repository. Without `SYSTEM_ACCESSTOKEN`, or with `--no-azure-devops`, it only sets the exit code.
+
+   ```yaml
+   steps:
+     - script: |
+         dotnet tool install --global Lydius.Cli --add-source https://your.feed/v3/index.json
+         ~/.dotnet/tools/lydius scan --path .
+       env:
+         LYDIUS_SERVER_URL: https://lydius.example.com
+         LYDIUS_TOKEN: $(LYDIUS_TOKEN)              # a secret pipeline variable
+         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+   ```
+
+   For pull request builds, add the pipeline as a build validation in the target branch's policies.
+
    Pull requests from forks get a read-only `GITHUB_TOKEN` (and no secrets), so they get neither. Links in the summary use the URL the CLI reached the server on; set `Lydius:PublicUrl` when that differs from the dashboard's public address.
 
    With each finding the CLI uploads the few lines of code around it, so the dashboard can show the affected code on the finding's page. Secrets in those lines are masked before they leave the build (every value a secrets rule matches, and the string literals on credential findings' lines). Pass `--no-snippets` to upload findings only, with no code (ADR 0018).
 
-`lydius scan` finds `packages.lock.json` and `package-lock.json` files (and, for .NET projects without a lockfile, the `obj/project.assets.json` that `dotnet restore` writes, so restore before scanning), asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. Each vulnerable dependency comes with its dependency paths: how it gets into the project, from the direct dependencies that pull it in. The server compares them with the branch's previous analysis (a new branch is compared with the main branch) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
+`lydius scan` finds `packages.lock.json` and `package-lock.json` files (and, for .NET projects without a lockfile, the `obj/project.assets.json` that `dotnet restore` writes, so restore before scanning), asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. Each vulnerable dependency comes with its dependency paths: how it gets into the project, from the direct dependencies that pull it in. The server compares them with the branch's previous analysis (a new branch is compared with the main branch; a merge or pull request with the latest analysis of its target branch, on every push) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
 
 It also looks for hard-coded secrets (cloud keys, SCM and SaaS tokens, private keys, passwords in URLs and random-looking values assigned to variables such as `password` or `apiKey`). Files that `.gitignore` ignores, binary files and files over 1 MB are skipped. The secret itself is never printed or uploaded. To accept a finding, add a `.lydius-secrets-allowlist` file at the repository root:
 
@@ -115,7 +146,7 @@ or put `lydius:allow` in a comment on the line. A secret that was ever committed
 
 For C# it runs Roslyn rules: SQL built from strings (ADO.NET, EF Core raw SQL, Dapper), hard-coded credentials, MD5/SHA-1, `BinaryFormatter` deserialization and disabled TLS certificate validation (see `src/Lydius.Analyzers.CSharp/README.md`). It loads the solutions at the repository root (or `--solution path/to/App.slnx`, or every `.csproj`) with MSBuild, so it needs the .NET SDK; run `dotnet restore` first for full type information. Projects that cannot be loaded are analyzed file by file. To accept a finding, add a comment containing `lydius:allow` on its line or the line above, with the reason.
 
-Branch and commit come from `--branch`/`--commit`, `LYDIUS_BRANCH`/`LYDIUS_COMMIT`, CI variables (GitHub Actions, GitLab, Azure Pipelines) or the git checkout. Exit codes: `0` passed, `1` quality gate failed, `2` error (bad arguments, no server or token, server unreachable).
+Branch and commit come from `--branch`/`--commit`, `LYDIUS_BRANCH`/`LYDIUS_COMMIT`, CI variables (GitHub Actions, GitLab, Azure Pipelines) or the git checkout. The merge (pull) request comes from `--merge-request`/`--target-branch`, `LYDIUS_MERGE_REQUEST`/`LYDIUS_TARGET_BRANCH`, or the CI's pull request variables. Exit codes: `0` passed, `1` quality gate failed, `2` error (bad arguments, no server or token, server unreachable).
 
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 

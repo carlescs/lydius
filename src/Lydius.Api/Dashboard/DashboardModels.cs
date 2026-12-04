@@ -6,6 +6,8 @@ namespace Lydius.Api.Dashboard;
 
 // Read models for the dashboard. They are API-only (the CLI never sees them).
 
+/// <param name="MergeRequestId">The merge (pull) request the scan was for; null for branch scans.</param>
+/// <param name="TargetBranch">That request's target branch.</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -17,7 +19,9 @@ public sealed record AnalysisSummary(
     int NewIssues,
     int ExistingIssues,
     int FixedIssues,
-    Guid? BaselineAnalysisId);
+    Guid? BaselineAnalysisId,
+    string? MergeRequestId = null,
+    string? TargetBranch = null);
 
 public sealed record ProjectSummary(
     Guid Id,

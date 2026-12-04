@@ -18,7 +18,7 @@ internal static class DashboardEndpoints
 
     private static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId);
+        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -107,7 +107,7 @@ internal static class DashboardEndpoints
                 {
                     Summary = new AnalysisSummary(
                         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId),
+                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch),
                     a.Branch.ProjectId,
                     ProjectName = a.Branch.Project!.Name,
                     Baseline = db.Analyses
@@ -194,7 +194,7 @@ internal static class DashboardEndpoints
                         {
                             Summary = new AnalysisSummary(
                                 a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId),
+                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch),
                             a.Branch.ProjectId,
                             ProjectName = a.Branch.Project!.Name,
                         })

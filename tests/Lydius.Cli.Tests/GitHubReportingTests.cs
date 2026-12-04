@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using Lydius.Cli.GitHub;
+using Lydius.Cli.Reporting;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Testing;
@@ -25,11 +26,12 @@ public sealed class GitHubReportingTests : IDisposable
 
         Assert.Equal(ExitCodes.GateFailed, exitCode);
         Assert.Equal(HeadSha, server.Uploads.Single().CommitSha); // not GITHUB_SHA, the merge commit
-        Assert.Equal((new Uri("https://api.github.com/"), "ghs_test"), Assert.Single(server.GitHub.Connections));
+        var connection = Assert.Single(server.GitHub.Connections);
+        Assert.Equal((new Uri("https://api.github.com/"), "ghs_test", "owner/repo"), (connection.ApiUrl, connection.Token, connection.Repository));
 
         var run = Assert.Single(server.GitHub.CheckRuns);
         Assert.Equal(("Lydius", HeadSha, "completed", "failure"), (run.Name, run.HeadSha, run.Status, run.Conclusion));
-        Assert.Equal(new Uri("http://lydius.test/analyses/1"), run.DetailsUrl);
+        Assert.Equal(new Uri("https://lydius.test/analyses/1"), run.DetailsUrl);
         Assert.Equal("Quality gate failed: 2 new, 0 fixed", run.Output.Title);
         Assert.Contains("2 new issue(s).", run.Output.Summary, StringComparison.Ordinal);
         Assert.Equal(
@@ -40,18 +42,18 @@ public sealed class GitHubReportingTests : IDisposable
             run.Output.Annotations.Select(a => a with { Message = "" }));
 
         var comment = Assert.Single(server.GitHub.Comments);
-        Assert.StartsWith(GitHubReporter.CommentMarker + "\n### Lydius summary", comment.Body, StringComparison.Ordinal);
+        Assert.StartsWith(MergeRequestReporter.SummaryMarker + "\n### Lydius summary", comment.Body, StringComparison.Ordinal);
         Assert.Contains("GitHub: check run \"Lydius\" (failure) on feedfac with 2 annotation(s).", output, StringComparison.Ordinal);
         Assert.Contains("GitHub: commented on pull request #7.", output, StringComparison.Ordinal);
-        Assert.Contains("Details: http://lydius.test/analyses/1", output, StringComparison.Ordinal);
+        Assert.Contains("Details: https://lydius.test/analyses/1", output, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Later_scans_update_the_bots_comment_and_leave_others_alone()
     {
         server.BaselineFingerprints = [];
-        server.GitHub.Comments.Add(new IssueComment(1, GitHubReporter.CommentMarker + "\nquoted by a person", new IssueCommentUser("someone", "User")));
-        server.GitHub.Comments.Add(new IssueComment(2, GitHubReporter.CommentMarker + "\nold summary", new IssueCommentUser("github-actions[bot]", "Bot")));
+        server.GitHub.Comments.Add(new HostComment("1", Mine: false, MergeRequestReporter.SummaryMarker + "\nquoted by a person"));
+        server.GitHub.Comments.Add(new HostComment("2", Mine: true, MergeRequestReporter.SummaryMarker + "\nold summary"));
 
         var (_, output, _) = await RunAsync(PullRequestVariables());
 
@@ -86,7 +88,31 @@ public sealed class GitHubReportingTests : IDisposable
         await RunAsync(variables);
 
         Assert.Equal("0123456789abcdef0123456789abcdef01234567", Assert.Single(server.GitHub.CheckRuns).HeadSha);
-        Assert.Equal(["POST owner/repo check-run"], server.GitHub.Calls);
+        Assert.Equal(["POST check-run"], server.GitHub.Calls);
+    }
+
+    [Fact]
+    public async Task Pull_requests_get_review_comments_on_new_issues_in_added_lines()
+    {
+        var finding = new Finding
+        {
+            RuleId = "csharp/weak-hash",
+            Kind = FindingKind.Sast,
+            Severity = Severity.Medium,
+            Message = "MD5",
+            Location = new SourceLocation("src/A.cs", 4),
+            Fingerprint = Fingerprint.Compute("csharp/weak-hash", "src/A.cs", null, "md5"),
+        };
+        var github = new FakeGitHub();
+        github.AddFile("services/api/src/A.cs", 3, 4);
+        var context = new GitHubContext("owner/repo", GitHubContext.DefaultApiUrl, "t", 7, FakeMergeRequestHost.HeadSha, "/w/repo");
+        using var output = new StringWriter();
+
+        await GitHubReporter.ReportAsync(
+            context, github, "/w/repo/services/api", "0000000000", [finding], Response([finding.Fingerprint.Value]), output, TextWriter.Null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(("services/api/src/A.cs", 4), (github.CreatedThreads.Single().Path, github.CreatedThreads[0].Line));
+        Assert.Contains("GitHub: 1 new comment(s) on the changed lines of pull request #7.", output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -121,7 +147,7 @@ public sealed class GitHubReportingTests : IDisposable
         Assert.Equal(ExitCodes.GateFailed, exitCode);
         Assert.Contains("warning: GitHub: could not create the check run. GitHub answered 403.", error, StringComparison.Ordinal);
         Assert.Contains("warning: GitHub: could not comment on pull request #7.", error, StringComparison.Ordinal);
-        Assert.Contains("checks: write, pull-requests: write", error, StringComparison.Ordinal);
+        Assert.Contains("warning: GitHub: GitHub permission hint.", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -148,7 +174,7 @@ public sealed class GitHubReportingTests : IDisposable
         Assert.Equal(50, run.Output.Annotations.Count);
         Assert.Equal(("F119.cs", "failure"), (run.Output.Annotations[0].Path, run.Output.Annotations[0].AnnotationLevel));
         Assert.Equal([50, 20], github.CheckRunUpdates.Select(u => u.Annotations.Count));
-        Assert.Equal(["POST owner/repo check-run", "PATCH owner/repo check-run 42", "PATCH owner/repo check-run 42"], github.Calls);
+        Assert.Equal(["POST check-run", "PATCH check-run 42", "PATCH check-run 42"], github.Calls);
     }
 
     [Theory]
@@ -157,7 +183,7 @@ public sealed class GitHubReportingTests : IDisposable
     [InlineData("/w/repo", "/w/repo/services/api", "services/api/")]
     [InlineData("/w/repo", "/elsewhere", null)]
     public void Annotation_paths_are_relative_to_the_repository(string? repositoryRoot, string scanRoot, string? expected) =>
-        Assert.Equal(expected, GitHubReporter.PathPrefix(repositoryRoot, scanRoot));
+        Assert.Equal(expected, RepositoryPaths.Prefix(repositoryRoot, scanRoot));
 
     [Fact]
     public void Context_needs_github_actions_and_reads_the_pull_request_from_the_event()
@@ -200,7 +226,7 @@ public sealed class GitHubReportingTests : IDisposable
         using var output = new StringWriter();
         using var error = new StringWriter();
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", NuGetApp, "--server", "http://lydius.test", "--token", "lyd_test", .. extra],
+            ["scan", "--path", NuGetApp, "--server", "https://lydius.test", "--token", "lyd_test", .. extra],
             new InvocationConfiguration { Output = output, Error = error },
             server.Environment(variables),
             TestContext.Current.CancellationToken);

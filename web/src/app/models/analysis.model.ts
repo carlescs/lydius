@@ -19,6 +19,10 @@ export interface AnalysisSummary {
   readonly existingIssues: number;
   readonly fixedIssues: number;
   readonly baselineAnalysisId: string | null;
+  /** The merge (pull) request the scan was for; null for branch scans. */
+  readonly mergeRequestId: string | null;
+  /** That request's target branch, which the analysis was compared with. */
+  readonly targetBranch: string | null;
 }
 
 /** A page of results: `GET …?page=2&pageSize=50`. Pages start at 1. */

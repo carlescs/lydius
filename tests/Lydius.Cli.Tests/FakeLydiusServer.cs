@@ -21,6 +21,10 @@ internal sealed class FakeLydiusServer : ILydiusServer
 
     public FakeGitHub GitHub { get; } = new();
 
+    public FakeGitLab GitLab { get; } = new();
+
+    public FakeAzureDevOps AzureDevOps { get; } = new();
+
     public CliEnvironment Environment(Dictionary<string, string>? variables = null) => new(
         name => variables is not null && variables.TryGetValue(name, out var value) ? value : null,
         (server, token) =>
@@ -28,10 +32,20 @@ internal sealed class FakeLydiusServer : ILydiusServer
             Connections.Add((server, token));
             return this;
         },
-        (api, token) =>
+        github =>
         {
-            GitHub.Connections.Add((api, token));
+            GitHub.Connections.Add(github);
             return GitHub;
+        },
+        gitlab =>
+        {
+            GitLab.Connections.Add(gitlab);
+            return GitLab;
+        },
+        azure =>
+        {
+            AzureDevOps.Connections.Add(azure);
+            return AzureDevOps;
         });
 
     /// <summary>What <see cref="GetDisabledRulesAsync"/> answers.</summary>
@@ -54,7 +68,7 @@ internal sealed class FakeLydiusServer : ILydiusServer
             "fake-project",
             analysis.Branch,
             baseline is null ? null : Guid.NewGuid(),
-            baseline is null ? null : "main",
+            baseline is null ? null : analysis.MergeRequest?.TargetBranch ?? "main",
             baseline is null ? null : "0123456789abcdef",
             failing > 0 ? GateStatus.Failed : GateStatus.Passed,
             failing > 0 ? $"{failing} new critical or high issue(s)." : "No new critical or high issues.",
@@ -62,7 +76,7 @@ internal sealed class FakeLydiusServer : ILydiusServer
             current.Count - newOnes.Count,
             baseline is null ? 0 : baseline.Count(fp => !current.Contains(fp)),
             newOnes,
-            new Uri("http://lydius.test/analyses/1"),
+            new Uri("https://lydius.test/analyses/1"),
             $"### Lydius summary\n\n{newOnes.Count} new issue(s)."));
     }
 }

@@ -9,8 +9,10 @@ namespace Lydius.Api.Analyses;
 
 /// <summary>
 /// Stores an uploaded analysis, compares it with a baseline and updates issue lifecycles.
-/// Baseline: the branch's previous analysis; for a branch's first analysis, the latest analysis of the
-/// project's main branch; none for the project's very first analysis on main.
+/// Baseline: for a merge request, the latest analysis of its target branch, so every scan of the request
+/// answers for everything it introduces; otherwise (or while the target has no analysis) the branch's previous
+/// analysis; for a branch's first analysis, the latest analysis of the project's main branch; none for the
+/// project's very first analysis on main.
 /// </summary>
 internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
 {
@@ -34,7 +36,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         var disabled = project.DisabledRules.ToHashSet(StringComparer.Ordinal);
         var findings = request.Findings.Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled)).ToList();
 
-        var baseline = await FindBaselineAsync(project, branch, ct);
+        var targetBranch = request.MergeRequest?.TargetBranch.Trim();
+        var baseline = await FindBaselineAsync(project, branch, targetBranch, ct);
         var baselineFingerprints = baseline is null
             ? []
             : (await db.Findings.Where(f => f.AnalysisId == baseline.Id).Select(f => new { f.Fingerprint, f.Kind, f.RuleId }).Distinct().ToListAsync(ct))
@@ -47,11 +50,13 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             .GroupBy(f => f.Fingerprint.ToLowerInvariant(), StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.MaxBy(f => f.Severity)!, StringComparer.Ordinal);
 
-        // Still-open issues of the branch are not new even when the baseline lacks them: that happens
-        // when a rule that was turned off is turned on again.
+        // Still-open issues are not new even when the baseline lacks them: that happens when a rule that was
+        // turned off is turned on again. For a merge request compared with its target branch, the target's
+        // issues count: the request's own earlier scans must not hide what it introduces.
         var currentKeys = current.Keys.ToArray();
+        var openOn = baseline is { IsTarget: true } ? baseline.BranchId : branch.Id;
         var stillOpen = (await db.Issues
-                .Where(i => i.BranchId == branch.Id && i.Status == IssueStatus.Open && currentKeys.Contains(i.Fingerprint))
+                .Where(i => i.BranchId == openOn && i.Status == IssueStatus.Open && currentKeys.Contains(i.Fingerprint))
                 .Select(i => i.Fingerprint)
                 .ToListAsync(ct))
             .ToHashSet(StringComparer.Ordinal);
@@ -68,6 +73,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             CommitSha = request.CommitSha.Trim().ToLowerInvariant(),
             CreatedAt = now,
             BaselineAnalysisId = baseline?.Id,
+            MergeRequestId = request.MergeRequest?.Id.Trim(),
+            TargetBranch = targetBranch,
             GateReason = string.Empty,
             NewIssues = newFingerprints.Count,
             ExistingIssues = current.Count - newFingerprints.Count,
@@ -165,10 +172,20 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         return await db.Branches.SingleAsync(b => b.ProjectId == project.Id && b.Name == name, ct);
     }
 
-    private sealed record Baseline(Guid Id, string BranchName, string CommitSha);
+    /// <param name="IsTarget">The baseline is the latest analysis of the merge request's target branch.</param>
+    private sealed record Baseline(Guid Id, Guid BranchId, string BranchName, string CommitSha, bool IsTarget = false);
 
-    private async Task<Baseline?> FindBaselineAsync(Project project, Branch branch, CancellationToken ct)
+    private async Task<Baseline?> FindBaselineAsync(Project project, Branch branch, string? targetBranch, CancellationToken ct)
     {
+        if (targetBranch is not null)
+        {
+            var target = await LatestAnalysis(a => a.Branch!.ProjectId == project.Id && a.Branch.Name == targetBranch).FirstOrDefaultAsync(ct);
+            if (target is not null)
+            {
+                return target with { IsTarget = true };
+            }
+        }
+
         var previous = await LatestAnalysis(a => a.BranchId == branch.Id).FirstOrDefaultAsync(ct);
         if (previous is not null || branch.IsMain)
         {
@@ -182,7 +199,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 .Where(filter)
                 .OrderByDescending(a => a.CreatedAt)
                 .ThenByDescending(a => a.Id)
-                .Select(a => new Baseline(a.Id, a.Branch!.Name, a.CommitSha));
+                .Select(a => new Baseline(a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, false));
     }
 
     /// <summary>

@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203222542_AddDependencyGraph";
+    public override string LastMigrationId => "20261204065129_AddAnalysisMergeRequest";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -148,8 +148,16 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
 
+                b.Property<string>("MergeRequestId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
                 b.Property<int>("NewIssues")
                     .HasColumnType("integer");
+
+                b.Property<string>("TargetBranch")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
 
                 b.HasKey("Id");
 
