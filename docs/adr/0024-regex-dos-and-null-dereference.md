@@ -1,4 +1,4 @@
-# 0022 — Regular expression DoS and possible null dereferences
+# 0024 — Regular expression DoS and possible null dereferences
 
 Status: accepted (extends ADR 0008)
 

@@ -2,7 +2,7 @@
 
 Roslyn-based checks for C#. `ProjectLoader` opens the repository's solution (or projects) with
 MSBuild for full type information, and falls back to compiling the files against the .NET framework
-when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md` `docs/adr/0021-more-csharp-rules.md` and `docs/adr/0022-regex-dos-and-null-dereference.md`.
+when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/0023-more-csharp-rules.md` and `docs/adr/0024-regex-dos-and-null-dereference.md`.
 
 | Rule | Severity | Finds |
 | --- | --- | --- |

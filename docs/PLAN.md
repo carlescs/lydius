@@ -141,8 +141,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: weak hashing (MD5, SHA1)
 - [x] Rule: `BinaryFormatter` deserialization
 - [x] Rule: disabled TLS certificate validation
-- [x] Five more rules: command injection, weak ciphers (DES, RC2, Triple DES, ECB), XML external entities, `System.Random` for secrets, disabled JWT validation (ADR 0021)
-- [x] Rules: regular expression DoS (built patterns, nested quantifiers) and possible null dereferences (the compiler's nullable analysis, also where the project turns it off; ADR 0022)
+- [x] Five more rules: command injection, weak ciphers (DES, RC2, Triple DES, ECB), XML external entities, `System.Random` for secrets, disabled JWT validation (ADR 0023)
+- [x] Rules: regular expression DoS (built patterns, nested quantifiers) and possible null dereferences (the compiler's nullable analysis, also where the project turns it off; ADR 0024)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
