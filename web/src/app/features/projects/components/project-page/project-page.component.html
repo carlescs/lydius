@@ -23,24 +23,17 @@
             <app-gate-badge [status]="latest.gate" />
             <span class="text-[0.8125rem] text-fg-muted">{{ latest.gateReason }}</span>
           </div>
-          <div
-            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3"
-          >
-            <span class="text-[0.8125rem] text-fg-muted">New issues</span>
-            <span class="text-2xl font-semibold tabular-nums">{{ latest.newIssues }}</span>
-          </div>
-          <div
-            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3"
-          >
-            <span class="text-[0.8125rem] text-fg-muted">Existing issues</span>
-            <span class="text-2xl font-semibold tabular-nums">{{ latest.existingIssues }}</span>
-          </div>
-          <div
-            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3"
-          >
-            <span class="text-[0.8125rem] text-fg-muted">Fixed</span>
-            <span class="text-2xl font-semibold tabular-nums">{{ latest.fixedIssues }}</span>
-          </div>
+          @for (panel of issuePanels; track panel.label) {
+            <a
+              class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline transition-colors hover:border-primary hover:no-underline"
+              [routerLink]="['/analyses', latest.id]"
+              [queryParams]="panel.queryParams"
+              [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of this analysis'"
+            >
+              <span class="text-[0.8125rem] text-fg-muted">{{ panel.label }}</span>
+              <span class="text-2xl font-semibold tabular-nums">{{ latest[panel.count] }}</span>
+            </a>
+          }
         </div>
       }
 

@@ -146,6 +146,20 @@ describe('ProjectPageComponent', () => {
       .flush({ items: [], total: 0, page: 1, pageSize: 20 });
   }
 
+  it('links the issue panels to the latest analysis issues', async () => {
+    const fixture = await render('feature/x');
+    flushHistory('b-pr');
+    await fixture.whenStable();
+
+    const href = (label: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')]
+        .find((a) => a.textContent?.includes(label))
+        ?.getAttribute('href');
+    expect(href('New issues')).toBe('/analyses/a3?newOnly=true');
+    expect(href('Existing issues')).toBe('/analyses/a3');
+    expect(href('Fixed issues')).toBe('/analyses/a3?tab=fixed');
+  });
+
   it('links admins to the settings page', async () => {
     await loadSession(http, currentUser());
     const fixture = await render();
