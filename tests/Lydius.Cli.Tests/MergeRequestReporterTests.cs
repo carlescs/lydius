@@ -26,12 +26,12 @@ public sealed class MergeRequestReporterTests
     }
 
     [Fact]
-    public async Task Clean_requests_get_no_new_summary()
+    public async Task Clean_requests_get_a_summary_too()
     {
         var output = await ReportAsync([], Response() with { Gate = GateStatus.Passed });
 
-        Assert.Empty(host.Comments);
-        Assert.Contains("GitLab: no new issues, so no comment on merge request !12.", output, StringComparison.Ordinal);
+        Assert.Equal(MergeRequestReporter.SummaryMarker + "\nsummary", Assert.Single(host.Comments).Body);
+        Assert.Contains("GitLab: commented on merge request !12.", output, StringComparison.Ordinal);
     }
 
     [Fact]

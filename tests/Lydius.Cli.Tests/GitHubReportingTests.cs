@@ -64,7 +64,7 @@ public sealed class GitHubReportingTests : IDisposable
     }
 
     [Fact]
-    public async Task Clean_pull_requests_get_no_new_comment()
+    public async Task Clean_pull_requests_get_a_summary_comment_too()
     {
         var (exitCode, output, _) = await RunAsync(PullRequestVariables()); // first analysis: nothing is new
 
@@ -72,8 +72,8 @@ public sealed class GitHubReportingTests : IDisposable
         Assert.Equal("success", Assert.Single(server.GitHub.CheckRuns).Conclusion);
         Assert.Equal("Baseline established", server.GitHub.CheckRuns[0].Output.Title);
         Assert.Empty(server.GitHub.CheckRuns[0].Output.Annotations);
-        Assert.Empty(server.GitHub.Comments);
-        Assert.Contains("GitHub: no new issues, so no comment on pull request #7.", output, StringComparison.Ordinal);
+        Assert.StartsWith(MergeRequestReporter.SummaryMarker, Assert.Single(server.GitHub.Comments).Body, StringComparison.Ordinal);
+        Assert.Contains("GitHub: commented on pull request #7.", output, StringComparison.Ordinal);
     }
 
     [Fact]
