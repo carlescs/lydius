@@ -23,6 +23,8 @@ internal sealed class FakeLydiusServer : ILydiusServer
 
     public FakeGitLab GitLab { get; } = new();
 
+    public FakeAzureDevOps AzureDevOps { get; } = new();
+
     public CliEnvironment Environment(Dictionary<string, string>? variables = null) => new(
         name => variables is not null && variables.TryGetValue(name, out var value) ? value : null,
         (server, token) =>
@@ -30,15 +32,20 @@ internal sealed class FakeLydiusServer : ILydiusServer
             Connections.Add((server, token));
             return this;
         },
-        (api, token) =>
+        github =>
         {
-            GitHub.Connections.Add((api, token));
+            GitHub.Connections.Add(github);
             return GitHub;
         },
-        (api, token) =>
+        gitlab =>
         {
-            GitLab.Connections.Add((api, token));
+            GitLab.Connections.Add(gitlab);
             return GitLab;
+        },
+        azure =>
+        {
+            AzureDevOps.Connections.Add(azure);
+            return AzureDevOps;
         });
 
     /// <summary>What <see cref="GetDisabledRulesAsync"/> answers.</summary>

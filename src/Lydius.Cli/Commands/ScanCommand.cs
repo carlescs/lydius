@@ -3,6 +3,7 @@ using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Git;
+using Lydius.Cli.AzureDevOps;
 using Lydius.Cli.GitHub;
 using Lydius.Cli.GitLab;
 using Lydius.Cli.Output;
@@ -83,12 +84,17 @@ internal static class ScanCommand
 
         var noGitHubOption = new Option<bool>("--no-github")
         {
-            Description = "In GitHub Actions, don't create a check run or pull request comment (they need GITHUB_TOKEN).",
+            Description = "In GitHub Actions, don't create a check run or comment on the pull request (they need GITHUB_TOKEN).",
         };
 
         var noGitLabOption = new Option<bool>("--no-gitlab")
         {
             Description = $"In GitLab CI, don't set a commit status or comment on the merge request (they need ${GitLabContext.TokenVariable}).",
+        };
+
+        var noAzureDevOpsOption = new Option<bool>("--no-azure-devops")
+        {
+            Description = "In Azure Pipelines, don't set a status or comment on the pull request (they need SYSTEM_ACCESSTOKEN).",
         };
 
         var noSnippetsOption = new Option<bool>("--no-snippets")
@@ -101,7 +107,7 @@ internal static class ScanCommand
             Options =
             {
                 pathOption, serverOption, tokenOption, branchOption, commitOption, mergeRequestOption, targetBranchOption,
-                excludeOption, solutionOption, noGitHubOption, noGitLabOption, noSnippetsOption,
+                excludeOption, solutionOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
 
@@ -203,7 +209,7 @@ internal static class ScanCommand
                     else
                     {
                         await GitHubReporter.ReportAsync(
-                            github, environment.CreateGitHub(github.ApiUrl, github.Token), workspace.RootPath, commit, findings, result, output, error, ct);
+                            github, environment.CreateGitHub(github), workspace.RootPath, commit, findings, result, output, error, ct);
                     }
                 }
 
@@ -218,7 +224,22 @@ internal static class ScanCommand
                     else
                     {
                         await GitLabReporter.ReportAsync(
-                            gitlab, environment.CreateGitLab(gitlab.ApiUrl, gitlab.Token), workspace.RootPath, commit, findings, result, output, error, ct);
+                            gitlab, environment.CreateGitLab(gitlab), workspace.RootPath, commit, findings, result, output, error, ct);
+                    }
+                }
+
+                if (!parseResult.GetValue(noAzureDevOpsOption) && AzureDevOpsContext.Detect(environment) is { } azure)
+                {
+                    if (azure.Token is null)
+                    {
+                        output.WriteLine(
+                            "Azure Pipelines: map the build token into this step (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) "
+                            + "to report the gate as a status and comment on pull requests.");
+                    }
+                    else
+                    {
+                        await AzureDevOpsReporter.ReportAsync(
+                            azure, environment.CreateAzureDevOps(azure), workspace.RootPath, commit, findings, result, output, error, ct);
                     }
                 }
 

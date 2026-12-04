@@ -22,5 +22,4 @@ A pull or merge request should answer for everything it introduces. Until now an
 - Each push of a merge request fails the gate as long as it adds a critical or high issue; fixing it, or triaging it, is the only way through.
 - A request's analyses no longer chain through each other, so the branch history shows the same new issues on each push; that is the point.
 - In merged results pipelines the checkout is the merge result, so line numbers can differ from the request's head where the target changed the same file. Discussions then land on the wrong line or are rejected (a warning). Branch pipelines for merge requests do not have this problem.
-- GitHub already shows check run annotations on the pull request's diff, so GitHub gets no extra inline comments.
-- Azure DevOps pull requests get the target-branch baseline but no decoration yet.
+- GitHub and Azure DevOps pull requests now get the same summary and line comments, from the same CLI code (ADR 0024).

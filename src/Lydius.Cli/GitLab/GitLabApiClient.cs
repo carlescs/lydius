@@ -1,121 +1,120 @@
-using System.Net.Http.Json;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Lydius.Cli.Reporting;
 
 namespace Lydius.Cli.GitLab;
 
-/// <summary>GitLab REST API v4 over HTTP, authenticated with a project or personal access token (<c>PRIVATE-TOKEN</c>).</summary>
-internal sealed class GitLabApiClient(HttpClient http) : IGitLabClient
+/// <summary>
+/// GitLab REST v4 for one project, with a project, group or personal access token (<c>PRIVATE-TOKEN</c>,
+/// <c>api</c> scope): commit statuses, merge request notes and diff discussions.
+/// </summary>
+internal sealed class GitLabApiClient(HttpClient http, string project) : IGitLabClient
 {
-    private const int PageSize = 100;
-    private const int MaxPages = 30;
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public Task<GitLabUser> GetCurrentUserAsync(CancellationToken ct) => SendAsync<GitLabUser>(HttpMethod.Get, "user", null, ct);
+    private readonly CodeHostHttp api = new(http, "GitLab", Json);
+    private readonly string projectPath = "projects/" + Uri.EscapeDataString(project);
+    private long? me;
 
-    public Task SetCommitStatusAsync(string project, string sha, CommitStatus status, CancellationToken ct) =>
-        SendAsync<JsonElement>(HttpMethod.Post, $"{Project(project)}/statuses/{Uri.EscapeDataString(sha)}", status, ct);
+    public string Name => "GitLab";
 
-    public Task<MergeRequest> GetMergeRequestAsync(string project, int iid, CancellationToken ct) =>
-        SendAsync<MergeRequest>(HttpMethod.Get, $"{Project(project)}/merge_requests/{iid}", null, ct);
+    public string? PermissionHint =>
+        $"${GitLabContext.TokenVariable} needs the `api` scope and at least the Developer role on the project; the exit code still reports the gate.";
 
-    public Task<IReadOnlyList<MergeRequestDiff>> ListDiffsAsync(string project, int iid, CancellationToken ct) =>
-        ListAsync<MergeRequestDiff>($"{Project(project)}/merge_requests/{iid}/diffs", ct);
+    public string Describe(string mergeRequest) => $"merge request !{mergeRequest}";
 
-    public Task<IReadOnlyList<Note>> ListNotesAsync(string project, int iid, CancellationToken ct) =>
-        ListAsync<Note>($"{Project(project)}/merge_requests/{iid}/notes?sort=asc&order_by=created_at", ct);
+    public Task SetCommitStatusAsync(string sha, CommitStatus status, CancellationToken ct) =>
+        api.SendAsync(HttpMethod.Post, $"{projectPath}/statuses/{Uri.EscapeDataString(sha)}", status, ct);
 
-    public Task CreateNoteAsync(string project, int iid, string body, CancellationToken ct) =>
-        SendAsync<JsonElement>(HttpMethod.Post, $"{Project(project)}/merge_requests/{iid}/notes", new { body }, ct);
+    public async Task<IReadOnlyList<HostComment>> ListCommentsAsync(string mergeRequest, CancellationToken ct)
+    {
+        var notes = await api.ListAsync<Note>($"{MergeRequest(mergeRequest)}/notes?sort=asc&order_by=created_at", ct);
+        var mine = await MeAsync(ct);
+        return [.. notes
+            .Where(n => !n.System && n.Type is null)
+            .Select(n => new HostComment(n.Id.ToString(CultureInfo.InvariantCulture), n.Author?.Id == mine, n.Body ?? string.Empty))];
+    }
 
-    public Task UpdateNoteAsync(string project, int iid, long noteId, string body, CancellationToken ct) =>
-        SendAsync<JsonElement>(HttpMethod.Put, $"{Project(project)}/merge_requests/{iid}/notes/{noteId}", new { body }, ct);
+    public Task CreateCommentAsync(string mergeRequest, string body, CancellationToken ct) =>
+        api.SendAsync(HttpMethod.Post, $"{MergeRequest(mergeRequest)}/notes", new { body }, ct);
 
-    public Task<IReadOnlyList<Discussion>> ListDiscussionsAsync(string project, int iid, CancellationToken ct) =>
-        ListAsync<Discussion>($"{Project(project)}/merge_requests/{iid}/discussions", ct);
+    public Task UpdateCommentAsync(string mergeRequest, HostComment comment, string body, CancellationToken ct) =>
+        api.SendAsync(HttpMethod.Put, $"{MergeRequest(mergeRequest)}/notes/{comment.Id}", new { body }, ct);
 
-    public Task CreateDiscussionAsync(string project, int iid, string body, DiffPosition position, CancellationToken ct) =>
-        SendAsync<JsonElement>(HttpMethod.Post, $"{Project(project)}/merge_requests/{iid}/discussions", new { body, position }, ct);
+    public async Task<ChangedLines?> GetChangedLinesAsync(string mergeRequest, string commit, CancellationToken ct)
+    {
+        var request = await api.SendAsync<MergeRequestInfo>(HttpMethod.Get, MergeRequest(mergeRequest), null, ct);
+        if (request.DiffRefs is not { } refs || !MergeRequestReporter.SameCommit(refs.HeadSha, commit))
+        {
+            return null;
+        }
 
-    public Task ResolveDiscussionAsync(string project, int iid, string discussionId, bool resolved, CancellationToken ct) =>
-        SendAsync<JsonElement>(
+        var files = (await api.ListAsync<FileDiff>($"{MergeRequest(mergeRequest)}/diffs", ct))
+            .Where(d => !d.DeletedFile)
+            .GroupBy(d => d.NewPath, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => new ChangedFile(g.First().OldPath, UnifiedDiff.AddedLines(g.First().Diff)), StringComparer.Ordinal);
+        return new ChangedLines(refs.HeadSha, files, refs);
+    }
+
+    public async Task<IReadOnlyList<HostThread>> ListLineThreadsAsync(string mergeRequest, CancellationToken ct)
+    {
+        var discussions = await api.ListAsync<Discussion>($"{MergeRequest(mergeRequest)}/discussions", ct);
+        var mine = await MeAsync(ct);
+        return [.. discussions
+            .Where(d => d.Notes is [{ Type: "DiffNote" }, ..])
+            .Select(d => new HostThread(d.Id, d.Notes[0].Author?.Id == mine, d.Notes[0].Body ?? string.Empty, d.Notes[0].Resolved))];
+    }
+
+    public Task CreateLineThreadAsync(string mergeRequest, ChangedLines changes, string path, int line, string body, CancellationToken ct)
+    {
+        var refs = (DiffRefs)changes.Context!;
+        var position = new
+        {
+            position_type = "text",
+            base_sha = refs.BaseSha,
+            start_sha = refs.StartSha,
+            head_sha = refs.HeadSha,
+            old_path = changes.Files[path].OldPath,
+            new_path = path,
+            new_line = line,
+        };
+        return api.SendAsync(HttpMethod.Post, $"{MergeRequest(mergeRequest)}/discussions", new { body, position }, ct);
+    }
+
+    public Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct) =>
+        api.SendAsync(
             HttpMethod.Put,
-            $"{Project(project)}/merge_requests/{iid}/discussions/{Uri.EscapeDataString(discussionId)}?resolved={(resolved ? "true" : "false")}",
+            $"{MergeRequest(mergeRequest)}/discussions/{Uri.EscapeDataString(thread.Id)}?resolved={(resolved ? "true" : "false")}",
             null,
             ct);
 
-    /// <summary>A project path for the URL: its numeric ID, or its full path (<c>group/name</c>) escaped.</summary>
-    private static string Project(string project) => "projects/" + Uri.EscapeDataString(project);
+    /// <summary>The token's user, to tell the CLI's own notes from people's.</summary>
+    private async Task<long> MeAsync(CancellationToken ct) => me ??= (await api.SendAsync<User>(HttpMethod.Get, "user", null, ct)).Id;
 
-    private async Task<IReadOnlyList<T>> ListAsync<T>(string path, CancellationToken ct)
-    {
-        var items = new List<T>();
-        var separator = path.Contains('?', StringComparison.Ordinal) ? '&' : '?';
-        for (var page = 1; page <= MaxPages; page++)
-        {
-            var batch = await SendAsync<List<T>>(HttpMethod.Get, $"{path}{separator}per_page={PageSize}&page={page}", null, ct);
-            items.AddRange(batch);
-            if (batch.Count < PageSize)
-            {
-                break;
-            }
-        }
-
-        return items;
-    }
-
-    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-        if (body is not null)
-        {
-            // Buffered, so the request has a Content-Length, as some proxies in front of self-managed GitLab need.
-            request.Content = new StringContent(JsonSerializer.Serialize(body, body.GetType(), Json), System.Text.Encoding.UTF8, "application/json");
-        }
-
-        HttpResponseMessage response;
-        try
-        {
-            response = await http.SendAsync(request, ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new GitLabException(null, $"Could not reach GitLab at {http.BaseAddress}: {ex.Message}", ex);
-        }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            throw new GitLabException(null, $"GitLab did not answer {method} {path.Split('?')[0]} in time.", ex);
-        }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                var detail = await response.Content.ReadAsStringAsync(ct);
-                detail = detail.Length > 300 ? detail[..300] + "…" : detail;
-                throw new GitLabException(
-                    (int)response.StatusCode,
-                    $"GitLab answered {(int)response.StatusCode} {response.ReasonPhrase} to {method} {path.Split('?')[0]}. {detail}".TrimEnd());
-            }
-
-            return await response.Content.ReadFromJsonAsync<T>(Json, ct)
-                ?? throw new GitLabException((int)response.StatusCode, $"GitLab sent an empty response to {method} {path.Split('?')[0]}.");
-        }
-    }
+    private string MergeRequest(string iid) => $"{projectPath}/merge_requests/{Uri.EscapeDataString(iid)}";
 
     /// <param name="apiUrl">The v4 API root, e.g. <c>https://gitlab.com/api/v4</c> (<c>CI_API_V4_URL</c>).</param>
     public static HttpClient CreateHttpClient(Uri apiUrl, string token)
     {
-        var baseAddress = apiUrl.AbsoluteUri.EndsWith('/') ? apiUrl : new Uri(apiUrl.AbsoluteUri + "/");
-        var http = new HttpClient { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(30) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"lydius-cli/{typeof(GitLabApiClient).Assembly.GetName().Version?.ToString(3)}");
-        http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        var http = CodeHostHttp.CreateClient(apiUrl);
         http.DefaultRequestHeaders.Add("PRIVATE-TOKEN", token);
         return http;
     }
+
+    private sealed record User(long Id);
+
+    private sealed record Note(long Id, string? Body, bool System, User? Author, string? Type = null, bool Resolved = false);
+
+    private sealed record Discussion(string Id, IReadOnlyList<Note> Notes);
+
+    private sealed record MergeRequestInfo(DiffRefs? DiffRefs);
+
+    internal sealed record DiffRefs(string BaseSha, string StartSha, string HeadSha);
+
+    private sealed record FileDiff(string OldPath, string NewPath, string? Diff, bool DeletedFile);
 }

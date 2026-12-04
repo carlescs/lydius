@@ -369,7 +369,7 @@ public sealed class ScanCommandTests
     {
         var handler = new FakeHttpHandler().Map("/api/advisories/query", () => new HttpResponseMessage(status));
         var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
-        var environment = new CliEnvironment(_ => null, (_, _) => client, (_, _) => new FakeGitHub(), (_, _) => new FakeGitLab());
+        var environment = new CliEnvironment(_ => null, (_, _) => client, _ => new FakeGitHub(), _ => new FakeGitLab(), _ => new FakeAzureDevOps());
 
         var (exitCode, _, error) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "abc1234"), environment: environment);
 

@@ -27,6 +27,7 @@ internal static class Revision
             ?? environment.Get("GITHUB_SHA")
             ?? environment.Get("CI_MERGE_REQUEST_SOURCE_BRANCH_SHA") // GitLab merged results pipelines: CI_COMMIT_SHA is a merge commit
             ?? environment.Get("CI_COMMIT_SHA")
+            ?? environment.Get("SYSTEM_PULLREQUEST_SOURCECOMMITID") // Azure Pipelines pull requests: BUILD_SOURCEVERSION is a merge commit
             ?? environment.Get("BUILD_SOURCEVERSION");
 
         if (branch is null)

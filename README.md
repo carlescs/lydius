@@ -72,14 +72,14 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
    lydius scan --path .
    ```
 
-   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update. Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
+   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update, plus a review comment on each new issue that sits on a line the pull request adds (marked fixed when a later scan no longer reports it as new). Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
 
    ```yaml
    on: [push, pull_request]
    permissions:
      contents: read
      checks: write          # the check run
-     pull-requests: write   # the summary comment
+     pull-requests: write   # the comments
    jobs:
      lydius:
        runs-on: ubuntu-latest
@@ -111,6 +111,21 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
        LYDIUS_SERVER_URL: https://lydius.example.com
        # LYDIUS_TOKEN and LYDIUS_GITLAB_TOKEN: masked CI/CD variables
    ```
+
+   In Azure Pipelines (Azure Repos Git), map the build token into the step and Lydius reports to Azure DevOps: a **lydius** status on the pull request (or the commit), one summary comment that later scans update, and a comment thread on each new issue on a line the pull request adds, resolved when it is gone. The project's build service needs "Contribute to pull requests" on the repository. Without `SYSTEM_ACCESSTOKEN`, or with `--no-azure-devops`, it only sets the exit code.
+
+   ```yaml
+   steps:
+     - script: |
+         dotnet tool install --global Lydius.Cli --add-source https://your.feed/v3/index.json
+         ~/.dotnet/tools/lydius scan --path .
+       env:
+         LYDIUS_SERVER_URL: https://lydius.example.com
+         LYDIUS_TOKEN: $(LYDIUS_TOKEN)              # a secret pipeline variable
+         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+   ```
+
+   For pull request builds, add the pipeline as a build validation in the target branch's policies.
 
    Pull requests from forks get a read-only `GITHUB_TOKEN` (and no secrets), so they get neither. Links in the summary use the URL the CLI reached the server on; set `Lydius:PublicUrl` when that differs from the dashboard's public address.
 
