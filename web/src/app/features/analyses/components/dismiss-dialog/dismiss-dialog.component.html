@@ -1,0 +1,62 @@
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="flex flex-col gap-2">
+    <h2 id="dismiss-dialog-title">Dismiss this finding?</h2>
+    <p class="text-sm text-fg-muted">
+      From the next scan of this branch on, it is left out of open issues and does not fail the
+      quality gate. Branches it is merged into keep it dismissed. You can reopen it at any time.
+    </p>
+  </div>
+
+  <fieldset class="flex flex-col gap-2">
+    <legend class="field-label mb-2">Reason</legend>
+    <label class="checkbox items-start">
+      <input
+        type="radio"
+        class="mt-0.5 size-4 accent-primary"
+        formControlName="reason"
+        value="FalsePositive"
+      />
+      <span>
+        False positive
+        <span class="sub block">The rule is wrong here: this is not a problem.</span>
+      </span>
+    </label>
+    <label class="checkbox items-start">
+      <input
+        type="radio"
+        class="mt-0.5 size-4 accent-primary"
+        formControlName="reason"
+        value="WontFix"
+      />
+      <span>
+        Won’t fix
+        <span class="sub block">A real issue the team accepts, for now or for good.</span>
+      </span>
+    </label>
+  </fieldset>
+
+  <label class="field">
+    <span class="field-label">Comment <span class="muted">(optional)</span></span>
+    <textarea
+      class="input min-h-20"
+      formControlName="comment"
+      rows="3"
+      [attr.maxlength]="maxCommentLength"
+      placeholder="Why, for whoever reads this finding later"
+    ></textarea>
+    @if (form.controls.comment.invalid) {
+      <span class="field-error">At most {{ maxCommentLength }} characters.</span>
+    }
+  </label>
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn" (click)="ref.close()" [disabled]="submitting()">
+      Cancel
+    </button>
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">Dismiss</button>
+  </div>
+</form>

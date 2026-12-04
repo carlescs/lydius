@@ -1,13 +1,22 @@
 import { httpResource } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
 import { PagedResult } from '../../../models/analysis.model';
-import { FindingDetail, FindingFilter, FindingItem, FindingsPage } from '../models/finding.model';
+import {
+  DismissalReason,
+  FindingDetail,
+  FindingFilter,
+  FindingItem,
+  FindingsPage,
+  IssueDismissal,
+} from '../models/finding.model';
 
 /**
- * Reads for the analyses feature. Methods return `httpResource`s, so call them from an injection
- * context (a component field initializer); requests follow the signals passed in.
+ * Reads for the analyses feature, and dismissing findings. Read methods return `httpResource`s,
+ * so call them from an injection context (a component field initializer); requests follow the
+ * signals passed in.
  */
 @Injectable({ providedIn: 'root' })
 export class AnalysesService {
@@ -29,7 +38,7 @@ export class AnalysesService {
         return undefined;
       }
 
-      const { severity, ruleId, newOnly, page } = filter();
+      const { severity, ruleId, newOnly, dismissed, page } = filter();
       const params: Record<string, string | number | boolean> = {
         page,
         pageSize: AnalysesService.findingsPageSize,
@@ -37,6 +46,7 @@ export class AnalysesService {
       if (severity) params['severity'] = severity;
       if (ruleId) params['ruleId'] = ruleId;
       if (newOnly) params['newOnly'] = true;
+      if (dismissed) params['dismissed'] = dismissed === 'only';
       return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`), params };
     });
   }
@@ -64,5 +74,29 @@ export class AnalysesService {
           )
         : undefined;
     });
+  }
+
+  /** Dismisses the finding's issue on its branch; resolves to the dismissal. */
+  dismiss(
+    analysisId: string,
+    findingId: number,
+    reason: DismissalReason,
+    comment: string,
+  ): Promise<IssueDismissal> {
+    return firstValueFrom(
+      this.api.put<IssueDismissal>(this.dismissalPath(analysisId, findingId), {
+        reason,
+        comment: comment.trim() || null,
+      }),
+    );
+  }
+
+  /** Reopens the finding's issue: open again, or fixed if the branch's latest scan no longer reports it. */
+  reopen(analysisId: string, findingId: number): Promise<void> {
+    return firstValueFrom(this.api.delete<void>(this.dismissalPath(analysisId, findingId)));
+  }
+
+  private dismissalPath(analysisId: string, findingId: number): string {
+    return `/analyses/${encodeURIComponent(analysisId)}/findings/${findingId}/dismissal`;
   }
 }

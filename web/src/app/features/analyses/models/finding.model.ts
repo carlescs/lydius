@@ -2,6 +2,21 @@ import { AnalysisSummary, Severity } from '../../../models/analysis.model';
 
 export type FindingKind = 'Sast' | 'Sca' | 'Secret';
 
+/** Why an issue is dismissed: the rule is wrong here, or the team accepts the issue. */
+export type DismissalReason = 'FalsePositive' | 'WontFix';
+
+/** A dismissed issue: left out of open issues and the quality gate from the branch's next scan on. */
+export interface IssueDismissal {
+  readonly reason: DismissalReason;
+  readonly comment: string | null;
+  /** A user name, or `admin key`. */
+  readonly by: string;
+  readonly at: string;
+}
+
+/** Whether the findings list shows dismissed findings: all of them (default), none, or only those. */
+export type DismissedFilter = 'hide' | 'only';
+
 /** One finding of an analysis. `isNew` means it was not in the baseline. */
 export interface FindingItem {
   readonly id: number;
@@ -14,6 +29,8 @@ export interface FindingItem {
   readonly message: string;
   readonly helpUri: string | null;
   readonly isNew: boolean;
+  /** Set when the finding's issue is dismissed on the analysis's branch. */
+  readonly dismissal?: IssueDismissal | null;
 }
 
 /** Counts over all of an analysis's findings, whatever the filter: they feed the filter controls. */
@@ -22,6 +39,7 @@ export interface FindingFacets {
   readonly rules: readonly { readonly ruleId: string; readonly count: number }[];
   readonly newCount: number;
   readonly total: number;
+  readonly dismissedCount: number;
 }
 
 /** `GET /api/analyses/{id}/findings`: one page of filtered findings plus facets. */
@@ -38,6 +56,7 @@ export interface FindingFilter {
   readonly severity?: Severity;
   readonly ruleId?: string;
   readonly newOnly: boolean;
+  readonly dismissed?: DismissedFilter;
   readonly page: number;
 }
 

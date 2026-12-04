@@ -4,6 +4,7 @@ using Lydius.Api.Issues;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Data;
+using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -15,12 +16,14 @@ namespace Lydius.Api.Mcp;
 public sealed record McpProject(Guid Id, string Name, string? RepoUrl, string MainBranch, GateStatus? Gate, DateTimeOffset? LastAnalyzedAt, int? OpenIssues);
 
 /// <summary>
-/// The tools of <c>/mcp</c> (ADR 0031): read-only, over the same query as the project token endpoints
-/// (<see cref="IssueQueryService"/>). Every signed-in user may read every project (ADR 0015), so a personal access
-/// token does too; the endpoint's authorization has already checked it.
+/// The tools of <c>/mcp</c> (ADR 0031): reads over the same query as the project token endpoints
+/// (<see cref="IssueQueryService"/>), and dismissing and reopening issues as the token's user (ADR 0032). Every
+/// signed-in user may read and triage every project (ADR 0015), so a personal access token does too; the endpoint's
+/// authorization has already checked it.
 /// </summary>
 [McpServerToolType]
-internal sealed class LydiusMcpTools(LydiusDbContext db, IssueQueryService issues, IHttpContextAccessor http, IConfiguration configuration)
+internal sealed class LydiusMcpTools(
+    LydiusDbContext db, IssueQueryService issues, IssueDismissals dismissals, IHttpContextAccessor http, IConfiguration configuration)
 {
     [McpServerTool(Name = "list_projects", Title = "List projects", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the projects Lydius analyzes, with the quality gate and number of open issues of each one's main branch.")]
@@ -58,8 +61,8 @@ internal sealed class LydiusMcpTools(LydiusDbContext db, IssueQueryService issue
     [McpServerTool(Name = "list_issues", Title = "List open issues", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description(
         "Lists the open issues of a project's branch (its main branch by default): the findings of the branch's latest "
-        + "analysis, new first, then most severe. Each has an id for get_issue, a rule, a file path relative to the "
-        + "scanned directory and a line. Page through with page and pageSize.")]
+        + "analysis, new first, then most severe, leaving out issues dismissed as false positive or won't fix. Each has an "
+        + "id for get_issue, a rule, a file path relative to the scanned directory and a line. Page through with page and pageSize.")]
     public async Task<ProjectIssuesResponse> ListIssuesAsync(
         [Description("The project's name or id, as list_projects gives it.")] string project,
         [Description("Branch whose latest analysis to read; the project's main branch when left out.")] string? branch = null,
@@ -82,8 +85,8 @@ internal sealed class LydiusMcpTools(LydiusDbContext db, IssueQueryService issue
 
     [McpServerTool(Name = "get_issue", Title = "Get an issue", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description(
-        "Gets one issue with the code around it (secrets masked), its rule's documentation link and, for a vulnerable "
-        + "dependency, how the package gets into the project.")]
+        "Gets one issue with the code around it (secrets masked), its rule's documentation link, for a vulnerable "
+        + "dependency how the package gets into the project, and its dismissal if it was dismissed.")]
     public async Task<ProjectIssueDetail> GetIssueAsync(
         [Description("The project's name or id.")] string project,
         [Description("The issue's id, as list_issues gives it.")] long id,
@@ -93,6 +96,47 @@ internal sealed class LydiusMcpTools(LydiusDbContext db, IssueQueryService issue
         return await issues.GetAsync(projectId, id, DashboardUrl, ct)
             ?? throw new McpException($"{project} has no issue {id}.");
     }
+
+    [McpServerTool(Name = "dismiss_issue", Title = "Dismiss an issue", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description(
+        "Dismisses an issue on its branch: as a false positive (the rule is wrong here) or won't fix (a real issue the team "
+        + "accepts). A dismissed issue is left out of list_issues and never fails the quality gate, from the branch's next "
+        + "analysis on; it can be reopened with reopen_issue. Dismiss only when you are sure, and say why in comment: fix "
+        + "issues rather than dismiss them, and ask the user before dismissing one they did not ask you to.")]
+    public async Task<IssueDismissal> DismissIssueAsync(
+        [Description("The project's name or id.")] string project,
+        [Description("The issue's id, as list_issues gives it.")] long id,
+        [Description("FalsePositive or WontFix.")] DismissalReason reason,
+        [Description("Why, for the people who read the issue later; at most 1000 characters.")] string? comment = null,
+        CancellationToken ct = default)
+    {
+        var projectId = await ResolveAsync(project, ct);
+        var (outcome, dismissal) = await dismissals.DismissAsync(id, projectId, reason, comment, IssueDismissals.Actor(User), ct);
+        return outcome switch
+        {
+            DismissalOutcome.Done => dismissal!,
+            DismissalOutcome.InvalidComment => throw new McpException($"The comment can be at most {Issue.MaxDismissalCommentLength} characters long."),
+            _ => throw new McpException($"{project} has no issue {id}."),
+        };
+    }
+
+    [McpServerTool(Name = "reopen_issue", Title = "Reopen an issue", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description(
+        "Reopens a dismissed issue: it is open again if its branch's latest analysis still reports it, fixed if not. "
+        + "An issue that is not dismissed stays as it is.")]
+    public async Task<string> ReopenIssueAsync(
+        [Description("The project's name or id.")] string project,
+        [Description("The issue's id, as list_issues or get_issue gives it.")] long id,
+        CancellationToken ct = default)
+    {
+        var projectId = await ResolveAsync(project, ct);
+        return await dismissals.ReopenAsync(id, projectId, ct) == DismissalOutcome.Done
+            ? $"Issue {id} is no longer dismissed."
+            : throw new McpException($"{project} has no issue {id}.");
+    }
+
+    private System.Security.Claims.ClaimsPrincipal User =>
+        http.HttpContext?.User ?? throw new InvalidOperationException("MCP tools run inside an HTTP request.");
 
     private Uri DashboardUrl => AnalysisEndpoints.DashboardUrl(
         http.HttpContext?.Request ?? throw new InvalidOperationException("MCP tools run inside an HTTP request."), configuration);

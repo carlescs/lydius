@@ -27,6 +27,19 @@
     </select>
   </label>
 
+  @if (facets().dismissedCount || filter().dismissed) {
+    <label class="flex items-center gap-2 text-sm text-fg-muted">
+      <span class="w-16 shrink-0 sm:w-auto">Dismissed</span>
+      <select class="input sm:w-auto" #dismissed (change)="setDismissed(dismissed.value)">
+        <option value="" [selected]="!filter().dismissed">
+          Show ({{ facets().dismissedCount }})
+        </option>
+        <option value="hide" [selected]="filter().dismissed === 'hide'">Hide</option>
+        <option value="only" [selected]="filter().dismissed === 'only'">Only dismissed</option>
+      </select>
+    </label>
+  }
+
   <label class="checkbox text-fg-muted">
     <input
       #newOnly

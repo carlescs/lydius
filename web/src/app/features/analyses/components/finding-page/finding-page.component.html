@@ -30,8 +30,35 @@
           </h1>
           <p class="mt-2 break-words">{{ f.message }}</p>
         </div>
+        @if (!f.dismissal) {
+          <button type="button" class="btn" (click)="dismiss()" [disabled]="busy()">Dismiss</button>
+        }
       </header>
     </div>
+
+    @if (f.dismissal; as dismissal) {
+      <div
+        class="flex flex-col gap-3 rounded-md border border-line bg-surface-muted px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
+        data-testid="dismissal"
+      >
+        <div class="min-w-0">
+          <p class="font-semibold">
+            Dismissed as {{ dismissal.reason | dismissalReason | lowercase }}
+          </p>
+          <p class="sub">by {{ dismissal.by }}, {{ dismissal.at | date: 'medium' }}</p>
+          @if (dismissal.comment) {
+            <p class="mt-2 break-words whitespace-pre-line">{{ dismissal.comment }}</p>
+          }
+        </div>
+        <button type="button" class="btn self-start" (click)="reopen()" [disabled]="busy()">
+          Reopen
+        </button>
+      </div>
+    }
+
+    @if (actionError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
 
     <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm [&_dt]:text-fg-muted">
       <dt>Kind</dt>

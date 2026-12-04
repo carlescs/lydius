@@ -95,7 +95,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/FixedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0025) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet, DependencyPaths | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018); dependency paths (jsonb) show how a vulnerable package gets in (ADR 0019) |
-| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
+| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users (ADR 0032) |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect, ManifestPath, DependsOn | From lockfiles (or NuGet assets files, under the project file's path); DependsOn holds `name@version` keys of the packages it depends on (ADR 0021) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
@@ -158,6 +158,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] The summary comment is posted on every scanned pull or merge request, clean ones included, so a passed gate shows in the conversation too (ADR 0029)
 - [x] Project tokens read their project's open issues (`GET /api/project/issues`, `GET /api/project/issues/{id}`), listed by `lydius issues` and shown with their code by `lydius issues show`, so people and coding agents can fix them from the terminal; one query service for every caller, ready for an MCP endpoint (ADR 0030)
 - [x] MCP endpoint (`/mcp`, Streamable HTTP, stateless) with read-only tools `list_projects`, `list_issues` and `get_issue`, for personal access tokens that users make on their account page; off until an admin turns it on in Settings → Server (ADR 0031)
+- [x] Dismissing issues as false positive or won't fix, with a comment, from the finding page or over MCP (`dismiss_issue`, `reopen_issue`); any signed-in user, recorded with who and when; new issues inherit a dismissal from another branch of the project (ADR 0032)
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)
@@ -186,7 +187,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Server-side scanning from SCM webhooks: MVP or later?
 - ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?
-- Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it? The statuses exist and the gate honours them, but nothing sets them yet. Users now exist (ADR 0012), so "who" can be any signed-in user or admins only.
+- ~~Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it?~~ M6, any signed-in user or the admin key, from the dashboard or over MCP (ADR 0032).
 - ~~Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012).~~ Reads need a signed-in user or the admin key (ADR 0015).
 - SSO (OIDC) next to local passwords and passkeys: when?
 - Passkey-only accounts (no password), and should admins be able to see or remove a user's passkeys?

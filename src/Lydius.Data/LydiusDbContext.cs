@@ -121,6 +121,9 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             issue.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             issue.Property(i => i.FilePath).HasMaxLength(1000);
             issue.Property(i => i.Message).HasMaxLength(4000);
+            issue.Property(i => i.DismissedBy).HasMaxLength(200);
+            issue.Property(i => i.DismissalComment).HasMaxLength(Issue.MaxDismissalCommentLength);
+            issue.HasIndex(i => new { i.ProjectId, i.Fingerprint });
             issue.HasIndex(i => new { i.BranchId, i.Fingerprint }).IsUnique();
             issue.HasIndex(i => new { i.ProjectId, i.Status });
         });

@@ -204,13 +204,27 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
 
     /// <summary>
     /// Opens, reopens and fixes the branch's issues; issues of rules turned off stay as they are.
-    /// Returns fingerprints triaged as false positive or won't fix.
+    /// Returns fingerprints dismissed as false positive or won't fix, on this branch or, for new issues, on another.
     /// </summary>
     private async Task<HashSet<string>> UpdateIssuesAsync(
         Guid projectId, Guid branchId, Guid analysisId, Dictionary<string, UploadedFinding> current, HashSet<string> disabled, CancellationToken ct)
     {
         var issues = await db.Issues.Where(i => i.BranchId == branchId).ToDictionaryAsync(i => i.Fingerprint, StringComparer.Ordinal, ct);
         var triaged = new HashSet<string>(StringComparer.Ordinal);
+
+        // A new issue takes the latest dismissal of its fingerprint on another branch of the project, so a false
+        // positive dismissed on a merge request stays dismissed on the branch it is merged into (ADR 0032).
+        var unseen = current.Keys.Where(fp => !issues.ContainsKey(fp)).ToArray();
+        var inherited = unseen.Length == 0
+            ? []
+            : (await db.Issues
+                    .AsNoTracking()
+                    .Where(i => i.ProjectId == projectId && i.BranchId != branchId && unseen.Contains(i.Fingerprint)
+                        && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix))
+                    .Select(i => new { i.Fingerprint, i.Status, i.DismissedAt, i.DismissedBy, i.DismissalComment })
+                    .ToListAsync(ct))
+                .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
 
         foreach (var (fingerprint, finding) in current)
         {
@@ -240,6 +254,15 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                     Status = IssueStatus.Open,
                     FirstSeenAnalysisId = analysisId,
                 };
+                if (inherited.TryGetValue(fingerprint, out var dismissal))
+                {
+                    issue.Status = dismissal.Status;
+                    issue.DismissedAt = dismissal.DismissedAt;
+                    issue.DismissedBy = dismissal.DismissedBy;
+                    issue.DismissalComment = dismissal.DismissalComment;
+                    triaged.Add(fingerprint);
+                }
+
                 db.Issues.Add(issue);
             }
 

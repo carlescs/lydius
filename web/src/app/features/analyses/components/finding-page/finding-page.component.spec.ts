@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { analysisSummary } from '../../../../testing/fixtures';
 import { FakeEditor, provideFakeMonaco } from '../../../../testing/monaco';
 import { FindingDetail } from '../../models/finding.model';
@@ -64,6 +65,15 @@ describe('FindingPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  function button(element: HTMLElement, text: string): HTMLButtonElement | undefined {
+    return [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
   }
 
   it('shows the finding with links back to its analysis', async () => {
@@ -166,5 +176,86 @@ describe('FindingPageComponent', () => {
 
   it('reports a finding that cannot be loaded', async () => {
     expect((await render(null)).textContent).toContain('Could not load this finding.');
+  });
+
+  it('dismisses the finding with a reason and a comment', async () => {
+    const element = await render();
+
+    button(element, 'Dismiss')!.click();
+    const dialog = await openDialog();
+    dialog.querySelector<HTMLInputElement>('input[value="WontFix"]')!.click();
+    const comment = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+    comment.value = 'Only used in tests.';
+    comment.dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    const request = http.expectOne('/api/analyses/a2/findings/7/dismissal');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ reason: 'WontFix', comment: 'Only used in tests.' });
+    request.flush({
+      reason: 'WontFix',
+      comment: 'Only used in tests.',
+      by: 'ana',
+      at: '2026-12-04T10:00:00Z',
+    });
+    await settle();
+    TestBed.tick();
+
+    expect(await hasOpenDialog()).toBe(false);
+    const banner = element.querySelector('[data-testid="dismissal"]');
+    expect(banner?.textContent).toContain('Dismissed as won’t fix');
+    expect(banner?.textContent).toContain('by ana');
+    expect(banner?.textContent).toContain('Only used in tests.');
+    expect(button(element, 'Dismiss')).toBeUndefined();
+  });
+
+  it('keeps the dismiss dialog open with the API error', async () => {
+    const element = await render();
+
+    button(element, 'Dismiss')!.click();
+    const dialog = await openDialog();
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/analyses/a2/findings/7/dismissal')
+      .flush({ detail: 'Nope.' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Nope.');
+    await clickDialogButton('Cancel');
+    expect(await hasOpenDialog()).toBe(false);
+    expect(element.querySelector('[data-testid="dismissal"]')).toBeNull();
+  });
+
+  it('reopens a dismissed finding after confirmation', async () => {
+    const element = await render({
+      ...detail,
+      finding: {
+        ...detail.finding,
+        dismissal: {
+          reason: 'FalsePositive',
+          comment: null,
+          by: 'admin key',
+          at: '2026-12-04T10:00:00Z',
+        },
+      },
+    });
+    expect(element.querySelector('[data-testid="dismissal"]')?.textContent).toContain(
+      'Dismissed as false positive',
+    );
+
+    button(element, 'Reopen')!.click();
+    await clickDialogButton('Cancel');
+    http.expectNone('/api/analyses/a2/findings/7/dismissal');
+
+    button(element, 'Reopen')!.click();
+    await clickDialogButton('Reopen');
+    const request = http.expectOne('/api/analyses/a2/findings/7/dismissal');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    TestBed.tick();
+
+    expect(element.querySelector('[data-testid="dismissal"]')).toBeNull();
+    expect(button(element, 'Dismiss')).toBeTruthy();
   });
 });

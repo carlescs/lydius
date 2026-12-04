@@ -37,4 +37,15 @@ public sealed class Issue
     public Guid LastSeenAnalysisId { get; set; }
 
     public Guid? FixedInAnalysisId { get; set; }
+
+    /// <summary>When the issue was dismissed (status false positive or won't fix); null otherwise.</summary>
+    public DateTimeOffset? DismissedAt { get; set; }
+
+    /// <summary>Who dismissed it: a user name, or <c>admin key</c>; kept when the user is deleted.</summary>
+    public string? DismissedBy { get; set; }
+
+    /// <summary>Why, in the dismisser's words.</summary>
+    public string? DismissalComment { get; set; }
+
+    public const int MaxDismissalCommentLength = 1000;
 }
