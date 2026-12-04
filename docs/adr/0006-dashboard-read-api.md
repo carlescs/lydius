@@ -15,6 +15,7 @@ M3 adds the dashboard: a projects list, each branch's analysis history and an an
   - `/api/branches/{id}/analyses?page&pageSize`: history, newest first.
   - `/api/analyses/{id}`: one analysis with its project and the baseline it was compared with.
   - `/api/analyses/{id}/findings?severity&ruleId&newOnly&page&pageSize`: filtered findings.
+  - Later: `/api/overview` and `/api/branches/{id}/trend` for the home page and charts (ADR 0028).
 - Lists that can grow are paged on the server: `{ items, total, page, pageSize }`, pages from 1, page size 50 by default and 200 at most.
 - Findings are sorted on the server: new first, then most severe, then by path and rule. Severity is stored as text, so the query ranks it explicitly.
 - The findings response also carries **facets**: counts per severity and per rule, the number of new findings and the total, computed over all of the analysis's findings, whatever the filter. The filter controls are built from them, so they only offer values that exist, and their counts don't change as filters are applied.

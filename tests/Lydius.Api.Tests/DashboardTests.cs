@@ -75,7 +75,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         {
             $"/api/projects/{missing}", $"/api/branches/{missing}/analyses",
             $"/api/analyses/{missing}", $"/api/analyses/{missing}/findings", $"/api/analyses/{missing}/findings/1",
-            $"/api/analyses/{missing}/dependencies", $"/api/analyses/{missing}/fixed",
+            $"/api/analyses/{missing}/dependencies", $"/api/analyses/{missing}/fixed", $"/api/branches/{missing}/trend",
         })
         {
             var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -264,6 +264,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
             "/api/projects", $"/api/projects/{projectId}", $"/api/branches/{branchId}/analyses",
             $"/api/analyses/{analysisId}", $"/api/analyses/{analysisId}/findings", $"/api/analyses/{analysisId}/findings/{findingId}",
             $"/api/analyses/{analysisId}/dependencies", $"/api/analyses/{analysisId}/fixed",
+            "/api/overview", $"/api/branches/{branchId}/trend",
         ];
 
         using var anonymous = server.CreateClient(bearerToken: null);
@@ -356,8 +357,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         return (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
     }
 
-    /// <summary>A client signed in as a user who is not an admin: reading needs no more.</summary>
-    private async Task<HttpClient> ReaderAsync() => (await server.CreateSignedInUserAsync(isAdmin: false)).Client;
+    private Task<HttpClient> ReaderAsync() => server.ReaderAsync();
 
     private async Task<Guid> AnalysisWithFindingsAsync()
     {
@@ -373,21 +373,8 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         return (await client.GetFromJsonAsync<FindingsPage>($"/api/analyses/{analysisId}/findings{query}", Ct))!;
     }
 
-    private async Task<AnalysisUploadResponse> UploadAsync(string token, string branch, string commit, params UploadedFinding[] findings)
-    {
-        using var client = server.CreateClient(token);
-        var response = await client.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest(branch, commit, findings, []), Ct);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!;
-    }
+    private Task<AnalysisUploadResponse> UploadAsync(string token, string branch, string commit, params UploadedFinding[] findings) =>
+        server.UploadAsync(token, branch, commit, findings);
 
-    private static UploadedFinding Finding(string ruleId, Severity severity) => new(
-        ruleId,
-        FindingKind.Sca,
-        severity,
-        $"Problem {ruleId}",
-        "package-lock.json",
-        Line: null,
-        Fingerprint.Compute(ruleId, "package-lock.json", "npm:pkg", null).Value,
-        HelpUri: null);
+    private static UploadedFinding Finding(string ruleId, Severity severity) => DashboardData.Finding(ruleId, severity);
 }

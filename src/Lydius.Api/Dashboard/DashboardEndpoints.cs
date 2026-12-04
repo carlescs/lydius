@@ -16,7 +16,7 @@ internal static class DashboardEndpoints
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 200;
 
-    private static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
+    internal static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch);
 
@@ -303,6 +303,8 @@ internal static class DashboardEndpoints
 
             return Results.Ok(new DependencyList(items, dependencies.Any(d => d.DependsOn.Count > 0)));
         });
+
+        api.MapOverviewEndpoints();
 
         return routes;
     }

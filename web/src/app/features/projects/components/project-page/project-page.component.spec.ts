@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
-import { ProjectDetail } from '../../models/project.model';
+import { ProjectDetail, TrendPoint } from '../../models/project.model';
 import { ProjectPageComponent } from './project-page.component';
 
 describe('ProjectPageComponent', () => {
@@ -45,7 +45,10 @@ describe('ProjectPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  async function render(branch?: string): Promise<ComponentFixture<ProjectPageComponent>> {
+  async function render(
+    branch?: string,
+    trend: TrendPoint[] = [],
+  ): Promise<ComponentFixture<ProjectPageComponent>> {
     const fixture = TestBed.createComponent(ProjectPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('branch', branch);
@@ -56,6 +59,10 @@ describe('ProjectPageComponent', () => {
     // test to answer (whenStable() would wait for it).
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
+    for (const request of http.match((r) => r.url.endsWith('/trend'))) {
+      expect(request.request.params.get('limit')).toBe('30');
+      request.flush(trend);
+    }
     return fixture;
   }
 
@@ -193,5 +200,45 @@ describe('ProjectPageComponent', () => {
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
     expect(links.some((a) => a.textContent?.trim() === 'Settings')).toBe(false);
+  });
+
+  it('charts the issues of the latest analyses by severity', async () => {
+    const fixture = await render(undefined, [
+      {
+        analysis: analysisSummary({ id: 'a1', createdAt: '2026-11-28T10:00:00Z' }),
+        severities: [{ severity: 'High', count: 2 }],
+      },
+      {
+        analysis: analysisSummary({ id: 'a2', createdAt: '2026-11-30T10:00:00Z', gate: 'Failed' }),
+        severities: [
+          { severity: 'Critical', count: 1 },
+          { severity: 'High', count: 2 },
+        ],
+      },
+    ]);
+    flushHistory();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Issues over the latest analyses');
+    const rows = [...element.querySelectorAll('app-column-chart tbody tr')].map((r) =>
+      [...r.querySelectorAll('td')].map((c) => c.textContent?.trim()),
+    );
+    // Critical, High, Medium, Low, Info, Total.
+    expect(rows).toEqual([
+      ['0', '2', '0', '0', '0', '2'],
+      ['1', '2', '0', '0', '0', '3'],
+    ]);
+    expect(element.querySelectorAll('app-column-chart path').length).toBe(3);
+  });
+
+  it('leaves the chart out until a branch has two analyses', async () => {
+    const fixture = await render(undefined, [
+      { analysis: analysisSummary({ id: 'a1' }), severities: [] },
+    ]);
+    flushHistory();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
   });
 });

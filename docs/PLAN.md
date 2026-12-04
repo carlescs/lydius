@@ -133,6 +133,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Fixed issues of an analysis in their own tab (`/analyses/:id?tab=fixed`, from `GET /api/analyses/{id}/fixed`): the baseline's findings it no longer reports, each linked to the baseline's finding page so the code shows as it was
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
 - [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021). Split by ecosystem (npm, NuGet), and the tree's top level holds only direct dependencies (see ADR 0023)
+- [x] Overview home page (`/?days=30`, from `GET /api/overview`): quality gates, open issues on main branches by severity and kind, their trend, scans per day, projects and recent analyses at a glance; a project's issues over its latest analyses (`GET /api/branches/{id}/trend`) and an analysis's findings by severity, drawn by our own SVG chart components (see ADR 0028)
 - [x] Installable as an app: complete web app manifest with maskable icons, and a service worker that caches the app shell (never API data) and offers a reload when a new version is ready (see ADR 0022)
 
 ### M4 — Secrets

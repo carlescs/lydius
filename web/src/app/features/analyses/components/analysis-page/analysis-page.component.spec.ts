@@ -172,6 +172,23 @@ describe('AnalysisPageComponent', () => {
     });
   });
 
+  it('splits the findings by severity, filtering by the one selected', async () => {
+    const fixture = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const parts = [...element.querySelectorAll<HTMLButtonElement>('app-segmented-bar button')];
+    expect(parts.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Critical: 1 (50%)',
+      'Low: 1 (50%)',
+    ]);
+    parts[1].click();
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { severity: 'Low', ruleId: null, newOnly: null, page: null },
+    });
+  });
+
   it('shows the fixed issues in their own tab, linked to the baseline', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');

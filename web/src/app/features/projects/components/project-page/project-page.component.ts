@@ -1,29 +1,33 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
+  LOCALE_ID,
   numberAttribute,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
-import { AnalysisSummary } from '../../../../models/analysis.model';
+import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
+import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 /**
  * `/projects/:projectId?branch=<name>&page=<n>`: the analyses tab of a project, with the latest
- * analysis of a branch and the branch's history.
+ * analysis of a branch, its issues over the latest analyses and the branch's history.
  */
 @Component({
   selector: 'app-project-page',
   imports: [
     DatePipe,
     RouterLink,
+    ColumnChartComponent,
     GateBadgeComponent,
     PagerComponent,
     ShortShaPipe,
@@ -35,6 +39,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 export class ProjectPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
+  private readonly locale = inject(LOCALE_ID);
 
   /** Route parameter. */
   readonly projectId = input.required<string>();
@@ -65,6 +70,22 @@ export class ProjectPageComponent {
   protected readonly history = this.service.branchHistory(
     computed(() => this.selectedBranch()?.id),
     this.page,
+  );
+
+  protected readonly trend = this.service.branchTrend(computed(() => this.selectedBranch()?.id));
+
+  /** Most severe at the bottom of each column. */
+  protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
+
+  protected readonly trendColumns = computed((): ColumnDatum[] =>
+    (this.trend.value() ?? []).map(({ analysis, severities }) => ({
+      key: analysis.id,
+      label: formatDate(analysis.createdAt, 'MMM d', this.locale),
+      title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
+      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.newIssues} new, ${analysis.fixedIssues} fixed`,
+      values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
+      link: ['/analyses', analysis.id],
+    })),
   );
 
   protected selectBranch(name: string): void {

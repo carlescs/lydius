@@ -37,6 +37,25 @@
         </div>
       }
 
+      @if (trend.value(); as points) {
+        @if (points.length > 1) {
+          <div class="card min-w-0" [class.opacity-60]="trend.isLoading()">
+            <h2>Issues over the latest analyses</h2>
+            <p class="mb-3 text-[0.8125rem] text-fg-muted">
+              Findings of each of the last {{ points.length }} analyses of {{ current?.name }}, by
+              severity. Select a column to open its analysis.
+            </p>
+            <app-column-chart
+              [series]="severitySeries"
+              [data]="trendColumns()"
+              [label]="'Issues of ' + current?.name + ' by severity over its latest analyses'"
+              categoryLabel="Analysis"
+              [height]="180"
+            />
+          </div>
+        }
+      }
+
       <h2 class="mt-2 break-words">History of {{ current?.name }}</h2>
       @if (history.error()) {
         <p class="message-error" role="alert">Could not load the analysis history.</p>

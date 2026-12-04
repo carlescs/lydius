@@ -9,9 +9,11 @@ import {
   numberAttribute,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
+import { severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { FindingFilter } from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
@@ -34,6 +36,7 @@ type AnalysisTab = 'findings' | 'fixed';
     RouterLink,
     GateBadgeComponent,
     PagerComponent,
+    SegmentedBarComponent,
     ShortShaPipe,
     FindingsFiltersComponent,
     FindingsTableComponent,
@@ -86,6 +89,11 @@ export class AnalysisPageComponent {
         : undefined,
     ),
     this.page,
+  );
+
+  /** The analysis's findings by severity, whatever the filter (from the facets). */
+  protected readonly severityParts = computed(() =>
+    this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
   );
 
   protected applyFilter(change: Partial<FindingFilter>): void {

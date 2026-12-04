@@ -107,6 +107,15 @@
       @if (result.facets.total === 0) {
         <p class="message">No findings. Nothing to fix here.</p>
       } @else {
+        <div class="max-w-2xl">
+          <h2 class="sr-only">Findings by severity</h2>
+          <app-segmented-bar
+            [parts]="severityParts()"
+            label="Findings by severity; select one to show only those"
+            [selectable]="true"
+            (partSelect)="applyFilter({ severity: $any($event) })"
+          />
+        </div>
         <app-findings-filters
           [facets]="result.facets"
           [filter]="filter()"

@@ -1,4 +1,4 @@
-import { AnalysisSummary } from '../../../models/analysis.model';
+import { AnalysisSummary, Severity } from '../../../models/analysis.model';
 
 /** A project as listed by `GET /api/projects`. One per repository. */
 export interface ProjectSummary {
@@ -65,4 +65,11 @@ export interface ProjectToken {
   readonly name: string;
   readonly mainBranch: string;
   readonly token: string;
+}
+
+/** One analysis of `GET /api/branches/{id}/trend` (oldest first), with its findings per severity. */
+export interface TrendPoint {
+  readonly analysis: AnalysisSummary;
+  /** Most severe first; severities without findings are left out. */
+  readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
 }

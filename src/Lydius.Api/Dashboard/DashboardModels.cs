@@ -110,3 +110,32 @@ public sealed record DependencyItem(
 /// <paramref name="HasGraph"/> is false when the CLI uploaded no links between them (older CLIs), so no tree can be drawn.
 /// </summary>
 public sealed record DependencyList(IReadOnlyList<DependencyItem> Items, bool HasGraph);
+
+public sealed record KindCount(FindingKind Kind, int Count);
+
+/// <summary>A project on the home page: its latest main-branch analysis and that analysis's findings per severity.</summary>
+public sealed record ProjectHealth(Guid Id, string Name, AnalysisSummary? LatestMainAnalysis, IReadOnlyList<SeverityCount> Severities);
+
+/// <summary>An analysis of any project and branch, for the home page's list of recent scans.</summary>
+public sealed record RecentAnalysis(AnalysisSummary Analysis, Guid ProjectId, string ProjectName);
+
+/// <summary>One day (UTC) of the home page's charts.</summary>
+/// <param name="OpenIssues">Findings of each project's latest main-branch analysis made by the end of the day, summed.</param>
+/// <param name="PassedAnalyses">Analyses of any branch made that day whose gate passed.</param>
+/// <param name="FailedAnalyses">Those whose gate failed.</param>
+public sealed record OverviewDay(DateOnly Date, int OpenIssues, int PassedAnalyses, int FailedAnalyses);
+
+/// <summary>
+/// <c>GET /api/overview?days=30</c>: every project's status, the findings open on main branches by severity and
+/// kind, a day-by-day trend (oldest first, ending today) and the latest analyses.
+/// </summary>
+public sealed record Overview(
+    int Days,
+    IReadOnlyList<ProjectHealth> Projects,
+    IReadOnlyList<SeverityCount> Severities,
+    IReadOnlyList<KindCount> Kinds,
+    IReadOnlyList<OverviewDay> Trend,
+    IReadOnlyList<RecentAnalysis> RecentAnalyses);
+
+/// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its findings per severity.</summary>
+public sealed record TrendPoint(AnalysisSummary Analysis, IReadOnlyList<SeverityCount> Severities);

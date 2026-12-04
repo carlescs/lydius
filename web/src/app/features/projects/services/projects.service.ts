@@ -10,6 +10,7 @@ import {
   ProjectSettings,
   ProjectSummary,
   ProjectToken,
+  TrendPoint,
   UpdateProjectRequest,
 } from '../models/project.model';
 
@@ -23,6 +24,7 @@ export class ProjectsService {
   private readonly api = inject(ApiService);
 
   static readonly historyPageSize = 20;
+  static readonly trendLength = 30;
 
   /** All projects, ordered by name, each with its latest main-branch analysis. */
   projects() {
@@ -45,6 +47,19 @@ export class ProjectsService {
         ? {
             url: this.api.url(`/branches/${encodeURIComponent(id)}/analyses`),
             params: { page: page(), pageSize: ProjectsService.historyPageSize },
+          }
+        : undefined;
+    });
+  }
+
+  /** The latest analyses of a branch, oldest first, with findings per severity: the issues chart. */
+  branchTrend(branchId: Signal<string | undefined>) {
+    return httpResource<TrendPoint[]>(() => {
+      const id = branchId();
+      return id
+        ? {
+            url: this.api.url(`/branches/${encodeURIComponent(id)}/trend`),
+            params: { limit: ProjectsService.trendLength },
           }
         : undefined;
     });

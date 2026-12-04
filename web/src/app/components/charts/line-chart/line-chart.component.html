@@ -1,0 +1,136 @@
+@let l = layout();
+<svg
+  #svg
+  class="block overflow-visible outline-none focus-visible:outline-2 focus-visible:outline-primary"
+  [attr.width]="width()"
+  [attr.height]="height()"
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+  role="img"
+  tabindex="0"
+  [attr.aria-label]="summary()"
+  (pointermove)="onPointerMove($event, svg)"
+  (pointerleave)="active.set(undefined)"
+  (blur)="active.set(undefined)"
+  (keydown)="onKeydown($event)"
+>
+  @for (t of l.ticks; track t.value) {
+    <line
+      [attr.x1]="l.left"
+      [attr.x2]="l.right"
+      [attr.y1]="t.y"
+      [attr.y2]="t.y"
+      class="stroke-line"
+      stroke-width="1"
+      shape-rendering="crispEdges"
+    />
+    <text
+      [attr.x]="l.left - 8"
+      [attr.y]="t.y"
+      text-anchor="end"
+      dominant-baseline="middle"
+      class="fill-fg-muted text-[11px] tabular-nums"
+    >
+      {{ format(t.value) }}
+    </text>
+  }
+  @for (p of l.labels; track p.datum.key) {
+    <text
+      [attr.x]="p.x"
+      [attr.y]="l.bottom + 16"
+      text-anchor="middle"
+      class="fill-fg-muted text-[11px]"
+    >
+      {{ p.datum.label }}
+    </text>
+  }
+
+  <path [attr.d]="l.area" class="fill-primary/10" />
+  <path
+    [attr.d]="l.line"
+    class="fill-none stroke-primary"
+    stroke-width="2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+
+  @if (tooltip(); as tip) {
+    <line
+      [attr.x1]="tip.point.x"
+      [attr.x2]="tip.point.x"
+      [attr.y1]="l.top"
+      [attr.y2]="l.bottom"
+      class="stroke-fg-muted/50"
+      stroke-width="1"
+    />
+    <circle
+      [attr.cx]="tip.point.x"
+      [attr.cy]="tip.point.y"
+      r="4"
+      class="fill-primary stroke-surface"
+      stroke-width="2"
+    />
+  }
+
+  @if (l.end; as end) {
+    <circle
+      [attr.cx]="end.x"
+      [attr.cy]="end.y"
+      r="4"
+      class="fill-primary stroke-surface"
+      stroke-width="2"
+    />
+    <text
+      [attr.x]="end.x + 8"
+      [attr.y]="end.y"
+      dominant-baseline="middle"
+      class="fill-fg text-xs font-semibold tabular-nums"
+    >
+      {{ l.endLabel }}
+    </text>
+  }
+</svg>
+
+@if (tooltip(); as tip) {
+  <div
+    class="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"
+    [style.left.px]="tip.x"
+    aria-hidden="true"
+  >
+    <p class="text-fg-muted">{{ tip.point.datum.title }}</p>
+    <p>
+      <span class="font-semibold tabular-nums">{{ tip.point.datum.value }}</span>
+      <span class="text-fg-muted"> {{ valueLabel() }}</span>
+    </p>
+  </div>
+}
+
+<details class="mt-2 text-sm">
+  <summary class="cursor-pointer text-[0.8125rem] text-fg-muted select-none">
+    Show as a table
+  </summary>
+  <div class="table-scroll mt-2 max-h-80 overflow-y-auto">
+    <table class="table">
+      <caption class="sr-only">
+        {{
+          label()
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ categoryLabel() }}</th>
+          <th scope="col" class="numeric">{{ valueLabel() }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of l.points; track p.datum.key) {
+          <tr>
+            <th scope="row" class="text-sm font-normal tracking-normal text-fg normal-case">
+              {{ p.datum.title }}
+            </th>
+            <td class="numeric">{{ p.datum.value }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>
