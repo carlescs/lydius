@@ -26,7 +26,6 @@
               <th scope="col">Project</th>
               <th scope="col" class="hidden sm:table-cell">Main branch</th>
               <th scope="col" class="hidden md:table-cell">Created</th>
-              <th scope="col"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -44,14 +43,6 @@
                 </td>
                 <td class="hidden sm:table-cell">{{ project.mainBranch }}</td>
                 <td class="hidden md:table-cell">{{ project.createdAt | date: 'mediumDate' }}</td>
-                <td class="text-right">
-                  <a
-                    class="btn"
-                    [routerLink]="['/settings/projects', project.id]"
-                    [attr.aria-label]="'Settings of ' + project.name"
-                    >Settings</a
-                  >
-                </td>
               </tr>
             }
           </tbody>

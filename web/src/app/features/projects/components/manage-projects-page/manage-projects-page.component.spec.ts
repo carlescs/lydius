@@ -49,8 +49,8 @@ describe('ManageProjectsPageComponent', () => {
     const rows = element.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/settings/projects/p1');
-    const settings = rows[1].querySelector('a[aria-label="Settings of beta"]');
-    expect(settings?.getAttribute('href')).toBe('/settings/projects/p2');
+    expect(rows[1].querySelectorAll('a').length).toBe(1);
+    expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/settings/projects/p2');
   });
 
   it('shows an empty state when there are no projects', async () => {
