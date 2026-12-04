@@ -11,16 +11,23 @@ import { Router, RouterLink } from '@angular/router';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
-import { AuthService } from '../../../../services/auth.service';
 import { ProjectsService } from '../../services/projects.service';
+import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 /**
- * `/projects/:projectId?branch=<name>&page=<n>`: a project's branches and one branch's history.
- * Admins also get a link to the project's settings page.
+ * `/projects/:projectId?branch=<name>&page=<n>`: the analyses tab of a project, with the latest
+ * analysis of a branch and the branch's history.
  */
 @Component({
   selector: 'app-project-page',
-  imports: [DatePipe, RouterLink, GateBadgeComponent, PagerComponent, ShortShaPipe],
+  imports: [
+    DatePipe,
+    RouterLink,
+    GateBadgeComponent,
+    PagerComponent,
+    ShortShaPipe,
+    ProjectHeaderComponent,
+  ],
   templateUrl: './project-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -36,7 +43,6 @@ export class ProjectPageComponent {
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly project = this.service.project(this.projectId);
-  protected readonly isAdmin = inject(AuthService).isAdmin;
 
   protected readonly selectedBranch = computed(() => {
     const branches = this.project.value()?.branches ?? [];

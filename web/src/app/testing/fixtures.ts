@@ -1,3 +1,4 @@
+import { DependencyItem } from '../features/projects/models/dependency.model';
 import { AnalysisSummary } from '../models/analysis.model';
 import { RuleDefinition } from '../features/rules/models/rule.model';
 import { CurrentUser } from '../models/session.model';
@@ -23,6 +24,21 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
 /** Builds a signed-in user for specs. */
 export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
   return { id: 'u1', userName: 'ada', displayName: 'Ada', isAdmin: true, ...overrides };
+}
+
+/** Builds a dependency for specs; override what the test cares about. */
+export function dependency(overrides: Partial<DependencyItem> = {}): DependencyItem {
+  return {
+    id: 1,
+    ecosystem: 'npm',
+    name: 'lodash',
+    version: '4.17.20',
+    isDirect: true,
+    manifestPath: 'package-lock.json',
+    dependsOn: [],
+    advisories: [],
+    ...overrides,
+  };
 }
 
 /** A small rule catalog for specs, as `GET /api/rules` lists it. */

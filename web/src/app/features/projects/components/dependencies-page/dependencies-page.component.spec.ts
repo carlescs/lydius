@@ -1,0 +1,159 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { analysisSummary, dependency } from '../../../../testing/fixtures';
+import { DependencyList } from '../../models/dependency.model';
+import { ProjectDetail } from '../../models/project.model';
+import { DependenciesPageComponent } from './dependencies-page.component';
+
+describe('DependenciesPageComponent', () => {
+  let http: HttpTestingController;
+
+  const detail: ProjectDetail = {
+    id: 'p1',
+    name: 'alpha',
+    repoUrl: null,
+    mainBranch: 'main',
+    createdAt: '2026-01-01T00:00:00Z',
+    disabledRules: [],
+    branches: [
+      {
+        id: 'b-main',
+        name: 'main',
+        isMain: true,
+        analysisCount: 1,
+        latestAnalysis: analysisSummary({ id: 'a-main' }),
+      },
+      {
+        id: 'b-pr',
+        name: 'feature/x',
+        isMain: false,
+        analysisCount: 1,
+        latestAnalysis: analysisSummary({ id: 'a-pr' }),
+      },
+    ],
+  };
+
+  const list: DependencyList = {
+    hasGraph: true,
+    items: [
+      dependency({ id: 1, name: 'lodash' }),
+      dependency({
+        id: 2,
+        name: 'minimist',
+        version: '0.0.8',
+        isDirect: false,
+        advisories: [{ id: 'GHSA-1', severity: 'Critical', findingId: 10 }],
+      }),
+      dependency({ id: 3, name: 'mkdirp', dependsOn: [2] }),
+      dependency({
+        id: 4,
+        name: 'Newtonsoft.Json',
+        ecosystem: 'NuGet',
+        manifestPath: 'api/packages.lock.json',
+      }),
+    ],
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [DependenciesPageComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(
+    inputs: Record<string, unknown> = {},
+    response: DependencyList = list,
+    analysisId = 'a-main',
+  ): Promise<ComponentFixture<DependenciesPageComponent>> {
+    const fixture = TestBed.createComponent(DependenciesPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush(detail);
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne(`/api/analyses/${analysisId}/dependencies`).flush(response);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  const element = (fixture: ComponentFixture<DependenciesPageComponent>) =>
+    fixture.nativeElement as HTMLElement;
+  const gridNames = (fixture: ComponentFixture<DependenciesPageComponent>) =>
+    [...element(fixture).querySelectorAll('tbody tr td:first-child .font-medium')].map(
+      (e) => e.textContent,
+    );
+
+  it('lists the latest main analysis dependencies in a grid', async () => {
+    const fixture = await render();
+
+    expect(element(fixture).querySelector('h1')?.textContent).toContain('alpha');
+    const tabs = [...element(fixture).querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+    expect(tabs).toEqual(['/projects/p1', '/projects/p1/dependencies']);
+    expect(gridNames(fixture)).toEqual(['lodash', 'minimist', 'mkdirp', 'Newtonsoft.Json']);
+    expect(element(fixture).textContent).toContain('With advisories');
+    const advisory = element(fixture).querySelector('tbody a');
+    expect(advisory?.getAttribute('href')).toBe('/analyses/a-main/findings/10');
+  });
+
+  it('follows the branch, filter and sort in the query string', async () => {
+    const fixture = await render({ branch: 'feature/x', q: 'm', sort: 'severity' }, list, 'a-pr');
+
+    expect(gridNames(fixture)).toEqual(['minimist', 'mkdirp']);
+  });
+
+  it('filters by lockfile and advisories', async () => {
+    const fixture = await render({ lockfile: 'api/packages.lock.json' });
+    expect(gridNames(fixture)).toEqual(['Newtonsoft.Json']);
+
+    fixture.componentRef.setInput('lockfile', undefined);
+    fixture.componentRef.setInput('vulnerable', 'true');
+    fixture.detectChanges();
+    expect(gridNames(fixture)).toEqual(['minimist']);
+  });
+
+  it('puts the view and the search in the query string', async () => {
+    const fixture = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const tree = [...element(fixture).querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Tree',
+    )!;
+    tree.click();
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { view: 'tree' },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+
+    const search = element(fixture).querySelector<HTMLInputElement>('input[type=search]')!;
+    search.value = 'lod';
+    search.dispatchEvent(new Event('input'));
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { q: 'lod', page: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('shows the tree view', async () => {
+    const fixture = await render({ view: 'tree' });
+
+    const trees = element(fixture).querySelectorAll('[role=tree]');
+    expect(trees.length).toBe(2);
+    expect(element(fixture).textContent).not.toContain('older CLI');
+  });
+
+  it('explains a missing tree for analyses from older CLIs', async () => {
+    const fixture = await render({ view: 'tree' }, { ...list, hasGraph: false });
+
+    expect(element(fixture).textContent).toContain('older CLI');
+  });
+});

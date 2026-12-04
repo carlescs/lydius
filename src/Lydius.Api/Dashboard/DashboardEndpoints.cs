@@ -214,6 +214,58 @@ internal static class DashboardEndpoints
                     detail.Analysis.ProjectName));
         });
 
+        api.MapGet("/analyses/{id:guid}/dependencies", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
+        {
+            if (!await db.Analyses.AnyAsync(a => a.Id == id, ct))
+            {
+                return Results.NotFound();
+            }
+
+            // Sorted here, not by the database, so the order does not depend on its collation.
+            var dependencies = (await db.Dependencies.AsNoTracking().Where(d => d.AnalysisId == id).ToListAsync(ct))
+                .OrderBy(d => d.ManifestPath, StringComparer.Ordinal)
+                .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(d => d.Version, StringComparer.Ordinal)
+                .ThenBy(d => d.Id)
+                .ToList();
+            var scaFindings = await db.Findings
+                .AsNoTracking()
+                .Where(f => f.AnalysisId == id && f.Kind == FindingKind.Sca)
+                .Select(f => new { f.Id, f.RuleId, f.Severity, f.FilePath, f.Message })
+                .ToListAsync(ct);
+
+            // Advisories by (lockfile, package, version), read back from the SCA findings' messages.
+            var advisories = scaFindings
+                .SelectMany(f => ScaFindingMessage.AffectedPackages(f.Message)
+                    .Select(p => (Key: (f.FilePath, DependencyRecord.Key(p.Name, p.Version!)), Advisory: new DependencyAdvisory(f.RuleId, f.Severity, f.Id))))
+                .ToLookup(x => x.Key, x => x.Advisory, ManifestKeyComparer.Instance);
+
+            var items = new List<DependencyItem>(dependencies.Count);
+            foreach (var lockfile in dependencies.GroupBy(d => d.ManifestPath, StringComparer.Ordinal))
+            {
+                // NuGet ids are case-insensitive; npm names are lowercase. Duplicate keys keep the first.
+                var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                foreach (var d in lockfile)
+                {
+                    ids.TryAdd(DependencyRecord.Key(d.Name, d.Version), d.Id);
+                }
+
+                items.AddRange(lockfile.Select(d => new DependencyItem(
+                    d.Id,
+                    d.Ecosystem,
+                    d.Name,
+                    d.Version,
+                    d.IsDirect,
+                    d.ManifestPath,
+                    [.. d.DependsOn.Select(k => ids.TryGetValue(k, out var childId) ? childId : (long?)null).OfType<long>().Distinct()],
+                    [.. advisories[(d.ManifestPath, DependencyRecord.Key(d.Name, d.Version))]
+                        .DistinctBy(a => a.Id)
+                        .OrderByDescending(a => a.Severity).ThenBy(a => a.Id, StringComparer.Ordinal)])));
+            }
+
+            return Results.Ok(new DependencyList(items, dependencies.Any(d => d.DependsOn.Count > 0)));
+        });
+
         return routes;
     }
 
@@ -223,3 +275,15 @@ internal static class DashboardEndpoints
 
 /// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;page=2</c>.</summary>
 internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, int? Page, int? PageSize);
+
+/// <summary>(lockfile path, <c>name@version</c>), the package part compared ignoring case.</summary>
+internal sealed class ManifestKeyComparer : IEqualityComparer<(string ManifestPath, string Package)>
+{
+    public static readonly ManifestKeyComparer Instance = new();
+
+    public bool Equals((string ManifestPath, string Package) x, (string ManifestPath, string Package) y) =>
+        StringComparer.Ordinal.Equals(x.ManifestPath, y.ManifestPath) && StringComparer.OrdinalIgnoreCase.Equals(x.Package, y.Package);
+
+    public int GetHashCode((string ManifestPath, string Package) obj) =>
+        HashCode.Combine(StringComparer.Ordinal.GetHashCode(obj.ManifestPath), StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Package));
+}

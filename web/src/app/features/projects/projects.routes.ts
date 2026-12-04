@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { DependenciesPageComponent } from './components/dependencies-page/dependencies-page.component';
 import { ManageProjectsPageComponent } from './components/manage-projects-page/manage-projects-page.component';
 import { ProjectListPageComponent } from './components/project-list-page/project-list-page.component';
 import { ProjectPageComponent } from './components/project-page/project-page.component';
@@ -7,6 +8,11 @@ import { ProjectSettingsPageComponent } from './components/project-settings-page
 export const PROJECTS_ROUTES: Routes = [
   { path: '', component: ProjectListPageComponent, title: 'Projects · Lydius' },
   { path: ':projectId', component: ProjectPageComponent, title: 'Project · Lydius' },
+  {
+    path: ':projectId/dependencies',
+    component: DependenciesPageComponent,
+    title: 'Dependencies · Lydius',
+  },
   // A project's settings moved under the settings.
   { path: ':projectId/settings', redirectTo: '/settings/projects/:projectId' },
 ];

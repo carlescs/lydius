@@ -68,12 +68,25 @@ public sealed record CodeSnippet(int StartLine, string Text)
     public const int MaxLength = 16_000;
 }
 
-public sealed record UploadedDependency(Ecosystem Ecosystem, string Name, string Version, bool IsDirect, string ManifestPath)
+/// <param name="DependsOn">
+/// The packages this one depends on, each also listed as a dependency of the same lockfile, for the
+/// dashboard's dependency tree. Null from CLIs older than this field.
+/// </param>
+public sealed record UploadedDependency(
+    Ecosystem Ecosystem,
+    string Name,
+    string Version,
+    bool IsDirect,
+    string ManifestPath,
+    IReadOnlyList<PackageRef>? DependsOn = null)
 {
+    /// <summary>Most packages one dependency may refer to.</summary>
+    public const int MaxDependsOn = 1000;
+
     public static UploadedDependency From(Dependency dependency)
     {
         ArgumentNullException.ThrowIfNull(dependency);
-        return new(dependency.Ecosystem, dependency.Name, dependency.Version, dependency.IsDirect, dependency.ManifestPath);
+        return new(dependency.Ecosystem, dependency.Name, dependency.Version, dependency.IsDirect, dependency.ManifestPath, dependency.DependsOn);
     }
 }
 

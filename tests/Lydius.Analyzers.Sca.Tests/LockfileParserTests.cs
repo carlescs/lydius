@@ -18,7 +18,12 @@ public sealed class LockfileParserTests
                 new Dependency(Ecosystem.NuGet, "runtime.native.System", "4.3.0", false, "nuget-app/packages.lock.json"),
                 new Dependency(Ecosystem.NuGet, "System.Text.Encodings.Web", "4.5.0", false, "nuget-app/packages.lock.json"),
             ],
-            deps);
+            deps.Select(d => d with { DependsOn = [] }));
+        Assert.Equal(
+            ["System.Text.Encodings.Web@4.5.0"],
+            Children(deps, "Microsoft.Extensions.Logging"));
+        Assert.Equal(["runtime.native.System@4.3.0"], Children(deps, "Newtonsoft.Json"));
+        Assert.Empty(Children(deps, "System.Text.Encodings.Web"));
     }
 
     [Fact]
@@ -34,7 +39,40 @@ public sealed class LockfileParserTests
                 new Dependency(Ecosystem.Npm, "minimist", "1.2.5", true, "package-lock.json"),
                 new Dependency(Ecosystem.Npm, "mkdirp", "0.5.1", true, "package-lock.json"),
             ],
-            deps);
+            deps.Select(d => d with { DependsOn = [] }));
+
+        // Resolved the way Node does: nested copies first, then the top level.
+        Assert.Equal(["lodash@4.17.20"], Children(deps, "@acme/widgets"));
+        Assert.Equal(["minimist@0.0.8"], Children(deps, "mkdirp"));
+        Assert.Empty(Children(deps, "lodash"));
+    }
+
+    [Fact]
+    public void Npm_v3_reports_a_package_installed_in_several_folders_once()
+    {
+        const string lockfile = """
+            {
+              "lockfileVersion": 3,
+              "packages": {
+                "": { "dependencies": { "a": "1", "b": "1", "c": "1" } },
+                "node_modules/a": { "version": "1.0.0", "dependencies": { "c": "1" } },
+                "node_modules/b": { "version": "1.0.0", "dependencies": { "c": "2", "a": "1" } },
+                "node_modules/b/node_modules/c": { "version": "2.0.0", "dependencies": { "d": "1" } },
+                "node_modules/c": { "version": "1.0.0", "optionalDependencies": { "fsevents": "2" } },
+                "node_modules/d/node_modules/c": { "version": "1.0.0" },
+                "node_modules/d": { "version": "1.0.0" }
+              }
+            }
+            """;
+
+        var deps = NpmLockfileParser.Parse(lockfile, "package-lock.json");
+
+        Assert.Equal(["a@1.0.0", "b@1.0.0", "c@1.0.0", "c@2.0.0", "d@1.0.0"], deps.Select(d => $"{d.Name}@{d.Version}"));
+        Assert.True(deps.Single(d => d is { Name: "c", Version: "1.0.0" }).IsDirect);
+        Assert.Equal(["a@1.0.0", "c@2.0.0"], Children(deps, "b"));
+        Assert.Equal(["c@1.0.0"], Children(deps, "a"));
+        Assert.Equal(["d@1.0.0"], Children(deps, "c", "2.0.0"));
+        Assert.Empty(Children(deps, "c", "1.0.0")); // the optional package is not installed
     }
 
     [Fact]
@@ -49,7 +87,33 @@ public sealed class LockfileParserTests
                 new Dependency(Ecosystem.Npm, "minimist", "1.2.5", false, "package-lock.json"),
                 new Dependency(Ecosystem.Npm, "mkdirp", "0.5.1", true, "package-lock.json"),
             ],
-            deps);
+            deps.Select(d => d with { DependsOn = [] }));
+        Assert.Equal(["minimist@0.0.8"], Children(deps, "mkdirp"));
+    }
+
+    [Fact]
+    public void Npm_v1_resolves_requires_through_enclosing_levels()
+    {
+        const string lockfile = """
+            {
+              "lockfileVersion": 1,
+              "dependencies": {
+                "a": {
+                  "version": "1.0.0",
+                  "requires": { "b": "1", "c": "1" },
+                  "dependencies": {
+                    "b": { "version": "1.0.0", "requires": { "c": "1" } }
+                  }
+                },
+                "c": { "version": "1.0.0" }
+              }
+            }
+            """;
+
+        var deps = NpmLockfileParser.Parse(lockfile, "package-lock.json");
+
+        Assert.Equal(["b@1.0.0", "c@1.0.0"], Children(deps, "a"));
+        Assert.Equal(["c@1.0.0"], Children(deps, "b"));
     }
 
     [Fact]
@@ -73,6 +137,9 @@ public sealed class LockfileParserTests
     [InlineData("""{ "version": 2 }""")]
     public void NuGet_invalid_lockfiles_throw_format_exception(string content) =>
         Assert.Throws<LockfileFormatException>(() => NuGetLockfileParser.Parse(content, "packages.lock.json"));
+
+    private static IEnumerable<string> Children(IReadOnlyList<Dependency> deps, string name, string? version = null) =>
+        deps.Single(d => d.Name == name && (version is null || d.Version == version)).DependsOn.Select(c => $"{c.Name}@{c.Version}");
 
     private static string Read(params string[] path) => File.ReadAllText(TestPaths.Fixture(["sca", .. path]));
 }
