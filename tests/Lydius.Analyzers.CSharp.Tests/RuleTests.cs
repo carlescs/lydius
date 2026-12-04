@@ -1,4 +1,5 @@
 using Lydius.Analyzers.CSharp.Loading;
+using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Findings;
 
 namespace Lydius.Analyzers.CSharp.Tests;
@@ -48,6 +49,37 @@ public sealed class RuleTests
         { "csharp/tls-validation-disabled", """class C { void M(System.Net.Http.HttpClientHandler h) { h.ServerCertificateCustomValidationCallback = delegate { return true; }; } }""" },
         { "csharp/tls-validation-disabled", """class C { void M() { System.Net.ServicePointManager.ServerCertificateValidationCallback += Accept; } static bool Accept(object s, System.Security.Cryptography.X509Certificates.X509Certificate? c, System.Security.Cryptography.X509Certificates.X509Chain? ch, System.Net.Security.SslPolicyErrors e) { return true; } }""" },
         { "csharp/tls-validation-disabled", """class C { object M(System.IO.Stream s) => new System.Net.Security.SslStream(s, false, (a, b, c, d) => true); }""" },
+
+        // Command injection
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string host) { Process.Start("ping", "-c 1 " + host); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string tool) { Process.Start($"/opt/tools/{tool}"); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo { FileName = "/bin/sh", Arguments = $"-c \"cat {f}\"" }; } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo(); p.FileName = "cmd.exe"; p.Arguments = "/c type " + f; } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { object M(string f) => new ProcessStartInfo("git", string.Format("log {0}", f)); }""" },
+
+        // Weak ciphers
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object M() => DES.Create(); }""" },
+        { "csharp/weak-cipher", """class C { object M() => new System.Security.Cryptography.RC2CryptoServiceProvider(); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object M() => TripleDES.Create(); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { void M(Aes a) { a.Mode = CipherMode.ECB; } }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { byte[] M(Aes a, byte[] b) => a.EncryptEcb(b, PaddingMode.PKCS7); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object? M() => SymmetricAlgorithm.Create("DES"); }""" },
+
+        // XML external entities
+        { "csharp/xxe", """using System.Xml; class C { void M() { var d = new XmlDocument(); d.XmlResolver = new XmlUrlResolver(); } }""" },
+        { "csharp/xxe", """using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Parse }; }""" },
+        { "csharp/xxe", """using System.Xml; class C { void M(XmlReaderSettings s) { s.XmlResolver = new XmlUrlResolver(); } }""" },
+
+        // Insecure randomness
+        { "csharp/insecure-random", """class C { int M() { var resetCode = new System.Random().Next(100000, 999999); return resetCode; } }""" },
+        { "csharp/insecure-random", """class C { string GenerateApiKey() { var b = new byte[32]; System.Random.Shared.NextBytes(b); return System.Convert.ToHexString(b); } }""" },
+        { "csharp/insecure-random", """class C { readonly System.Random r = new(); string Token => System.Convert.ToBase64String(System.BitConverter.GetBytes(r.NextInt64())); }""" },
+        { "csharp/insecure-random", """class C { void M(System.Random r, User u) { u.PasswordSalt = r.Next().ToString(); } } class User { public string PasswordSalt { get; set; } = ""; }""" },
+
+        // JWT validation
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireSignedTokens = false }; }""" },
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { void M(TokenValidationParameters p) { p.ValidateLifetime = false; } }""" },
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; using System.IdentityModel.Tokens.Jwt; class C { object M() => new TokenValidationParameters { SignatureValidator = (token, _) => new JwtSecurityToken(token) }; }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -78,6 +110,30 @@ public sealed class RuleTests
         // Callbacks that actually validate.
         { "csharp/tls-validation-disabled", """class C { void M(System.Net.Http.HttpClientHandler h) { h.ServerCertificateCustomValidationCallback = (_, _, _, e) => e == System.Net.Security.SslPolicyErrors.None; } }""" },
         { "csharp/tls-validation-disabled", """class C { void M(System.Net.Http.HttpClientHandler h) { h.ServerCertificateCustomValidationCallback = (_, cert, _, _) => { if (cert is null) return false; return true; }; } }""" },
+
+        // Fixed commands, ArgumentList, values of unknown origin, other StartInfo-like types.
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M() { Process.Start("git", "status --short"); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo("git"); p.ArgumentList.Add("log"); p.ArgumentList.Add(f); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string args) { Process.Start("git", args); } }""" },
+        { "csharp/command-injection", """class C { void M(Upload u, string n) { u.FileName = "uploads/" + n; } } class Upload { public string FileName { get; set; } = ""; }""" },
+
+        // AES in an authenticated or chained mode; other enums named like CipherMode.
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object M() => Aes.Create(); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { void M(Aes a) { a.Mode = CipherMode.CBC; } }""" },
+        { "csharp/weak-cipher", """enum Mode { ECB } class C { Mode M() => Mode.ECB; }""" },
+
+        // Safe parser settings.
+        { "csharp/xxe", """using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }; }""" },
+        { "csharp/xxe", """using System.Xml; class C { void M(XmlDocument d) { d.XmlResolver = null; } }""" },
+
+        // Random for things that are not secrets, and the secure generator.
+        { "csharp/insecure-random", """class C { int M(System.Random r) { var delayMs = r.Next(100, 500); return delayMs; } }""" },
+        { "csharp/insecure-random", """class C { string CacheKey(System.Random r) => "k" + r.Next(); }""" },
+        { "csharp/insecure-random", """class C { int M() { var token = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000000); return token; } }""" },
+
+        // Issuer and audience checks are left alone; true is the default.
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { ValidateIssuer = false, ValidateAudience = false, ValidateLifetime = true }; }""" },
+        { "csharp/jwt-validation-disabled", """class C { void M(Options o) { o.ValidateLifetime = false; } } class Options { public bool ValidateLifetime { get; set; } }""" },
     };
 
     [Theory]
@@ -96,6 +152,38 @@ public sealed class RuleTests
         Assert.Equal(rules, Positives.Select(row => row.Data.Item1).ToHashSet());
         Assert.Equal(rules, NearMisses.Select(row => row.Data.Item1).ToHashSet());
     }
+
+    [Theory]
+    [InlineData("""using System.Diagnostics; class C { void M(string f) { Process.Start("bash", "-c \"ls " + f + "\""); } }""", Severity.High)]
+    [InlineData("""using System.Diagnostics; class C { void M(string f) { Process.Start("git", "log " + f); } }""", Severity.Medium)]
+    [InlineData("""using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo { FileName = "/usr/bin/git", Arguments = $"log {f}" }; } }""", Severity.Medium)]
+    public void Arguments_for_a_shell_are_high_and_for_other_programs_medium(string code, Severity severity) =>
+        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+
+    [Theory]
+    [InlineData("""using System.Security.Cryptography; class C { object M() => DES.Create(); }""", Severity.High)]
+    [InlineData("""using System.Security.Cryptography; class C { object M() => TripleDES.Create(); }""", Severity.Medium)]
+    [InlineData("""using System.Security.Cryptography; class C { void M(Aes a) { a.Mode = CipherMode.ECB; } }""", Severity.Medium)]
+    [InlineData("""using System.Xml; class C { void M(XmlDocument d) { d.XmlResolver = new XmlUrlResolver(); } }""", Severity.High)]
+    [InlineData("""using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Parse }; }""", Severity.Medium)]
+    [InlineData("""using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireSignedTokens = false }; }""", Severity.High)]
+    [InlineData("""using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireExpirationTime = false }; }""", Severity.Medium)]
+    public void Severities_follow_the_risk(string code, Severity severity) =>
+        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+
+    [Theory]
+    [InlineData("GenerateApiKey", true)]
+    [InlineData("CSRFToken", true)]
+    [InlineData("reset_code", true)]
+    [InlineData("sessionId", true)]
+    [InlineData("NewSalt", true)]
+    [InlineData("cacheKey", false)]
+    [InlineData("monkey", false)]
+    [InlineData("tokenizer", false)]
+    [InlineData("zipCode", false)]
+    [InlineData("pivot", false)]
+    public void Secret_names_are_matched_by_word(string name, bool expected) =>
+        Assert.Equal(expected, InsecureRandomRule.IsSecretName(name));
 
     [Fact]
     public void Local_connection_strings_are_low()

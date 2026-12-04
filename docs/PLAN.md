@@ -16,7 +16,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
 - SCA for **NuGet** (`packages.lock.json`) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
-- C# SAST using Roslyn, starting with 5 rules (see M5).
+- C# SAST using Roslyn, starting with 5 rules (see M5), now 10.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary.
@@ -139,6 +139,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: weak hashing (MD5, SHA1)
 - [x] Rule: `BinaryFormatter` deserialization
 - [x] Rule: disabled TLS certificate validation
+- [x] Five more rules: command injection, weak ciphers (DES, RC2, Triple DES, ECB), XML external entities, `System.Random` for secrets, disabled JWT validation (ADR 0021)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)

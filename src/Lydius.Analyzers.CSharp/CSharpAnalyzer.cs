@@ -32,6 +32,11 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
         new WeakHashRule(),
         new InsecureDeserializationRule(),
         new TlsValidationRule(),
+        new CommandInjectionRule(),
+        new WeakCipherRule(),
+        new XmlExternalEntityRule(),
+        new InsecureRandomRule(),
+        new JwtValidationRule(),
     ];
 
     private readonly IReadOnlyList<ICSharpRule> rules = rules ?? DefaultRules;
