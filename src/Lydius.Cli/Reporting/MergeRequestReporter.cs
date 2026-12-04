@@ -67,16 +67,16 @@ internal static class MergeRequestReporter
         if (existing is not null)
         {
             await host.UpdateCommentAsync(mergeRequest, existing, body, ct);
-            output.WriteLine($"{host.Name}: updated the summary comment on {host.Describe(mergeRequest)}.");
+            await output.WriteLineAsync($"{host.Name}: updated the summary comment on {host.Describe(mergeRequest)}.".AsMemory(), ct);
         }
         else if (result.NewIssues > 0 || result.Gate == GateStatus.Failed)
         {
             await host.CreateCommentAsync(mergeRequest, body, ct);
-            output.WriteLine($"{host.Name}: commented on {host.Describe(mergeRequest)}.");
+            await output.WriteLineAsync($"{host.Name}: commented on {host.Describe(mergeRequest)}.".AsMemory(), ct);
         }
         else
         {
-            output.WriteLine($"{host.Name}: no new issues, so no comment on {host.Describe(mergeRequest)}.");
+            await output.WriteLineAsync($"{host.Name}: no new issues, so no comment on {host.Describe(mergeRequest)}.".AsMemory(), ct);
         }
     }
 
@@ -98,7 +98,7 @@ internal static class MergeRequestReporter
 
         if (pathPrefix is null)
         {
-            error.WriteLine($"warning: {host.Name}: the scanned directory is outside the checkout; no comments on the changed lines.");
+            await error.WriteLineAsync($"warning: {host.Name}: the scanned directory is outside the checkout; no comments on the changed lines.".AsMemory(), ct);
             return;
         }
 
@@ -119,7 +119,7 @@ internal static class MergeRequestReporter
         if (changes is null)
         {
             // Line numbers of this scan would not match the request's current diff.
-            output.WriteLine($"{host.Name}: {host.Describe(mergeRequest)} has moved on from {Short(commit)}; no comments on the changed lines.");
+            await output.WriteLineAsync($"{host.Name}: {host.Describe(mergeRequest)} has moved on from {Short(commit)}; no comments on the changed lines.".AsMemory(), ct);
             return;
         }
 
@@ -164,12 +164,13 @@ internal static class MergeRequestReporter
             }
         }
 
-        output.WriteLine(
+        var summary =
             $"{host.Name}: {created} new comment(s) on the changed lines of {host.Describe(mergeRequest)}"
             + (reopened > 0 ? $", {reopened} reopened" : string.Empty)
             + (resolved > 0 ? $", {resolved} resolved (no longer new)" : string.Empty)
             + (skipped > 0 ? $"; {skipped} more only in the summary" : string.Empty)
-            + ".");
+            + ".";
+        await output.WriteLineAsync(summary.AsMemory(), ct);
     }
 
     /// <summary>The first line of the finding that the request adds, if any.</summary>

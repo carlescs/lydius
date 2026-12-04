@@ -31,7 +31,7 @@ public sealed class GitHubReportingTests : IDisposable
 
         var run = Assert.Single(server.GitHub.CheckRuns);
         Assert.Equal(("Lydius", HeadSha, "completed", "failure"), (run.Name, run.HeadSha, run.Status, run.Conclusion));
-        Assert.Equal(new Uri("http://lydius.test/analyses/1"), run.DetailsUrl);
+        Assert.Equal(new Uri("https://lydius.test/analyses/1"), run.DetailsUrl);
         Assert.Equal("Quality gate failed: 2 new, 0 fixed", run.Output.Title);
         Assert.Contains("2 new issue(s).", run.Output.Summary, StringComparison.Ordinal);
         Assert.Equal(
@@ -45,7 +45,7 @@ public sealed class GitHubReportingTests : IDisposable
         Assert.StartsWith(MergeRequestReporter.SummaryMarker + "\n### Lydius summary", comment.Body, StringComparison.Ordinal);
         Assert.Contains("GitHub: check run \"Lydius\" (failure) on feedfac with 2 annotation(s).", output, StringComparison.Ordinal);
         Assert.Contains("GitHub: commented on pull request #7.", output, StringComparison.Ordinal);
-        Assert.Contains("Details: http://lydius.test/analyses/1", output, StringComparison.Ordinal);
+        Assert.Contains("Details: https://lydius.test/analyses/1", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed class GitHubReportingTests : IDisposable
         using var output = new StringWriter();
         using var error = new StringWriter();
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", NuGetApp, "--server", "http://lydius.test", "--token", "lyd_test", .. extra],
+            ["scan", "--path", NuGetApp, "--server", "https://lydius.test", "--token", "lyd_test", .. extra],
             new InvocationConfiguration { Output = output, Error = error },
             server.Environment(variables),
             TestContext.Current.CancellationToken);

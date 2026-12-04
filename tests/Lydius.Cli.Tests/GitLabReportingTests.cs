@@ -30,7 +30,7 @@ public sealed class GitLabReportingTests
 
         var (sha, status) = Assert.Single(server.GitLab.Statuses);
         Assert.Equal(
-            (HeadSha, "failed", "Lydius", new Uri("http://lydius.test/analyses/1"), 555L),
+            (HeadSha, "failed", "Lydius", new Uri("https://lydius.test/analyses/1"), 555L),
             (sha, status.State, status.Name, status.TargetUrl, status.PipelineId));
         Assert.Equal("Quality gate failed: 2 new, 0 fixed", status.Description);
 
@@ -130,7 +130,7 @@ public sealed class GitLabReportingTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", NuGetApp, "--server", "http://lydius.test", "--token", "lyd_test", .. extra],
+            ["scan", "--path", NuGetApp, "--server", "https://lydius.test", "--token", "lyd_test", .. extra],
             new InvocationConfiguration { Output = output, Error = error },
             server.Environment(variables),
             TestContext.Current.CancellationToken);

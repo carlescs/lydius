@@ -8,7 +8,7 @@ namespace Lydius.Cli.Tests;
 public sealed class MergeRequestReporterTests
 {
     private const string HeadSha = FakeMergeRequestHost.HeadSha;
-    private static readonly Uri AnalysisUrl = new("http://lydius.test/analyses/1");
+    private static readonly Uri AnalysisUrl = new("https://lydius.test/analyses/1");
 
     private readonly FakeGitLab host = new();
 
@@ -50,7 +50,7 @@ public sealed class MergeRequestReporterTests
             MergeRequestReporter.FindingMarker + onAdded.Fingerprint.Value + " -->\n"
             + "🟠 **High** · `csharp/sql-injection`\n\n"
             + "SQL built from \\`input\\` @​here\n\n"
-            + "[Rule details](https://lydius.test/rules/csharp/sql-injection) · [Open the analysis in Lydius](http://lydius.test/analyses/1)\n",
+            + "[Rule details](https://lydius.test/rules/csharp/sql-injection) · [Open the analysis in Lydius](https://lydius.test/analyses/1)\n",
             body);
         Assert.Contains("GitLab: 1 new comment(s) on the changed lines of merge request !12.", output, StringComparison.Ordinal);
     }

@@ -10,7 +10,7 @@ namespace Lydius.Cli.Tests;
 
 public sealed class ScanCommandTests
 {
-    private const string Server = "http://lydius.test";
+    private const string Server = "https://lydius.test";
     private static readonly string NuGetApp = TestPaths.Fixture("sca", "nuget-app");
 
     private readonly FakeLydiusServer server = new();

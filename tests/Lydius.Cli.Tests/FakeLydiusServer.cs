@@ -76,7 +76,7 @@ internal sealed class FakeLydiusServer : ILydiusServer
             current.Count - newOnes.Count,
             baseline is null ? 0 : baseline.Count(fp => !current.Contains(fp)),
             newOnes,
-            new Uri("http://lydius.test/analyses/1"),
+            new Uri("https://lydius.test/analyses/1"),
             $"### Lydius summary\n\n{newOnes.Count} new issue(s)."));
     }
 }

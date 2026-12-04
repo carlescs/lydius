@@ -30,7 +30,7 @@ public sealed class AzureDevOpsReportingTests
 
         var (commit, pullRequest, status) = Assert.Single(server.AzureDevOps.Statuses);
         Assert.Equal((HeadSha, "31", "failed", "lydius", "code-analysis"), (commit, pullRequest, status.State, status.Name, status.Genre));
-        Assert.Equal(("Quality gate failed: 2 new, 0 fixed", new Uri("http://lydius.test/analyses/1")), (status.Description, status.TargetUrl));
+        Assert.Equal(("Quality gate failed: 2 new, 0 fixed", new Uri("https://lydius.test/analyses/1")), (status.Description, status.TargetUrl));
 
         Assert.StartsWith(MergeRequestReporter.SummaryMarker + "\n### Lydius summary", Assert.Single(server.AzureDevOps.Comments).Body, StringComparison.Ordinal);
         Assert.Contains("Azure DevOps: status \"lydius\" (failed) on pull request 31.", output, StringComparison.Ordinal);
@@ -117,7 +117,7 @@ public sealed class AzureDevOpsReportingTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", NuGetApp, "--server", "http://lydius.test", "--token", "lyd_test", .. extra],
+            ["scan", "--path", NuGetApp, "--server", "https://lydius.test", "--token", "lyd_test", .. extra],
             new InvocationConfiguration { Output = output, Error = error },
             server.Environment(variables),
             TestContext.Current.CancellationToken);

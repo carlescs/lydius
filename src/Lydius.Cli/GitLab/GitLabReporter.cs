@@ -37,7 +37,7 @@ internal static class GitLabReporter
                     MergeRequestReporter.Truncate(StatusText.Of(result), MaxDescriptionLength),
                     context.PipelineId),
                 ct);
-            output.WriteLine($"GitLab: commit status \"{StatusName}\" ({(passed ? "success" : "failed")}) on {MergeRequestReporter.Short(commit)}.");
+            await output.WriteLineAsync($"GitLab: commit status \"{StatusName}\" ({(passed ? "success" : "failed")}) on {MergeRequestReporter.Short(commit)}.".AsMemory(), ct);
         }
         catch (CodeHostException ex)
         {
