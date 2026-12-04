@@ -33,9 +33,11 @@
             @for (project of items; track project.id) {
               <tr>
                 <td class="sm:max-w-64">
-                  <a class="font-medium break-words" [routerLink]="['/projects', project.id]">{{
-                    project.name
-                  }}</a>
+                  <a
+                    class="font-medium break-words"
+                    [routerLink]="['/settings/projects', project.id]"
+                    >{{ project.name }}</a
+                  >
                   @if (project.repoUrl) {
                     <div class="sub hidden truncate sm:block">{{ project.repoUrl }}</div>
                   }

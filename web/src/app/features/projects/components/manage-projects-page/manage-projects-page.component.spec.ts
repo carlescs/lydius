@@ -48,7 +48,7 @@ describe('ManageProjectsPageComponent', () => {
 
     const rows = element.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p1');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/settings/projects/p1');
     const settings = rows[1].querySelector('a[aria-label="Settings of beta"]');
     expect(settings?.getAttribute('href')).toBe('/settings/projects/p2');
   });
