@@ -128,6 +128,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 ### M3 — Dashboard
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
+- [x] Fixed issues of an analysis in their own tab (`/analyses/:id?tab=fixed`, from `GET /api/analyses/{id}/fixed`): the baseline's findings it no longer reports, each linked to the baseline's finding page so the code shows as it was
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
 - [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021). Split by ecosystem (npm, NuGet), and the tree's top level holds only direct dependencies (see ADR 0023)
 - [x] Installable as an app: complete web app manifest with maskable icons, and a service worker that caches the app shell (never API data) and offers a reload when a new version is ready (see ADR 0022)

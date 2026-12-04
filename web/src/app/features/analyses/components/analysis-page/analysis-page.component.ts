@@ -20,9 +20,12 @@ import { FindingsTableComponent } from '../findings-table/findings-table.compone
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 
+type AnalysisTab = 'findings' | 'fixed';
+
 /**
  * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&page=2`: an analysis and its
  * findings. The filter lives in the query string so filtered views can be linked and reloaded.
+ * `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed.
  */
 @Component({
   selector: 'app-analysis-page',
@@ -49,6 +52,16 @@ export class AnalysisPageComponent {
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
+  /** Query parameter; the findings when missing or unknown. */
+  readonly tab = input<string | undefined>();
+
+  protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
+    { id: 'findings', label: 'Findings' },
+    { id: 'fixed', label: 'Fixed' },
+  ];
+  protected readonly currentTab = computed<AnalysisTab>(() =>
+    this.tab() === 'fixed' ? 'fixed' : 'findings',
+  );
 
   protected readonly filter = computed<FindingFilter>(() => ({
     severity: this.severity(),
@@ -58,7 +71,22 @@ export class AnalysisPageComponent {
   }));
 
   protected readonly detail = this.service.analysis(this.analysisId);
-  protected readonly findings = this.service.findings(this.analysisId, this.filter);
+  // Each tab loads only while it is shown.
+  protected readonly findings = this.service.findings(
+    computed(() => (this.currentTab() === 'findings' ? this.analysisId() : undefined)),
+    this.filter,
+  );
+  protected readonly fixed = this.service.fixed(
+    // A first analysis has no baseline, so nothing to ask for.
+    computed(() =>
+      this.currentTab() === 'fixed' &&
+      this.detail.hasValue() &&
+      this.detail.value().analysis.baselineAnalysisId
+        ? this.analysisId()
+        : undefined,
+    ),
+    this.page,
+  );
 
   protected applyFilter(change: Partial<FindingFilter>): void {
     const next = { ...this.filter(), ...change, page: 1 };

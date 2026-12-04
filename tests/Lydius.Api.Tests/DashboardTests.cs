@@ -4,6 +4,7 @@ using Lydius.Api.Dashboard;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 using Lydius.Testing;
 
 namespace Lydius.Api.Tests;
@@ -74,7 +75,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         {
             $"/api/projects/{missing}", $"/api/branches/{missing}/analyses",
             $"/api/analyses/{missing}", $"/api/analyses/{missing}/findings", $"/api/analyses/{missing}/findings/1",
-            $"/api/analyses/{missing}/dependencies",
+            $"/api/analyses/{missing}/dependencies", $"/api/analyses/{missing}/fixed",
         })
         {
             var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -163,6 +164,46 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Fixed_lists_the_baseline_findings_the_analysis_no_longer_reports()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var first = await UploadAsync(token, "main", "a1a1a1a",
+            Finding("KEPT", Severity.Critical), Finding("GONE-LOW", Severity.Low), Finding("GONE-HIGH", Severity.High), Finding("GONE-MED", Severity.Medium));
+        var second = await UploadAsync(token, "main", "b2b2b2b", Finding("KEPT", Severity.Critical), Finding("NEW", Severity.High));
+        var baselineIds = (await GetFindingsAsync(first.AnalysisId, "")).Items.ToDictionary(f => f.RuleId, f => f.Id);
+
+        using var client = await ReaderAsync();
+        var page = (await client.GetFromJsonAsync<PagedResult<FindingItem>>($"/api/analyses/{second.AnalysisId}/fixed", Ct))!;
+        var paged = (await client.GetFromJsonAsync<PagedResult<FindingItem>>($"/api/analyses/{second.AnalysisId}/fixed?pageSize=2&page=2", Ct))!;
+        var firstFixed = (await client.GetFromJsonAsync<PagedResult<FindingItem>>($"/api/analyses/{first.AnalysisId}/fixed", Ct))!;
+
+        Assert.Equal(3, second.FixedIssues);
+        Assert.Equal(3, page.Total);
+        Assert.Equal(["GONE-HIGH", "GONE-MED", "GONE-LOW"], page.Items.Select(f => f.RuleId));
+        Assert.Equal([baselineIds["GONE-HIGH"], baselineIds["GONE-MED"], baselineIds["GONE-LOW"]], page.Items.Select(f => f.Id));
+        Assert.All(page.Items, f => Assert.False(f.IsNew));
+        Assert.Equal(3, paged.Total);
+        Assert.Equal(["GONE-LOW"], paged.Items.Select(f => f.RuleId));
+        Assert.Equal(0, firstFixed.Total);
+        Assert.Empty(firstFixed.Items);
+    }
+
+    [Fact]
+    public async Task Fixed_leaves_out_rules_the_project_turned_off()
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, "main", "a1a1a1a", Finding("GONE", Severity.High));
+        var second = await UploadAsync(token, "main", "b2b2b2b");
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = (string[])[RuleCatalog.VulnerableDependencyId] }, Ct);
+
+        using var client = await ReaderAsync();
+        var page = (await client.GetFromJsonAsync<PagedResult<FindingItem>>($"/api/analyses/{second.AnalysisId}/fixed", Ct))!;
+
+        Assert.Empty(page.Items);
+    }
+
+    [Fact]
     public async Task Finding_detail_has_the_snippet_lines_and_the_analysis()
     {
         var name = $"dash-{Guid.NewGuid():N}";
@@ -222,7 +263,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         [
             "/api/projects", $"/api/projects/{projectId}", $"/api/branches/{branchId}/analyses",
             $"/api/analyses/{analysisId}", $"/api/analyses/{analysisId}/findings", $"/api/analyses/{analysisId}/findings/{findingId}",
-            $"/api/analyses/{analysisId}/dependencies",
+            $"/api/analyses/{analysisId}/dependencies", $"/api/analyses/{analysisId}/fixed",
         ];
 
         using var anonymous = server.CreateClient(bearerToken: null);

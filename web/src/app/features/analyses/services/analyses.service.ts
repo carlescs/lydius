@@ -2,7 +2,8 @@ import { httpResource } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import { ApiService } from '../../../services/api.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
-import { FindingDetail, FindingFilter, FindingsPage } from '../models/finding.model';
+import { PagedResult } from '../../../models/analysis.model';
+import { FindingDetail, FindingFilter, FindingItem, FindingsPage } from '../models/finding.model';
 
 /**
  * Reads for the analyses feature. Methods return `httpResource`s, so call them from an injection
@@ -37,6 +38,19 @@ export class AnalysesService {
       if (ruleId) params['ruleId'] = ruleId;
       if (newOnly) params['newOnly'] = true;
       return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`), params };
+    });
+  }
+
+  /** Findings of the baseline that the analysis no longer reports; they belong to the baseline analysis. */
+  fixed(id: Signal<string | undefined>, page: Signal<number>) {
+    return httpResource<PagedResult<FindingItem>>(() => {
+      const analysisId = id();
+      return analysisId
+        ? {
+            url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/fixed`),
+            params: { page: page(), pageSize: AnalysesService.findingsPageSize },
+          }
+        : undefined;
     });
   }
 
