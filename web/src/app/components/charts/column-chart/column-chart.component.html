@@ -1,0 +1,138 @@
+@let l = layout();
+@if (series().length > 1) {
+  <ul class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-fg-muted">
+    @for (s of series(); track s.key) {
+      <li class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-sm" [class]="s.swatch" aria-hidden="true"></span>
+        {{ s.label }}
+      </li>
+    }
+  </ul>
+}
+
+<svg
+  #svg
+  class="block overflow-visible outline-none focus-visible:outline-2 focus-visible:outline-primary"
+  [attr.width]="width()"
+  [attr.height]="height()"
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+  role="img"
+  tabindex="0"
+  [attr.aria-label]="summary()"
+  [class.cursor-pointer]="tooltip()?.column?.datum?.link"
+  (pointermove)="onPointerMove($event, svg)"
+  (pointerleave)="active.set(undefined)"
+  (blur)="active.set(undefined)"
+  (keydown)="onKeydown($event)"
+  (click)="open(active())"
+>
+  @for (t of l.ticks; track t.value) {
+    <line
+      [attr.x1]="l.left"
+      [attr.x2]="l.right"
+      [attr.y1]="t.y"
+      [attr.y2]="t.y"
+      class="stroke-line"
+      stroke-width="1"
+      shape-rendering="crispEdges"
+    />
+    <text
+      [attr.x]="l.left - 8"
+      [attr.y]="t.y"
+      text-anchor="end"
+      dominant-baseline="middle"
+      class="fill-fg-muted text-[11px] tabular-nums"
+    >
+      {{ format(t.value) }}
+    </text>
+  }
+
+  @if (tooltip(); as tip) {
+    <rect
+      [attr.x]="tip.column.cx - l.band / 2"
+      [attr.y]="l.top"
+      [attr.width]="l.band"
+      [attr.height]="l.bottom - l.top"
+      class="fill-surface-muted"
+    />
+  }
+
+  @for (c of l.columns; track c.datum.key) {
+    @for (s of c.segments; track s.key) {
+      <path [attr.d]="s.path" [class]="s.fill" />
+    }
+    @if (c.showLabel) {
+      <text
+        [attr.x]="c.cx"
+        [attr.y]="l.bottom + 16"
+        text-anchor="middle"
+        class="fill-fg-muted text-[11px]"
+      >
+        {{ c.datum.label }}
+      </text>
+    }
+  }
+</svg>
+
+@if (tooltip(); as tip) {
+  <div
+    class="pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"
+    [style.left.px]="tip.x"
+    aria-hidden="true"
+  >
+    <p class="font-semibold">{{ tip.column.datum.title }}</p>
+    @if (tip.column.datum.note) {
+      <p class="text-fg-muted">{{ tip.column.datum.note }}</p>
+    }
+    <ul class="mt-1 flex flex-col gap-0.5">
+      @for (s of series(); track s.key) {
+        <li class="flex items-center gap-2">
+          <span class="h-0.5 w-3 rounded-full" [class]="s.swatch"></span>
+          <span class="font-semibold tabular-nums">{{ tip.column.datum.values[s.key] ?? 0 }}</span>
+          <span class="text-fg-muted">{{ s.label }}</span>
+        </li>
+      }
+    </ul>
+  </div>
+}
+
+<details class="mt-2 text-sm">
+  <summary class="cursor-pointer text-[0.8125rem] text-fg-muted select-none">
+    Show as a table
+  </summary>
+  <div class="table-scroll mt-2 max-h-80 overflow-y-auto">
+    <table class="table">
+      <caption class="sr-only">
+        {{
+          label()
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ categoryLabel() }}</th>
+          @for (s of series(); track s.key) {
+            <th scope="col" class="numeric">{{ s.label }}</th>
+          }
+          @if (series().length > 1) {
+            <th scope="col" class="numeric">Total</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of l.columns; track c.datum.key) {
+          <tr>
+            <th scope="row" class="text-sm font-normal tracking-normal text-fg normal-case">
+              {{ c.datum.title }}
+            </th>
+            @for (s of series(); track s.key) {
+              <td class="numeric">{{ c.datum.values[s.key] ?? 0 }}</td>
+            }
+            @if (series().length > 1) {
+              <td class="numeric">{{ c.total }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>

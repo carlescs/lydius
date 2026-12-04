@@ -1,0 +1,79 @@
+@let v = view();
+@if (variant() === 'thin') {
+  <div
+    class="flex h-2 w-full gap-0.5 overflow-hidden rounded-full"
+    [class.bg-surface-muted]="v.total === 0"
+    role="img"
+    [attr.aria-label]="label() + ': ' + (v.total === 0 ? 'none' : v.description)"
+  >
+    @for (p of v.parts; track p.part.key) {
+      <span
+        class="h-full basis-0"
+        [class]="p.part.fill"
+        [style.flex-grow]="p.part.value"
+        [title]="p.part.label + ': ' + p.text"
+      ></span>
+    }
+  </div>
+} @else {
+  <div class="flex h-7 w-full gap-0.5" role="group" [attr.aria-label]="label()">
+    @for (p of v.parts; track p.part.key) {
+      @let name = p.part.label + ': ' + p.text + ' (' + p.percent + '%)';
+      @if (selectable()) {
+        <button
+          type="button"
+          class="flex h-full min-w-1 basis-0 cursor-pointer items-center overflow-hidden rounded text-[0.8125rem] font-semibold tabular-nums transition-[filter] hover:brightness-110 focus-visible:brightness-110"
+          [class]="p.part.fill + ' ' + p.part.ink"
+          [style.flex-grow]="p.part.value"
+          [attr.aria-label]="name"
+          (pointerenter)="active.set(p.part.key)"
+          (pointerleave)="active.set(undefined)"
+          (focus)="active.set(p.part.key)"
+          (blur)="active.set(undefined)"
+          (click)="partSelect.emit(p.part.key)"
+        >
+          @if (p.fits) {
+            <span class="px-2">{{ p.text }}</span>
+          }
+        </button>
+      } @else {
+        <span
+          class="flex h-full min-w-1 basis-0 items-center overflow-hidden rounded text-[0.8125rem] font-semibold tabular-nums"
+          [class]="p.part.fill + ' ' + p.part.ink"
+          [style.flex-grow]="p.part.value"
+          role="img"
+          [attr.aria-label]="name"
+          (pointerenter)="active.set(p.part.key)"
+          (pointerleave)="active.set(undefined)"
+        >
+          @if (p.fits) {
+            <span class="px-2">{{ p.text }}</span>
+          }
+        </span>
+      }
+    }
+  </div>
+
+  <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-fg-muted" aria-hidden="true">
+    @for (p of v.parts; track p.part.key) {
+      <li class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-sm" [class]="p.part.fill"></span>
+        {{ p.part.label }}
+        @if (!p.fits) {
+          <span class="font-semibold text-fg tabular-nums">{{ p.text }}</span>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (tooltip(); as tip) {
+    <div
+      class="pointer-events-none absolute bottom-full z-10 mb-1 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] whitespace-nowrap shadow-lg"
+      [style.left.px]="tip.x"
+      aria-hidden="true"
+    >
+      <span class="font-semibold tabular-nums">{{ tip.item.text }}</span>
+      <span class="text-fg-muted"> {{ tip.item.part.label }} · {{ tip.item.percent }}%</span>
+    </div>
+  }
+}
