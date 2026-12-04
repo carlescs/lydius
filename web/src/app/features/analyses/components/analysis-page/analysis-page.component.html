@@ -55,8 +55,53 @@
       </div>
     </dl>
 
-    <h2 class="mt-2">Findings</h2>
-    @if (findings.error()) {
+    <nav class="tabs-scroll mt-2" aria-label="Analysis">
+      <ul class="tabs">
+        @for (link of tabs; track link.id) {
+          <li>
+            <a
+              class="tab"
+              [class.tab-active]="link.id === currentTab()"
+              [routerLink]="[]"
+              [queryParams]="{ tab: link.id === 'findings' ? null : link.id }"
+              [attr.aria-current]="link.id === currentTab() ? 'page' : null"
+            >
+              {{ link.label }}
+              <span class="tabular-nums opacity-80">{{
+                link.id === 'fixed' ? a.fixedIssues : a.newIssues + a.existingIssues
+              }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+    @if (currentTab() === 'fixed') {
+      @if (!a.baselineAnalysisId) {
+        <p class="message">This is the first analysis: there is nothing it could have fixed.</p>
+      } @else if (fixed.error()) {
+        <p class="message-error" role="alert">Could not load the fixed issues.</p>
+      } @else if (fixed.value(); as result) {
+        @if (result.items.length === 0) {
+          <p class="message">This analysis fixed no issues.</p>
+        } @else {
+          <div>
+            <p class="mb-2 text-sm text-fg-muted">
+              Found by the baseline, no longer reported by this analysis. Each links to the code as
+              it was.
+            </p>
+            <app-findings-table [analysisId]="a.baselineAnalysisId" [findings]="result.items" />
+            <app-pager
+              [page]="result.page"
+              [pageSize]="result.pageSize"
+              [total]="result.total"
+              (pageChange)="goToPage($event)"
+            />
+          </div>
+        }
+      } @else {
+        <p class="message">Loading…</p>
+      }
+    } @else if (findings.error()) {
       <p class="message-error" role="alert">Could not load the findings.</p>
     } @else if (findings.value(); as result) {
       @if (result.facets.total === 0) {

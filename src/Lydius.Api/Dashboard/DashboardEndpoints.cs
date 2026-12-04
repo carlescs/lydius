@@ -176,6 +176,44 @@ internal static class DashboardEndpoints
             return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
         });
 
+        // Findings of the baseline whose fingerprint this analysis no longer reports: what it fixed. They belong
+        // to the baseline analysis, so their pages show the code as it was. Rules the project turned off are left
+        // out, as the upload left them out of the fixed count (ADR 0020).
+        api.MapGet("/analyses/{id:guid}/fixed", async (Guid id, int? page, int? pageSize, LydiusDbContext db, CancellationToken ct) =>
+        {
+            var analysis = await db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Id == id)
+                .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules })
+                .SingleOrDefaultAsync(ct);
+            if (analysis is null)
+            {
+                return Results.NotFound();
+            }
+
+            var (pageNumber, size) = Paging(page, pageSize);
+            if (analysis.BaselineAnalysisId is not { } baselineId)
+            {
+                return Results.Ok(new PagedResult<FindingItem>([], 0, pageNumber, size));
+            }
+
+            var disabled = analysis.DisabledRules.ToHashSet(StringComparer.Ordinal);
+            var fixedFindings = (await db.Findings
+                    .AsNoTracking()
+                    .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))
+                    .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
+                    .ToListAsync(ct))
+                .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+                .OrderByDescending(f => f.Severity)
+                .ThenBy(f => f.FilePath, StringComparer.Ordinal)
+                .ThenBy(f => f.RuleId, StringComparer.Ordinal)
+                .ThenBy(f => f.Id)
+                .ToList();
+
+            return Results.Ok(new PagedResult<FindingItem>(
+                [.. fixedFindings.Skip((pageNumber - 1) * size).Take(size)], fixedFindings.Count, pageNumber, size));
+        });
+
         api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, CancellationToken ct) =>
         {
             var detail = await db.Findings

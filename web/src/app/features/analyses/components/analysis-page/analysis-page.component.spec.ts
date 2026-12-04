@@ -172,6 +172,61 @@ describe('AnalysisPageComponent', () => {
     });
   });
 
+  it('shows the fixed issues in their own tab, linked to the baseline', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('tab', 'fixed');
+    fixture.componentRef.setInput('page', '2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: { ...detail.analysis, fixedIssues: 1 },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/fixed');
+    expect(request.request.params.get('page')).toBe('2');
+    request.flush({
+      items: [finding({ id: 7, severity: 'High', message: 'gone' })],
+      total: 51,
+      page: 2,
+      pageSize: 50,
+    });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
+    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Findings 4',
+      'Fixed 1',
+    ]);
+    expect(tabs[0].getAttribute('href')).toBe('/');
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    const rows = element.querySelectorAll('app-findings-table tbody tr');
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).not.toContain('New');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a1/findings/7');
+    expect(element.querySelector('app-findings-filters')).toBeNull();
+  });
+
+  it('asks for no fixed issues on a first analysis', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('tab', 'fixed');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: { ...detail.analysis, baselineAnalysisId: null },
+    });
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'nothing it could have fixed',
+    );
+  });
+
   it('says so when no finding matches the filter', async () => {
     const element = (await render({ ruleId: 'nope' }, { ...page, items: [], total: 0 }))
       .nativeElement as HTMLElement;
