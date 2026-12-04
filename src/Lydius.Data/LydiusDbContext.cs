@@ -31,6 +31,10 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<SetupToken> SetupTokens => Set<SetupToken>();
 
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+
+    public DbSet<WebPushKey> WebPushKeys => Set<WebPushKey>();
+
     /// <summary>ASP.NET Core Data Protection keys, shared by API replicas so sign-in cookies survive restarts.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -150,7 +154,9 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.PasswordHash).HasMaxLength(500);
             user.Property(u => u.SecurityStamp).HasMaxLength(64);
             user.Property(u => u.Theme).HasMaxLength(16).HasDefaultValue(UserThemes.System);
+            user.Property(u => u.NotifyMainGateFailed).HasDefaultValue(true);
             user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            user.HasMany<PushSubscription>().WithOne(s => s.User).HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserPasskey>(passkey =>
@@ -169,6 +175,27 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             token.HasKey(t => t.Id);
             token.Property(t => t.Id).ValueGeneratedNever();
             token.Property(t => t.Token).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<PushSubscription>(subscription =>
+        {
+            subscription.ToTable("push_subscriptions");
+            subscription.HasKey(s => s.Id);
+            subscription.Property(s => s.Endpoint).HasMaxLength(2000);
+            subscription.HasIndex(s => s.Endpoint).IsUnique();
+            subscription.Property(s => s.P256dh).HasMaxLength(100);
+            subscription.Property(s => s.Auth).HasMaxLength(50);
+            subscription.Property(s => s.Name).HasMaxLength(200);
+            subscription.HasIndex(s => s.UserId);
+        });
+
+        modelBuilder.Entity<WebPushKey>(key =>
+        {
+            key.ToTable("web_push_keys");
+            key.HasKey(k => k.Id);
+            key.Property(k => k.Id).ValueGeneratedNever();
+            key.Property(k => k.PublicKey).HasMaxLength(100);
+            key.Property(k => k.PrivateKey).HasMaxLength(100);
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");

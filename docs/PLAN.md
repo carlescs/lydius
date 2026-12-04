@@ -100,9 +100,11 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
-| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012) |
+| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012) |
 | UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
 | SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
+| PushSubscription | Id, UserId, Endpoint (unique), P256dh, Auth, Name, CreatedAt, LastSentAt | A browser that receives the user's push notifications; deleted with the user or when the push service says it is gone (ADR 0028) |
+| WebPushKey | Id (always 1), PublicKey, PrivateKey, CreatedAt | The server's VAPID key pair, created on first use (ADR 0028) |
 
 ## Milestones
 
@@ -164,6 +166,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Settings menu for admins: project and user management move from the Projects list and the Users page to `/settings` (projects, users), with redirects from the old pages (ADR 0018)
 - [x] Rule catalog and rule selection per project: **Settings → Rules** lists every rule; a project's settings get General and Rules tabs to turn rules off; the CLI and the server leave out their findings (ADR 0020)
 - [x] Light, dark and system themes: each user picks one on their account page, saved on the server and applied on every device (ADR 0027)
+- [x] Push notifications on phones and computers (Web Push, through the installed dashboard's service worker) when the quality gate fails on a main branch (on by default) or a merge request (off by default); devices and events on the account page (ADR 0028)
 
 ## Working agreements
 

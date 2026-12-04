@@ -8,6 +8,16 @@ export interface CurrentUser {
   readonly isAdmin: boolean;
   /** Their colour theme, applied on every device they sign in on (ADR 0027). */
   readonly theme: Theme;
+  /** Which events their devices are notified of (ADR 0028). */
+  readonly notifications: NotificationPreferences;
+}
+
+/** Push notifications the user wants (`NotificationPreferences` in the API). */
+export interface NotificationPreferences {
+  /** The quality gate fails on a project's main branch. On by default. */
+  readonly mainGateFailed: boolean;
+  /** The quality gate fails on a merge request. Off by default. */
+  readonly mergeRequestGateFailed: boolean;
 }
 
 /** Response of `GET /api/auth/session`: who is signed in, and whether the setup assistant must run first. */

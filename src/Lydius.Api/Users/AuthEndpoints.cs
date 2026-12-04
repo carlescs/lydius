@@ -18,7 +18,10 @@ internal static class AuthEndpoints
 
     public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
-    public sealed record PreferencesRequest(string? Theme);
+    /// <summary>Only the fields given change.</summary>
+    public sealed record PreferencesRequest(string? Theme, NotificationPreferencesRequest? Notifications);
+
+    public sealed record NotificationPreferencesRequest(bool? MainGateFailed, bool? MergeRequestGateFailed);
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
@@ -86,7 +89,7 @@ internal static class AuthEndpoints
             return Results.NoContent();
         }).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
 
-        // The signed-in user's own dashboard preferences (ADR 0027).
+        // The signed-in user's own dashboard preferences: theme (ADR 0027) and notifications (ADR 0028).
         auth.MapPut("/preferences", async (PreferencesRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
         {
             var id = UserAccounts.GetUserId(context.User);
@@ -96,7 +99,9 @@ internal static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
-            if (request.Theme is null || !UserThemes.All.Contains(request.Theme))
+            var notifications = request.Notifications;
+            var nothing = request.Theme is null && notifications?.MainGateFailed is null && notifications?.MergeRequestGateFailed is null;
+            if (nothing || (request.Theme is not null && !UserThemes.All.Contains(request.Theme)))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
@@ -104,7 +109,9 @@ internal static class AuthEndpoints
                 });
             }
 
-            user.Theme = request.Theme;
+            user.Theme = request.Theme ?? user.Theme;
+            user.NotifyMainGateFailed = notifications?.MainGateFailed ?? user.NotifyMainGateFailed;
+            user.NotifyMergeRequestGateFailed = notifications?.MergeRequestGateFailed ?? user.NotifyMergeRequestGateFailed;
             await db.SaveChangesAsync(ct);
             return Results.Ok(UserAccounts.ToCurrentUser(user));
         }).RequireAuthorization(LydiusAuthentication.UserPolicy);

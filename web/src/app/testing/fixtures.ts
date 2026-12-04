@@ -31,6 +31,7 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     displayName: 'Ada',
     isAdmin: true,
     theme: 'system',
+    notifications: { mainGateFailed: true, mergeRequestGateFailed: false },
     ...overrides,
   };
 }
