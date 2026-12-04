@@ -78,6 +78,7 @@ Key rules:
 ├─ rules/                        # declarative rule definitions (YAML)
 ├─ deploy/                      # docker-compose.yml + Dockerfiles
 ├─ scripts/                     # release (versioning, commit lint) and CI helpers, plain Node
+├─ lefthook.yml                 # git hooks (commit-msg lint), installed by `npm install` in web/ (ADR 0025)
 ├─ docs/
 │  ├─ PLAN.md                    # this file
 │  └─ adr/                       # architecture decision records
