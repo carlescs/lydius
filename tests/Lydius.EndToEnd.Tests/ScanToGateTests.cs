@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.EndToEnd.Tests;
 
-/// <summary>`lydius scan` → API → PostgreSQL → gate → exit code, across commits and branches.</summary>
+/// <summary>`lydius scan` → API → PostgreSQL → gate → exit code, across commits and branches; then `lydius issues`.</summary>
 public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>, IDisposable
 {
     private readonly string workspace = Directory.CreateTempSubdirectory("lydius-e2e-").FullName;
@@ -123,6 +123,48 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         Assert.Contains("Compared with `main` @ `1111111`: **2 new**, 1 existing, 0 fixed.", body, StringComparison.Ordinal);
         Assert.Contains("| 🔴 Critical | `GHSA-ghhp-997w-qr28` | `api/packages.lock.json` |", body, StringComparison.Ordinal);
         Assert.Contains("[Open the analysis in Lydius](" + run.DetailsUrl.AbsoluteUri + ")", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Issues_lists_what_the_last_scan_found_and_shows_each_one()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        CopyFixture("npm-app", "web");
+        await ScanAsync(token, "main", "1111111");
+        CopyFixture("nuget-app", "api");
+        await ScanAsync(token, "main", "2222222");
+
+        var list = await RunAsync(token, "issues", "--severity", "Critical");
+        var all = await RunAsync(token, "issues", "--json");
+        var id = System.Text.Json.JsonElement.Parse(all.Output).GetProperty("items")[0].GetProperty("id").GetInt64();
+        var show = await RunAsync(token, "issues", "show", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.Equal((ExitCodes.Success, ExitCodes.Success, ExitCodes.Success), (list.ExitCode, all.ExitCode, show.ExitCode));
+        Assert.Contains("1 open issue(s) on main @ 2222222", list.Output, StringComparison.Ordinal);
+        Assert.Contains("Critical  GHSA-ghhp-997w-qr28  api/packages.lock.json  (new)", list.Output, StringComparison.Ordinal);
+        Assert.Contains("\"total\": 3", all.Output, StringComparison.Ordinal);
+        Assert.Contains($"Issue {id}: Critical Sca · GHSA-ghhp-997w-qr28 (new)", show.Output, StringComparison.Ordinal);
+        Assert.Contains("How the package gets in:", show.Output, StringComparison.Ordinal);
+    }
+
+    private async Task<(int ExitCode, string Output, string Error)> RunAsync(string token, params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var environment = new CliEnvironment(
+            _ => null,
+            (_, t) => new LydiusApiClient(server.CreateClient(t)),
+            _ => throw new InvalidOperationException("No GitHub calls expected."),
+            _ => throw new InvalidOperationException("No GitLab calls expected."),
+            _ => throw new InvalidOperationException("No Azure DevOps calls expected."));
+
+        var exitCode = await LydiusCommandLine.InvokeAsync(
+            [.. args, "--server", "http://localhost", "--token", token],
+            new InvocationConfiguration { Output = output, Error = error },
+            environment,
+            TestContext.Current.CancellationToken);
+
+        return (exitCode, output.ToString(), error.ToString());
     }
 
     private async Task<(int ExitCode, string Output, string Error)> ScanAsync(

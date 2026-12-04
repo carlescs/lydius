@@ -4,6 +4,7 @@ using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dashboard;
 using Lydius.Api.Endpoints;
+using Lydius.Api.Issues;
 using Lydius.Api.Notifications;
 using Lydius.Api.Users;
 using Lydius.Data;
@@ -16,6 +17,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLydiusAuthentication(builder.Configuration);
 builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<IssueQueryService>();
 builder.Services.AddScoped<UserAccounts>();
 builder.Services.AddScoped<SetupTokens>();
 builder.Services.AddLydiusPasskeys();
@@ -65,7 +67,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapAdminEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapAdminEndpoints();
 app.MapWebApp();
 
 await app.RunAsync();

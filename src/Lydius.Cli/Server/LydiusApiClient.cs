@@ -30,6 +30,14 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
     public Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct) =>
         PostAsync<AnalysisUploadResponse>("api/analyses", analysis, "the analysis upload", ct);
 
+    public async Task<ProjectIssuesResponse> GetIssuesAsync(IssueListQuery query, CancellationToken ct) =>
+        (await SendAsync<ProjectIssuesResponse>(
+            () => http.GetAsync(new Uri("api/project/issues?" + query.ToQueryString(), UriKind.Relative), ct), "the issues request", ct))!;
+
+    public async Task<ProjectIssueDetail> GetIssueAsync(long id, CancellationToken ct) =>
+        (await SendAsync<ProjectIssueDetail>(
+            () => http.GetAsync(new Uri($"api/project/issues/{id}", UriKind.Relative), ct), $"the request for issue {id}", ct))!;
+
     private async Task<T> PostAsync<T>(string path, object body, string what, CancellationToken ct) =>
         (await SendAsync<T>(() => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), body, ct), what, ct))!;
 
@@ -64,8 +72,13 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
 
             if (!response.IsSuccessStatusCode)
             {
-                var detail = await response.Content.ReadAsStringAsync(ct);
+                var detail = ProblemDetail(await response.Content.ReadAsStringAsync(ct));
                 detail = detail.Length > 1000 ? detail[..1000] + "…" : detail;
+                if (response.StatusCode == HttpStatusCode.NotFound && string.IsNullOrWhiteSpace(detail))
+                {
+                    detail = "The server may be older than this CLI.";
+                }
+
                 throw new LydiusServerException(
                     $"The Lydius server answered {(int)response.StatusCode} {response.ReasonPhrase} to {what}."
                     + (string.IsNullOrWhiteSpace(detail) ? string.Empty : $" {detail}"));
@@ -74,6 +87,27 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
             return await response.Content.ReadFromJsonAsync<T>(ct)
                 ?? throw new LydiusServerException($"The Lydius server sent an empty response to {what}.");
         }
+    }
+
+    /// <summary>The <c>detail</c> of a problem details body (RFC 9457), else the body as it is.</summary>
+    internal static string ProblemDetail(string body)
+    {
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            if (json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && json.RootElement.TryGetProperty("detail", out var detail)
+                && detail.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                return detail.GetString() ?? body;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Not JSON: show it as it is.
+        }
+
+        return body;
     }
 
     /// <summary>HTTP client for a server URL and token. Paths resolve relative to the URL, so a sub-path base works.</summary>
