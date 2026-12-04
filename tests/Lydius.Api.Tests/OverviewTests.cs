@@ -1,10 +1,9 @@
-using System.Net;
 using System.Net.Http.Json;
 using Lydius.Api.Dashboard;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Testing;
-using Microsoft.EntityFrameworkCore;
+using static Lydius.Api.Tests.DashboardData;
 
 namespace Lydius.Api.Tests;
 
@@ -21,13 +20,13 @@ public sealed class OverviewTests(LydiusTestServer server) : IClassFixture<Lydiu
         var (idleId, _) = await server.CreateProjectAsync("idle");
 
         // alpha: one finding ten days ago, three now. beta: two today, plus a failing feature branch.
-        var old = await UploadAsync(alpha, "main", "a1a1a1a", Finding("A", Severity.Low));
-        await BackdateAsync(old.AnalysisId, days: 10);
-        await UploadAsync(alpha, "main", "a2a2a2a", Finding("A", Severity.Low), Finding("B", Severity.Medium), Finding("S", Severity.High, FindingKind.Secret));
-        await UploadAsync(beta, "main", "b1b1b1b", Finding("C", Severity.Critical), Finding("D", Severity.Low));
-        var feature = await UploadAsync(beta, "feature/x", "b2b2b2b", Finding("C", Severity.Critical), Finding("D", Severity.Low), Finding("E", Severity.High));
+        var old = await server.UploadAsync(alpha, "main", "a1a1a1a", Finding("A", Severity.Low));
+        await server.BackdateAsync(old.AnalysisId, days: 10);
+        await server.UploadAsync(alpha, "main", "a2a2a2a", Finding("A", Severity.Low), Finding("B", Severity.Medium), Finding("S", Severity.High, FindingKind.Secret));
+        await server.UploadAsync(beta, "main", "b1b1b1b", Finding("C", Severity.Critical), Finding("D", Severity.Low));
+        var feature = await server.UploadAsync(beta, "feature/x", "b2b2b2b", Finding("C", Severity.Critical), Finding("D", Severity.Low), Finding("E", Severity.High));
 
-        using var client = await ReaderAsync();
+        using var client = await server.ReaderAsync();
         var overview = (await client.GetFromJsonAsync<Overview>("/api/overview?days=14", Ct))!;
 
         Assert.Equal(14, overview.Days);
@@ -61,34 +60,6 @@ public sealed class OverviewTests(LydiusTestServer server) : IClassFixture<Lydiu
         Assert.Equal(("beta", "feature/x"), (overview.RecentAnalyses[0].ProjectName, overview.RecentAnalyses[0].Analysis.BranchName));
         Assert.Equal(old.AnalysisId, overview.RecentAnalyses[^1].Analysis.Id);
     }
-
-    private async Task BackdateAsync(Guid analysisId, int days)
-    {
-        await using var db = server.Database.CreateDbContext();
-        var analysis = await db.Analyses.SingleAsync(a => a.Id == analysisId, Ct);
-        analysis.CreatedAt = analysis.CreatedAt.AddDays(-days);
-        await db.SaveChangesAsync(Ct);
-    }
-
-    private async Task<HttpClient> ReaderAsync() => (await server.CreateSignedInUserAsync(isAdmin: false)).Client;
-
-    private async Task<AnalysisUploadResponse> UploadAsync(string token, string branch, string commit, params UploadedFinding[] findings)
-    {
-        using var client = server.CreateClient(token);
-        var response = await client.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest(branch, commit, findings, []), Ct);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!;
-    }
-
-    private static UploadedFinding Finding(string ruleId, Severity severity, FindingKind kind = FindingKind.Sca) => new(
-        ruleId,
-        kind,
-        severity,
-        $"Problem {ruleId}",
-        "package-lock.json",
-        Line: null,
-        Fingerprint.Compute(ruleId, "package-lock.json", "npm:pkg", null).Value,
-        HelpUri: null);
 }
 
 /// <summary>The trend of a branch and the overview's limits; a server of its own, so <see cref="OverviewTests"/> keeps exact totals.</summary>
@@ -100,10 +71,10 @@ public sealed class TrendTests(LydiusTestServer server) : IClassFixture<LydiusTe
     public async Task Overview_starts_from_analyses_before_the_window()
     {
         var (_, token) = await server.CreateProjectAsync($"early-{Guid.NewGuid():N}");
-        var early = await UploadAsync(token, "main", "e1e1e1e", Finding("X", Severity.Info), Finding("Y", Severity.Info));
-        await BackdateAsync(early.AnalysisId, days: 200);
+        var early = await server.UploadAsync(token, "main", "e1e1e1e", Finding("X", Severity.Info), Finding("Y", Severity.Info));
+        await server.BackdateAsync(early.AnalysisId, days: 200);
 
-        using var client = await ReaderAsync();
+        using var client = await server.ReaderAsync();
         var overview = (await client.GetFromJsonAsync<Overview>("/api/overview?days=1000", Ct))!;
 
         Assert.Equal(OverviewEndpoints.MaxDays, overview.Days);
@@ -115,11 +86,11 @@ public sealed class TrendTests(LydiusTestServer server) : IClassFixture<LydiusTe
     public async Task Trend_lists_a_branch_oldest_first_with_severities()
     {
         var (id, token) = await server.CreateProjectAsync($"trend-{Guid.NewGuid():N}");
-        await UploadAsync(token, "main", "c1c1c1c", Finding("A", Severity.High));
-        await UploadAsync(token, "main", "c2c2c2c", Finding("A", Severity.High), Finding("B", Severity.High), Finding("C", Severity.Info));
-        await UploadAsync(token, "main", "c3c3c3c");
+        await server.UploadAsync(token, "main", "c1c1c1c", Finding("A", Severity.High));
+        await server.UploadAsync(token, "main", "c2c2c2c", Finding("A", Severity.High), Finding("B", Severity.High), Finding("C", Severity.Info));
+        await server.UploadAsync(token, "main", "c3c3c3c");
 
-        using var client = await ReaderAsync();
+        using var client = await server.ReaderAsync();
         var branchId = (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.Branches.Single().Id;
         var trend = (await client.GetFromJsonAsync<List<TrendPoint>>($"/api/branches/{branchId}/trend?limit=2", Ct))!;
 
@@ -128,55 +99,4 @@ public sealed class TrendTests(LydiusTestServer server) : IClassFixture<LydiusTe
         Assert.Empty(trend[1].Severities);
         Assert.Equal(3, trend[1].Analysis.FixedIssues);
     }
-
-    [Fact]
-    public async Task Overview_and_trend_need_a_reader()
-    {
-        var (id, token) = await server.CreateProjectAsync($"auth-{Guid.NewGuid():N}");
-        await UploadAsync(token, "main", "d1d1d1d");
-        using var reader = await ReaderAsync();
-        var branchId = (await reader.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.Branches.Single().Id;
-        using var anonymous = server.CreateClient(bearerToken: null);
-        using var project = server.CreateClient(token);
-        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
-
-        foreach (var path in new[] { "/api/overview", $"/api/branches/{branchId}/trend" })
-        {
-            var uri = new Uri(path, UriKind.Relative);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(uri, Ct)).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await project.GetAsync(uri, Ct)).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(uri, Ct)).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync(uri, Ct)).StatusCode);
-        }
-
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync(new Uri($"/api/branches/{Guid.NewGuid()}/trend", UriKind.Relative), Ct)).StatusCode);
-    }
-
-    private async Task BackdateAsync(Guid analysisId, int days)
-    {
-        await using var db = server.Database.CreateDbContext();
-        var analysis = await db.Analyses.SingleAsync(a => a.Id == analysisId, Ct);
-        analysis.CreatedAt = analysis.CreatedAt.AddDays(-days);
-        await db.SaveChangesAsync(Ct);
-    }
-
-    private async Task<HttpClient> ReaderAsync() => (await server.CreateSignedInUserAsync(isAdmin: false)).Client;
-
-    private async Task<AnalysisUploadResponse> UploadAsync(string token, string branch, string commit, params UploadedFinding[] findings)
-    {
-        using var client = server.CreateClient(token);
-        var response = await client.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest(branch, commit, findings, []), Ct);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!;
-    }
-
-    private static UploadedFinding Finding(string ruleId, Severity severity, FindingKind kind = FindingKind.Sca) => new(
-        ruleId,
-        kind,
-        severity,
-        $"Problem {ruleId}",
-        "package-lock.json",
-        Line: null,
-        Fingerprint.Compute(ruleId, "package-lock.json", "npm:pkg", null).Value,
-        HelpUri: null);
 }

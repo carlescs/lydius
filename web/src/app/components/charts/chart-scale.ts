@@ -69,3 +69,22 @@ export function columnPath(
     `H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${bottom}Z`
   );
 }
+
+/**
+ * The point a chart's keyboard moves to: the arrow keys step from `current` (from either end when
+ * nothing is active yet), Home and End jump. Undefined for other keys or an empty chart.
+ */
+export function keyboardIndex(
+  key: string,
+  current: number | undefined,
+  count: number,
+): number | undefined {
+  if (count === 0) return undefined;
+  const moves: Record<string, number> = {
+    ArrowLeft: (current ?? count) - 1,
+    ArrowRight: (current ?? -1) + 1,
+    Home: 0,
+    End: count - 1,
+  };
+  return key in moves ? Math.min(count - 1, Math.max(0, moves[key])) : undefined;
+}

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ChartSeries, ColumnDatum } from '../../../models/chart.model';
-import { columnPath, compactNumber, hostWidth, niceTicks } from '../chart-scale';
+import { columnPath, compactNumber, hostWidth, keyboardIndex, niceTicks } from '../chart-scale';
 
 const MARGIN = { top: 8, right: 8, bottom: 24 } as const;
 /** Widest a column gets: the band's leftover is air. */
@@ -131,20 +131,12 @@ export class ColumnChartComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    const count = this.data().length;
-    if (count === 0) return;
-    const current = this.active();
-    const moves: Record<string, number> = {
-      ArrowLeft: (current ?? count) - 1,
-      ArrowRight: (current ?? -1) + 1,
-      Home: 0,
-      End: count - 1,
-    };
-    if (event.key in moves) {
+    const next = keyboardIndex(event.key, this.active(), this.data().length);
+    if (next !== undefined) {
       event.preventDefault();
-      this.active.set(Math.min(count - 1, Math.max(0, moves[event.key])));
-    } else if (event.key === 'Enter' && current !== undefined) {
-      this.open(current);
+      this.active.set(next);
+    } else if (event.key === 'Enter') {
+      this.open(this.active());
     }
   }
 

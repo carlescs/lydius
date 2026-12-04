@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { LineDatum } from '../../../models/chart.model';
-import { compactNumber, hostWidth, niceTicks } from '../chart-scale';
+import { compactNumber, hostWidth, keyboardIndex, niceTicks } from '../chart-scale';
 
 const MARGIN = { top: 12, bottom: 24 } as const;
 
@@ -88,18 +88,10 @@ export class LineChartComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    const count = this.data().length;
-    if (count === 0) return;
-    const current = this.active();
-    const moves: Record<string, number> = {
-      ArrowLeft: (current ?? count) - 1,
-      ArrowRight: (current ?? -1) + 1,
-      Home: 0,
-      End: count - 1,
-    };
-    if (event.key in moves) {
+    const next = keyboardIndex(event.key, this.active(), this.data().length);
+    if (next !== undefined) {
       event.preventDefault();
-      this.active.set(Math.min(count - 1, Math.max(0, moves[event.key])));
+      this.active.set(next);
     }
   }
 }
