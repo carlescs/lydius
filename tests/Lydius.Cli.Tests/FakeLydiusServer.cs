@@ -79,4 +79,34 @@ internal sealed class FakeLydiusServer : ILydiusServer
             new Uri("https://lydius.test/analyses/1"),
             $"### Lydius summary\n\n{newOnes.Count} new issue(s)."));
     }
+
+    /// <summary>The analysis <see cref="GetIssuesAsync"/> reports.</summary>
+    public ProjectIssueAnalysis IssueAnalysis { get; set; } = new(
+        Guid.Parse("01938000-0000-7000-8000-000000000001"),
+        "main",
+        "0123456789abcdef",
+        new DateTimeOffset(2026, 12, 4, 16, 0, 0, TimeSpan.Zero),
+        GateStatus.Passed,
+        "No new critical or high issues.",
+        null,
+        new Uri("https://lydius.test/analyses/01938000-0000-7000-8000-000000000001"));
+
+    /// <summary>Every open issue, already filtered: <see cref="GetIssuesAsync"/> pages through them.</summary>
+    public List<ProjectIssue> Issues { get; } = [];
+
+    public List<IssueListQuery> IssueQueries { get; } = [];
+
+    public Dictionary<long, ProjectIssueDetail> IssueDetails { get; } = [];
+
+    public Task<ProjectIssuesResponse> GetIssuesAsync(IssueListQuery query, CancellationToken ct)
+    {
+        IssueQueries.Add(query);
+        return Task.FromResult(new ProjectIssuesResponse(
+            IssueAnalysis, [.. Issues.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)], Issues.Count, query.Page, query.PageSize));
+    }
+
+    public Task<ProjectIssueDetail> GetIssueAsync(long id, CancellationToken ct) =>
+        IssueDetails.TryGetValue(id, out var detail)
+            ? Task.FromResult(detail)
+            : throw new LydiusServerException($"The Lydius server answered 404 Not Found to the request for issue {id}. The project has no issue {id}.");
 }

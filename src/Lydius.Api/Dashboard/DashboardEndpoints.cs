@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
+using Lydius.Api.Issues;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Core.Rules;
@@ -135,32 +136,10 @@ internal static class DashboardEndpoints
             }
 
             var all = db.Findings.AsNoTracking().Where(f => f.AnalysisId == id);
-            var query = all;
-            if (filter.Severity is { Length: > 0 } severities)
-            {
-                query = query.Where(f => severities.Contains(f.Severity));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filter.RuleId))
-            {
-                query = query.Where(f => f.RuleId == filter.RuleId);
-            }
-
-            if (filter.NewOnly == true)
-            {
-                query = query.Where(f => f.IsNew);
-            }
-
+            var query = all.Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true);
             var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
-
-            // Severity is stored as text, so rank it explicitly: new first, then most severe.
             var items = await query
-                .OrderByDescending(f => f.IsNew)
-                .ThenByDescending(f => f.Severity == Severity.Critical ? 4
-                    : f.Severity == Severity.High ? 3
-                    : f.Severity == Severity.Medium ? 2
-                    : f.Severity == Severity.Low ? 1 : 0)
-                .ThenBy(f => f.FilePath).ThenBy(f => f.RuleId).ThenBy(f => f.Id)
+                .NewAndSevereFirst()
                 .Skip((pageNumber - 1) * size).Take(size)
                 .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew))
                 .ToListAsync(ct);
@@ -310,7 +289,7 @@ internal static class DashboardEndpoints
     }
 
     private static (int Page, int PageSize) Paging(int? page, int? pageSize) =>
-        (Math.Max(1, page ?? 1), Math.Clamp(pageSize ?? DefaultPageSize, 1, MaxPageSize));
+        FindingQueries.Paging(page, pageSize, DefaultPageSize, MaxPageSize);
 }
 
 /// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;page=2</c>.</summary>

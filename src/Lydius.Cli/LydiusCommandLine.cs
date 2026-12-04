@@ -5,11 +5,14 @@ namespace Lydius.Cli;
 
 internal static class LydiusCommandLine
 {
-    public static RootCommand Create(CliEnvironment? environment = null) =>
-        new("Lydius: code quality and security analysis for your CI.")
+    public static RootCommand Create(CliEnvironment? environment = null)
+    {
+        environment ??= CliEnvironment.Default;
+        return new("Lydius: code quality and security analysis for your CI.")
         {
-            Subcommands = { ScanCommand.Create(environment ?? CliEnvironment.Default) },
+            Subcommands = { ScanCommand.Create(environment), IssuesCommand.Create(environment) },
         };
+    }
 
     /// <summary>
     /// Parses and runs. Invalid arguments exit with <see cref="ExitCodes.Error"/>, not System.CommandLine's

@@ -10,7 +10,7 @@ Self-hostable code quality and security platform: static analysis (SAST), depend
 | --- | --- |
 | `src/Lydius.Core` | Domain: `Finding`, `Fingerprint`, `Severity`, `IAnalyzer` |
 | `src/Lydius.Analyzers.*` | SCA, secrets and C# (Roslyn) analyzers |
-| `src/Lydius.Cli` | `lydius scan` (.NET global tool) |
+| `src/Lydius.Cli` | `lydius scan` and `lydius issues` (.NET global tool) |
 | `src/Lydius.Api` | ASP.NET Core minimal API |
 | `src/Lydius.Worker` | Background jobs (OSV advisory sync) |
 | `src/Lydius.Data` | EF Core `DbContext` + migrations (PostgreSQL) |
@@ -147,6 +147,15 @@ or put `lydius:allow` in a comment on the line. A secret that was ever committed
 For C# it runs Roslyn rules: SQL built from strings (ADO.NET, EF Core raw SQL, Dapper), hard-coded credentials, MD5/SHA-1, `BinaryFormatter` deserialization and disabled TLS certificate validation (see `src/Lydius.Analyzers.CSharp/README.md`). It loads the solutions at the repository root (or `--solution path/to/App.slnx`, or every `.csproj`) with MSBuild, so it needs the .NET SDK; run `dotnet restore` first for full type information. Projects that cannot be loaded are analyzed file by file. To accept a finding, add a comment containing `lydius:allow` on its line or the line above, with the reason.
 
 Branch and commit come from `--branch`/`--commit`, `LYDIUS_BRANCH`/`LYDIUS_COMMIT`, CI variables (GitHub Actions, GitLab, Azure Pipelines) or the git checkout. The merge (pull) request comes from `--merge-request`/`--target-branch`, `LYDIUS_MERGE_REQUEST`/`LYDIUS_TARGET_BRANCH`, or the CI's pull request variables. Exit codes: `0` passed, `1` quality gate failed, `2` error (bad arguments, no server or token, server unreachable).
+
+### Reading the issues
+
+`lydius issues` lists the open issues of the token's project, from the latest analysis of its main branch (or `--branch`), new and most severe first. Filter with `--severity High --severity Critical`, `--kind Sast|Sca|Secret`, `--rule csharp/sql-injection`, `--path src/Api/` or `--new-only`; `--limit` (default 50) caps the list and `--json` prints JSON. `lydius issues show <id>` prints one issue with the code around it, or for a vulnerable package how it gets into the project. Both use the same `LYDIUS_SERVER_URL` and `LYDIUS_TOKEN` as `scan`, so a coding agent with the CI token can read what to fix (ADR 0030).
+
+```bash
+LYDIUS_TOKEN=lyd_... lydius issues --server https://lydius.example.com --severity High --severity Critical
+LYDIUS_TOKEN=lyd_... lydius issues show 1234 --server https://lydius.example.com
+```
 
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 

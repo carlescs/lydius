@@ -19,8 +19,8 @@ namespace Lydius.Cli.Commands;
 /// <summary>`lydius scan`: analyze the workspace, upload the results and exit with the server's gate status.</summary>
 internal static class ScanCommand
 {
-    public const string ServerVariable = "LYDIUS_SERVER_URL";
-    public const string TokenVariable = "LYDIUS_TOKEN";
+    public const string ServerVariable = ServerOptions.ServerVariable;
+    public const string TokenVariable = ServerOptions.TokenVariable;
 
     public static Command Create(CliEnvironment environment)
     {
@@ -30,26 +30,7 @@ internal static class ScanCommand
             DefaultValueFactory = _ => new DirectoryInfo(Directory.GetCurrentDirectory()),
         };
 
-        var serverOption = new Option<Uri?>("--server", "-s")
-        {
-            Description = $"Lydius server URL. Defaults to ${ServerVariable}.",
-            CustomParser = result =>
-            {
-                var text = result.Tokens.Single().Value;
-                if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
-                {
-                    return uri;
-                }
-
-                result.AddError($"--server must be an absolute http(s) URL, got '{text}'.");
-                return null;
-            },
-        };
-
-        var tokenOption = new Option<string?>("--token")
-        {
-            Description = $"Project token. Prefer ${TokenVariable}, which keeps it out of process listings and logs.",
-        };
+        var serverOptions = new ServerOptions();
 
         var branchOption = new Option<string?>("--branch")
         {
@@ -106,7 +87,7 @@ internal static class ScanCommand
         {
             Options =
             {
-                pathOption, serverOption, tokenOption, branchOption, commitOption, mergeRequestOption, targetBranchOption,
+                pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
                 excludeOption, solutionOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
@@ -123,17 +104,8 @@ internal static class ScanCommand
                 return ExitCodes.Error;
             }
 
-            var server = parseResult.GetValue(serverOption) ?? ParseServerVariable(environment, error);
-            if (server is null)
+            if (serverOptions.Resolve(parseResult, environment, error) is not var (server, token))
             {
-                error.WriteLine($"error: no Lydius server configured. Pass --server or set ${ServerVariable}.");
-                return ExitCodes.Error;
-            }
-
-            var token = parseResult.GetValue(tokenOption) ?? environment.Get(TokenVariable);
-            if (token is null)
-            {
-                error.WriteLine($"error: no project token. Set ${TokenVariable} (or pass --token).");
                 return ExitCodes.Error;
             }
 
@@ -273,20 +245,4 @@ internal static class ScanCommand
     /// <summary>Findings of the rules the project left on (ADR 0020).</summary>
     internal static List<Finding> Enabled(IEnumerable<Finding> findings, IReadOnlyCollection<string> disabled) =>
         [.. findings.Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))];
-
-    private static Uri? ParseServerVariable(CliEnvironment environment, TextWriter error)
-    {
-        if (environment.Get(ServerVariable) is not { } value)
-        {
-            return null;
-        }
-
-        if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
-        {
-            return uri;
-        }
-
-        error.WriteLine($"warning: ignoring ${ServerVariable}: '{value}' is not an absolute http(s) URL.");
-        return null;
-    }
 }
