@@ -1,4 +1,5 @@
 using Lydius.Analyzers.CSharp.Loading;
+using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Findings;
 
 namespace Lydius.Analyzers.CSharp.Tests;
@@ -48,6 +49,50 @@ public sealed class RuleTests
         { "csharp/tls-validation-disabled", """class C { void M(System.Net.Http.HttpClientHandler h) { h.ServerCertificateCustomValidationCallback = delegate { return true; }; } }""" },
         { "csharp/tls-validation-disabled", """class C { void M() { System.Net.ServicePointManager.ServerCertificateValidationCallback += Accept; } static bool Accept(object s, System.Security.Cryptography.X509Certificates.X509Certificate? c, System.Security.Cryptography.X509Certificates.X509Chain? ch, System.Net.Security.SslPolicyErrors e) { return true; } }""" },
         { "csharp/tls-validation-disabled", """class C { object M(System.IO.Stream s) => new System.Net.Security.SslStream(s, false, (a, b, c, d) => true); }""" },
+
+        // Command injection
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string host) { Process.Start("ping", "-c 1 " + host); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string tool) { Process.Start($"/opt/tools/{tool}"); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo { FileName = "/bin/sh", Arguments = $"-c \"cat {f}\"" }; } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo(); p.FileName = "cmd.exe"; p.Arguments = "/c type " + f; } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { object M(string f) => new ProcessStartInfo("git", string.Format("log {0}", f)); }""" },
+
+        // Weak ciphers
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object M() => DES.Create(); }""" },
+        { "csharp/weak-cipher", """class C { object M() => new System.Security.Cryptography.RC2CryptoServiceProvider(); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object M() => TripleDES.Create(); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { void M(Aes a) { a.Mode = CipherMode.ECB; } }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { byte[] M(Aes a, byte[] b) => a.EncryptEcb(b, PaddingMode.PKCS7); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object? M() => SymmetricAlgorithm.Create("DES"); }""" },
+
+        // XML external entities
+        { "csharp/xxe", """using System.Xml; class C { void M() { var d = new XmlDocument(); d.XmlResolver = new XmlUrlResolver(); } }""" },
+        { "csharp/xxe", """using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Parse }; }""" },
+        { "csharp/xxe", """using System.Xml; class C { void M(XmlReaderSettings s) { s.XmlResolver = new XmlUrlResolver(); } }""" },
+
+        // Insecure randomness
+        { "csharp/insecure-random", """class C { int M() { var resetCode = new System.Random().Next(100000, 999999); return resetCode; } }""" },
+        { "csharp/insecure-random", """class C { string GenerateApiKey() { var b = new byte[32]; System.Random.Shared.NextBytes(b); return System.Convert.ToHexString(b); } }""" },
+        { "csharp/insecure-random", """class C { readonly System.Random r = new(); string Token => System.Convert.ToBase64String(System.BitConverter.GetBytes(r.NextInt64())); }""" },
+        { "csharp/insecure-random", """class C { void M(System.Random r, User u) { u.PasswordSalt = r.Next().ToString(); } } class User { public string PasswordSalt { get; set; } = ""; }""" },
+
+        // JWT validation
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireSignedTokens = false }; }""" },
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { void M(TokenValidationParameters p) { p.ValidateLifetime = false; } }""" },
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; using System.IdentityModel.Tokens.Jwt; class C { object M() => new TokenValidationParameters { SignatureValidator = (token, _) => new JwtSecurityToken(token) }; }""" },
+
+        // Regular expression denial of service
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s) => Regex.IsMatch(s, @"^(\w+\s?)*$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { Regex M() => new(@"^(a+)+b"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s, string term) => Regex.IsMatch(s, "^" + term + "$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { Regex M(string term) { var pattern = $"(?i){term}"; return new Regex(pattern, RegexOptions.Compiled); } }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; partial class C { [GeneratedRegex(@"(?<word>[a-z]*\d*)+@")] private static partial Regex Words(); }""" },
+
+        // Possible null dereference
+        { "csharp/null-dereference", """class C { int M(object o) { var s = o as string; return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { string M(System.Collections.Generic.List<string> l) => l.FirstOrDefault(x => x.StartsWith("a")).Trim(); }""" },
+        { "csharp/null-dereference", """class C { int M(string? s) { if (s == null) System.Console.WriteLine("missing"); return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { char M(System.Collections.Generic.Dictionary<string, string> d) { d.TryGetValue("k", out var v); return v[0]; } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -78,6 +123,44 @@ public sealed class RuleTests
         // Callbacks that actually validate.
         { "csharp/tls-validation-disabled", """class C { void M(System.Net.Http.HttpClientHandler h) { h.ServerCertificateCustomValidationCallback = (_, _, _, e) => e == System.Net.Security.SslPolicyErrors.None; } }""" },
         { "csharp/tls-validation-disabled", """class C { void M(System.Net.Http.HttpClientHandler h) { h.ServerCertificateCustomValidationCallback = (_, cert, _, _) => { if (cert is null) return false; return true; }; } }""" },
+
+        // Fixed commands, ArgumentList, values of unknown origin, other StartInfo-like types.
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M() { Process.Start("git", "status --short"); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo("git"); p.ArgumentList.Add("log"); p.ArgumentList.Add(f); } }""" },
+        { "csharp/command-injection", """using System.Diagnostics; class C { void M(string args) { Process.Start("git", args); } }""" },
+        { "csharp/command-injection", """class C { void M(Upload u, string n) { u.FileName = "uploads/" + n; } } class Upload { public string FileName { get; set; } = ""; }""" },
+
+        // AES in an authenticated or chained mode; other enums named like CipherMode.
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { object M() => Aes.Create(); }""" },
+        { "csharp/weak-cipher", """using System.Security.Cryptography; class C { void M(Aes a) { a.Mode = CipherMode.CBC; } }""" },
+        { "csharp/weak-cipher", """enum Mode { ECB } class C { Mode M() => Mode.ECB; }""" },
+
+        // Safe parser settings.
+        { "csharp/xxe", """using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }; }""" },
+        { "csharp/xxe", """using System.Xml; class C { void M(XmlDocument d) { d.XmlResolver = null; } }""" },
+
+        // Random for things that are not secrets, and the secure generator.
+        { "csharp/insecure-random", """class C { int M(System.Random r) { var delayMs = r.Next(100, 500); return delayMs; } }""" },
+        { "csharp/insecure-random", """class C { string CacheKey(System.Random r) => "k" + r.Next(); }""" },
+        { "csharp/insecure-random", """class C { int M() { var token = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000000); return token; } }""" },
+
+        // Issuer and audience checks are left alone; true is the default.
+        { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { ValidateIssuer = false, ValidateAudience = false, ValidateLifetime = true }; }""" },
+        { "csharp/jwt-validation-disabled", """class C { void M(Options o) { o.ValidateLifetime = false; } } class Options { public bool ValidateLifetime { get; set; } }""" },
+
+        // Separated repetitions, timeouts, NonBacktracking, escaped values, instance calls.
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s) => Regex.IsMatch(s, @"^([a-z0-9]+\.)+[a-z]{2,}$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s) => Regex.IsMatch(s, @"^(a+)+$", RegexOptions.None, System.TimeSpan.FromSeconds(1)); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { Regex M() => new(@"^(a+)+$", RegexOptions.NonBacktracking | RegexOptions.IgnoreCase); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s, string term) => Regex.IsMatch(s, "^" + Regex.Escape(term) + "$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(Regex r, string s) => r.IsMatch(s); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; partial class C { [GeneratedRegex(@"(a+)+", RegexOptions.None, 1000)] private static partial Regex Slow(); [GeneratedRegex(@"\d{3}-\d{4}")] private static partial Regex Phone(); }""" },
+
+        // Null ruled out, ?. and ??, fields set elsewhere.
+        { "csharp/null-dereference", """class C { int M(object o) { if (o is not string s) return 0; return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { int M(string? s) => s?.Length ?? 0; }""" },
+        { "csharp/null-dereference", """class C { int M(string? s) { if (s == null) throw new System.ArgumentNullException(nameof(s)); return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { string? cache; void Load() => cache = "x"; int M() { if (cache == null) Load(); return cache.Length; } }""" },
     };
 
     [Theory]
@@ -95,6 +178,70 @@ public sealed class RuleTests
 
         Assert.Equal(rules, Positives.Select(row => row.Data.Item1).ToHashSet());
         Assert.Equal(rules, NearMisses.Select(row => row.Data.Item1).ToHashSet());
+    }
+
+    [Theory]
+    [InlineData("""using System.Diagnostics; class C { void M(string f) { Process.Start("bash", "-c \"ls " + f + "\""); } }""", Severity.High)]
+    [InlineData("""using System.Diagnostics; class C { void M(string f) { Process.Start("git", "log " + f); } }""", Severity.Medium)]
+    [InlineData("""using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo { FileName = "/usr/bin/git", Arguments = $"log {f}" }; } }""", Severity.Medium)]
+    public void Arguments_for_a_shell_are_high_and_for_other_programs_medium(string code, Severity severity) =>
+        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+
+    [Theory]
+    [InlineData("""using System.Security.Cryptography; class C { object M() => DES.Create(); }""", Severity.High)]
+    [InlineData("""using System.Security.Cryptography; class C { object M() => TripleDES.Create(); }""", Severity.Medium)]
+    [InlineData("""using System.Security.Cryptography; class C { void M(Aes a) { a.Mode = CipherMode.ECB; } }""", Severity.Medium)]
+    [InlineData("""using System.Xml; class C { void M(XmlDocument d) { d.XmlResolver = new XmlUrlResolver(); } }""", Severity.High)]
+    [InlineData("""using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Parse }; }""", Severity.Medium)]
+    [InlineData("""using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireSignedTokens = false }; }""", Severity.High)]
+    [InlineData("""using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireExpirationTime = false }; }""", Severity.Medium)]
+    public void Severities_follow_the_risk(string code, Severity severity) =>
+        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+
+    [Theory]
+    [InlineData("GenerateApiKey", true)]
+    [InlineData("CSRFToken", true)]
+    [InlineData("reset_code", true)]
+    [InlineData("sessionId", true)]
+    [InlineData("NewSalt", true)]
+    [InlineData("cacheKey", false)]
+    [InlineData("monkey", false)]
+    [InlineData("tokenizer", false)]
+    [InlineData("zipCode", false)]
+    [InlineData("pivot", false)]
+    public void Secret_names_are_matched_by_word(string name, bool expected) =>
+        Assert.Equal(expected, InsecureRandomRule.IsSecretName(name));
+
+    [Theory]
+    [InlineData(@"(a+)+", "(a+)")]
+    [InlineData(@"^(\w+\s?)*$", @"(\w+\s?)")]
+    [InlineData(@"((ab)*c?)+", "((ab)*c?)")]
+    [InlineData(@"(?:\d+|x)*y", @"(?:\d+|x)")]
+    [InlineData(@"(.*){2,}", "(.*)")]
+    [InlineData(@"([a-z]+\.)+com", null)]
+    [InlineData(@"(\d+)?", null)]
+    [InlineData(@"(?=a+)+", null)]
+    [InlineData(@"[(a+)+]", null)]
+    [InlineData(@"\(a+\)+", null)]
+    [InlineData(@"(\p{L}+,)*", null)]
+    [InlineData(@"(a+", null)]
+    public void Nested_quantifiers_are_found(string pattern, string? expected) =>
+        Assert.Equal(expected, RegexPattern.NestedQuantifier(pattern));
+
+    [Fact]
+    public void Null_dereferences_are_found_when_the_project_turns_nullable_analysis_off()
+    {
+        const string Code = """class C { int M(object o) { var s = o as string; return s.Length; } int N(string s) => s.Length; }""";
+        var unit = SourceOnlyCompilation.Create([("Code.cs", Code)], TestContext.Current.CancellationToken);
+        var compilation = unit.Compilation.WithOptions(((Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions)unit.Compilation.Options)
+            .WithNullableContextOptions(Microsoft.CodeAnalysis.NullableContextOptions.Disable));
+        var tree = unit.Trees.Single();
+
+        var findings = new CSharpAnalyzer().Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken).ToList();
+
+        var finding = Assert.Single(findings);
+        Assert.Equal(("csharp/null-dereference", Severity.Low), (finding.RuleId, finding.Severity));
+        Assert.Contains("'s' may be null", finding.Message, StringComparison.Ordinal);
     }
 
     [Fact]
