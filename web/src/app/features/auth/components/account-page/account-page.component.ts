@@ -9,6 +9,7 @@ import {
 import { MIN_PASSWORD_LENGTH } from '../../../../models/session.model';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { AuthService } from '../../../../services/auth.service';
+import { AppearanceCardComponent } from '../appearance-card/appearance-card.component';
 import { PasskeysCardComponent } from '../passkeys-card/passkeys-card.component';
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
@@ -16,10 +17,10 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   return newPassword === confirmPassword ? null : { mismatch: true };
 }
 
-/** The signed-in user's details, a form to change their password, and their passkeys. */
+/** The signed-in user's details, their theme, a form to change their password, and their passkeys. */
 @Component({
   selector: 'app-account-page',
-  imports: [ReactiveFormsModule, PasskeysCardComponent],
+  imports: [ReactiveFormsModule, AppearanceCardComponent, PasskeysCardComponent],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

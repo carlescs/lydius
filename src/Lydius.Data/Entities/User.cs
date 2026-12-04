@@ -24,4 +24,17 @@ public sealed class User
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset? LastSignInAt { get; set; }
+
+    /// <summary>The dashboard's colour theme for this user: <c>system</c> (follow the device), <c>light</c> or <c>dark</c>.</summary>
+    public string Theme { get; set; } = UserThemes.System;
+}
+
+/// <summary>The values of <see cref="User.Theme"/>.</summary>
+public static class UserThemes
+{
+    public const string System = "system";
+    public const string Light = "light";
+    public const string Dark = "dark";
+
+    public static readonly IReadOnlyList<string> All = [System, Light, Dark];
 }

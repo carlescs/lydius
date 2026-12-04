@@ -6,6 +6,7 @@ import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { AppUpdateService } from './services/app-update.service';
 import { AuthService } from './services/auth.service';
 import { SidebarService } from './services/sidebar.service';
+import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -22,6 +23,8 @@ export class AppComponent {
   protected readonly user = this.auth.user;
   protected readonly compact = inject(SidebarService).compact;
   protected readonly update = inject(AppUpdateService);
+  /** Applies the user's theme from the start, on every page. */
+  private readonly theme = inject(ThemeService);
   protected readonly highlights = [
     'Static analysis for C#',
     'Vulnerable npm and NuGet dependencies',

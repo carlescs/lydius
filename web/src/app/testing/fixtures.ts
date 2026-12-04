@@ -25,7 +25,14 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
 
 /** Builds a signed-in user for specs. */
 export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
-  return { id: 'u1', userName: 'ada', displayName: 'Ada', isAdmin: true, ...overrides };
+  return {
+    id: 'u1',
+    userName: 'ada',
+    displayName: 'Ada',
+    isAdmin: true,
+    theme: 'system',
+    ...overrides,
+  };
 }
 
 /** Builds a dependency for specs; override what the test cares about. */

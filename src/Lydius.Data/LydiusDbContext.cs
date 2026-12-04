@@ -149,6 +149,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.DisplayName).HasMaxLength(200);
             user.Property(u => u.PasswordHash).HasMaxLength(500);
             user.Property(u => u.SecurityStamp).HasMaxLength(64);
+            user.Property(u => u.Theme).HasMaxLength(16).HasDefaultValue(UserThemes.System);
             user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 

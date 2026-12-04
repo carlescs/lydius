@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Users;
 
 /// <summary>The signed-in user as the dashboard sees it.</summary>
-public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin);
+public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme);
 
 /// <summary>A user in the admin list.</summary>
 public sealed record UserSummary(
@@ -28,7 +28,7 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
 
     public static string Normalize(string userName) => userName.Trim().ToLowerInvariant();
 
-    public static CurrentUser ToCurrentUser(User user) => new(user.Id, user.UserName, user.DisplayName, user.IsAdmin);
+    public static CurrentUser ToCurrentUser(User user) => new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.Theme);
 
     public static UserSummary ToSummary(User user) =>
         new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.CreatedAt, user.LastSignInAt);

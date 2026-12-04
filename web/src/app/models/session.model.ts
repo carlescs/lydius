@@ -1,9 +1,13 @@
+import { Theme } from './theme.model';
+
 /** The signed-in user (`CurrentUser` in the API). */
 export interface CurrentUser {
   readonly id: string;
   readonly userName: string;
   readonly displayName: string | null;
   readonly isAdmin: boolean;
+  /** Their colour theme, applied on every device they sign in on (ADR 0027). */
+  readonly theme: Theme;
 }
 
 /** Response of `GET /api/auth/session`: who is signed in, and whether the setup assistant must run first. */

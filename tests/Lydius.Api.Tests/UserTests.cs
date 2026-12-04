@@ -161,6 +161,31 @@ public sealed class UserTests(LydiusTestServer server) : IClassFixture<LydiusTes
     }
 
     [Fact]
+    public async Task Users_choose_their_own_theme()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = $"theme-{Guid.NewGuid():N}";
+        await server.CreateUserAsync(name, Password);
+        using var client = await server.SignInAsync(name, Password);
+        using var otherDevice = await server.SignInAsync(name, Password);
+        using var anonymous = server.CreateClient();
+
+        Assert.Equal("system", (await client.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!.Theme);
+
+        var invalid = await client.PutAsJsonAsync("/api/auth/preferences", new { theme = "purple" }, ct);
+        var missing = await client.PutAsJsonAsync("/api/auth/preferences", new { }, ct);
+        var notSignedIn = await anonymous.PutAsJsonAsync("/api/auth/preferences", new { theme = "dark" }, ct);
+        var changed = await client.PutAsJsonAsync("/api/auth/preferences", new { theme = "dark" }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, notSignedIn.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal("dark", (await changed.Content.ReadFromJsonAsync<SessionUser>(ct))!.Theme);
+        Assert.Equal("dark", (await otherDevice.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!.Theme); // follows the user
+    }
+
+    [Fact]
     public async Task Sign_in_attempts_are_rate_limited()
     {
         using var limited = server.WithWebHostBuilder(b => b.UseSetting("Lydius:SignInAttemptsPerMinute", "2"));
@@ -178,7 +203,7 @@ public sealed class UserTests(LydiusTestServer server) : IClassFixture<LydiusTes
 
     private sealed record Session(SessionUser? User, bool SetupRequired);
 
-    private sealed record SessionUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin);
+    private sealed record SessionUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme);
 
     private sealed record UserSummary(Guid Id, string UserName, string? DisplayName, bool IsAdmin);
 }
