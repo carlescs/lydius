@@ -1,0 +1,6 @@
+# Git hooks shared through lefthook (https://lefthook.dev). `cd web && npm install` installs them;
+# run `npx --prefix web lefthook install` to reinstall after changing this file.
+commit-msg:
+  commands:
+    conventional-commits:
+      run: node scripts/release/lint-commits.mjs --message-file {1}

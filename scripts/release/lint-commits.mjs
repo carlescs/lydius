@@ -2,11 +2,27 @@
 // Checks commit messages against Conventional Commits.
 //   node scripts/release/lint-commits.mjs --range <from>..<to>   (CI)
 //   node scripts/release/lint-commits.mjs --message-file <path>  (git commit-msg hook)
+//   PR_TITLE=... PR_NUMBER=... node scripts/release/lint-commits.mjs --pr-title  (CI, pull requests)
 import { readFileSync } from 'node:fs';
-import { lintMessage } from './conventional.mjs';
+import { lintMessage, lintPrTitle } from './conventional.mjs';
 import { git } from './git.mjs';
 
 const i = name => process.argv.indexOf(`--${name}`);
+
+if (i('pr-title') !== -1) {
+  // Read from the environment so the title is never interpolated into a shell command.
+  const title = process.env.PR_TITLE ?? '';
+  const problems = lintPrTitle(title, process.env.PR_NUMBER ?? '0');
+  if (problems.length === 0) {
+    console.log(`✔ PR title follows Conventional Commits: "${title}"`);
+    process.exit(0);
+  }
+  console.error(`✖ PR title: "${title}"`);
+  for (const p of problems) console.error(`    ${p}`);
+  console.error('\nPull requests are squash-merged, so the title becomes the commit on main. Edit the title to fix this check.');
+  console.error('Examples: "feat(sca): add pnpm lockfiles", "fix(cli): handle detached HEAD", "feat!: drop PostgreSQL 16".');
+  process.exit(1);
+}
 const messages = [];
 
 if (i('message-file') !== -1) {
@@ -21,7 +37,7 @@ if (i('message-file') !== -1) {
     messages.push({ sha: sha.slice(0, 7), message: message.trim() });
   }
 } else {
-  console.error('Usage: lint-commits.mjs --range <from>..<to> | --message-file <path>');
+  console.error('Usage: lint-commits.mjs --range <from>..<to> | --message-file <path> | --pr-title');
   process.exit(2);
 }
 
