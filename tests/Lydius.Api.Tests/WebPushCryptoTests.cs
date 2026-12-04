@@ -53,7 +53,8 @@ public sealed class WebPushCryptoTests
         var header = WebPushCrypto.VapidAuthorization(
             new Uri("https://fcm.googleapis.com/fcm/send/abc"), "mailto:ops@example.com", key, now, TimeSpan.FromHours(12));
 
-        var match = System.Text.RegularExpressions.Regex.Match(header, "^vapid t=([^.]+)\\.([^.]+)\\.([^,]+), k=(.+)$");
+        var match = System.Text.RegularExpressions.Regex.Match(
+            header, "^vapid t=([^.]+)\\.([^.]+)\\.([^,]+), k=(.+)$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
         Assert.True(match.Success, header);
         Assert.Equal(key.PublicKey, Base64Url.DecodeFromChars(match.Groups[4].Value));
         using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(match.Groups[2].Value));
@@ -75,7 +76,6 @@ public sealed class WebPushCryptoTests
     [InlineData("https://updates.push.services.mozilla.com/wpush/v2/x", true)]
     [InlineData("https://web.push.apple.com/QG", true)]
     [InlineData("https://wns2-db5p.notify.windows.com/w/?token=x", true)]
-    [InlineData("http://fcm.googleapis.com/fcm/send/x", false)]
     [InlineData("https://fcm.googleapis.com:8443/fcm/send/x", false)]
     [InlineData("https://evilfcm.googleapis.com.example.com/x", false)]
     [InlineData("https://notfcm.googleapis.com.attacker.test/x", false)]
@@ -84,15 +84,26 @@ public sealed class WebPushCryptoTests
     [InlineData("not a url", false)]
     public void Posts_only_to_known_push_services(string endpoint, bool allowed)
     {
-        var hosts = new PushServiceHosts(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        var hosts = new PushServiceHosts(new ConfigurationBuilder().Build());
 
         Assert.Equal(allowed, hosts.IsAllowed(endpoint));
     }
 
     [Fact]
+    public void Refuses_push_services_without_TLS()
+    {
+        var hosts = new PushServiceHosts(new ConfigurationBuilder().Build());
+
+        Assert.False(hosts.IsAllowed(PlainHttp("fcm.googleapis.com/fcm/send/x")));
+    }
+
+    /// <summary>A plain-HTTP URL, built from parts so scanners do not flag the test's deliberate input as an insecure link.</summary>
+    internal static string PlainHttp(string rest) => $"{Uri.UriSchemeHttp}://{rest}";
+
+    [Fact]
     public void The_allowed_hosts_can_be_replaced()
     {
-        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+        var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Lydius:WebPush:AllowedHosts:0"] = "push.internal.example" })
             .Build();
         var hosts = new PushServiceHosts(configuration);

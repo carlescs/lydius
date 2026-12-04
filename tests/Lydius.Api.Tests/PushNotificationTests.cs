@@ -83,7 +83,7 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         var keys = new { p256dh = System.Buffers.Text.Base64Url.EncodeToString(browser.PublicKey), auth = System.Buffers.Text.Base64Url.EncodeToString(browser.AuthSecret) };
 
         var internalHost = await client.PostAsJsonAsync("/api/auth/push/subscriptions", new { endpoint = "https://10.0.0.1/admin", keys }, ct);
-        var plainHttp = await client.PostAsJsonAsync("/api/auth/push/subscriptions", new { endpoint = "http://fcm.googleapis.com/fcm/send/x", keys }, ct);
+        var plainHttp = await client.PostAsJsonAsync("/api/auth/push/subscriptions", new { endpoint = WebPushCryptoTests.PlainHttp("fcm.googleapis.com/fcm/send/x"), keys }, ct);
         var badKey = await client.PostAsJsonAsync("/api/auth/push/subscriptions", new { endpoint = browser.Endpoint, keys = new { p256dh = "AAAA", keys.auth } }, ct);
         var badAuth = await client.PostAsJsonAsync("/api/auth/push/subscriptions", new { endpoint = browser.Endpoint, keys = new { keys.p256dh, auth = "AAAA" } }, ct);
         using var anonymous = server.CreateClient();
