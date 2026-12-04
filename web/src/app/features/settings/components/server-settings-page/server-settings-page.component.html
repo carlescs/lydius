@@ -1,0 +1,36 @@
+<section class="card flex max-w-2xl flex-col gap-4" aria-labelledby="mcp-title">
+  <div class="flex flex-col gap-1">
+    <h2 id="mcp-title">MCP</h2>
+    <p class="message text-sm">
+      The Model Context Protocol endpoint (<code>/mcp</code>) lets assistants such as Claude list
+      the projects, read their open issues with the code around each one, and fix them. Each user
+      connects with an access token from their <a routerLink="/account">account page</a>, which
+      reads what they can read and cannot change anything.
+    </p>
+  </div>
+
+  @if (settings.error()) {
+    <p class="message-error" role="alert">Could not load the settings.</p>
+  } @else if (settings.value(); as current) {
+    <label class="checkbox">
+      <input
+        #mcp
+        type="checkbox"
+        class="size-4 accent-primary"
+        [checked]="current.mcpEnabled"
+        [disabled]="saving()"
+        (change)="setMcp(mcp)"
+      />
+      Turn on the MCP endpoint
+    </label>
+  } @else {
+    <p class="message">Loading…</p>
+  }
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+</section>

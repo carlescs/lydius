@@ -15,11 +15,13 @@ namespace Lydius.Api.Auth;
 /// Two bearer schemes, a server admin key (from configuration, for automation) and per-project CI tokens (for uploads
 /// and advisory lookups), plus a session cookie for people signed in to the dashboard (ADR 0012). Admin endpoints take
 /// the admin key or a signed-in admin; the dashboard's read endpoints take any signed-in user or the admin key (ADR 0015).
+/// A third bearer scheme, personal access tokens, is for the MCP endpoint only (ADR 0031).
 /// </summary>
 internal static class LydiusAuthentication
 {
     public const string AdminScheme = "AdminKey";
     public const string ProjectScheme = "ProjectToken";
+    public const string PersonalScheme = "PersonalToken";
     public const string CookieScheme = "Session";
     public const string CookieName = "lydius.session";
     public const string AdminRole = "admin";
@@ -28,6 +30,8 @@ internal static class LydiusAuthentication
     public const string ProjectPolicy = "Project";
     public const string UserPolicy = "User";
     public const string ReaderPolicy = "Reader";
+    public const string McpPolicy = "Mcp";
+    public const string PersonalTokenIdClaim = "lydius:personal_token_id";
     public const string ProjectIdClaim = "lydius:project_id";
     public const string ProjectNameClaim = "lydius:project_name";
 
@@ -41,6 +45,7 @@ internal static class LydiusAuthentication
         services.AddAuthentication(CookieScheme)
             .AddScheme<AuthenticationSchemeOptions, AdminKeyHandler>(AdminScheme, null)
             .AddScheme<AuthenticationSchemeOptions, ProjectTokenHandler>(ProjectScheme, null)
+            .AddScheme<AuthenticationSchemeOptions, PersonalTokenHandler>(PersonalScheme, null)
             .AddCookie(CookieScheme, options =>
             {
                 options.Cookie.Name = CookieName;
@@ -60,7 +65,8 @@ internal static class LydiusAuthentication
             .AddPolicy(AdminPolicy, policy => policy.AddAuthenticationSchemes(AdminScheme, CookieScheme).RequireRole(AdminRole))
             .AddPolicy(UserPolicy, policy => policy.AddAuthenticationSchemes(CookieScheme).RequireAuthenticatedUser())
             .AddPolicy(ReaderPolicy, policy => policy.AddAuthenticationSchemes(AdminScheme, CookieScheme).RequireAuthenticatedUser())
-            .AddPolicy(ProjectPolicy, policy => policy.AddAuthenticationSchemes(ProjectScheme).RequireAuthenticatedUser());
+            .AddPolicy(ProjectPolicy, policy => policy.AddAuthenticationSchemes(ProjectScheme).RequireAuthenticatedUser())
+            .AddPolicy(McpPolicy, policy => policy.AddAuthenticationSchemes(PersonalScheme).RequireAuthenticatedUser());
 
         return services;
     }
@@ -153,5 +159,55 @@ internal sealed class ProjectTokenHandler(
             ],
             Scheme.Name);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+}
+
+/// <summary>
+/// Personal access tokens (<c>lydp_…</c>), for the MCP endpoint (ADR 0031): the token's user, if the token has not
+/// expired. Last use is recorded at most once an hour, so reads do not write on every call.
+/// </summary>
+internal sealed class PersonalTokenHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, LydiusDbContext db, TimeProvider time)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var token = LydiusAuthentication.ReadBearerToken(Request);
+        if (token is null)
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var hash = PersonalAccessTokens.Hash(token);
+        var found = await db.PersonalAccessTokens
+            .AsNoTracking()
+            .Where(t => t.TokenHash == hash)
+            .Select(t => new { t.Id, t.UserId, t.ExpiresAt, t.LastUsedAt, t.User!.UserName, t.User.IsAdmin })
+            .SingleOrDefaultAsync(Context.RequestAborted);
+
+        var now = time.GetUtcNow();
+        if (found is null || found.ExpiresAt <= now)
+        {
+            return AuthenticateResult.Fail("Invalid or expired personal access token.");
+        }
+
+        if (found.LastUsedAt is not { } lastUsed || now - lastUsed > TimeSpan.FromHours(1))
+        {
+            await db.PersonalAccessTokens.Where(t => t.Id == found.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.LastUsedAt, now), Context.RequestAborted);
+        }
+
+        List<Claim> claims =
+        [
+            new(ClaimTypes.NameIdentifier, found.UserId.ToString()),
+            new(ClaimTypes.Name, found.UserName),
+            new(LydiusAuthentication.PersonalTokenIdClaim, found.Id.ToString()),
+        ];
+        if (found.IsAdmin)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, LydiusAuthentication.AdminRole));
+        }
+
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
     }
 }

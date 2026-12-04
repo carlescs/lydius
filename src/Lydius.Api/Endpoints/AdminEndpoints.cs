@@ -1,4 +1,5 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Settings;
 using Lydius.Api.Users;
 using Lydius.Core.Rules;
 using Lydius.Data;
@@ -132,6 +133,7 @@ internal static class AdminEndpoints
         });
 
         admin.MapUserEndpoints();
+        admin.MapServerSettingsEndpoints();
 
         return api;
     }

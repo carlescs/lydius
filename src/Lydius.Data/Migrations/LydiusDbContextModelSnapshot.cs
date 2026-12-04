@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204112050_AddPushNotifications";
+    public override string LastMigrationId => "20261204163835_AddPersonalAccessTokensAndServerSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -373,6 +373,49 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("issues");
             });
 
+        modelBuilder.Entity("Lydius.Data.Entities.PersonalAccessToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Hint")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("personal_access_tokens");
+            });
+
         modelBuilder.Entity("Lydius.Data.Entities.Project", b =>
             {
                 b.Property<Guid>("Id")
@@ -459,6 +502,19 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("push_subscriptions");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.ServerSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("McpEnabled")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Id");
+
+                b.ToTable("server_settings");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.SetupToken", b =>
@@ -707,6 +763,17 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ProjectId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.PersonalAccessToken", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.PushSubscription", b =>

@@ -157,6 +157,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] GitHub and Azure DevOps pull requests get the same summary and line comments as GitLab, from the CLI with the CI's token (ADR 0026)
 - [x] The summary comment is posted on every scanned pull or merge request, clean ones included, so a passed gate shows in the conversation too (ADR 0029)
 - [x] Project tokens read their project's open issues (`GET /api/project/issues`, `GET /api/project/issues/{id}`), listed by `lydius issues` and shown with their code by `lydius issues show`, so people and coding agents can fix them from the terminal; one query service for every caller, ready for an MCP endpoint (ADR 0030)
+- [x] MCP endpoint (`/mcp`, Streamable HTTP, stateless) with read-only tools `list_projects`, `list_issues` and `get_issue`, for personal access tokens that users make on their account page; off until an admin turns it on in Settings → Server (ADR 0031)
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)

@@ -8,7 +8,7 @@ interface SettingsSection {
   readonly icon: IconName;
 }
 
-/** `/settings`: the settings heading and its sections (projects, users, rules) as tabs above the page. */
+/** `/settings`: the settings heading and its sections (projects, users, rules, server) as tabs above the page. */
 @Component({
   selector: 'app-settings-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, IconComponent],
@@ -20,5 +20,6 @@ export class SettingsLayoutComponent {
     { label: 'Projects', path: '/settings/projects', icon: 'folder' },
     { label: 'Users', path: '/settings/users', icon: 'users' },
     { label: 'Rules', path: '/settings/rules', icon: 'shield' },
+    { label: 'Server', path: '/settings/server', icon: 'settings' },
   ];
 }
