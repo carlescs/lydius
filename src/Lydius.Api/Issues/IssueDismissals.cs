@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Lydius.Core.Contracts;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Api.Analyses;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Issues;
@@ -15,9 +16,10 @@ internal enum DismissalOutcome
 }
 
 /// <summary>
-/// Dismisses issues (false positive or won't fix) and reopens them (ADR 0032). The issue is the one of the finding's
-/// branch with the finding's fingerprint. Dismissed issues are left out of open issue lists and never fail the
-/// quality gate; the branch's next analysis honours the change, earlier analyses keep their result.
+/// Dismisses issues (false positive or won't fix) and reopens them (ADR 0032). A dismissal belongs to the finding's
+/// fingerprint in its project: the issues of every branch with that fingerprint change together, so the same code
+/// shows the same dismissal in every scan (ADR 0033). Dismissed issues are left out of open issue lists, of every
+/// analysis's counts and of its quality gate, which are worked out again when an issue is dismissed or reopened.
 /// </summary>
 internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
 {
@@ -41,59 +43,106 @@ internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
             return (DismissalOutcome.InvalidComment, null);
         }
 
-        var issue = await FindAsync(findingId, projectId, ct);
-        if (issue is null)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var issues = await LockAsync(findingId, projectId, ct);
+        if (issues is null)
         {
             return (DismissalOutcome.NotFound, null);
         }
 
-        issue.Status = reason == DismissalReason.FalsePositive ? IssueStatus.FalsePositive : IssueStatus.WontFix;
         // To the microsecond, as PostgreSQL stores it, so the answer matches what later reads return.
         var now = time.GetUtcNow();
-        issue.DismissedAt = now.AddTicks(-(now.Ticks % 10));
-        issue.DismissedBy = actor.Length > 200 ? actor[..200] : actor;
-        issue.DismissalComment = comment;
-        await db.SaveChangesAsync(ct);
-        return (DismissalOutcome.Done, From(issue));
+        foreach (var issue in issues.All)
+        {
+            issue.Status = reason == DismissalReason.FalsePositive ? IssueStatus.FalsePositive : IssueStatus.WontFix;
+            issue.DismissedAt = now.AddTicks(-(now.Ticks % 10));
+            issue.DismissedBy = actor.Length > 200 ? actor[..200] : actor;
+            issue.DismissalComment = comment;
+        }
+
+        await SaveAndRecountAsync(issues, ct);
+        await transaction.CommitAsync(ct);
+        return (DismissalOutcome.Done, From(issues.Own));
     }
 
     /// <summary>
-    /// Reopens the issue of <paramref name="findingId"/>: open again if the branch's latest analysis reports it, fixed
-    /// by that analysis if not. Reopening an issue that is not dismissed changes nothing.
+    /// Reopens the issue of <paramref name="findingId"/> on every branch: each is open again if its branch's latest
+    /// analysis reports it, fixed by that analysis if not. Reopening an issue that is not dismissed changes nothing.
     /// </summary>
     public async Task<DismissalOutcome> ReopenAsync(long findingId, Guid? projectId, CancellationToken ct)
     {
-        var issue = await FindAsync(findingId, projectId, ct);
-        if (issue is null)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var issues = await LockAsync(findingId, projectId, ct);
+        if (issues is null)
         {
             return DismissalOutcome.NotFound;
         }
 
-        if (issue.Status is IssueStatus.FalsePositive or IssueStatus.WontFix)
+        var dismissed = issues.All.Where(i => i.Status is IssueStatus.FalsePositive or IssueStatus.WontFix).ToList();
+        if (dismissed.Count == 0)
         {
-            var latest = await db.Analyses
-                .Where(a => a.BranchId == issue.BranchId)
-                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                .Select(a => new { a.Id, Reports = a.Findings.Any(f => f.Fingerprint == issue.Fingerprint) })
-                .FirstAsync(ct);
-            issue.Status = latest.Reports ? IssueStatus.Open : IssueStatus.Fixed;
-            issue.FixedInAnalysisId = latest.Reports ? null : latest.Id;
+            return DismissalOutcome.Done;
+        }
+
+        var branchIds = dismissed.Select(i => i.BranchId).Distinct().ToArray();
+        var latest = await db.Analyses
+            .Where(a => branchIds.Contains(a.BranchId))
+            .GroupBy(a => a.BranchId)
+            .Select(g => g.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Select(a => new { a.BranchId, a.Id, Reports = a.Findings.Any(f => f.Fingerprint == issues.Fingerprint) })
+                .First())
+            .ToDictionaryAsync(x => x.BranchId, ct);
+        foreach (var issue in dismissed)
+        {
+            var last = latest[issue.BranchId];
+            issue.Status = last.Reports ? IssueStatus.Open : IssueStatus.Fixed;
+            issue.FixedInAnalysisId = last.Reports ? null : last.Id;
             issue.DismissedAt = null;
             issue.DismissedBy = null;
             issue.DismissalComment = null;
-            await db.SaveChangesAsync(ct);
         }
 
+        await SaveAndRecountAsync(issues, ct);
+        await transaction.CommitAsync(ct);
         return DismissalOutcome.Done;
     }
 
-    private Task<Issue?> FindAsync(long findingId, Guid? projectId, CancellationToken ct) =>
-        db.Findings
+    /// <summary>The issue of a finding, and the issues of every branch of its project with the same fingerprint.</summary>
+    private sealed record IssueSet(Issue Own, Guid ProjectId, string Fingerprint, List<Issue> All);
+
+    /// <summary>
+    /// Finds the finding's issue and locks every branch of its project the way uploads do, so no upload counts or
+    /// inherits a dismissal while it changes.
+    /// </summary>
+    private async Task<IssueSet?> LockAsync(long findingId, Guid? projectId, CancellationToken ct)
+    {
+        var own = await db.Findings
             .Where(f => f.Id == findingId)
             .Join(db.Analyses, f => f.AnalysisId, a => a.Id, (f, a) => new { f.Fingerprint, a.BranchId })
-            .Join(db.Issues, x => new { x.BranchId, x.Fingerprint }, i => new { i.BranchId, i.Fingerprint }, (_, i) => i)
+            .Join(db.Issues, x => new { x.BranchId, x.Fingerprint }, i => new { i.BranchId, i.Fingerprint }, (_, i) => new { i.Id, i.ProjectId, i.Fingerprint })
             .Where(i => projectId == null || i.ProjectId == projectId)
             .SingleOrDefaultAsync(ct);
+        if (own is null)
+        {
+            return null;
+        }
+
+        var branchIds = await db.Branches.Where(b => b.ProjectId == own.ProjectId).Select(b => b.Id).ToListAsync(ct);
+        foreach (var branchId in branchIds.Order())
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({branchId.ToString()}, 0))", ct);
+        }
+
+        var all = await db.Issues.Where(i => i.ProjectId == own.ProjectId && i.Fingerprint == own.Fingerprint).ToListAsync(ct);
+        return new IssueSet(all.Single(i => i.Id == own.Id), own.ProjectId, own.Fingerprint, all);
+    }
+
+    private async Task SaveAndRecountAsync(IssueSet issues, CancellationToken ct)
+    {
+        await db.SaveChangesAsync(ct);
+        await IssueCounts.RecountAsync(db, issues.ProjectId, issues.Fingerprint, ct);
+        await db.SaveChangesAsync(ct);
+    }
 }
 
 /// <summary>An issue's dismissal columns, as read from the database.</summary>

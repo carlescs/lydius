@@ -1,4 +1,5 @@
 using Lydius.Core.Findings;
+using Lydius.Data;
 using Lydius.Data.Entities;
 
 namespace Lydius.Api.Issues;
@@ -38,6 +39,17 @@ internal static class FindingQueries
 
         return newOnly ? findings.Where(f => f.IsNew) : findings;
     }
+
+    /// <summary>
+    /// Leaves out findings whose issue, on their analysis's branch, is dismissed as false positive or won't fix: they
+    /// do not count (ADR 0033).
+    /// </summary>
+    public static IQueryable<FindingRecord> NotDismissed(this IQueryable<FindingRecord> findings, LydiusDbContext db) =>
+        findings
+            .Join(db.Analyses, f => f.AnalysisId, a => a.Id, (f, a) => new { Finding = f, a.BranchId })
+            .Where(x => !db.Issues.Any(i => i.BranchId == x.BranchId && i.Fingerprint == x.Finding.Fingerprint
+                && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix)))
+            .Select(x => x.Finding);
 
     /// <summary>New first, then most severe, then by path, rule and id (a stable order for paging).</summary>
     public static IOrderedQueryable<FindingRecord> NewAndSevereFirst(this IQueryable<FindingRecord> findings) =>

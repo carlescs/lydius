@@ -28,9 +28,14 @@ public sealed class Analysis
 
     public required string GateReason { get; set; }
 
+    /// <summary>New issues, not counting dismissed ones (ADR 0033).</summary>
     public int NewIssues { get; set; }
 
+    /// <summary>Issues also in the baseline, not counting dismissed ones (ADR 0033).</summary>
     public int ExistingIssues { get; set; }
+
+    /// <summary>Issues this analysis reports that are dismissed as false positive or won't fix; kept up to date when issues are dismissed or reopened (ADR 0033).</summary>
+    public int DismissedIssues { get; set; }
 
     public int FixedIssues { get; set; }
 

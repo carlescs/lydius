@@ -99,9 +99,9 @@ internal sealed class LydiusMcpTools(
 
     [McpServerTool(Name = "dismiss_issue", Title = "Dismiss an issue", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description(
-        "Dismisses an issue on its branch: as a false positive (the rule is wrong here) or won't fix (a real issue the team "
-        + "accepts). A dismissed issue is left out of list_issues and never fails the quality gate, from the branch's next "
-        + "analysis on; it can be reopened with reopen_issue. Dismiss only when you are sure, and say why in comment: fix "
+        "Dismisses an issue on every branch of the project: as a false positive (the rule is wrong here) or won't fix (a real "
+        + "issue the team accepts). A dismissed issue is left out of list_issues, of every analysis's issue counts and of the "
+        + "quality gate; it can be reopened with reopen_issue. Dismiss only when you are sure, and say why in comment: fix "
         + "issues rather than dismiss them, and ask the user before dismissing one they did not ask you to.")]
     public async Task<IssueDismissal> DismissIssueAsync(
         [Description("The project's name or id.")] string project,
@@ -122,7 +122,7 @@ internal sealed class LydiusMcpTools(
 
     [McpServerTool(Name = "reopen_issue", Title = "Reopen an issue", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description(
-        "Reopens a dismissed issue: it is open again if its branch's latest analysis still reports it, fixed if not. "
+        "Reopens a dismissed issue on every branch: it is open again where the branch's latest analysis still reports it, fixed elsewhere. "
         + "An issue that is not dismissed stays as it is.")]
     public async Task<string> ReopenIssueAsync(
         [Description("The project's name or id.")] string project,

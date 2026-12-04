@@ -93,9 +93,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | --- | --- | --- |
 | Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020) |
 | Branch | Id, ProjectId, Name, IsMain | |
-| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/FixedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0025) |
+| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet, DependencyPaths | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018); dependency paths (jsonb) show how a vulnerable package gets in (ADR 0019) |
-| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users (ADR 0032) |
+| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users for a fingerprint on every branch of the project at once (ADR 0032, 0033) |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect, ManifestPath, DependsOn | From lockfiles (or NuGet assets files, under the project file's path); DependsOn holds `name@version` keys of the packages it depends on (ADR 0021) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
@@ -159,6 +159,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Project tokens read their project's open issues (`GET /api/project/issues`, `GET /api/project/issues/{id}`), listed by `lydius issues` and shown with their code by `lydius issues show`, so people and coding agents can fix them from the terminal; one query service for every caller, ready for an MCP endpoint (ADR 0030)
 - [x] MCP endpoint (`/mcp`, Streamable HTTP, stateless) with read-only tools `list_projects`, `list_issues` and `get_issue`, for personal access tokens that users make on their account page; off until an admin turns it on in Settings → Server (ADR 0031)
 - [x] Dismissing issues as false positive or won't fix, with a comment, from the finding page or over MCP (`dismiss_issue`, `reopen_issue`); any signed-in user, recorded with who and when; new issues inherit a dismissal from another branch of the project (ADR 0032)
+- [x] Dismissals cover the same code (fingerprint) in every scan of every branch of the project, and dismissed issues no longer count: not in new or existing counts, the gate, the facets, the overview or the charts; earlier analyses are counted again when an issue is dismissed or reopened (ADR 0033)
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)

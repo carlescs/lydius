@@ -8,6 +8,9 @@ namespace Lydius.Api.Dashboard;
 
 /// <param name="MergeRequestId">The merge (pull) request the scan was for; null for branch scans.</param>
 /// <param name="TargetBranch">That request's target branch.</param>
+/// <param name="NewIssues">New issues, not counting dismissed ones (ADR 0033).</param>
+/// <param name="ExistingIssues">Issues also in the baseline, not counting dismissed ones.</param>
+/// <param name="DismissedIssues">Issues the analysis reports that are dismissed as false positive or won't fix.</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -21,7 +24,8 @@ public sealed record AnalysisSummary(
     int FixedIssues,
     Guid? BaselineAnalysisId,
     string? MergeRequestId = null,
-    string? TargetBranch = null);
+    string? TargetBranch = null,
+    int DismissedIssues = 0);
 
 public sealed record ProjectSummary(
     Guid Id,
@@ -87,6 +91,8 @@ public sealed record SeverityCount(Severity Severity, int Count);
 public sealed record RuleCount(string RuleId, int Count);
 
 /// <summary>Counts over all of an analysis's findings, regardless of the current filter, to build filter controls.</summary>
+/// <param name="Severities">Findings per severity, leaving out dismissed ones (ADR 0033); so do <paramref name="Rules"/> and <paramref name="NewCount"/>.</param>
+/// <param name="Total">All findings, dismissed ones included.</param>
 /// <param name="DismissedCount">Findings whose issue is dismissed as a false positive or won't fix (ADR 0032).</param>
 public sealed record FindingFacets(IReadOnlyList<SeverityCount> Severities, IReadOnlyList<RuleCount> Rules, int NewCount, int Total, int DismissedCount);
 

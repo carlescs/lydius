@@ -1,3 +1,4 @@
+using Lydius.Api.Issues;
 using Lydius.Core.Findings;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
@@ -37,11 +38,12 @@ internal static class OverviewEndpoints
                 })
                 .ToListAsync(ct);
 
-            // Findings of each project's latest main-branch analysis: what is open now.
+            // Findings of each project's latest main-branch analysis: what is open now. Dismissed ones do not count (ADR 0033).
             var latestIds = projects.Where(p => p.Latest is not null).Select(p => p.Latest!.Id).ToList();
             var counts = await db.Findings
                 .AsNoTracking()
                 .Where(f => latestIds.Contains(f.AnalysisId))
+                .NotDismissed(db)
                 .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind })
                 .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, Count = g.Count() })
                 .ToListAsync(ct);
@@ -103,7 +105,7 @@ internal static class OverviewEndpoints
                 {
                     Summary = new AnalysisSummary(
                         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch),
+                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues),
                     a.Branch.ProjectId,
                     ProjectName = a.Branch.Project!.Name,
                 })
@@ -138,6 +140,7 @@ internal static class OverviewEndpoints
             var counts = (await db.Findings
                     .AsNoTracking()
                     .Where(f => ids.Contains(f.AnalysisId))
+                    .NotDismissed(db)
                     .GroupBy(f => new { f.AnalysisId, f.Severity })
                     .Select(g => new { g.Key.AnalysisId, g.Key.Severity, Count = g.Count() })
                     .ToListAsync(ct))

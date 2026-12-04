@@ -16,6 +16,7 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
     newIssues: 0,
     existingIssues: 3,
     fixedIssues: 0,
+    dismissedIssues: 0,
     baselineAnalysisId: null,
     mergeRequestId: null,
     targetBranch: null,

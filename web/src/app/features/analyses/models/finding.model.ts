@@ -33,7 +33,10 @@ export interface FindingItem {
   readonly dismissal?: IssueDismissal | null;
 }
 
-/** Counts over all of an analysis's findings, whatever the filter: they feed the filter controls. */
+/**
+ * Counts over all of an analysis's findings, whatever the filter: they feed the filter controls. Severities, rules and
+ * `newCount` leave dismissed findings out; `total` counts them.
+ */
 export interface FindingFacets {
   readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
   readonly rules: readonly { readonly ruleId: string; readonly count: number }[];

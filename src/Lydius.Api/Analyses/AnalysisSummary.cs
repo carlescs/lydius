@@ -7,8 +7,7 @@ using static Lydius.Core.Text.Markdown;
 namespace Lydius.Api.Analyses;
 
 /// <summary>An issue as the summary lists it.</summary>
-/// <param name="Triaged">New, but marked false positive or won't fix earlier on this branch: it does not count for the gate.</param>
-internal sealed record SummaryIssue(Severity Severity, string RuleId, string FilePath, int? Line, string Message, bool Triaged = false);
+internal sealed record SummaryIssue(Severity Severity, string RuleId, string FilePath, int? Line, string Message);
 
 /// <summary>What the summary describes: the gate, the comparison and the top new and fixed issues.</summary>
 internal sealed record SummaryInput(
@@ -19,6 +18,7 @@ internal sealed record SummaryInput(
     int NewIssues,
     int ExistingIssues,
     int FixedIssues,
+    int DismissedIssues,
     IReadOnlyList<SummaryIssue> TopNew,
     IReadOnlyList<SummaryIssue> TopFixed,
     Uri? AnalysisUrl);
@@ -47,7 +47,7 @@ internal static class AnalysisSummary
         else
         {
             md.Append(CultureInfo.InvariantCulture,
-                $"Compared with {Code(input.BaselineBranch)} @ {Code(Short(input.BaselineCommitSha))}: **{input.NewIssues} new**, {input.ExistingIssues} existing, {input.FixedIssues} fixed.\n");
+                $"Compared with {Code(input.BaselineBranch)} @ {Code(Short(input.BaselineCommitSha))}: **{input.NewIssues} new**, {input.ExistingIssues} existing, {input.FixedIssues} fixed{Dismissed(input.DismissedIssues)}.\n");
             AppendTable(md, "New issues", input.TopNew, input.NewIssues, collapsed: false);
             AppendTable(md, "Fixed issues", input.TopFixed, input.FixedIssues, collapsed: true);
         }
@@ -59,6 +59,10 @@ internal static class AnalysisSummary
 
         return md.ToString();
     }
+
+    /// <summary>Dismissed issues are not counted as new or existing (ADR 0033); the summary says how many there are.</summary>
+    private static string Dismissed(int count) =>
+        count == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" ({count} dismissed, not counted)");
 
     private static void AppendTable(StringBuilder md, string title, IReadOnlyList<SummaryIssue> issues, int total, bool collapsed)
     {
@@ -76,7 +80,7 @@ internal static class AnalysisSummary
         {
             var location = issue.Line is { } line ? $"{issue.FilePath}:{line}" : issue.FilePath;
             md.Append(CultureInfo.InvariantCulture,
-                $"| {Icon(issue.Severity)} {issue.Severity} | {Code(issue.RuleId)} | {Code(location)} | {Escape(Truncate(issue.Message))}{(issue.Triaged ? " _(triaged: not counted)_" : string.Empty)} |\n");
+                $"| {Icon(issue.Severity)} {issue.Severity} | {Code(issue.RuleId)} | {Code(location)} | {Escape(Truncate(issue.Message))} |\n");
         }
 
         if (total > Math.Min(issues.Count, MaxRows))

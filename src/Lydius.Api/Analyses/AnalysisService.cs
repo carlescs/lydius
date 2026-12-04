@@ -76,8 +76,6 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             MergeRequestId = request.MergeRequest?.Id.Trim(),
             TargetBranch = targetBranch,
             GateReason = string.Empty,
-            NewIssues = newFingerprints.Count,
-            ExistingIssues = current.Count - newFingerprints.Count,
             FixedIssues = fixedCount,
             Findings = [.. findings.Select(f => new FindingRecord
             {
@@ -107,10 +105,14 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         };
         db.Analyses.Add(analysis);
 
-        var triaged = await UpdateIssuesAsync(project.Id, branch.Id, analysis.Id, current, disabled, ct);
-
-        var newFailing = newFingerprints.Count(fp => current[fp].Severity >= QualityGate.FailAt && !triaged.Contains(fp));
-        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, newFailing);
+        // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
+        var dismissed = await UpdateIssuesAsync(project.Id, branch.Id, analysis.Id, current, disabled, ct);
+        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key))));
+        analysis.NewIssues = counts.New;
+        analysis.ExistingIssues = counts.Existing;
+        analysis.DismissedIssues = counts.Dismissed;
+        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts.NewFailing);
+        var counted = newFingerprints.Where(fp => !dismissed.Contains(fp)).ToHashSet(StringComparer.Ordinal);
 
         var topFixed = baseline is null || fixedCount == 0
             ? []
@@ -118,7 +120,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 .Where(f => f.AnalysisId == baseline.Id && fixedFingerprints.Contains(f.Fingerprint))
                 .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line)
                 .Take(AnalysisSummary.MaxRows * 2) // a fingerprint can have several findings
-                .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message, false) })
+                .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message) })
                 .ToListAsync(ct);
 
         await db.SaveChangesAsync(ct);
@@ -133,11 +135,12 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             analysis.NewIssues,
             analysis.ExistingIssues,
             analysis.FixedIssues,
-            [.. newFingerprints
-                .Select(fp => (Fingerprint: fp, Finding: current[fp]))
-                .OrderByDescending(x => x.Finding.Severity).ThenBy(x => x.Finding.FilePath, StringComparer.Ordinal).ThenBy(x => x.Finding.Line)
+            analysis.DismissedIssues,
+            [.. counted
+                .Select(fp => current[fp])
+                .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath, StringComparer.Ordinal).ThenBy(f => f.Line)
                 .Take(AnalysisSummary.MaxRows)
-                .Select(x => new SummaryIssue(x.Finding.Severity, x.Finding.RuleId, x.Finding.FilePath, x.Finding.Line, x.Finding.Message, triaged.Contains(x.Fingerprint)))],
+                .Select(f => new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message))],
             [.. topFixed.DistinctBy(f => f.Fingerprint).Select(f => f.Issue).Take(AnalysisSummary.MaxRows)],
             analysisUrl));
 
@@ -153,9 +156,10 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             analysis.NewIssues,
             analysis.ExistingIssues,
             analysis.FixedIssues,
-            [.. newFingerprints.Order(StringComparer.Ordinal)],
+            [.. counted.Order(StringComparer.Ordinal)],
             analysisUrl,
-            summary);
+            summary,
+            analysis.DismissedIssues);
     }
 
     private async Task<Branch> GetOrCreateBranchAsync(Project project, string name, DateTimeOffset now, CancellationToken ct)
@@ -204,7 +208,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
 
     /// <summary>
     /// Opens, reopens and fixes the branch's issues; issues of rules turned off stay as they are.
-    /// Returns fingerprints dismissed as false positive or won't fix, on this branch or, for new issues, on another.
+    /// Returns the fingerprints dismissed as false positive or won't fix. A dismissal covers its fingerprint on every
+    /// branch of the project (ADR 0033), so a new issue takes the dismissal its fingerprint has elsewhere.
     /// </summary>
     private async Task<HashSet<string>> UpdateIssuesAsync(
         Guid projectId, Guid branchId, Guid analysisId, Dictionary<string, UploadedFinding> current, HashSet<string> disabled, CancellationToken ct)
@@ -212,8 +217,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         var issues = await db.Issues.Where(i => i.BranchId == branchId).ToDictionaryAsync(i => i.Fingerprint, StringComparer.Ordinal, ct);
         var triaged = new HashSet<string>(StringComparer.Ordinal);
 
-        // A new issue takes the latest dismissal of its fingerprint on another branch of the project, so a false
-        // positive dismissed on a merge request stays dismissed on the branch it is merged into (ADR 0032).
+        // A new issue takes the dismissal of its fingerprint on another branch of the project, so a false positive
+        // dismissed on a merge request stays dismissed on the branch it is merged into (ADR 0032, 0033).
         var unseen = current.Keys.Where(fp => !issues.ContainsKey(fp)).ToArray();
         var inherited = unseen.Length == 0
             ? []
