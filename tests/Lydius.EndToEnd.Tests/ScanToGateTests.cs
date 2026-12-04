@@ -51,6 +51,33 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
     }
 
     [Fact]
+    public async Task Every_scan_of_a_merge_request_answers_for_what_it_introduces()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        CopyFixture("npm-app", "web");
+        Assert.Equal(ExitCodes.Success, (await ScanAsync(token, "main", "1111111")).ExitCode);
+
+        // A merge request adds vulnerable .NET packages. Pushing again without fixing them still fails:
+        // each scan is compared with the target branch, not with the request's previous scan.
+        CopyFixture("nuget-app", "api");
+        string[] mergeRequest = ["--merge-request", "8", "--target-branch", "main"];
+        var first = await ScanAsync(token, "feature/api", "2222222", extra: mergeRequest);
+        var second = await ScanAsync(token, "feature/api", "3333333", extra: mergeRequest);
+
+        foreach (var scan in new[] { first, second })
+        {
+            Assert.Equal(ExitCodes.GateFailed, scan.ExitCode);
+            Assert.Contains("for merge request 8 into main", scan.Output, StringComparison.Ordinal);
+            Assert.Contains("Compared with main @ 1111111: 2 new, 1 existing, 0 fixed.", scan.Output, StringComparison.Ordinal);
+        }
+
+        // Without the merge request, the branch's second scan is compared with its first and passes.
+        var branchScan = await ScanAsync(token, "feature/api", "4444444");
+        Assert.Equal(ExitCodes.Success, branchScan.ExitCode);
+        Assert.Contains("Compared with feature/api @ 3333333: 0 new", branchScan.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_wrong_token_is_an_error_not_a_gate_failure()
     {
         CopyFixture("npm-app", "web");
@@ -98,18 +125,19 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
     }
 
     private async Task<(int ExitCode, string Output, string Error)> ScanAsync(
-        string token, string branch, string? commit, IGitHubClient? github = null, Dictionary<string, string>? variables = null)
+        string token, string branch, string? commit, IGitHubClient? github = null, Dictionary<string, string>? variables = null, string[]? extra = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         var environment = new CliEnvironment(
             name => variables?.GetValueOrDefault(name),
             (_, t) => new LydiusApiClient(server.CreateClient(t)),
-            (_, _) => github ?? throw new InvalidOperationException("Not in GitHub Actions: no GitHub calls expected."));
+            (_, _) => github ?? throw new InvalidOperationException("Not in GitHub Actions: no GitHub calls expected."),
+            (_, _) => throw new InvalidOperationException("Not in GitLab CI: no GitLab calls expected."));
 
         string[] revision = commit is null ? ["--branch", branch] : ["--branch", branch, "--commit", commit];
         var exitCode = await LydiusCommandLine.InvokeAsync(
-            ["scan", "--path", workspace, "--server", "http://localhost", "--token", token, .. revision],
+            ["scan", "--path", workspace, "--server", "http://localhost", "--token", token, .. revision, .. extra ?? []],
             new InvocationConfiguration { Output = output, Error = error },
             environment,
             TestContext.Current.CancellationToken);

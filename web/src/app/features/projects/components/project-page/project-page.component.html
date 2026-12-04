@@ -69,6 +69,13 @@
                     </td>
                     <td class="hidden sm:table-cell">
                       <code>{{ a.commitSha | shortSha }}</code>
+                      @if (a.mergeRequestId) {
+                        <span
+                          class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted"
+                          [title]="'Merge request ' + a.mergeRequestId + ' into ' + a.targetBranch"
+                          >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</span
+                        >
+                      }
                     </td>
                     <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
                     <td class="numeric">{{ a.newIssues }}</td>

@@ -4,6 +4,7 @@ using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Git;
 using Lydius.Cli.GitHub;
+using Lydius.Cli.GitLab;
 using Lydius.Cli.Output;
 using Lydius.Cli.Server;
 using Lydius.Cli.Snippets;
@@ -59,6 +60,16 @@ internal static class ScanCommand
             Description = "Commit SHA being scanned. Defaults to $LYDIUS_COMMIT, the CI's commit variables, then the git checkout.",
         };
 
+        var mergeRequestOption = new Option<string?>("--merge-request")
+        {
+            Description = $"Number of the merge (pull) request being scanned, compared with its target branch. Defaults to ${Revision.MergeRequestVariable}, then the CI's merge request variables.",
+        };
+
+        var targetBranchOption = new Option<string?>("--target-branch")
+        {
+            Description = $"Target branch of that merge request. Defaults to ${Revision.TargetBranchVariable}, then the CI's merge request variables.",
+        };
+
         var excludeOption = new Option<string[]>("--exclude")
         {
             Description = "Glob of paths to skip, relative to --path (repeatable), e.g. \"samples/**\".",
@@ -75,6 +86,11 @@ internal static class ScanCommand
             Description = "In GitHub Actions, don't create a check run or pull request comment (they need GITHUB_TOKEN).",
         };
 
+        var noGitLabOption = new Option<bool>("--no-gitlab")
+        {
+            Description = $"In GitLab CI, don't set a commit status or comment on the merge request (they need ${GitLabContext.TokenVariable}).",
+        };
+
         var noSnippetsOption = new Option<bool>("--no-snippets")
         {
             Description = "Don't upload the lines of code around each finding (secrets in them are always masked). The dashboard then shows no code.",
@@ -82,7 +98,11 @@ internal static class ScanCommand
 
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
-            Options = { pathOption, serverOption, tokenOption, branchOption, commitOption, excludeOption, solutionOption, noGitHubOption, noSnippetsOption },
+            Options =
+            {
+                pathOption, serverOption, tokenOption, branchOption, commitOption, mergeRequestOption, targetBranchOption,
+                excludeOption, solutionOption, noGitHubOption, noGitLabOption, noSnippetsOption,
+            },
         };
 
         command.SetAction(async (parseResult, ct) =>
@@ -121,10 +141,19 @@ internal static class ScanCommand
                 return ExitCodes.Error;
             }
 
+            var (mergeRequest, mergeRequestError) = Revision.ResolveMergeRequest(
+                parseResult.GetValue(mergeRequestOption), parseResult.GetValue(targetBranchOption), environment, branch);
+            if (mergeRequestError is not null)
+            {
+                error.WriteLine($"error: {mergeRequestError}");
+                return ExitCodes.Error;
+            }
+
             var workspace = new Workspace(directory.FullName);
             var options = new AnalyzerOptions { Exclude = parseResult.GetValue(excludeOption) ?? [] };
             var lydius = environment.CreateServer(server, token);
-            output.WriteLine($"Scanning {workspace.RootPath} ({branch} @ {(commit.Length > 7 ? commit[..7] : commit)})");
+            output.WriteLine($"Scanning {workspace.RootPath} ({branch} @ {(commit.Length > 7 ? commit[..7] : commit)})"
+                + (mergeRequest is null ? string.Empty : $" for merge request {mergeRequest.Id} into {mergeRequest.TargetBranch}"));
 
             try
             {
@@ -156,7 +185,8 @@ internal static class ScanCommand
                         branch,
                         commit,
                         [.. findings.Select(f => UploadedFinding.From(f, snippets.GetValueOrDefault(f)))],
-                        [.. sca.Dependencies.Select(UploadedDependency.From)]),
+                        [.. sca.Dependencies.Select(UploadedDependency.From)],
+                        mergeRequest),
                     ct);
 
                 ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
@@ -174,6 +204,21 @@ internal static class ScanCommand
                     {
                         await GitHubReporter.ReportAsync(
                             github, environment.CreateGitHub(github.ApiUrl, github.Token), workspace.RootPath, commit, findings, result, output, error, ct);
+                    }
+                }
+
+                if (!parseResult.GetValue(noGitLabOption) && GitLabContext.Detect(environment) is { } gitlab)
+                {
+                    if (gitlab.Token is null)
+                    {
+                        output.WriteLine(
+                            $"GitLab CI: set ${GitLabContext.TokenVariable} (a project access token with the api scope, as a masked CI/CD variable) "
+                            + "to report the gate as a commit status and comment on merge requests.");
+                    }
+                    else
+                    {
+                        await GitLabReporter.ReportAsync(
+                            gitlab, environment.CreateGitLab(gitlab.ApiUrl, gitlab.Token), workspace.RootPath, commit, findings, result, output, error, ct);
                     }
                 }
 

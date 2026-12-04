@@ -8,14 +8,27 @@ namespace Lydius.Core.Contracts;
 /// Body of <c>POST /api/analyses</c>: the result of one scan. The project comes from the token.
 /// Finding fields map one-to-one to a SARIF result (ruleId, level, message.text, physicalLocation, partialFingerprints).
 /// </summary>
+/// <param name="MergeRequest">
+/// The merge (pull) request this scan is for, when CI runs it for one: the analysis is then compared with the
+/// latest analysis of the request's target branch. Null for branch scans and from CLIs older than this field.
+/// </param>
 public sealed record AnalysisUploadRequest(
     string Branch,
     string CommitSha,
     IReadOnlyList<UploadedFinding> Findings,
-    IReadOnlyList<UploadedDependency> Dependencies)
+    IReadOnlyList<UploadedDependency> Dependencies,
+    MergeRequestRef? MergeRequest = null)
 {
     public const int MaxFindings = 50_000;
     public const int MaxDependencies = 50_000;
+}
+
+/// <summary>A merge request (GitLab) or pull request (GitHub, Azure DevOps) on the code host.</summary>
+/// <param name="Id">The request's number on its host (GitLab IID, GitHub pull request number), as text.</param>
+/// <param name="TargetBranch">The branch it merges into.</param>
+public sealed record MergeRequestRef(string Id, string TargetBranch)
+{
+    public const int MaxIdLength = 100;
 }
 
 /// <param name="EndLine">Last line of the finding when it spans several; null for one line or none.</param>
@@ -99,7 +112,9 @@ public enum GateStatus
 
 /// <summary>Response of <c>POST /api/analyses</c>.</summary>
 /// <param name="BaselineAnalysisId">Analysis this one was compared with; null on a branch's (and project's) first scan.</param>
-/// <param name="BaselineBranch">Branch of the baseline: the same branch, or the main branch for a new branch.</param>
+/// <param name="BaselineBranch">
+/// Branch of the baseline: the merge request's target branch; otherwise the same branch, or the main branch for a new branch.
+/// </param>
 /// <param name="NewFingerprints">Fingerprints of findings not present in the baseline.</param>
 /// <param name="AnalysisUrl">The analysis in the dashboard.</param>
 /// <param name="Summary">GitHub-flavored Markdown summary (gate, new and fixed issues), for pull request comments and check runs.</param>

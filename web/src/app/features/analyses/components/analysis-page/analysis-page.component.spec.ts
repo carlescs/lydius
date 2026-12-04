@@ -105,6 +105,23 @@ describe('AnalysisPageComponent', () => {
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/findings/1');
   });
 
+  it('names the merge request a scan was for', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: { ...detail.analysis, mergeRequestId: '12', targetBranch: 'develop' },
+      baselineBranch: 'develop',
+    });
+    http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
+    await fixture.whenStable();
+
+    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('h1 + p')?.textContent;
+    expect(subtitle).toContain('merge request 12 into develop');
+  });
+
   it('sends the filter from the query string to the API', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');

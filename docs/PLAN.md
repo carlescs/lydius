@@ -19,7 +19,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - C# SAST using Roslyn, starting with 5 rules (see M5).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
-- GitHub integration: check run status + PR comment summary.
+- GitHub integration: check run status + PR comment summary. GitLab merge requests: commit status, summary note and inline discussions (ADR 0023).
 
 **Out of scope for now**
 - Other languages, IaC and container scanning.
@@ -34,8 +34,8 @@ Scan flow:
 2. The CLI discovers manifests/lockfiles and source files, then runs the analyzers locally (SCA, secrets, C# SAST).
 3. Each finding is normalized and given a stable **fingerprint**.
 4. The CLI uploads the analysis (commit SHA, branch, findings, dependency list) to the API.
-5. The API stores it, diffs fingerprints against the previous analysis on the same branch (new / existing / fixed) and evaluates the quality gate.
-6. The gate result goes back to the CLI (exit code) and to GitHub (check run + PR comment).
+5. The API stores it, diffs fingerprints against the previous analysis on the same branch, or for a merge request against its target branch (new / existing / fixed), and evaluates the quality gate.
+6. The gate result goes back to the CLI (exit code) and to GitHub (check run + PR comment) or GitLab (commit status, merge request note and discussions).
 7. The dashboard reads from the API.
 
 Background: a worker syncs advisories from OSV into PostgreSQL on a schedule. The CLI asks the API which advisories match its dependency list.
@@ -92,7 +92,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | --- | --- | --- |
 | Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020) |
 | Branch | Id, ProjectId, Name, IsMain | |
-| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
+| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/FixedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0023) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet, DependencyPaths | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018); dependency paths (jsonb) show how a vulnerable package gets in (ADR 0019) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
 | Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect, ManifestPath, DependsOn | From lockfiles; DependsOn holds `name@version` keys of the packages it depends on (ADR 0021) |
@@ -145,6 +145,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
 - [x] PR comment summarizing new issues (built by the server, one comment per pull request, updated by later scans)
+- [x] Merge request analysis: the upload names the merge (pull) request, and every scan of it is compared with the latest analysis of its target branch; GitLab merge requests get a commit status, a summary note and a discussion on each new issue on an added line, resolved when it is gone (ADR 0023)
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)

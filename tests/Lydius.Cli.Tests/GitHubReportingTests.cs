@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using Lydius.Cli.GitHub;
+using Lydius.Cli.Reporting;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Testing;
@@ -157,7 +158,7 @@ public sealed class GitHubReportingTests : IDisposable
     [InlineData("/w/repo", "/w/repo/services/api", "services/api/")]
     [InlineData("/w/repo", "/elsewhere", null)]
     public void Annotation_paths_are_relative_to_the_repository(string? repositoryRoot, string scanRoot, string? expected) =>
-        Assert.Equal(expected, GitHubReporter.PathPrefix(repositoryRoot, scanRoot));
+        Assert.Equal(expected, RepositoryPaths.Prefix(repositoryRoot, scanRoot));
 
     [Fact]
     public void Context_needs_github_actions_and_reads_the_pull_request_from_the_event()

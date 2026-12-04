@@ -81,6 +81,23 @@ describe('ProjectPageComponent', () => {
     expect(element.textContent).toContain('fedcba9');
   });
 
+  it('marks merge request scans in the history', async () => {
+    const fixture = await render();
+
+    http
+      .expectOne((r) => r.url === '/api/branches/b-main/analyses')
+      .flush({
+        items: [analysisSummary({ id: 'a2', mergeRequestId: '12', targetBranch: 'develop' })],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+    await fixture.whenStable();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr');
+    expect(row?.textContent).toContain('MR 12 → develop');
+  });
+
   it('follows the branch query parameter', async () => {
     const fixture = await render('feature/x');
 

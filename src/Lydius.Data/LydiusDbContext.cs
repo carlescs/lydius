@@ -67,6 +67,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.Property(a => a.CommitSha).HasMaxLength(64);
             analysis.Property(a => a.GateStatus).HasConversion<string>().HasMaxLength(20);
             analysis.Property(a => a.GateReason).HasMaxLength(500);
+            analysis.Property(a => a.MergeRequestId).HasMaxLength(100);
+            analysis.Property(a => a.TargetBranch).HasMaxLength(255);
             analysis.HasIndex(a => new { a.BranchId, a.CreatedAt });
             analysis.HasMany(a => a.Findings).WithOne().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
             analysis.HasMany(a => a.Dependencies).WithOne().HasForeignKey(d => d.AnalysisId).OnDelete(DeleteBehavior.Cascade);

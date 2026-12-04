@@ -111,6 +111,59 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
     }
 
     [Fact]
+    public async Task A_merge_request_is_always_compared_with_its_target_branch()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA, MediumC));
+        var develop = await UploadAsync(token, Upload("develop", "d1d1d1d", CriticalA, MediumC, HighB));
+
+        var first = await UploadAsync(token, Upload("feature/x", "f1f1f1f", CriticalA, HighB, HighD) with { MergeRequest = new("12", "develop") });
+        var second = await UploadAsync(token, Upload("feature/x", "f2f2f2f", CriticalA, HighB, HighD) with { MergeRequest = new("12", "develop") });
+
+        // The request's own earlier scan does not hide what it introduces: the gate fails until HighD is gone.
+        foreach (var result in new[] { first, second })
+        {
+            Assert.Equal((develop.AnalysisId, "develop", "d1d1d1d"), (result.BaselineAnalysisId, result.BaselineBranch, result.BaselineCommitSha));
+            Assert.Equal(GateStatus.Failed, result.Gate);
+            Assert.Equal([HighD.Fingerprint], result.NewFingerprints);
+            Assert.Equal((1, 2, 1), (result.NewIssues, result.ExistingIssues, result.FixedIssues)); // MediumC fixed by the request
+        }
+
+        await using var db = server.Database.CreateDbContext();
+        var stored = await db.Analyses.SingleAsync(a => a.Id == second.AnalysisId, TestContext.Current.CancellationToken);
+        Assert.Equal(("12", "develop"), (stored.MergeRequestId, stored.TargetBranch));
+        Assert.Contains("Compared with `develop` @ `d1d1d1d`", second.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_merge_request_into_a_branch_without_analyses_falls_back_to_the_usual_baseline()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var main = await UploadAsync(token, Upload("main", "a1a1a1a", CriticalA));
+
+        var result = await UploadAsync(token, Upload("feature/x", "f1f1f1f", CriticalA, HighD) with { MergeRequest = new("3", "release/1.0") });
+
+        Assert.Equal((main.AnalysisId, "main"), (result.BaselineAnalysisId, result.BaselineBranch));
+        Assert.Equal(GateStatus.Failed, result.Gate);
+    }
+
+    [Theory]
+    [InlineData("", "main", "mergeRequest.id")]
+    [InlineData("7", "", "mergeRequest.targetBranch")]
+    [InlineData("7", "feature/x", "mergeRequest.targetBranch")]
+    public async Task Invalid_merge_requests_are_rejected(string id, string target, string field)
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        using var client = server.CreateClient(token);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/analyses", Upload("feature/x", "a1a1a1a") with { MergeRequest = new(id, target) }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_branch_scanned_before_main_has_no_baseline()
     {
         var (_, token) = await server.CreateProjectAsync(mainBranch: "trunk");

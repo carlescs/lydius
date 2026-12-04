@@ -254,6 +254,63 @@ public sealed class ScanCommandTests
         Assert.Equal((expected, "0123456789abcdef0123456789abcdef01234567"), (server.Uploads[0].Branch, server.Uploads[0].CommitSha));
     }
 
+    public static TheoryData<Dictionary<string, string>, string, string?, string?> MergeRequestVariables() => new()
+    {
+        { new() { ["CI_MERGE_REQUEST_IID"] = "12", ["CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"] = "feature/x", ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"] = "develop" }, "feature/x", "12", "develop" },
+        { new() { ["SYSTEM_PULLREQUEST_PULLREQUESTNUMBER"] = "5", ["SYSTEM_PULLREQUEST_SOURCEBRANCH"] = "refs/heads/feature/y", ["SYSTEM_PULLREQUEST_TARGETBRANCH"] = "refs/heads/main" }, "feature/y", "5", "main" },
+        { new() { ["LYDIUS_MERGE_REQUEST"] = "9", ["LYDIUS_TARGET_BRANCH"] = "trunk", ["LYDIUS_BRANCH"] = "topic" }, "topic", "9", "trunk" },
+        { new() { ["CI_MERGE_REQUEST_IID"] = "3", ["CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"] = "main", ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"] = "main" }, "main", null, null },
+        { new() { ["CI_COMMIT_REF_NAME"] = "main" }, "main", null, null },
+    };
+
+    [Theory]
+    [MemberData(nameof(MergeRequestVariables))]
+    public async Task Merge_requests_come_from_ci_variables(Dictionary<string, string> variables, string branch, string? id, string? target)
+    {
+        variables["CI_COMMIT_SHA"] = "0123456789abcdef0123456789abcdef01234567";
+
+        var (exitCode, _, _) = await RunAsync(["scan", "--path", NuGetApp, "--server", Server, "--token", "t"], variables);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(branch, server.Uploads[0].Branch);
+        Assert.Equal(id is null ? null : new MergeRequestRef(id, target!), server.Uploads[0].MergeRequest);
+    }
+
+    [Fact]
+    public async Task Merge_request_options_win_over_ci_variables()
+    {
+        var variables = new Dictionary<string, string> { ["CI_MERGE_REQUEST_IID"] = "12", ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"] = "develop" };
+
+        var (exitCode, _, _) = await RunAsync(
+            Scan(NuGetApp, "--branch", "feature/x", "--commit", "abc1234", "--merge-request", "77", "--target-branch", "release"), variables);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(new MergeRequestRef("77", "release"), server.Uploads[0].MergeRequest);
+    }
+
+    [Theory]
+    [InlineData("--merge-request", "7", "needs both its number")]
+    [InlineData("--target-branch", "develop", "needs both its number")]
+    [InlineData("--target-branch", "feature/x", "needs both its number")]
+    public async Task Half_a_merge_request_is_an_error(string option, string value, string expected)
+    {
+        var (exitCode, _, error) = await RunAsync(Scan(NuGetApp, "--branch", "feature/x", "--commit", "abc1234", option, value));
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains(expected, error, StringComparison.Ordinal);
+        Assert.Empty(server.Uploads);
+    }
+
+    [Fact]
+    public async Task A_merge_request_into_the_scanned_branch_is_an_error()
+    {
+        var (exitCode, _, error) = await RunAsync(
+            Scan(NuGetApp, "--branch", "main", "--commit", "abc1234", "--merge-request", "7", "--target-branch", "main"));
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains("the merge request's target branch is the scanned branch (main)", error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Branch_and_commit_fall_back_to_the_git_checkout()
     {
@@ -312,7 +369,7 @@ public sealed class ScanCommandTests
     {
         var handler = new FakeHttpHandler().Map("/api/advisories/query", () => new HttpResponseMessage(status));
         var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
-        var environment = new CliEnvironment(_ => null, (_, _) => client, (_, _) => new FakeGitHub());
+        var environment = new CliEnvironment(_ => null, (_, _) => client, (_, _) => new FakeGitHub(), (_, _) => new FakeGitLab());
 
         var (exitCode, _, error) = await RunAsync(Scan(NuGetApp, "--branch", "main", "--commit", "abc1234"), environment: environment);
 

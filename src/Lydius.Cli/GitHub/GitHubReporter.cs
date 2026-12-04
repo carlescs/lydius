@@ -1,3 +1,4 @@
+using Lydius.Cli.Reporting;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
@@ -70,7 +71,7 @@ internal static class GitHubReporter
     {
         var headSha = context.PullRequestHeadSha ?? commit;
         var annotations = new List<CheckRunAnnotation>();
-        var prefix = PathPrefix(context.Workspace, scanRoot);
+        var prefix = RepositoryPaths.Prefix(context.Workspace, scanRoot);
         if (prefix is null)
         {
             error.WriteLine($"warning: GitHub: {scanRoot} is outside GITHUB_WORKSPACE; the check run has no annotations.");
@@ -148,28 +149,6 @@ internal static class GitHubReporter
             },
             message,
             $"{finding.RuleId} ({finding.Severity})");
-    }
-
-    /// <summary>
-    /// What to put before workspace-relative paths so they are relative to the repository root
-    /// (<c>GITHUB_WORKSPACE</c>), as annotations need; null when the scanned directory is outside it.
-    /// </summary>
-    internal static string? PathPrefix(string? repositoryRoot, string scanRoot)
-    {
-        if (repositoryRoot is null)
-        {
-            return string.Empty;
-        }
-
-        var relative = Path.GetRelativePath(Path.GetFullPath(repositoryRoot), Path.GetFullPath(scanRoot));
-        if (relative == ".")
-        {
-            return string.Empty;
-        }
-
-        return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative)
-            ? null
-            : relative.Replace('\\', '/') + "/";
     }
 
     private static void Warn(TextWriter error, string what, GitHubException ex)

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using static Lydius.Core.Text.Markdown;
 
 namespace Lydius.Api.Analyses;
 
@@ -88,54 +89,6 @@ internal static class AnalysisSummary
             md.Append("\n</details>\n");
         }
     }
-
-    private static string Icon(Severity severity) => severity switch
-    {
-        Severity.Critical => "🔴",
-        Severity.High => "🟠",
-        Severity.Medium => "🟡",
-        Severity.Low => "🔵",
-        _ => "⚪",
-    };
-
-    /// <summary>Plain text in Markdown: no formatting, links, HTML, table breaks or @-mentions.</summary>
-    internal static string Escape(string text)
-    {
-        var sb = new StringBuilder(text.Length + 16);
-        foreach (var c in text)
-        {
-            switch (c)
-            {
-                case '\r' or '\n' or '\t':
-                    sb.Append(' ');
-                    break;
-                case '<':
-                    sb.Append("&lt;");
-                    break;
-                case '>':
-                    sb.Append("&gt;");
-                    break;
-                case '&':
-                    sb.Append("&amp;");
-                    break;
-                case '@':
-                    sb.Append("@​"); // breaks @-mentions and team mentions
-                    break;
-                case '\\' or '`' or '*' or '_' or '[' or ']' or '!' or '|' or '#' or '~':
-                    sb.Append('\\').Append(c);
-                    break;
-                default:
-                    sb.Append(c);
-                    break;
-            }
-        }
-
-        return sb.ToString();
-    }
-
-    /// <summary>A code span for identifiers and paths: backticks and line breaks can't end it early.</summary>
-    internal static string Code(string text) =>
-        "`" + text.Replace('`', '\'').Replace('\n', ' ').Replace('\r', ' ').Replace("|", "\\|", StringComparison.Ordinal) + "`";
 
     private static string Truncate(string message) =>
         message.Length <= MaxMessageLength ? message : message[..(MaxMessageLength - 1)] + "…";
