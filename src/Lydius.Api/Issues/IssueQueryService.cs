@@ -22,8 +22,8 @@ internal sealed record IssueQuery(
 
 /// <summary>
 /// The open issues of one project, whoever asks: a branch's open issues are the findings of its latest analysis,
-/// less those triaged as false positive or won't fix. Callers check that the caller may read the project; the
-/// project token endpoints use it today, an MCP endpoint will later (ADR 0030).
+/// less those dismissed as false positive or won't fix (ADR 0032). Callers check that the caller may read the project:
+/// the project token endpoints and the MCP tools (ADR 0030, ADR 0031).
 /// </summary>
 internal sealed class IssueQueryService(LydiusDbContext db)
 {
@@ -79,6 +79,10 @@ internal sealed class IssueQueryService(LydiusDbContext db)
                     f.SnippetStartLine,
                     f.Snippet,
                     f.DependencyPaths,
+                    Dismissal = db.Issues
+                        .Where(i => i.BranchId == a.BranchId && i.Fingerprint == f.Fingerprint)
+                        .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
+                        .FirstOrDefault(),
                     Analysis = new AnalysisRow(a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason, a.MergeRequestId),
                 })
             .SingleOrDefaultAsync(ct);
@@ -90,7 +94,8 @@ internal sealed class IssueQueryService(LydiusDbContext db)
                 detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
                 DependencyPathsJson.Deserialize(detail.DependencyPaths),
                 detail.Analysis.ToContract(dashboardUrl),
-                new Uri(dashboardUrl, $"analyses/{detail.Analysis.Id}/findings/{detail.Issue.Id}"));
+                new Uri(dashboardUrl, $"analyses/{detail.Analysis.Id}/findings/{detail.Issue.Id}"),
+                detail.Dismissal?.ToContract());
     }
 
     private IQueryable<FindingRecord> Open(AnalysisRow analysis) =>

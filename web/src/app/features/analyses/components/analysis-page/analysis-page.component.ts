@@ -15,17 +15,19 @@ import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
-import { FindingFilter } from '../../models/finding.model';
+import { DismissedFilter, FindingFilter } from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
+const toDismissed = (value: unknown): DismissedFilter | undefined =>
+  value === 'hide' || value === 'only' ? value : undefined;
 
 type AnalysisTab = 'findings' | 'fixed';
 
 /**
- * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&page=2`: an analysis and its
+ * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=hide&page=2`: an analysis and its
  * findings. The filter lives in the query string so filtered views can be linked and reloaded.
  * `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed.
  */
@@ -54,6 +56,8 @@ export class AnalysisPageComponent {
   readonly severity = input(undefined, { transform: toSeverity });
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
+  /** `hide` or `only`; dismissed findings are shown with the others when missing. */
+  readonly dismissed = input(undefined, { transform: toDismissed });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
   /** Query parameter; the findings when missing or unknown. */
   readonly tab = input<string | undefined>();
@@ -70,6 +74,7 @@ export class AnalysisPageComponent {
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
+    dismissed: this.dismissed(),
     page: this.page(),
   }));
 
@@ -103,6 +108,7 @@ export class AnalysisPageComponent {
         severity: next.severity ?? null,
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
+        dismissed: next.dismissed ?? null,
         page: null,
       },
     });

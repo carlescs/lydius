@@ -183,8 +183,9 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         var detail = await CallAsync<ProjectIssueDetail>(mcp, "get_issue", new() { ["project"] = projectId.ToString(), ["id"] = issues.Items[0].Id });
         var unknown = await mcp.CallToolAsync("list_issues", new Dictionary<string, object?> { ["project"] = "no-such-project" }, cancellationToken: Ct);
 
-        Assert.Equal(["get_issue", "list_issues", "list_projects"], tools.Select(t => t.Name).Order(StringComparer.Ordinal));
-        Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint));
+        Assert.Equal(
+            ["dismiss_issue", "get_issue", "list_issues", "list_projects", "reopen_issue"], tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.All(tools, t => Assert.Equal(t.Name.StartsWith("list_", StringComparison.Ordinal) || t.Name == "get_issue", t.ProtocolTool.Annotations?.ReadOnlyHint));
         var shop = projects.Single(p => p.Name == name);
         Assert.Equal((GateStatus.Passed, 1), (shop.Gate, shop.OpenIssues));
         Assert.Equal(("csharp/sql-injection", 1), (Assert.Single(issues.Items).RuleId, issues.Total));
@@ -195,6 +196,50 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
 
         await using var db = server.Database.CreateDbContext();
         Assert.NotNull(await db.PersonalAccessTokens.Where(t => t.UserId == userId).Select(t => t.LastUsedAt).SingleAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Tools_dismiss_and_reopen_issues()
+    {
+        await SetMcpAsync(true);
+        var name = $"shop-{Guid.NewGuid():N}";
+        var (_, projectToken) = await server.CreateProjectAsync(name);
+        var (_, otherToken) = await server.CreateProjectAsync();
+        using (var cli = server.CreateClient(projectToken))
+        {
+            await cli.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest("main", "a1a1a1a", [SqlInjection], []), Ct);
+        }
+
+        long othersIssue;
+        using (var cli = server.CreateClient(otherToken))
+        {
+            await cli.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest("main", "a1a1a1a", [SqlInjection], []), Ct);
+            othersIssue = (await cli.GetFromJsonAsync<ProjectIssuesResponse>("/api/project/issues", Ct))!.Items.Single().Id;
+        }
+
+        var (userId, user) = await server.CreateSignedInUserAsync(isAdmin: false);
+        var token = (await CreateTokenAsync(user, "Claude", null)).Value;
+        await using var mcp = await ConnectAsync(token);
+        var id = (await CallAsync<ProjectIssuesResponse>(mcp, "list_issues", new() { ["project"] = name })).Items.Single().Id;
+
+        var dismissal = await CallAsync<IssueDismissal>(
+            mcp, "dismiss_issue", new() { ["project"] = name, ["id"] = id, ["reason"] = "FalsePositive", ["comment"] = "Constant input." });
+        var listed = await CallAsync<ProjectIssuesResponse>(mcp, "list_issues", new() { ["project"] = name });
+        var detail = await CallAsync<ProjectIssueDetail>(mcp, "get_issue", new() { ["project"] = name, ["id"] = id });
+        var wrongProject = await mcp.CallToolAsync(
+            "dismiss_issue", new Dictionary<string, object?> { ["project"] = name, ["id"] = othersIssue, ["reason"] = "WontFix" }, cancellationToken: Ct);
+        await mcp.CallToolAsync("reopen_issue", new Dictionary<string, object?> { ["project"] = name, ["id"] = id }, cancellationToken: Ct);
+        var reopened = await CallAsync<ProjectIssuesResponse>(mcp, "list_issues", new() { ["project"] = name });
+
+        await using var db = server.Database.CreateDbContext();
+        var userName = await db.Users.Where(u => u.Id == userId).Select(u => u.UserName).SingleAsync(Ct);
+        Assert.Equal((DismissalReason.FalsePositive, "Constant input.", userName), (dismissal.Reason, dismissal.Comment, dismissal.By));
+        Assert.Empty(listed.Items);
+        Assert.Equal(dismissal, detail.Dismissal);
+        Assert.True(wrongProject.IsError);
+        Assert.Equal(id, Assert.Single(reopened.Items).Id);
+        Assert.Equal(IssueStatus.Open, await db.Issues.Where(i => i.Fingerprint == SqlInjection.Fingerprint)
+            .Join(db.Findings.Where(f => f.Id == othersIssue), i => i.LastSeenAnalysisId, f => f.AnalysisId, (i, _) => i.Status).SingleAsync(Ct));
     }
 
     private async Task<McpClient> ConnectAsync(string token)

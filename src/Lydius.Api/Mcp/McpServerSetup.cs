@@ -28,7 +28,9 @@ internal static class McpServerSetup
                 options.ServerInstructions =
                     "Lydius analyzes repositories for vulnerable dependencies, hard-coded secrets and security issues in C# code. "
                     + "Call list_projects to find the project, list_issues for its open issues (most important first), and get_issue "
-                    + "for one issue's code and rule. Paths are relative to the scanned directory, usually the repository root.";
+                    + "for one issue's code and rule. Paths are relative to the scanned directory, usually the repository root. "
+                    + "dismiss_issue marks an issue as a false positive or won't fix, and reopen_issue undoes it: fix issues rather "
+                    + "than dismiss them, and dismiss only with the user's agreement.";
             })
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<LydiusMcpTools>();

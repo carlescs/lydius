@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204163835_AddPersonalAccessTokensAndServerSettings";
+    public override string LastMigrationId => "20261204181954_AddIssueDismissals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -321,6 +321,17 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("BranchId")
                     .HasColumnType("uuid");
 
+                b.Property<string>("DismissalComment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset?>("DismissedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DismissedBy")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<string>("FilePath")
                     .IsRequired()
                     .HasMaxLength(1000)
@@ -367,6 +378,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("BranchId", "Fingerprint")
                     .IsUnique();
+
+                b.HasIndex("ProjectId", "Fingerprint");
 
                 b.HasIndex("ProjectId", "Status");
 

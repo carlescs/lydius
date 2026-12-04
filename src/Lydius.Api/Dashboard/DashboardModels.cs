@@ -50,6 +50,7 @@ public sealed record AnalysisDetail(
     string? BaselineBranch,
     string? BaselineCommitSha);
 
+/// <param name="Dismissal">Set when the finding's issue is dismissed as a false positive or won't fix (ADR 0032).</param>
 public sealed record FindingItem(
     long Id,
     string Fingerprint,
@@ -60,7 +61,8 @@ public sealed record FindingItem(
     int? Line,
     string Message,
     string? HelpUri,
-    bool IsNew);
+    bool IsNew,
+    IssueDismissal? Dismissal = null);
 
 /// <summary>One finding with the code around it, for its page in the dashboard.</summary>
 /// <param name="EndLine">Last line when the finding spans several.</param>
@@ -85,7 +87,8 @@ public sealed record SeverityCount(Severity Severity, int Count);
 public sealed record RuleCount(string RuleId, int Count);
 
 /// <summary>Counts over all of an analysis's findings, regardless of the current filter, to build filter controls.</summary>
-public sealed record FindingFacets(IReadOnlyList<SeverityCount> Severities, IReadOnlyList<RuleCount> Rules, int NewCount, int Total);
+/// <param name="DismissedCount">Findings whose issue is dismissed as a false positive or won't fix (ADR 0032).</param>
+public sealed record FindingFacets(IReadOnlyList<SeverityCount> Severities, IReadOnlyList<RuleCount> Rules, int NewCount, int Total, int DismissedCount);
 
 public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets);
 

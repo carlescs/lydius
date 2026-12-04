@@ -56,9 +56,11 @@ public sealed record ProjectIssuesResponse(
 /// <param name="DependencyPaths">For a vulnerable dependency, how it gets into the project; empty for other findings.</param>
 /// <param name="Analysis">The analysis that reported it.</param>
 /// <param name="Url">The finding's page in the dashboard.</param>
+/// <param name="Dismissal">Set when the issue is dismissed as a false positive or won't fix (ADR 0032).</param>
 public sealed record ProjectIssueDetail(
     ProjectIssue Issue,
     CodeSnippet? Snippet,
     IReadOnlyList<IReadOnlyList<PackageRef>> DependencyPaths,
     ProjectIssueAnalysis Analysis,
-    Uri Url);
+    Uri Url,
+    IssueDismissal? Dismissal = null);

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
-import { FindingFacets, FindingFilter } from '../../models/finding.model';
+import { DismissedFilter, FindingFacets, FindingFilter } from '../../models/finding.model';
 
-/** Severity, rule and "new only" controls. Options and counts come from the facets. */
+/** Severity, rule, dismissed and "new only" controls. Options and counts come from the facets. */
 @Component({
   selector: 'app-findings-filters',
   templateUrl: './findings-filters.component.html',
@@ -23,7 +23,7 @@ export class FindingsFiltersComponent {
 
   protected readonly hasFilter = computed(() => {
     const f = this.filter();
-    return !!f.severity || !!f.ruleId || f.newOnly;
+    return !!f.severity || !!f.ruleId || f.newOnly || !!f.dismissed;
   });
 
   protected setSeverity(value: string): void {
@@ -34,11 +34,20 @@ export class FindingsFiltersComponent {
     this.filterChange.emit({ ruleId: value || undefined });
   }
 
+  protected setDismissed(value: string): void {
+    this.filterChange.emit({ dismissed: (value || undefined) as DismissedFilter | undefined });
+  }
+
   protected setNewOnly(value: boolean): void {
     this.filterChange.emit({ newOnly: value });
   }
 
   protected clear(): void {
-    this.filterChange.emit({ severity: undefined, ruleId: undefined, newOnly: false });
+    this.filterChange.emit({
+      severity: undefined,
+      ruleId: undefined,
+      newOnly: false,
+      dismissed: undefined,
+    });
   }
 }

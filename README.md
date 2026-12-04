@@ -165,7 +165,11 @@ Lydius has a Model Context Protocol endpoint at `/mcp`, so an assistant such as 
 claude mcp add --transport http lydius https://lydius.example.com/mcp --header "Authorization: Bearer lydp_..."
 ```
 
-The tools are read-only: `list_projects`, `list_issues` and `get_issue`. A token reads what its user can read; revoke it on the account page (ADR 0031).
+`list_projects`, `list_issues` and `get_issue` read; `dismiss_issue` dismisses an issue as a false positive or won't fix (with a comment) and `reopen_issue` undoes it, as the token's user. A token reads and triages what its user can; revoke it on the account page (ADR 0031, ADR 0032).
+
+### Dismissing issues
+
+An issue that is not a problem (false positive), or one the team accepts (won't fix), can be dismissed with a comment: from its finding page in the dashboard (**Dismiss**), or by an assistant over MCP. From the branch's next scan on it is left out of open issues (`lydius issues`, `list_issues`) and never fails the quality gate; analyses already made keep their result. A dismissal follows the issue to branches it reaches later, so a false positive dismissed on a pull request stays dismissed once merged. **Reopen** on the finding page undoes it. The findings list marks dismissed findings and can hide them or show only them (ADR 0032).
 
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 

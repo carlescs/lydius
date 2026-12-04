@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { FindingItem } from '../../models/finding.model';
+import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
 
 /**
  * Findings of one analysis, as given (already filtered, sorted and paged by the server). Each message
- * links to the finding's page, which shows the affected code.
+ * links to the finding's page, which shows the affected code. Dismissed findings are marked and muted.
  */
 @Component({
   selector: 'app-findings-table',
-  imports: [RouterLink, SeverityBadgeComponent],
+  imports: [RouterLink, SeverityBadgeComponent, DismissalReasonPipe],
   templateUrl: './findings-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

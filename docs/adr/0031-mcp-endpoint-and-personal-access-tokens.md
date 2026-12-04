@@ -1,6 +1,6 @@
 # 0031 — MCP endpoint and personal access tokens
 
-Status: accepted. Builds on ADR 0030; amends ADR 0015 (credentials) and ADR 0012 (authentication schemes).
+Status: accepted. Builds on ADR 0030; amends ADR 0015 (credentials) and ADR 0012 (authentication schemes). Amended by ADR 0032 (tools that dismiss issues).
 
 ## Context
 
@@ -25,4 +25,4 @@ ADR 0030 let a project token read its own project's issues, for `lydius issues` 
 
 - An assistant connected with a token can read every project's findings and the masked snippets around them. Admins choose whether the server allows that at all; users choose expiry and revoke tokens themselves.
 - Clients that send a bearer header (Claude Code, the MCP Inspector, most IDE agents) connect today. Connectors that sign in with OAuth (for example claude.ai's custom connectors) need an OAuth authorization server in front of `/mcp`, which is not built yet; the token model above is what it would issue.
-- Tools are read-only. Triage (marking false positives) or starting scans over MCP would be new decisions.
+- Tools are read-only. Triage (marking false positives) or starting scans over MCP would be new decisions. (ADR 0032 adds `dismiss_issue` and `reopen_issue`.)

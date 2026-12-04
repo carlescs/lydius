@@ -60,6 +60,7 @@ describe('AnalysisPageComponent', () => {
       ],
       newCount: 1,
       total: 2,
+      dismissedCount: 0,
     },
   };
 
@@ -128,6 +129,7 @@ describe('AnalysisPageComponent', () => {
     fixture.componentRef.setInput('severity', 'High');
     fixture.componentRef.setInput('ruleId', 'GHSA-1');
     fixture.componentRef.setInput('newOnly', 'true');
+    fixture.componentRef.setInput('dismissed', 'hide');
     fixture.componentRef.setInput('page', '3');
     fixture.detectChanges();
     TestBed.tick();
@@ -138,7 +140,49 @@ describe('AnalysisPageComponent', () => {
     expect(params.get('severity')).toBe('High');
     expect(params.get('ruleId')).toBe('GHSA-1');
     expect(params.get('newOnly')).toBe('true');
+    expect(params.get('dismissed')).toBe('false');
     expect(params.get('page')).toBe('3');
+  });
+
+  it('sends the dismissed filter and marks dismissed findings', async () => {
+    const dismissed: FindingsPage = {
+      ...page,
+      items: [
+        finding({
+          dismissal: {
+            reason: 'WontFix',
+            comment: 'Accepted.',
+            by: 'ana',
+            at: '2026-12-04T10:00:00Z',
+          },
+        }),
+      ],
+      total: 1,
+      facets: { ...page.facets, dismissedCount: 1 },
+    };
+    const fixture = await render({ dismissed: 'only' }, dismissed);
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-findings-table')?.textContent).toContain('Won’t fix');
+    const select = [
+      ...element.querySelectorAll<HTMLSelectElement>('app-findings-filters select'),
+    ].find((s) => s.closest('label')?.textContent?.includes('Dismissed'))!;
+    expect(select.value).toBe('only');
+    select.value = 'hide';
+    select.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { severity: null, ruleId: null, newOnly: null, dismissed: 'hide', page: null },
+    });
+  });
+
+  it('hides the dismissed filter while nothing is dismissed', async () => {
+    const fixture = await render();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-findings-filters')?.textContent,
+    ).not.toContain('Dismissed');
   });
 
   it('ignores unknown severities in the query string', async () => {
@@ -165,10 +209,16 @@ describe('AnalysisPageComponent', () => {
     element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
 
     expect(navigate).toHaveBeenNthCalledWith(1, [], {
-      queryParams: { severity: 'Critical', ruleId: null, newOnly: null, page: null },
+      queryParams: {
+        severity: 'Critical',
+        ruleId: null,
+        newOnly: null,
+        dismissed: null,
+        page: null,
+      },
     });
     expect(navigate).toHaveBeenNthCalledWith(2, [], {
-      queryParams: { severity: null, ruleId: null, newOnly: true, page: null },
+      queryParams: { severity: null, ruleId: null, newOnly: true, dismissed: null, page: null },
     });
   });
 
@@ -185,7 +235,7 @@ describe('AnalysisPageComponent', () => {
     parts[1].click();
 
     expect(navigate).toHaveBeenCalledWith([], {
-      queryParams: { severity: 'Low', ruleId: null, newOnly: null, page: null },
+      queryParams: { severity: 'Low', ruleId: null, newOnly: null, dismissed: null, page: null },
     });
   });
 

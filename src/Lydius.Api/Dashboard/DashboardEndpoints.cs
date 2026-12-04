@@ -17,6 +17,8 @@ internal static class DashboardEndpoints
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 200;
 
+    private static readonly IssueStatus[] Dismissed = [IssueStatus.FalsePositive, IssueStatus.WontFix];
+
     internal static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch);
@@ -135,14 +137,31 @@ internal static class DashboardEndpoints
                 return Results.NotFound();
             }
 
+            var branchId = await db.Analyses.Where(a => a.Id == id).Select(a => a.BranchId).SingleAsync(ct);
             var all = db.Findings.AsNoTracking().Where(f => f.AnalysisId == id);
             var query = all.Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true);
+            query = filter.Dismissed switch
+            {
+                true => query.Where(f => db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status))),
+                false => query.Where(f => !db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status))),
+                null => query,
+            };
             var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
-            var items = await query
+            var rows = await query
                 .NewAndSevereFirst()
                 .Skip((pageNumber - 1) * size).Take(size)
-                .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew))
+                .Select(f => new
+                {
+                    Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew, null),
+                    Dismissal = db.Issues
+                        .Where(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint)
+                        .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
+                        .FirstOrDefault(),
+                })
                 .ToListAsync(ct);
+            var items = rows.Select(r => r.Item with { Dismissal = r.Dismissal?.ToContract() }).ToList();
+            var dismissedCount = await all.CountAsync(
+                f => db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status)), ct);
 
             var severityCounts = await all.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
             var ruleCounts = await all.GroupBy(f => f.RuleId).Select(g => new RuleCount(g.Key, g.Count())).ToListAsync(ct);
@@ -150,7 +169,8 @@ internal static class DashboardEndpoints
                 [.. severityCounts.OrderByDescending(s => s.Key).Select(s => new SeverityCount(s.Key, s.Count))],
                 [.. ruleCounts.OrderByDescending(r => r.Count).ThenBy(r => r.RuleId, StringComparer.Ordinal)],
                 await all.CountAsync(f => f.IsNew, ct),
-                severityCounts.Sum(s => s.Count));
+                severityCounts.Sum(s => s.Count),
+                dismissedCount);
 
             return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
         });
@@ -205,6 +225,11 @@ internal static class DashboardEndpoints
                     f.SnippetStartLine,
                     f.Snippet,
                     f.DependencyPaths,
+                    Dismissal = db.Issues
+                        .Where(i => i.BranchId == db.Analyses.Where(a => a.Id == f.AnalysisId).Select(a => a.BranchId).Single()
+                            && i.Fingerprint == f.Fingerprint)
+                        .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
+                        .FirstOrDefault(),
                     Analysis = db.Analyses
                         .Where(a => a.Id == f.AnalysisId)
                         .Select(a => new
@@ -222,7 +247,7 @@ internal static class DashboardEndpoints
             return detail is null
                 ? Results.NotFound()
                 : Results.Ok(new FindingDetail(
-                    detail.Item,
+                    detail.Item with { Dismissal = detail.Dismissal?.ToContract() },
                     detail.EndLine,
                     detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
                     DependencyPathsJson.Deserialize(detail.DependencyPaths),
@@ -292,8 +317,9 @@ internal static class DashboardEndpoints
         FindingQueries.Paging(page, pageSize, DefaultPageSize, MaxPageSize);
 }
 
-/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;page=2</c>.</summary>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, int? Page, int? PageSize);
+/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;page=2</c>.</summary>
+/// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, int? Page, int? PageSize);
 
 /// <summary>(lockfile path, <c>name@version</c>), the package part compared ignoring case.</summary>
 internal sealed class ManifestKeyComparer : IEqualityComparer<(string ManifestPath, string Package)>
