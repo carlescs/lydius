@@ -14,7 +14,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 
 **In scope**
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
-- SCA for **NuGet** (`packages.lock.json`) and **npm** (`package-lock.json`), matched against OSV advisories.
+- SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
@@ -95,7 +95,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, GateStatus, GateReason, New/Existing/FixedIssues | One per scan |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, Snippet, DependencyPaths | Snapshot of one scan; the snippet is the code around it, secrets masked (ADR 0018); dependency paths (jsonb) show how a vulnerable package gets in (ADR 0019) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix |
-| Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect, ManifestPath, DependsOn | From lockfiles; DependsOn holds `name@version` keys of the packages it depends on (ADR 0021) |
+| Dependency | AnalysisId, Ecosystem, Package, Version, IsDirect, ManifestPath, DependsOn | From lockfiles (or NuGet assets files, under the project file's path); DependsOn holds `name@version` keys of the packages it depends on (ADR 0021) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry; ranges evaluated in code |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
@@ -113,6 +113,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 ### M1 — SCA
 - [x] Parse `packages.lock.json` and `package-lock.json` (direct + transitive; npm lockfile v1–v3)
+- [x] .NET projects without a lockfile: read `obj/project.assets.json` from the restore (see ADR 0023)
 - [x] OSV sync worker for NuGet and npm advisories (full `all.zip`, then incremental via `modified_id.csv`)
 - [x] Version-range matching, with tests against known vulnerable packages
 - [x] CLI prints findings and exits 1 on critical/high (`--fail-on` to change the threshold; see ADR 0004)
@@ -127,7 +128,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
-- [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021)
+- [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021). Split by ecosystem (npm, NuGet), and the tree's top level holds only direct dependencies (see ADR 0023)
 - [x] Installable as an app: complete web app manifest with maskable icons, and a service worker that caches the app shell (never API data) and offers a reload when a new version is ready (see ADR 0022)
 
 ### M4 — Secrets

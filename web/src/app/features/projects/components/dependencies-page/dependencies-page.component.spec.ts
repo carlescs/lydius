@@ -103,6 +103,34 @@ describe('DependenciesPageComponent', () => {
     expect(advisory?.getAttribute('href')).toBe('/analyses/a-main/findings/10');
   });
 
+  it('groups the grid by ecosystem and filters by one', async () => {
+    const fixture = await render();
+    const headings = () =>
+      [...element(fixture).querySelectorAll('tbody th')].map((th) =>
+        th.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+    expect(headings()).toEqual(['npm 3', 'NuGet 1']);
+    const chips = [...element(fixture).querySelectorAll('[aria-label=Ecosystem] button')].map((b) =>
+      b.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(chips).toEqual(['All 4', 'npm 3', 'NuGet 1']);
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    element(fixture)
+      .querySelectorAll<HTMLButtonElement>('[aria-label=Ecosystem] button')[2]
+      .click();
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { ecosystem: 'NuGet', lockfile: null, page: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+
+    fixture.componentRef.setInput('ecosystem', 'nuget');
+    fixture.detectChanges();
+    expect(gridNames(fixture)).toEqual(['Newtonsoft.Json']);
+    expect(headings()).toEqual([]);
+  });
+
   it('follows the branch, filter and sort in the query string', async () => {
     const fixture = await render({ branch: 'feature/x', q: 'm', sort: 'severity' }, list, 'a-pr');
 

@@ -1,6 +1,6 @@
 # 0021 — Dependency list and tree
 
-Status: accepted
+Status: accepted (dashboard split by ecosystem and tree top level changed by ADR 0023)
 
 ## Context
 

@@ -10,7 +10,14 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
-import { DependencyFilter, DependencySort, DependencyView } from '../../models/dependency.model';
+import {
+  DependencyFilter,
+  DependencySort,
+  DependencyView,
+  Ecosystem,
+  ECOSYSTEM_LABELS,
+  ECOSYSTEMS,
+} from '../../models/dependency.model';
 import { matches } from '../../services/dependency-graph';
 import { ProjectsService } from '../../services/projects.service';
 import { DependencyGridComponent } from '../dependency-grid/dependency-grid.component';
@@ -19,11 +26,13 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 
 const toView = (value: unknown): DependencyView => (value === 'tree' ? 'tree' : 'grid');
 const toSort = (value: unknown): DependencySort => (value === 'severity' ? 'severity' : 'name');
+const toEcosystem = (value: unknown): Ecosystem | undefined =>
+  ECOSYSTEMS.find((e) => e.toLowerCase() === String(value ?? '').toLowerCase());
 
 /**
- * `/projects/:projectId/dependencies?branch=…&view=tree&q=…&lockfile=…&vulnerable=true&sort=severity&page=2`:
- * the dependencies tab of a project: the packages found by the latest analysis of a branch (the main branch by default), as a grid or
- * as a tree. All page state lives in the query string, so views can be linked and reloaded.
+ * `/projects/:projectId/dependencies?branch=…&ecosystem=npm&view=tree&q=…&lockfile=…&vulnerable=true&sort=severity&page=2`:
+ * the dependencies tab of a project: the packages found by the latest analysis of a branch (the main branch by default), split by
+ * ecosystem, as a grid or as a tree. All page state lives in the query string, so views can be linked and reloaded.
  */
 @Component({
   selector: 'app-dependencies-page',
@@ -47,6 +56,7 @@ export class DependenciesPageComponent {
   /** Query parameters. */
   readonly branch = input<string | undefined>();
   readonly view = input('grid', { transform: toView });
+  readonly ecosystem = input(undefined, { transform: toEcosystem });
   readonly q = input<string | undefined>();
   readonly lockfile = input<string | undefined>();
   readonly vulnerable = input(false, { transform: booleanAttribute });
@@ -65,6 +75,7 @@ export class DependenciesPageComponent {
   protected readonly dependencies = this.service.dependencies(computed(() => this.analysis()?.id));
 
   protected readonly filter = computed<DependencyFilter>(() => ({
+    ecosystem: this.ecosystem(),
     query: this.q()?.trim() || undefined,
     lockfile: this.lockfile() || undefined,
     vulnerableOnly: this.vulnerable(),
@@ -79,12 +90,27 @@ export class DependenciesPageComponent {
     return this.items().filter((d) => matches(d, filter));
   });
 
+  /** The ecosystems found, with how many packages each: the tabs above the list. */
+  protected readonly ecosystems = computed(() =>
+    ECOSYSTEMS.map((ecosystem) => ({
+      ecosystem,
+      label: ECOSYSTEM_LABELS[ecosystem],
+      count: this.items().filter((d) => d.ecosystem === ecosystem).length,
+    })).filter((e) => e.count > 0),
+  );
+
+  /** The packages of the selected ecosystem (all of them when none is). */
+  private readonly inEcosystem = computed(() => {
+    const ecosystem = this.ecosystem();
+    return ecosystem ? this.items().filter((d) => d.ecosystem === ecosystem) : this.items();
+  });
+
   protected readonly lockfiles = computed(() => [
-    ...new Set(this.items().map((d) => d.manifestPath)),
+    ...new Set(this.inEcosystem().map((d) => d.manifestPath)),
   ]);
 
   protected readonly counts = computed(() => {
-    const items = this.items();
+    const items = this.inEcosystem();
     return {
       total: items.length,
       direct: items.filter((d) => d.isDirect).length,
@@ -92,6 +118,7 @@ export class DependenciesPageComponent {
     };
   });
 
+  /** Filters other than the ecosystem, which has its own tabs. */
   protected readonly hasFilter = computed(() => {
     const f = this.filter();
     return !!f.query || !!f.lockfile || f.vulnerableOnly;
@@ -99,6 +126,11 @@ export class DependenciesPageComponent {
 
   protected selectBranch(name: string): void {
     this.navigate({ branch: name, page: null });
+  }
+
+  protected setEcosystem(ecosystem: Ecosystem | undefined): void {
+    // A lockfile belongs to one ecosystem, so it cannot stay selected across them.
+    this.navigate({ ecosystem: ecosystem ?? null, lockfile: null, page: null });
   }
 
   protected setView(view: DependencyView): void {

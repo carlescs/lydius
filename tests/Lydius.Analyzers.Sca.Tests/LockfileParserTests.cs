@@ -27,6 +27,34 @@ public sealed class LockfileParserTests
     }
 
     [Fact]
+    public void NuGet_assets_file_merges_targets_skips_projects_and_takes_direct_packages_from_the_project()
+    {
+        var parsed = NuGetAssetsFileParser.Read(
+            File.ReadAllText(TestPaths.Fixture("nuget-assets", "project.assets.json")), "src/App/App.csproj");
+        var deps = parsed.Dependencies;
+
+        Assert.Equal(
+            [
+                new Dependency(Ecosystem.NuGet, "Microsoft.Extensions.Logging", "8.0.0", true, "src/App/App.csproj"),
+                new Dependency(Ecosystem.NuGet, "Newtonsoft.Json", "12.0.3", true, "src/App/App.csproj"),
+                new Dependency(Ecosystem.NuGet, "runtime.native.System", "4.3.0", false, "src/App/App.csproj"),
+                new Dependency(Ecosystem.NuGet, "System.Text.Encodings.Web", "4.5.0", false, "src/App/App.csproj"),
+            ],
+            deps.Select(d => d with { DependsOn = [] }));
+        Assert.Equal(["System.Text.Encodings.Web@4.5.0"], Children(deps, "Microsoft.Extensions.Logging"));
+        Assert.Equal(["runtime.native.System@4.3.0"], Children(deps, "Newtonsoft.Json"));
+        Assert.Equal(
+            [[new PackageRef("Newtonsoft.Json", "12.0.3")], [new PackageRef("Fixture.Shared", null), new PackageRef("Newtonsoft.Json", "12.0.3")]],
+            parsed.Graph.FindPaths(Ecosystem.NuGet, "Newtonsoft.Json", ["12.0.3"]));
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("""{ "version": 3 }""")]
+    public void NuGet_invalid_assets_files_throw_format_exception(string content) =>
+        Assert.Throws<LockfileFormatException>(() => NuGetAssetsFileParser.Read(content, "App.csproj"));
+
+    [Fact]
     public void Npm_v3_reads_direct_transitive_nested_scoped_and_aliased_packages()
     {
         var deps = NpmLockfileParser.Parse(Read("npm-app", "package-lock.json"), "package-lock.json");
