@@ -80,6 +80,19 @@ public sealed class RuleTests
         { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireSignedTokens = false }; }""" },
         { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { void M(TokenValidationParameters p) { p.ValidateLifetime = false; } }""" },
         { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; using System.IdentityModel.Tokens.Jwt; class C { object M() => new TokenValidationParameters { SignatureValidator = (token, _) => new JwtSecurityToken(token) }; }""" },
+
+        // Regular expression denial of service
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s) => Regex.IsMatch(s, @"^(\w+\s?)*$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { Regex M() => new(@"^(a+)+b"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s, string term) => Regex.IsMatch(s, "^" + term + "$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { Regex M(string term) { var pattern = $"(?i){term}"; return new Regex(pattern, RegexOptions.Compiled); } }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; partial class C { [GeneratedRegex(@"(?<word>[a-z]*\d*)+@")] private static partial Regex Words(); }""" },
+
+        // Possible null dereference
+        { "csharp/null-dereference", """class C { int M(object o) { var s = o as string; return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { string M(System.Collections.Generic.List<string> l) => l.FirstOrDefault(x => x.StartsWith("a")).Trim(); }""" },
+        { "csharp/null-dereference", """class C { int M(string? s) { if (s == null) System.Console.WriteLine("missing"); return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { char M(System.Collections.Generic.Dictionary<string, string> d) { d.TryGetValue("k", out var v); return v[0]; } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -134,6 +147,20 @@ public sealed class RuleTests
         // Issuer and audience checks are left alone; true is the default.
         { "csharp/jwt-validation-disabled", """using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { ValidateIssuer = false, ValidateAudience = false, ValidateLifetime = true }; }""" },
         { "csharp/jwt-validation-disabled", """class C { void M(Options o) { o.ValidateLifetime = false; } } class Options { public bool ValidateLifetime { get; set; } }""" },
+
+        // Separated repetitions, timeouts, NonBacktracking, escaped values, instance calls.
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s) => Regex.IsMatch(s, @"^([a-z0-9]+\.)+[a-z]{2,}$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s) => Regex.IsMatch(s, @"^(a+)+$", RegexOptions.None, System.TimeSpan.FromSeconds(1)); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { Regex M() => new(@"^(a+)+$", RegexOptions.NonBacktracking | RegexOptions.IgnoreCase); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(string s, string term) => Regex.IsMatch(s, "^" + Regex.Escape(term) + "$"); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; class C { bool M(Regex r, string s) => r.IsMatch(s); }""" },
+        { "csharp/regex-dos", """using System.Text.RegularExpressions; partial class C { [GeneratedRegex(@"(a+)+", RegexOptions.None, 1000)] private static partial Regex Slow(); [GeneratedRegex(@"\d{3}-\d{4}")] private static partial Regex Phone(); }""" },
+
+        // Null ruled out, ?. and ??, fields set elsewhere.
+        { "csharp/null-dereference", """class C { int M(object o) { if (o is not string s) return 0; return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { int M(string? s) => s?.Length ?? 0; }""" },
+        { "csharp/null-dereference", """class C { int M(string? s) { if (s == null) throw new System.ArgumentNullException(nameof(s)); return s.Length; } }""" },
+        { "csharp/null-dereference", """class C { string? cache; void Load() => cache = "x"; int M() { if (cache == null) Load(); return cache.Length; } }""" },
     };
 
     [Theory]
@@ -184,6 +211,38 @@ public sealed class RuleTests
     [InlineData("pivot", false)]
     public void Secret_names_are_matched_by_word(string name, bool expected) =>
         Assert.Equal(expected, InsecureRandomRule.IsSecretName(name));
+
+    [Theory]
+    [InlineData(@"(a+)+", "(a+)")]
+    [InlineData(@"^(\w+\s?)*$", @"(\w+\s?)")]
+    [InlineData(@"((ab)*c?)+", "((ab)*c?)")]
+    [InlineData(@"(?:\d+|x)*y", @"(?:\d+|x)")]
+    [InlineData(@"(.*){2,}", "(.*)")]
+    [InlineData(@"([a-z]+\.)+com", null)]
+    [InlineData(@"(\d+)?", null)]
+    [InlineData(@"(?=a+)+", null)]
+    [InlineData(@"[(a+)+]", null)]
+    [InlineData(@"\(a+\)+", null)]
+    [InlineData(@"(\p{L}+,)*", null)]
+    [InlineData(@"(a+", null)]
+    public void Nested_quantifiers_are_found(string pattern, string? expected) =>
+        Assert.Equal(expected, RegexPattern.NestedQuantifier(pattern));
+
+    [Fact]
+    public void Null_dereferences_are_found_when_the_project_turns_nullable_analysis_off()
+    {
+        const string Code = """class C { int M(object o) { var s = o as string; return s.Length; } int N(string s) => s.Length; }""";
+        var unit = SourceOnlyCompilation.Create([("Code.cs", Code)], TestContext.Current.CancellationToken);
+        var compilation = unit.Compilation.WithOptions(((Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions)unit.Compilation.Options)
+            .WithNullableContextOptions(Microsoft.CodeAnalysis.NullableContextOptions.Disable));
+        var tree = unit.Trees.Single();
+
+        var findings = new CSharpAnalyzer().Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken).ToList();
+
+        var finding = Assert.Single(findings);
+        Assert.Equal(("csharp/null-dereference", Severity.Low), (finding.RuleId, finding.Severity));
+        Assert.Contains("'s' may be null", finding.Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Local_connection_strings_are_low()

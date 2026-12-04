@@ -15,6 +15,7 @@ Expected findings (`csharp/jwt-validation-disabled` needs a NuGet package, so on
 | `Legacy/SessionStore.cs` | `csharp/binary-formatter` |
 | `Security/Ciphers.cs` | `csharp/weak-cipher` ×2 (DES, ECB as Medium) |
 | `Security/Tokens.cs` | `csharp/insecure-random` (a reset code from `Random.Shared`) |
+| `Text/Search.cs` | `csharp/regex-dos` ×2 (pattern built from a value, nested quantifier), `csharp/null-dereference` (`FirstOrDefault()` result, Low) |
 | `Tools/Shell.cs` | `csharp/command-injection` ×2 (`sh -c` command line, `git` arguments as Medium) |
 | `Xml/Import.cs` | `csharp/xxe` ×2 (`XmlUrlResolver`, `DtdProcessing.Parse` as Medium) |
 

@@ -61,6 +61,12 @@ public static class RuleCatalog
         new("csharp/jwt-validation-disabled", FindingKind.Sast, "JWT validation disabled",
             "TokenValidationParameters that accept unsigned tokens or skip the signature, or expired tokens (Medium).",
             Severity.High, new("https://cwe.mitre.org/data/definitions/347.html")),
+        new("csharp/regex-dos", FindingKind.Sast, "Regular expression denial of service",
+            "Regexes without a match timeout whose pattern is built from runtime values (not escaped) or nests quantifiers, such as (a+)+.",
+            Severity.Medium, new("https://cwe.mitre.org/data/definitions/1333.html")),
+        new("csharp/null-dereference", FindingKind.Sast, "Possible null dereference",
+            "Locals, parameters and call results that may be null where they are dereferenced, found by the compiler's nullable analysis.",
+            Severity.Low, new("https://cwe.mitre.org/data/definitions/476.html")),
 
         Secret("secret/private-key", "Private key", Severity.Critical, "PEM private key blocks (RSA, EC, OpenSSH, PGP, ...)."),
         Secret("secret/aws-access-key-id", "AWS access key ID", Severity.Critical, "AWS access key IDs (AKIA..., ASIA...)."),

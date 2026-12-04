@@ -37,6 +37,8 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
         new XmlExternalEntityRule(),
         new InsecureRandomRule(),
         new JwtValidationRule(),
+        new RegexDosRule(),
+        new NullDereferenceRule(),
     ];
 
     private readonly IReadOnlyList<ICSharpRule> rules = rules ?? DefaultRules;
