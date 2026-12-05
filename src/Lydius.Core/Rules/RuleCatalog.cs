@@ -67,6 +67,9 @@ public static class RuleCatalog
         new("csharp/null-dereference", FindingKind.Sast, "Possible null dereference",
             "Locals, parameters and call results that may be null where they are dereferenced, found by the compiler's nullable analysis.",
             Severity.Low, new("https://cwe.mitre.org/data/definitions/476.html")),
+        new("csharp/async-void", FindingKind.Sast, "Async void",
+            "Async methods, local functions and lambdas returning void (excluding event handlers), whose unhandled exceptions cannot be caught by callers and crash the process.",
+            Severity.Medium, new("https://cwe.mitre.org/data/definitions/248.html")),
 
         Secret("secret/private-key", "Private key", Severity.Critical, "PEM private key blocks (RSA, EC, OpenSSH, PGP, ...)."),
         Secret("secret/aws-access-key-id", "AWS access key ID", Severity.Critical, "AWS access key IDs (AKIA..., ASIA...)."),
