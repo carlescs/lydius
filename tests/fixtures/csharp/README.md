@@ -9,6 +9,7 @@ Expected findings (`csharp/jwt-validation-disabled` needs a NuGet package, so on
 | File | Rule |
 | --- | --- |
 | `Data/OrderRepository.cs` | `csharp/sql-injection` ×2 (concatenation, interpolation through a local) |
+| `Jobs/Notifications.cs` | `csharp/async-void` ×2 (`async void` method, `async` lambda in `List.ForEach`) |
 | `Security/Hashing.cs` | `csharp/weak-hash` ×2 (MD5, SHA-1) |
 | `Security/Credentials.cs` | `csharp/hardcoded-credential` ×4 (constant, `NetworkCredential`, remote connection string, local connection string as Low) |
 | `Net/Clients.cs` | `csharp/tls-validation-disabled` ×2 (lambda, method group) |

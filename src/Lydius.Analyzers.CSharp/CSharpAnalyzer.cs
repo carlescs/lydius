@@ -39,6 +39,7 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
         new JwtValidationRule(),
         new RegexDosRule(),
         new NullDereferenceRule(),
+        new AsyncVoidRule(),
     ];
 
     private readonly IReadOnlyList<ICSharpRule> rules = rules ?? DefaultRules;

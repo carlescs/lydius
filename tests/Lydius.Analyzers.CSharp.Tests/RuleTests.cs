@@ -93,6 +93,16 @@ public sealed class RuleTests
         { "csharp/null-dereference", """class C { string M(System.Collections.Generic.List<string> l) => l.FirstOrDefault(x => x.StartsWith("a")).Trim(); }""" },
         { "csharp/null-dereference", """class C { int M(string? s) { if (s == null) System.Console.WriteLine("missing"); return s.Length; } }""" },
         { "csharp/null-dereference", """class C { char M(System.Collections.Generic.Dictionary<string, string> d) { d.TryGetValue("k", out var v); return v[0]; } }""" },
+
+        // Async void
+        { "csharp/async-void", """using System.Threading.Tasks; class C { async void Save() => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class C { async void Process(string id, int count) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class C { void M() { Run(); async void Run() => await Task.Yield(); } }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { void M() { Action a = async () => await Task.Yield(); a(); } }""" },
+        { "csharp/async-void", """using System.Collections.Generic; using System.Threading.Tasks; class C { void M(List<int> items) => items.ForEach(async x => await Task.Yield()); }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { void M() { Action a = async delegate { await Task.Yield(); }; a(); } }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { Task M() => Task.Run(new Action(async () => await Task.Yield())); }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class C { void M() { var a = async void () => await Task.Yield(); a(); } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -161,6 +171,20 @@ public sealed class RuleTests
         { "csharp/null-dereference", """class C { int M(string? s) => s?.Length ?? 0; }""" },
         { "csharp/null-dereference", """class C { int M(string? s) { if (s == null) throw new System.ArgumentNullException(nameof(s)); return s.Length; } }""" },
         { "csharp/null-dereference", """class C { string? cache; void Load() => cache = "x"; int M() { if (cache == null) Load(); return cache.Length; } }""" },
+
+        // Task-returning async, sync void, event handlers (signature, override, subscription, EventHandler delegate), Func<Task>, unresolved lambdas.
+        { "csharp/async-void", """using System.Threading.Tasks; class C { async Task SaveAsync() => await Task.Yield(); async ValueTask RunAsync() => await Task.Yield(); }""" },
+        { "csharp/async-void", """class C { void Save() { } }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { async void OnClick(object? sender, EventArgs e) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class OrderEventArgs : EventArgs { } class C { async void OnOrder(object sender, OrderEventArgs e) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class C { async void OnTap(object sender, RoutedEventArgs e) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class Base { protected virtual void OnStartup(StartupEventArgs e) { } } class App : Base { protected override async void OnStartup(StartupEventArgs e) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { public event Action? Changed; void Wire() => Changed += OnChanged; async void OnChanged() => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { public event EventHandler? Clicked; void Wire() => Clicked += async (s, e) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { EventHandler Make() => async (s, e) => await Task.Yield(); }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class C { Task M() => Task.Run(async () => await Task.Yield()); }""" },
+        { "csharp/async-void", """using System; using System.Threading.Tasks; class C { void M() { Func<Task> f = async () => await Task.Yield(); var g = async () => await Task.Yield(); _ = (f, g); } }""" },
+        { "csharp/async-void", """using System.Threading.Tasks; class C { void M(UnknownLib lib) => lib.Run(async () => await Task.Yield()); }""" },
     };
 
     [Theory]
@@ -285,6 +309,17 @@ public sealed class RuleTests
         Assert.Equal(4, moved.Location.StartLine);
         Assert.NotEqual(original, renamed);
         Assert.Equal(Analyze("\n\n" + Code).Single().Fingerprint, original);
+    }
+
+    [Fact]
+    public void Async_void_fingerprints_ignore_the_method_body_and_distinguish_methods()
+    {
+        var first = Assert.Single(Analyze("""using System.Threading.Tasks; class C { async void Save() { await Task.Yield(); } }"""));
+        var edited = Assert.Single(Analyze("""using System.Threading.Tasks; class C { async void Save() { await Task.Delay(1); await Task.Yield(); } }"""));
+        var both = Analyze("""using System.Threading.Tasks; class C { async void Save() => await Task.Yield(); async void Load() => await Task.Yield(); }""");
+
+        Assert.Equal(first.Fingerprint, edited.Fingerprint);
+        Assert.Equal(2, both.Select(f => f.Fingerprint).Distinct().Count());
     }
 
     internal static List<Finding> Analyze(string code)

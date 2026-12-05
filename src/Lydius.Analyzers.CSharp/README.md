@@ -2,7 +2,8 @@
 
 Roslyn-based checks for C#. `ProjectLoader` opens the repository's solution (or projects) with
 MSBuild for full type information, and falls back to compiling the files against the .NET framework
-when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/0023-more-csharp-rules.md` and `docs/adr/0024-regex-dos-and-null-dereference.md`.
+when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/0023-more-csharp-rules.md`,
+`docs/adr/0024-regex-dos-and-null-dereference.md` and `docs/adr/0034-async-void.md`.
 
 | Rule | Severity | Finds |
 | --- | --- | --- |
@@ -18,3 +19,4 @@ when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/002
 | `csharp/jwt-validation-disabled` | High (Medium for lifetime checks) | `TokenValidationParameters` accepting unsigned, unverified or expired tokens |
 | `csharp/regex-dos` | Medium | Regexes without a timeout whose pattern is built from runtime values (not escaped) or nests quantifiers |
 | `csharp/null-dereference` | Low | Locals, parameters and call results that may be null where they are dereferenced (compiler warning CS8602, also in projects with nullable analysis off) |
+| `csharp/async-void` | Medium | `async void` methods, local functions and lambdas converted to void-returning delegates (excluding event handlers) |
