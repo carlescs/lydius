@@ -107,6 +107,7 @@ public sealed record DependencyAdvisory(string Id, Severity Severity, long Findi
 /// <summary>One dependency of an analysis.</summary>
 /// <param name="DependsOn">Ids of the dependencies (of the same lockfile) this one depends on.</param>
 /// <param name="Advisories">Advisories that affect this package and version, most severe first.</param>
+/// <param name="Description">Cached package description from its public registry, or null when unavailable.</param>
 public sealed record DependencyItem(
     long Id,
     Ecosystem Ecosystem,
@@ -115,13 +116,14 @@ public sealed record DependencyItem(
     bool IsDirect,
     string ManifestPath,
     IReadOnlyList<long> DependsOn,
-    IReadOnlyList<DependencyAdvisory> Advisories);
+    IReadOnlyList<DependencyAdvisory> Advisories,
+    string? Description = null);
 
 /// <summary>
 /// <c>GET /api/analyses/{id}/dependencies</c>: all dependencies of an analysis, ordered by lockfile and name.
 /// <paramref name="HasGraph"/> is false when the CLI uploaded no links between them (older CLIs), so no tree can be drawn.
 /// </summary>
-public sealed record DependencyList(IReadOnlyList<DependencyItem> Items, bool HasGraph);
+public sealed record DependencyList(IReadOnlyList<DependencyItem> Items, bool HasGraph, bool PendingMetadata = false);
 
 public sealed record KindCount(FindingKind Kind, int Count);
 

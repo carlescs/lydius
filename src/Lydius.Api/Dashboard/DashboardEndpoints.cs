@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
+using Lydius.Api.Dependencies;
 using Lydius.Api.Issues;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
@@ -260,7 +261,12 @@ internal static class DashboardEndpoints
                     ComplexityJson.Deserialize(detail.Complexity)));
         });
 
-        api.MapGet("/analyses/{id:guid}/dependencies", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
+        api.MapGet("/analyses/{id:guid}/dependencies", async (
+            Guid id,
+            LydiusDbContext db,
+            PackageMetadataService metadataService,
+            PackageMetadataQueue metadataQueue,
+            CancellationToken ct) =>
         {
             if (!await db.Analyses.AnyAsync(a => a.Id == id, ct))
             {
@@ -286,6 +292,12 @@ internal static class DashboardEndpoints
                     .Select(p => (Key: (f.FilePath, DependencyRecord.Key(p.Name, p.Version!)), Advisory: new DependencyAdvisory(f.RuleId, f.Severity, f.Id))))
                 .ToLookup(x => x.Key, x => x.Advisory, ManifestKeyComparer.Instance);
 
+            var metadata = await metadataService.GetCachedAsync(dependencies, ct);
+            if (metadataQueue.IsEnabled && metadata.Missing.Count > 0)
+            {
+                metadataQueue.EnqueueRange(metadata.Missing);
+            }
+
             var items = new List<DependencyItem>(dependencies.Count);
             foreach (var lockfile in dependencies.GroupBy(d => d.ManifestPath, StringComparer.Ordinal))
             {
@@ -296,20 +308,31 @@ internal static class DashboardEndpoints
                     ids.TryAdd(DependencyRecord.Key(d.Name, d.Version), d.Id);
                 }
 
-                items.AddRange(lockfile.Select(d => new DependencyItem(
-                    d.Id,
-                    d.Ecosystem,
-                    d.Name,
-                    d.Version,
-                    d.IsDirect,
-                    d.ManifestPath,
-                    [.. d.DependsOn.Select(k => ids.TryGetValue(k, out var childId) ? childId : (long?)null).OfType<long>().Distinct()],
-                    [.. advisories[(d.ManifestPath, DependencyRecord.Key(d.Name, d.Version))]
-                        .DistinctBy(a => a.Id)
-                        .OrderByDescending(a => a.Severity).ThenBy(a => a.Id, StringComparer.Ordinal)])));
+                items.AddRange(lockfile.Select(d =>
+                {
+                    var description = PackageKey.TryNormalize(d.Ecosystem, d.Name, d.Version) is { } key
+                        && metadata.Descriptions.TryGetValue(key, out var desc)
+                        ? desc
+                        : null;
+                    return new DependencyItem(
+                        d.Id,
+                        d.Ecosystem,
+                        d.Name,
+                        d.Version,
+                        d.IsDirect,
+                        d.ManifestPath,
+                        [.. d.DependsOn.Select(k => ids.TryGetValue(k, out var childId) ? childId : (long?)null).OfType<long>().Distinct()],
+                        [.. advisories[(d.ManifestPath, DependencyRecord.Key(d.Name, d.Version))]
+                            .DistinctBy(a => a.Id)
+                            .OrderByDescending(a => a.Severity).ThenBy(a => a.Id, StringComparer.Ordinal)],
+                        description);
+                }));
             }
 
-            return Results.Ok(new DependencyList(items, dependencies.Any(d => d.DependsOn.Count > 0)));
+            return Results.Ok(new DependencyList(
+                items,
+                dependencies.Any(d => d.DependsOn.Count > 0),
+                PendingMetadata: metadataQueue.IsEnabled && metadata.Missing.Count > 0));
         });
 
         api.MapOverviewEndpoints();

@@ -3,6 +3,7 @@ using Lydius.Api.Advisories;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dashboard;
+using Lydius.Api.Dependencies;
 using Lydius.Api.Endpoints;
 using Lydius.Api.Issues;
 using Lydius.Api.Mcp;
@@ -10,6 +11,7 @@ using Lydius.Api.Notifications;
 using Lydius.Api.Users;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +28,17 @@ builder.Services.AddScoped<SetupTokens>();
 builder.Services.AddLydiusPasskeys();
 builder.Services.AddScoped<PasskeyCeremonies>();
 builder.Services.AddHostedService<SetupTokenAnnouncer>();
+// Package registry descriptions, cached in PostgreSQL on upload and demand.
+builder.Services.AddOptions<PackageMetadataOptions>().BindConfiguration(PackageMetadataOptions.SectionName);
+builder.Services.AddHttpClient(PackageRegistryClient.HttpClientName, (services, client) =>
+{
+    client.Timeout = services.GetRequiredService<IOptions<PackageMetadataOptions>>().Value.RequestTimeout;
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Lydius/1.0");
+});
+builder.Services.AddSingleton<PackageRegistryClient>();
+builder.Services.AddScoped<PackageMetadataService>();
+builder.Services.AddSingleton<PackageMetadataQueue>();
+builder.Services.AddHostedService<PackageMetadataWorker>();
 // Web push notifications to users' devices (ADR 0028).
 builder.Services.AddHttpClient(WebPushSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<PushServiceHosts>();

@@ -18,6 +18,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<DependencyRecord> Dependencies => Set<DependencyRecord>();
 
+    public DbSet<PackageMetadata> PackageMetadata => Set<PackageMetadata>();
+
     public DbSet<Issue> Issues => Set<Issue>();
 
     public DbSet<Advisory> Advisories => Set<Advisory>();
@@ -234,6 +236,16 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             state.ToTable("advisory_sync_states");
             state.HasKey(s => s.Ecosystem);
             state.Property(s => s.Ecosystem).HasConversion<string>().HasMaxLength(20);
+        });
+
+        modelBuilder.Entity<Entities.PackageMetadata>(meta =>
+        {
+            meta.ToTable("package_metadata");
+            meta.HasKey(m => new { m.Ecosystem, m.Name, m.Version });
+            meta.Property(m => m.Ecosystem).HasConversion<string>().HasMaxLength(20);
+            meta.Property(m => m.Name).HasMaxLength(300);
+            meta.Property(m => m.Version).HasMaxLength(200);
+            meta.Property(m => m.Description).HasMaxLength(Entities.PackageMetadata.MaxDescriptionLength);
         });
     }
 }
