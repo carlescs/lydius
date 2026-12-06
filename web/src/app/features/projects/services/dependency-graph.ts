@@ -184,3 +184,106 @@ export function worstAdvisory(item: DependencyItem): Severity | undefined {
 export function severityRank(severity: Severity | undefined): number {
   return severity ? SEVERITIES.length - SEVERITIES.indexOf(severity) : 0;
 }
+
+/** A package node in the interactive dependency diagram. */
+export interface DiagramNode {
+  readonly id: number;
+  readonly item: DependencyItem;
+  readonly isMatch: boolean;
+  readonly worstAdvisory: Severity | undefined;
+  readonly worstBelow: Severity | undefined;
+  readonly childIds: readonly number[];
+  readonly parentIds: readonly number[];
+  readonly degree: number;
+  readonly radius: number;
+}
+
+/** A directed dependency edge (`sourceId` depends on `targetId`). */
+export interface DiagramLink {
+  readonly id: string;
+  readonly sourceId: number;
+  readonly targetId: number;
+}
+
+/** Filtered nodes and directed links for the force-directed dependency diagram. */
+export interface DiagramData {
+  readonly nodes: readonly DiagramNode[];
+  readonly links: readonly DiagramLink[];
+  readonly byId: ReadonlyMap<number, DiagramNode>;
+}
+
+/** Builds the node/link subgraph to show for `items` under `filter`. */
+export function buildDiagramData(
+  items: readonly DependencyItem[],
+  filter: DependencyFilter,
+): DiagramData {
+  const graph = buildGraph(items);
+  const parents = parentsOf(graph);
+  const below = worstBelow(graph);
+
+  let matchingIds: Set<number>;
+  let shownIds: Set<number>;
+
+  if (!isFiltering(filter)) {
+    matchingIds = new Set(graph.byId.keys());
+    shownIds = matchingIds;
+  } else {
+    matchingIds = new Set(
+      [...graph.byId.values()].filter((d) => matches(d, filter)).map((d) => d.id),
+    );
+    shownIds = leadingTo(graph, matchingIds);
+    if (filter.query?.trim() && !filter.vulnerableOnly) {
+      for (const id of reachable([...matchingIds], graph.children)) {
+        shownIds.add(id);
+      }
+    }
+  }
+
+  const orderedItems = [...shownIds]
+    .map((id) => graph.byId.get(id)!)
+    .sort(
+      (a, b) =>
+        ECOSYSTEMS.indexOf(a.ecosystem) - ECOSYSTEMS.indexOf(b.ecosystem) ||
+        a.manifestPath.localeCompare(b.manifestPath) ||
+        Number(b.isDirect) - Number(a.isDirect) ||
+        byName(a, b),
+    );
+
+  const nodes: DiagramNode[] = orderedItems.map((item) => {
+    const childIds = (graph.children.get(item.id) ?? []).filter(
+      (cid) => shownIds.has(cid) && cid !== item.id,
+    );
+    const parentIds = (parents.get(item.id) ?? [])
+      .filter((pid) => shownIds.has(pid) && pid !== item.id)
+      .sort((a, b) => byName(graph.byId.get(a)!, graph.byId.get(b)!));
+    const degree = childIds.length + parentIds.length;
+    const radius = item.isDirect
+      ? 10 + Math.min(6, Math.sqrt(degree) * 1.6)
+      : 6.5 + Math.min(5, Math.sqrt(degree) * 1.4);
+
+    return {
+      id: item.id,
+      item,
+      isMatch: matchingIds.has(item.id),
+      worstAdvisory: worstAdvisory(item),
+      worstBelow: below.get(item.id),
+      childIds,
+      parentIds,
+      degree,
+      radius,
+    };
+  });
+
+  const links: DiagramLink[] = [];
+  for (const node of nodes) {
+    for (const targetId of node.childIds) {
+      links.push({ id: `${node.id}->${targetId}`, sourceId: node.id, targetId });
+    }
+  }
+
+  return {
+    nodes,
+    links,
+    byId: new Map(nodes.map((n) => [n.id, n])),
+  };
+}

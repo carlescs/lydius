@@ -162,6 +162,17 @@
             >
               Tree
             </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded px-3 py-1 text-sm font-medium"
+              [class]="
+                view() === 'graph' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
+              "
+              [attr.aria-pressed]="view() === 'graph'"
+              (click)="setView('graph')"
+            >
+              Graph
+            </button>
           </div>
         </div>
 
@@ -173,6 +184,18 @@
             </p>
           }
           <app-dependency-tree
+            [items]="list.items"
+            [filter]="filter()"
+            [analysisId]="analysis()!.id"
+          />
+        } @else if (view() === 'graph') {
+          @if (!list.hasGraph) {
+            <p class="message" role="status">
+              This analysis was uploaded by an older CLI that does not record which package depends
+              on which, so no dependency links are shown. Upgrade the CLI to see the full graph.
+            </p>
+          }
+          <app-dependency-graph
             [items]="list.items"
             [filter]="filter()"
             [analysisId]="analysis()!.id"

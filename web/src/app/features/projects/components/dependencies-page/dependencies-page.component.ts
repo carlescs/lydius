@@ -20,19 +20,21 @@ import {
 } from '../../models/dependency.model';
 import { matches } from '../../services/dependency-graph';
 import { ProjectsService } from '../../services/projects.service';
+import { DependencyGraphComponent } from '../dependency-graph/dependency-graph.component';
 import { DependencyGridComponent } from '../dependency-grid/dependency-grid.component';
 import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.component';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
-const toView = (value: unknown): DependencyView => (value === 'tree' ? 'tree' : 'grid');
+const toView = (value: unknown): DependencyView =>
+  value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
 const toSort = (value: unknown): DependencySort => (value === 'severity' ? 'severity' : 'name');
 const toEcosystem = (value: unknown): Ecosystem | undefined =>
   ECOSYSTEMS.find((e) => e.toLowerCase() === String(value ?? '').toLowerCase());
 
 /**
- * `/projects/:projectId/dependencies?branch=…&ecosystem=npm&view=tree&q=…&lockfile=…&vulnerable=true&sort=severity&page=2`:
+ * `/projects/:projectId/dependencies?branch=…&ecosystem=npm&view=tree|graph&q=…&lockfile=…&vulnerable=true&sort=severity&page=2`:
  * the dependencies tab of a project: the packages found by the latest analysis of a branch (the main branch by default), split by
- * ecosystem, as a grid or as a tree. All page state lives in the query string, so views can be linked and reloaded.
+ * ecosystem, as a grid, tree, or interactive graph. All page state lives in the query string, so views can be linked and reloaded.
  */
 @Component({
   selector: 'app-dependencies-page',
@@ -40,6 +42,7 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
     DatePipe,
     RouterLink,
     ShortShaPipe,
+    DependencyGraphComponent,
     DependencyGridComponent,
     DependencyTreeComponent,
     ProjectHeaderComponent,
