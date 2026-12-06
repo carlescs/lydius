@@ -1,4 +1,4 @@
-import {DatePipe} from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -8,17 +8,17 @@ import {
   input,
   numberAttribute,
 } from '@angular/core';
-import {Router, RouterLink} from '@angular/router';
-import {SegmentedBarComponent} from '../../../../components/charts/segmented-bar/segmented-bar.component';
-import {GateBadgeComponent} from '../../../../components/gate-badge/gate-badge.component';
-import {PagerComponent} from '../../../../components/pager/pager.component';
-import {SEVERITIES, Severity} from '../../../../models/analysis.model';
-import {severityParts} from '../../../../models/chart.model';
-import {ShortShaPipe} from '../../../../pipes/short-sha.pipe';
-import {DismissedFilter, FindingFilter} from '../../models/finding.model';
-import {AnalysesService} from '../../services/analyses.service';
-import {FindingsFiltersComponent} from '../findings-filters/findings-filters.component';
-import {FindingsTableComponent} from '../findings-table/findings-table.component';
+import { Router, RouterLink } from '@angular/router';
+import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
+import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { PagerComponent } from '../../../../components/pager/pager.component';
+import { SEVERITIES, Severity } from '../../../../models/analysis.model';
+import { severityParts } from '../../../../models/chart.model';
+import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { DismissedFilter, FindingFilter } from '../../models/finding.model';
+import { AnalysesService } from '../../services/analyses.service';
+import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
+import { FindingsTableComponent } from '../findings-table/findings-table.component';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
@@ -53,18 +53,18 @@ export class AnalysisPageComponent {
   /** Route parameter. */
   readonly analysisId = input.required<string>();
   /** Query parameters. */
-  readonly severity = input(undefined, {transform: toSeverity});
+  readonly severity = input(undefined, { transform: toSeverity });
   readonly ruleId = input<string | undefined>();
-  readonly newOnly = input(false, {transform: booleanAttribute});
+  readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
-  readonly dismissed = input(undefined, {transform: toDismissed});
-  readonly page = input(1, {transform: (v: unknown) => Math.max(1, numberAttribute(v, 1))});
+  readonly dismissed = input(undefined, { transform: toDismissed });
+  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
   /** Query parameter; the findings when missing or unknown. */
   readonly tab = input<string | undefined>();
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
-    {id: 'findings', label: 'Findings'},
-    {id: 'fixed', label: 'Fixed'},
+    { id: 'findings', label: 'Findings' },
+    { id: 'fixed', label: 'Fixed' },
   ];
   protected readonly currentTab = computed<AnalysisTab>(() =>
     this.tab() === 'fixed' ? 'fixed' : 'findings',
@@ -102,7 +102,7 @@ export class AnalysisPageComponent {
   );
 
   protected applyFilter(change: Partial<FindingFilter>): void {
-    const next = {...this.filter(), ...change, page: 1};
+    const next = { ...this.filter(), ...change, page: 1 };
     void this.router.navigate([], {
       queryParams: {
         severity: next.severity ?? null,
@@ -116,7 +116,7 @@ export class AnalysisPageComponent {
 
   protected goToPage(page: number): void {
     void this.router.navigate([], {
-      queryParams: {page: page > 1 ? page : null},
+      queryParams: { page: page > 1 ? page : null },
       queryParamsHandling: 'merge',
     });
   }
