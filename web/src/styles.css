@@ -246,4 +246,24 @@
     font-style: italic;
     opacity: 0.85;
   }
+
+  .code-viewer-line-over {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  }
+
+  .code-viewer-line-over-gutter {
+    @apply ml-1 w-1 bg-danger;
+  }
+
+  .code-viewer-point-over {
+    background: color-mix(in srgb, var(--color-danger) 24%, transparent);
+    border-radius: 2px;
+  }
+
+  .code-viewer-point-badge-over {
+    color: var(--color-danger);
+    font-size: 0.75rem;
+    font-style: italic;
+    font-weight: 600;
+  }
 }

@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideFakeMonaco } from '../../testing/monaco';
-import { CodeAnnotation, CodeViewerComponent, LineRange } from './code-viewer.component';
+import {
+  CodeAnnotation,
+  CodeLineBadge,
+  CodeViewerComponent,
+  LineRange,
+} from './code-viewer.component';
 
 describe('CodeViewerComponent', () => {
   async function render(
@@ -10,6 +15,7 @@ describe('CodeViewerComponent', () => {
       firstLine?: number;
       highlight?: LineRange | null;
       annotations?: readonly CodeAnnotation[];
+      lineBadges?: readonly CodeLineBadge[];
       focusLine?: { readonly line: number; readonly nonce: number } | null;
     },
     options: { fail?: boolean } = {},
@@ -87,6 +93,36 @@ describe('CodeViewerComponent', () => {
     fixture.detectChanges();
 
     expect(editors[0].revealedLines).toEqual([3]);
+  });
+
+  it('renders explicit lineBadges and highlights over-limit lines in red', async () => {
+    const { editors } = await render({
+      code: 'void M(bool b)\n{\n  if (b) { }\n}',
+      fileName: 'a.cs',
+      firstLine: 10,
+      annotations: [{ line: 12, column: 3, length: 2, label: 'if', overLimit: true }],
+      lineBadges: [
+        { line: 10, text: '  · 1 (base)' },
+        { line: 12, text: '  · +1 (if) · sum 2', overLimit: true },
+      ],
+    });
+
+    const token = editors[0].decorations.find(
+      (d) => d.options['inlineClassName'] === 'code-viewer-point-over',
+    );
+    expect(token).toBeTruthy();
+
+    const badges = editors[0].decorations.filter((d) => d.options['after']);
+    expect(badges.map((b) => (b.options['after'] as { content: string }).content)).toEqual([
+      '  · 1 (base)',
+      '  · +1 (if) · sum 2',
+    ]);
+    expect(badges[0].options['className']).toBeUndefined();
+    expect(badges[1].options['className']).toBe('code-viewer-line-over');
+    expect(badges[1].options['linesDecorationsClassName']).toBe('code-viewer-line-over-gutter');
+    expect((badges[1].options['after'] as { inlineClassName: string }).inlineClassName).toBe(
+      'code-viewer-point-badge-over',
+    );
   });
 
   it('updates the same editor when the code changes and disposes it when destroyed', async () => {

@@ -28,6 +28,15 @@ export interface CodeAnnotation {
   readonly label: string;
   readonly tooltip?: string;
   readonly active?: boolean;
+  readonly overLimit?: boolean;
+}
+
+/** An end-of-line badge shown after the code on a specific line. */
+export interface CodeLineBadge {
+  readonly line: number;
+  readonly text: string;
+  readonly overLimit?: boolean;
+  readonly active?: boolean;
 }
 
 /**
@@ -51,6 +60,7 @@ export class CodeViewerComponent {
   readonly firstLine = input(1);
   readonly highlight = input<LineRange | null>(null);
   readonly annotations = input<readonly CodeAnnotation[]>([]);
+  readonly lineBadges = input<readonly CodeLineBadge[]>([]);
   readonly focusLine = input<{ readonly line: number; readonly nonce: number } | null>(null);
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('editor');
@@ -88,6 +98,7 @@ export class CodeViewerComponent {
         this.firstLine(),
         this.highlight(),
         this.annotations(),
+        this.lineBadges(),
       );
     });
 
@@ -113,6 +124,7 @@ export class CodeViewerComponent {
     firstLine: number,
     highlight: LineRange | null,
     annotations: readonly CodeAnnotation[],
+    lineBadges: readonly CodeLineBadge[],
   ) {
     const monaco = this.monaco!;
     const language = languageFor(monaco, fileName);
@@ -163,8 +175,8 @@ export class CodeViewerComponent {
       this.editor.revealLinesInCenterIfOutsideViewport(start, end);
     }
 
+    const byLine = new Map<number, CodeAnnotation[]>();
     if (annotations.length > 0) {
-      const byLine = new Map<number, CodeAnnotation[]>();
       for (const ann of annotations) {
         const rel = ann.line - firstLine + 1;
         if (rel < 1 || rel > lineCount) continue;
@@ -174,7 +186,11 @@ export class CodeViewerComponent {
           nextDecorations.push({
             range: new monaco.Range(rel, ann.column, rel, endCol),
             options: {
-              inlineClassName: ann.active ? 'code-viewer-point-active' : 'code-viewer-point',
+              inlineClassName: ann.active
+                ? 'code-viewer-point-active'
+                : ann.overLimit
+                  ? 'code-viewer-point-over'
+                  : 'code-viewer-point',
               hoverMessage: ann.tooltip ? { value: ann.tooltip } : undefined,
             },
           });
@@ -186,19 +202,51 @@ export class CodeViewerComponent {
           byLine.set(rel, [ann]);
         }
       }
+    }
 
+    if (lineBadges.length > 0) {
+      for (const badge of lineBadges) {
+        const rel = badge.line - firstLine + 1;
+        if (rel < 1 || rel > lineCount) continue;
+        const maxCol = currentModel.getLineMaxColumn(rel);
+        nextDecorations.push({
+          range: new monaco.Range(rel, maxCol, rel, maxCol),
+          options: {
+            isWholeLine: Boolean(badge.active || badge.overLimit),
+            className: badge.active
+              ? 'code-viewer-point-active'
+              : badge.overLimit
+                ? 'code-viewer-line-over'
+                : undefined,
+            linesDecorationsClassName: badge.overLimit ? 'code-viewer-line-over-gutter' : undefined,
+            after: {
+              content: badge.text,
+              inlineClassName: badge.overLimit
+                ? 'code-viewer-point-badge-over'
+                : 'code-viewer-point-badge',
+            },
+          },
+        });
+      }
+    } else if (byLine.size > 0) {
       for (const [rel, group] of byLine) {
         const maxCol = currentModel.getLineMaxColumn(rel);
         const labels = group.map((g) => g.label).join(', ');
         const anyActive = group.some((g) => g.active);
+        const anyOver = group.some((g) => g.overLimit);
         nextDecorations.push({
           range: new monaco.Range(rel, maxCol, rel, maxCol),
           options: {
-            isWholeLine: anyActive,
-            className: anyActive ? 'code-viewer-point-active' : undefined,
+            isWholeLine: anyActive || anyOver,
+            className: anyActive
+              ? 'code-viewer-point-active'
+              : anyOver
+                ? 'code-viewer-line-over'
+                : undefined,
+            linesDecorationsClassName: anyOver ? 'code-viewer-line-over-gutter' : undefined,
             after: {
               content: `  · +${group.length} (${labels})`,
-              inlineClassName: 'code-viewer-point-badge',
+              inlineClassName: anyOver ? 'code-viewer-point-badge-over' : 'code-viewer-point-badge',
             },
           },
         });
