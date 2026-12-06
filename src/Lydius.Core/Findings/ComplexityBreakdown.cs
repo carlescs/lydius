@@ -14,4 +14,26 @@ public sealed record ComplexityBreakdown(int Complexity, int Maximum, IReadOnlyL
 {
     public const int MaxPoints = 2000;
     public const int MaxKindLength = 32;
+
+    public bool Equals(ComplexityBreakdown? other) =>
+        other is not null
+        && Complexity == other.Complexity
+        && Maximum == other.Maximum
+        && (Points is null ? other.Points is null : other.Points is not null && Points.SequenceEqual(other.Points));
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Complexity);
+        hash.Add(Maximum);
+        if (Points is not null)
+        {
+            foreach (var point in Points)
+            {
+                hash.Add(point);
+            }
+        }
+
+        return hash.ToHashCode();
+    }
 }
