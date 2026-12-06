@@ -1,17 +1,29 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe, LowerCasePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CodeViewerComponent } from '../../../../components/code-viewer/code-viewer.component';
+import {
+  CodeAnnotation,
+  CodeViewerComponent,
+} from '../../../../components/code-viewer/code-viewer.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
-import { IssueDismissal } from '../../models/finding.model';
+import { CodeSnippet, IssueDismissal } from '../../models/finding.model';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
 import { PackageRefPipe } from '../../pipes/package-ref.pipe';
 import { AnalysesService } from '../../services/analyses.service';
+import { ComplexityBreakdownComponent } from '../complexity-breakdown/complexity-breakdown.component';
 import {
   DismissDialogComponent,
   DismissDialogData,
@@ -19,9 +31,10 @@ import {
 
 /**
  * `/analyses/:analysisId/findings/:findingId`: one finding, with the lines of code it points at.
- * Code comes from the CLI (a few lines around the finding), as the server never sees the repository.
- * A vulnerable dependency shows its dependency paths instead: how it gets into the project.
- * Users dismiss the finding's issue (false positive or won't fix) here, and reopen it.
+ * Code comes from the CLI (a few lines around the finding, or the full method for cyclomatic
+ * complexity), as the server never sees the repository. A vulnerable dependency shows its
+ * dependency paths instead: how it gets into the project. Users dismiss the finding's issue
+ * (false positive or won't fix) here, and reopen it.
  */
 @Component({
   selector: 'app-finding-page',
@@ -30,6 +43,7 @@ import {
     LowerCasePipe,
     RouterLink,
     CodeViewerComponent,
+    ComplexityBreakdownComponent,
     SeverityBadgeComponent,
     ShortShaPipe,
     DismissalReasonPipe,
@@ -50,11 +64,41 @@ export class FindingPageComponent {
   protected readonly detail = this.service.finding(this.analysisId, this.findingId);
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
+  protected readonly activeKind = signal<string | null>(null);
+  protected readonly focusLine = signal<{ readonly line: number; readonly nonce: number } | null>(
+    null,
+  );
+
+  constructor() {
+    effect(() => {
+      this.analysisId();
+      this.findingId();
+      this.activeKind.set(null);
+      this.focusLine.set(null);
+    });
+  }
 
   protected readonly highlight = computed(() => {
     const d = this.detail.value();
     const line = d?.finding.line;
     return line ? { start: line, end: Math.max(line, d.endLine ?? line) } : null;
+  });
+
+  protected readonly annotations = computed<readonly CodeAnnotation[]>(() => {
+    const complexity = this.detail.value()?.complexity;
+    if (!complexity) return [];
+    const activeKind = this.activeKind();
+    const selectedLine = this.focusLine()?.line ?? null;
+    return complexity.points.map((p) => ({
+      line: p.line,
+      column: p.column,
+      length: tokenLength(p.kind),
+      label: p.kind,
+      tooltip: `+1 complexity (${p.kind})`,
+      active:
+        (activeKind !== null && p.kind === activeKind) ||
+        (selectedLine !== null && p.line === selectedLine),
+    }));
   });
 
   protected readonly location = computed(() => {
@@ -66,6 +110,14 @@ export class FindingPageComponent {
       ? `${filePath}:${line}-${d.endLine}`
       : `${filePath}:${line}`;
   });
+
+  protected snippetEndLine(snippet: CodeSnippet): number {
+    return snippet.startLine + snippet.text.split('\n').length - 1;
+  }
+
+  protected jumpToLine(line: number): void {
+    this.focusLine.update((current) => ({ line, nonce: (current?.nonce ?? 0) + 1 }));
+  }
 
   protected async dismiss(): Promise<void> {
     const d = this.detail.value();
@@ -106,4 +158,10 @@ export class FindingPageComponent {
   private setDismissal(dismissal: IssueDismissal | null): void {
     this.detail.value.update((d) => d && { ...d, finding: { ...d.finding, dismissal } });
   }
+}
+
+function tokenLength(kind: string): number {
+  if (kind === '?:') return 1;
+  if (kind === 'switch arm') return 1;
+  return kind.length;
 }

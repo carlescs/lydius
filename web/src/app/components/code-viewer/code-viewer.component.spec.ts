@@ -1,10 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { provideFakeMonaco } from '../../testing/monaco';
-import { CodeViewerComponent, LineRange } from './code-viewer.component';
+import { CodeAnnotation, CodeViewerComponent, LineRange } from './code-viewer.component';
 
 describe('CodeViewerComponent', () => {
   async function render(
-    inputs: { code: string; fileName?: string; firstLine?: number; highlight?: LineRange | null },
+    inputs: {
+      code: string;
+      fileName?: string;
+      firstLine?: number;
+      highlight?: LineRange | null;
+      annotations?: readonly CodeAnnotation[];
+      focusLine?: { readonly line: number; readonly nonce: number } | null;
+    },
     options: { fail?: boolean } = {},
   ) {
     const monaco = provideFakeMonaco(options);
@@ -55,6 +62,31 @@ describe('CodeViewerComponent', () => {
       expect.objectContaining({ startLineNumber: 3, endLineNumber: 4 }),
     );
     expect(editors[0].decorations[0].options['className']).toBe('code-viewer-highlight');
+  });
+
+  it('renders inline token annotations and grouped end-of-line badges, and reveals focusLine', async () => {
+    const { fixture, editors } = await render({
+      code: 'void M(bool b)\n{\n  if (b && true) { }\n}',
+      fileName: 'a.cs',
+      firstLine: 10,
+      annotations: [
+        { line: 12, column: 3, length: 2, label: 'if', tooltip: '+1 (if)' },
+        { line: 12, column: 9, length: 2, label: '&&', tooltip: '+1 (&&)', active: true },
+      ],
+    });
+
+    const inline = editors[0].decorations.filter((d) => d.options['inlineClassName']);
+    expect(inline.length).toBe(2);
+    expect(inline[0].options['inlineClassName']).toBe('code-viewer-point');
+    expect(inline[1].options['inlineClassName']).toBe('code-viewer-point-active');
+
+    const badge = editors[0].decorations.find((d) => d.options['after']);
+    expect((badge?.options['after'] as { content: string }).content).toBe('  · +2 (if, &&)');
+
+    fixture.componentRef.setInput('focusLine', { line: 12, nonce: 1 });
+    fixture.detectChanges();
+
+    expect(editors[0].revealedLines).toEqual([3]);
   });
 
   it('updates the same editor when the code changes and disposes it when destroyed', async () => {

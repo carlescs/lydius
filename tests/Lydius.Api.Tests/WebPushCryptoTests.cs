@@ -42,6 +42,7 @@ public sealed class WebPushCryptoTests
         Assert.False(WebPushCrypto.IsValidPublicKey(offCurve));
         Assert.False(WebPushCrypto.IsValidPublicKey(browser.PublicKey.AsSpan(1)));
         Assert.False(WebPushCrypto.IsValidPublicKey(new byte[65]));
+        Assert.False(WebPushCrypto.IsValidPublicKey([0x04, .. new byte[64]]));
     }
 
     [Fact]

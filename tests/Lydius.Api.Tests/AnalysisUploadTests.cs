@@ -294,7 +294,8 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
     }
 
     public static TheoryData<string> InvalidCode() =>
-        ["endLine-before-line", "endLine-without-line", "snippet-line", "snippet-length", "paths-empty", "paths-too-many", "paths-no-name"];
+        ["endLine-before-line", "endLine-without-line", "snippet-line", "snippet-length", "paths-empty", "paths-too-many", "paths-no-name",
+         "complexity-low", "complexity-max", "complexity-kind", "complexity-line", "complexity-column", "complexity-too-many"];
 
     [Theory]
     [MemberData(nameof(InvalidCode))]
@@ -313,6 +314,18 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
             },
             "paths-no-name" => CriticalA with { DependencyPaths = [[new PackageRef(" ", "1.0.0")]] },
             "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
+            "complexity-low" => CriticalA with { Complexity = new ComplexityBreakdown(0, 15, []) },
+            "complexity-max" => CriticalA with { Complexity = new ComplexityBreakdown(2, -1, [new("if", 1)]) },
+            "complexity-kind" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new(" ", 1)]) },
+            "complexity-line" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 0)]) },
+            "complexity-column" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 0)]) },
+            "complexity-too-many" => CriticalA with
+            {
+                Complexity = new ComplexityBreakdown(
+                    ComplexityBreakdown.MaxPoints + 2,
+                    15,
+                    [.. Enumerable.Repeat(new ComplexityPoint("if", 1, 1), ComplexityBreakdown.MaxPoints + 1)]),
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(problem)),
         };
         using var client = server.CreateClient(token);
@@ -324,6 +337,7 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         {
             "snippet" => "findings[0].snippet",
             "paths" => "findings[0].dependencyPaths",
+            "complexity" => "findings[0].complexity",
             _ => "findings[0].endLine",
         };
         Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);

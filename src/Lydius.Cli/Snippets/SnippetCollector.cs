@@ -56,15 +56,30 @@ internal static partial class SnippetCollector
 
     internal static CodeSnippet? Extract(IReadOnlyList<string> lines, Finding finding)
     {
-        var start = finding.Location.StartLine ?? 0;
-        if (start < 1 || start > lines.Count)
+        int from;
+        int to;
+        if (finding.SnippetLines is { } range)
         {
-            return null;
-        }
+            if (range.StartLine < 1 || range.StartLine > lines.Count)
+            {
+                return null;
+            }
 
-        var end = Math.Clamp(finding.Location.EndLine ?? start, start, lines.Count);
-        var from = Math.Max(1, start - ContextLines);
-        var to = Math.Min(Math.Min(lines.Count, end + ContextLines), from + MaxLines - 1);
+            from = range.StartLine;
+            to = Math.Clamp(range.EndLine, from, lines.Count);
+        }
+        else
+        {
+            var start = finding.Location.StartLine ?? 0;
+            if (start < 1 || start > lines.Count)
+            {
+                return null;
+            }
+
+            var end = Math.Clamp(finding.Location.EndLine ?? start, start, lines.Count);
+            from = Math.Max(1, start - ContextLines);
+            to = Math.Min(Math.Min(lines.Count, end + ContextLines), from + MaxLines - 1);
+        }
 
         var text = new StringBuilder();
         for (var number = from; number <= to; number++)

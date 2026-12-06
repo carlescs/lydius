@@ -32,12 +32,14 @@ public sealed class CyclomaticComplexityRule(int maximum = ComplexityLimits.Defa
                 continue;
             }
 
-            var complexity = CyclomaticComplexity.Of(member);
-            if (complexity > Maximum)
+            var breakdown = CyclomaticComplexity.Analyze(member, Maximum);
+            if (breakdown.Complexity > Maximum)
             {
                 yield return new RuleMatch(
                     member.ParameterList,
-                    $"'{NameOf(member)}' has a cyclomatic complexity of {complexity}, above the maximum of {Maximum}. Split it into smaller methods.");
+                    $"'{NameOf(member)}' has a cyclomatic complexity of {breakdown.Complexity}, above the maximum of {Maximum}. Split it into smaller methods.",
+                    SnippetNode: member,
+                    Complexity: breakdown);
             }
         }
     }

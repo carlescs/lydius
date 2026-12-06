@@ -228,4 +228,22 @@
   .code-viewer-highlight-gutter {
     @apply ml-1 w-1 bg-severity-high;
   }
+
+  .code-viewer-point {
+    background: color-mix(in srgb, var(--color-primary) 20%, transparent);
+    border-radius: 2px;
+  }
+
+  .code-viewer-point-active {
+    background: color-mix(in srgb, var(--color-severity-medium) 34%, transparent);
+    outline: 1px solid var(--color-severity-high);
+    border-radius: 2px;
+  }
+
+  .code-viewer-point-badge {
+    color: var(--color-fg-muted);
+    font-size: 0.75rem;
+    font-style: italic;
+    opacity: 0.85;
+  }
 }

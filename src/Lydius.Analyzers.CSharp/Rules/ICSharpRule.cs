@@ -22,4 +22,11 @@ public interface ICSharpRule
 /// smallest node that identifies the problem (the call, the assignment), not the whole statement.
 /// </summary>
 /// <param name="Severity">Overrides the rule's severity for this match.</param>
-public sealed record RuleMatch(SyntaxNode Node, string Message, Severity? Severity = null);
+/// <param name="SnippetNode">When set, the snippet covers this node instead of only a few lines around <paramref name="Node"/>.</param>
+/// <param name="Complexity">For cyclomatic complexity findings, how the score was calculated.</param>
+public sealed record RuleMatch(
+    SyntaxNode Node,
+    string Message,
+    Severity? Severity = null,
+    SyntaxNode? SnippetNode = null,
+    ComplexityBreakdown? Complexity = null);

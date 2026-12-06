@@ -116,6 +116,13 @@ internal static partial class AnalysisUploadValidator
                     $"At most {PackageRef.MaxPathsPerFinding} paths of 1 to {PackageRef.MaxPathLength} packages, each with a name (≤300) and an optional version (≤200).");
             }
 
+            if (f.Complexity is { } complexity && !ValidComplexity(complexity))
+            {
+                Add(
+                    $"findings[{i}].complexity",
+                    $"Complexity ≥ 1, maximum ≥ 0 and at most {ComplexityBreakdown.MaxPoints} decision points with a kind (≤{ComplexityBreakdown.MaxKindLength}) and 1-based line.");
+            }
+
             if (f.HelpUri is { } uri && (!uri.IsAbsoluteUri || uri.Scheme is not ("http" or "https") || uri.AbsoluteUri.Length > 2000))
             {
                 Add($"findings[{i}].helpUri", "Must be an absolute http(s) URL.");
@@ -149,6 +156,14 @@ internal static partial class AnalysisUploadValidator
         paths.Count <= PackageRef.MaxPathsPerFinding
         && paths.All(path => path is { Count: > 0 and <= PackageRef.MaxPathLength }
             && path.All(p => p is { Name: { Length: > 0 and <= 300 } name } && !string.IsNullOrWhiteSpace(name) && p.Version is null or { Length: > 0 and <= 200 }));
+
+    private static bool ValidComplexity(ComplexityBreakdown complexity) =>
+        complexity.Complexity >= 1
+        && complexity.Maximum >= 0
+        && complexity.Points is { Count: <= ComplexityBreakdown.MaxPoints } points
+        && points.All(p =>
+            p is { Kind: { Length: > 0 and <= ComplexityBreakdown.MaxKindLength } kind, Line: >= 1, Column: null or >= 1 }
+            && !string.IsNullOrWhiteSpace(kind));
 
     [GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
     private static partial Regex CommitSha();

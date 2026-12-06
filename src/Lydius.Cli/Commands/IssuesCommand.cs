@@ -241,6 +241,17 @@ internal static class IssuesCommand
             }
         }
 
+        if (detail.Complexity is { } complexity)
+        {
+            output.WriteLine();
+            var parts = complexity.Points
+                .GroupBy(p => p.Kind, StringComparer.Ordinal)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => $"{g.Count()} {g.Key}");
+            output.WriteLine($"Complexity: {complexity.Complexity} (max {complexity.Maximum}) = 1 base + {string.Join(" + ", parts)}");
+        }
+
         if (detail.DependencyPaths.Count > 0)
         {
             output.WriteLine();

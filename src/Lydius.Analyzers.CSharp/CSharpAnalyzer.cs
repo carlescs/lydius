@@ -128,6 +128,7 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
             foreach (var match in rule.Analyze(root, model, ct))
             {
                 var span = match.Node.GetLocation().GetLineSpan();
+                var snippetSpan = match.SnippetNode?.GetLocation().GetLineSpan();
                 yield return new Finding
                 {
                     RuleId = rule.Id,
@@ -137,6 +138,8 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
                     Location = new SourceLocation(path, span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1),
                     Fingerprint = Fingerprint.Compute(rule.Id, path, EnclosingSymbol(match.Node, model, ct), match.Node.ToString()),
                     HelpUri = rule.HelpUri,
+                    SnippetLines = snippetSpan is { } s ? new LineRange(s.StartLinePosition.Line + 1, s.EndLinePosition.Line + 1) : null,
+                    Complexity = match.Complexity,
                 };
             }
         }

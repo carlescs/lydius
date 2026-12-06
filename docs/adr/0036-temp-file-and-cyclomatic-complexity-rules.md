@@ -19,6 +19,10 @@ The calculation is `CyclomaticComplexity.Of(node)` in `Lydius.Analyzers.CSharp`:
 
 The finding sits on the member's parameter list, so its fingerprint (rule id, path, enclosing member and that text) does not change when the body is edited, and the finding is not reported as fixed and new again after every change. The message names the complexity and the maximum.
 
+To make the finding reviewable in full without altering its fingerprint:
+- `Finding.SnippetLines` carries the full member's start and end lines so `SnippetCollector` extracts the entire method (up to `CodeSnippet.MaxLength`, raised to 64,000 characters) instead of ±4 lines around the parameter list.
+- `CyclomaticComplexity.Analyze(node, maximum)` returns a `ComplexityBreakdown(complexity, maximum, points)` listing every decision point's construct `kind`, 1-based `line` and `column` in source order. It travels with the finding (`findings.Complexity` `jsonb`, migration `AddFindingComplexity`), is returned on finding detail and project issue detail, printed by `lydius issues show`, and shown graphically on the dashboard's finding page (`ComplexityBreakdownComponent`: stacked contribution bar vs project maximum, interactive construct filter pills, SVG decision-path flow diagram jumping to lines in Monaco, and `+1` inline badges).
+
 ### The per-project maximum
 
 - `projects.MaxCyclomaticComplexity` (`integer`, not null, default 15, migration `AddProjectMaxCyclomaticComplexity`). The default lives in `ComplexityLimits.Default`; valid values are 1 to 1000 (`ComplexityLimits.IsValid`).

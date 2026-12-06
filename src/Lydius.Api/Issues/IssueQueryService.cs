@@ -79,6 +79,7 @@ internal sealed class IssueQueryService(LydiusDbContext db)
                     f.SnippetStartLine,
                     f.Snippet,
                     f.DependencyPaths,
+                    f.Complexity,
                     Dismissal = db.Issues
                         .Where(i => i.BranchId == a.BranchId && i.Fingerprint == f.Fingerprint)
                         .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
@@ -95,7 +96,8 @@ internal sealed class IssueQueryService(LydiusDbContext db)
                 DependencyPathsJson.Deserialize(detail.DependencyPaths),
                 detail.Analysis.ToContract(dashboardUrl),
                 new Uri(dashboardUrl, $"analyses/{detail.Analysis.Id}/findings/{detail.Issue.Id}"),
-                detail.Dismissal?.ToContract());
+                detail.Dismissal?.ToContract(),
+                ComplexityJson.Deserialize(detail.Complexity));
     }
 
     private IQueryable<FindingRecord> Open(AnalysisRow analysis) =>

@@ -40,6 +40,9 @@ public sealed record MergeRequestRef(string Id, string TargetBranch)
 /// For a vulnerable dependency, how it gets into the project (see <see cref="Finding.DependencyPaths"/>).
 /// Null for other findings and from CLIs older than this field.
 /// </param>
+/// <param name="Complexity">
+/// For cyclomatic complexity findings, how the score was calculated. Null for other findings and older CLIs.
+/// </param>
 public sealed record UploadedFinding(
     string RuleId,
     FindingKind Kind,
@@ -51,7 +54,8 @@ public sealed record UploadedFinding(
     Uri? HelpUri,
     int? EndLine = null,
     CodeSnippet? Snippet = null,
-    IReadOnlyList<IReadOnlyList<PackageRef>>? DependencyPaths = null)
+    IReadOnlyList<IReadOnlyList<PackageRef>>? DependencyPaths = null,
+    ComplexityBreakdown? Complexity = null)
 {
     public static UploadedFinding From(Finding finding) => From(finding, null);
 
@@ -70,7 +74,8 @@ public sealed record UploadedFinding(
             finding.HelpUri,
             end > start ? end : null,
             snippet,
-            finding.DependencyPaths.Count > 0 ? finding.DependencyPaths : null);
+            finding.DependencyPaths.Count > 0 ? finding.DependencyPaths : null,
+            finding.Complexity);
     }
 }
 
@@ -78,7 +83,7 @@ public sealed record UploadedFinding(
 public sealed record CodeSnippet(int StartLine, string Text)
 {
     /// <summary>Longest snippet text the server accepts, in characters.</summary>
-    public const int MaxLength = 16_000;
+    public const int MaxLength = 64_000;
 }
 
 /// <param name="DependsOn">
