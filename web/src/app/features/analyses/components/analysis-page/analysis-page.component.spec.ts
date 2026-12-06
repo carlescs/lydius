@@ -141,13 +141,22 @@ describe('AnalysisPageComponent', () => {
     expect(subtitle).toContain('merge request 12 into develop');
   });
 
-  it('sends the filter from the query string to the API', async () => {
+  it('hides dismissed findings by default and sends the filter from the query string', async () => {
+    const defaultFixture = TestBed.createComponent(AnalysisPageComponent);
+    defaultFixture.componentRef.setInput('analysisId', 'a2');
+    defaultFixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    const defaultParams = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request
+      .params;
+    expect(defaultParams.get('dismissed')).toBe('false');
+
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('severity', 'High');
     fixture.componentRef.setInput('ruleId', 'GHSA-1');
     fixture.componentRef.setInput('newOnly', 'true');
-    fixture.componentRef.setInput('dismissed', 'hide');
+    fixture.componentRef.setInput('dismissed', 'show');
     fixture.componentRef.setInput('page', '3');
     fixture.detectChanges();
     TestBed.tick();
@@ -158,7 +167,7 @@ describe('AnalysisPageComponent', () => {
     expect(params.get('severity')).toBe('High');
     expect(params.get('ruleId')).toBe('GHSA-1');
     expect(params.get('newOnly')).toBe('true');
-    expect(params.get('dismissed')).toBe('false');
+    expect(params.has('dismissed')).toBe(false);
     expect(params.get('page')).toBe('3');
   });
 
@@ -178,7 +187,16 @@ describe('AnalysisPageComponent', () => {
       total: 1,
       facets: { ...page.facets, dismissedCount: 1 },
     };
-    const fixture = await render({ dismissed: 'only' }, dismissed);
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('dismissed', 'only');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(request.request.params.get('dismissed')).toBe('true');
+    request.flush(dismissed);
+    await fixture.whenStable();
     fixture.detectChanges();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const element = fixture.nativeElement as HTMLElement;
@@ -188,10 +206,15 @@ describe('AnalysisPageComponent', () => {
       ...element.querySelectorAll<HTMLSelectElement>('app-findings-filters select'),
     ].find((s) => s.closest('label')?.textContent?.includes('Dismissed'))!;
     expect(select.value).toBe('only');
-    select.value = 'hide';
+    select.value = 'show';
     select.dispatchEvent(new Event('change'));
     expect(navigate).toHaveBeenCalledWith([], {
-      queryParams: { severity: null, ruleId: null, newOnly: null, dismissed: 'hide', page: null },
+      queryParams: { severity: null, ruleId: null, newOnly: null, dismissed: 'show', page: null },
+    });
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { severity: null, ruleId: null, newOnly: null, dismissed: null, page: null },
     });
   });
 
@@ -201,6 +224,29 @@ describe('AnalysisPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-findings-filters')?.textContent,
     ).not.toContain('Dismissed');
+  });
+
+  it('says when all findings are dismissed and lets the user show them', async () => {
+    const element = (
+      await render(
+        {},
+        {
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: 50,
+          facets: { severities: [], rules: [], newCount: 0, total: 2, dismissedCount: 2 },
+        },
+      )
+    ).nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-segmented-bar')).toBeNull();
+    expect(element.textContent).toContain('All findings are dismissed.');
+    const select = [
+      ...element.querySelectorAll<HTMLSelectElement>('app-findings-filters select'),
+    ].find((s) => s.closest('label')?.textContent?.includes('Dismissed'))!;
+    expect(select.value).toBe('');
+    expect(select.textContent).toContain('Show (2)');
   });
 
   it('ignores unknown severities in the query string', async () => {

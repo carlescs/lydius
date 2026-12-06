@@ -113,22 +113,34 @@
       @if (result.facets.total === 0) {
         <p class="message">No findings. Nothing to fix here.</p>
       } @else {
-        <div class="max-w-2xl">
-          <h2 class="sr-only">Findings by severity</h2>
-          <app-segmented-bar
-            [parts]="severityParts()"
-            label="Findings by severity; select one to show only those"
-            [selectable]="true"
-            (partSelect)="applyFilter({ severity: $any($event) })"
-          />
-        </div>
+        @if (result.facets.severities.length > 0) {
+          <div class="max-w-2xl">
+            <h2 class="sr-only">Findings by severity</h2>
+            <app-segmented-bar
+              [parts]="severityParts()"
+              label="Findings by severity; select one to show only those"
+              [selectable]="true"
+              (partSelect)="applyFilter({ severity: $any($event) })"
+            />
+          </div>
+        }
         <app-findings-filters
           [facets]="result.facets"
           [filter]="filter()"
           (filterChange)="applyFilter($event)"
         />
         @if (result.items.length === 0) {
-          <p class="message">No findings match these filters.</p>
+          <p class="message">
+            {{
+              result.facets.total === result.facets.dismissedCount &&
+              !filter().severity &&
+              !filter().ruleId &&
+              !filter().newOnly &&
+              !filter().dismissed
+                ? 'All findings are dismissed.'
+                : 'No findings match these filters.'
+            }}
+          </p>
         } @else {
           <div>
             <app-findings-table [analysisId]="analysisId()" [findings]="result.items" />

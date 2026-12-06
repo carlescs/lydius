@@ -22,14 +22,14 @@ import { FindingsTableComponent } from '../findings-table/findings-table.compone
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
-  value === 'hide' || value === 'only' ? value : undefined;
+  value === 'show' || value === 'only' ? value : undefined;
 
 type AnalysisTab = 'findings' | 'fixed';
 
 /**
- * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=hide&page=2`: an analysis and its
- * findings. The filter lives in the query string so filtered views can be linked and reloaded.
- * `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed.
+ * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
+ * findings (dismissed ones hidden by default). The filter lives in the query string so filtered views can be
+ * linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed.
  */
 @Component({
   selector: 'app-analysis-page',
@@ -56,7 +56,7 @@ export class AnalysisPageComponent {
   readonly severity = input(undefined, { transform: toSeverity });
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
-  /** `hide` or `only`; dismissed findings are shown with the others when missing. */
+  /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
   /** Query parameter; the findings when missing or unknown. */
