@@ -232,6 +232,53 @@ describe('DependencyGraphComponent', () => {
     expect(aside?.textContent).toContain('Lodash modular utilities.');
   });
 
+  it('reveals transitive labels earlier on zoom and inverse-scales label size for legibility', () => {
+    const manyItems = Array.from({ length: 65 }, (_, i) =>
+      dependency({
+        id: i + 1,
+        name: `pkg-${i + 1}`,
+        version: '1.0.0',
+        isDirect: i === 0,
+        dependsOn: i === 0 ? [2] : [],
+      }),
+    );
+
+    const fixture = TestBed.createComponent(DependencyGraphComponent);
+    fixture.componentRef.setInput('items', manyItems);
+    fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('analysisId', 'a1');
+    fixture.detectChanges();
+
+    const svg = element(fixture).querySelector<SVGSVGElement>('svg[role="img"]')!;
+    const transitiveLabel = () =>
+      findNode(fixture, 'pkg-2')!.querySelector<SVGTextElement>('text.node-label')!;
+
+    // At 50% zoom on a >60-node graph, transitive labels stay hidden while zoomed-out font size boosts gently.
+    svg.dispatchEvent(new WheelEvent('wheel', { deltaY: 0 })); // ensure listener active
+    const comp = fixture.componentInstance as unknown as {
+      zoomScale: { set(v: number): void };
+    };
+    comp.zoomScale.set(0.5);
+    fixture.detectChanges();
+    expect(transitiveLabel().style.display).toBe('none');
+    const zoomedOutFont = Number.parseFloat(transitiveLabel().style.fontSize);
+    expect(zoomedOutFont).toBeGreaterThan(11.5);
+
+    // At 95% zoom (>= 90%), transitive labels become visible.
+    comp.zoomScale.set(0.95);
+    fixture.detectChanges();
+    expect(transitiveLabel().style.display).toBe('');
+
+    // At 250% zoom, SVG font-size shrinks inversely (~5.32px SVG -> ~13.3px on screen) and label stays high-contrast.
+    comp.zoomScale.set(2.5);
+    fixture.detectChanges();
+    const zoomedInFont = Number.parseFloat(transitiveLabel().style.fontSize);
+    expect(zoomedInFont).toBeLessThan(6);
+    expect(zoomedInFont * 2.5).toBeGreaterThan(12);
+    expect(zoomedInFont * 2.5).toBeLessThanOrEqual(14);
+    expect(transitiveLabel().getAttribute('fill')).toBe('var(--color-fg)');
+  });
+
   it('toggles full screen and shows a restore button (fallback mode and Escape)', async () => {
     const fixture = render();
 

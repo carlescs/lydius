@@ -66,7 +66,8 @@ const SEVERITY_CSS_VAR: Record<Severity, string> = {
 const DEFAULT_WIDTH = 800;
 const DEFAULT_HEIGHT = 600;
 const AUTO_LABEL_THRESHOLD = 60;
-const ZOOM_LABEL_THRESHOLD = 1.35;
+const ZOOM_LABEL_THRESHOLD = 0.9;
+const MAX_ZOOM_SCALE = 8;
 const LARGE_GRAPH_THRESHOLD = 200;
 
 /**
@@ -277,7 +278,7 @@ export class DependencyGraphComponent {
             [width, height],
           ];
         })
-        .scaleExtent([0.15, 4])
+        .scaleExtent([0.15, MAX_ZOOM_SCALE])
         .on('zoom', (event) => {
           this.currentTransform = event.transform;
           select(viewportEl).attr('transform', event.transform.toString());
@@ -554,7 +555,7 @@ export class DependencyGraphComponent {
     const node = this.simNodesById.get(id);
     if (!svgEl || !this.zoomBehavior || !node) return;
     const { width, height } = this.viewportSize();
-    const scale = Math.max(this.currentTransform.k, 1.05);
+    const scale = Math.max(this.currentTransform.k, 1.35);
     const next = zoomIdentity
       .translate(width / 2 - node.x * scale, height / 2 - node.y * scale)
       .scale(scale);
@@ -891,8 +892,18 @@ export class DependencyGraphComponent {
         return d.data.worstBelow ? '3 2' : null;
       });
 
+    const safeScale = Math.max(scale, 0.15);
+    const labelFontPx =
+      safeScale >= 1
+        ? Math.min(14, 11.5 + (safeScale - 1) * 1.2) / safeScale
+        : Math.min(16, 11.5 / Math.pow(safeScale, 0.45));
+    const labelStrokePx = Math.min(4.5, 3.2 / Math.max(0.4, safeScale));
+    const labelGapPx = 3 / Math.max(0.5, safeScale);
+
     nodes
       .select<SVGTextElement>('text.node-label')
+      .attr('y', (d) => d.data.radius + labelFontPx * 0.95 + labelGapPx)
+      .style('font-size', `${labelFontPx.toFixed(2)}px`)
       .style('display', (d) => {
         if (showAllLabels || autoShowAll) return null;
         if (hasSearch && searchMatches.has(d.id)) return null;
@@ -906,13 +917,15 @@ export class DependencyGraphComponent {
           : '500',
       )
       .attr('fill', (d) =>
-        (hasSearch && searchMatches.has(d.id)) || (activeId !== null && connectedIds.has(d.id))
+        safeScale >= 1.1 ||
+        (hasSearch && searchMatches.has(d.id)) ||
+        (activeId !== null && connectedIds.has(d.id))
           ? 'var(--color-fg)'
           : 'var(--color-fg-muted)',
       )
       .style('paint-order', 'stroke')
       .style('stroke', 'var(--color-surface)')
-      .style('stroke-width', '3px')
+      .style('stroke-width', `${labelStrokePx.toFixed(2)}px`)
       .style('stroke-linejoin', 'round');
   }
 
