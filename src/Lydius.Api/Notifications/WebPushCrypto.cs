@@ -44,7 +44,7 @@ internal static class WebPushCrypto
             using var key = ECDiffieHellman.Create(ToParameters(publicKey, null));
             return true;
         }
-        catch (CryptographicException)
+        catch (Exception ex) when (ex is CryptographicException or PlatformNotSupportedException { InnerException: CryptographicException })
         {
             return false;
         }

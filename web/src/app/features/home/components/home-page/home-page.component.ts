@@ -114,7 +114,8 @@ export class HomePageComponent {
       return { kind, label: KIND_LABELS[kind], count, share: count / kindMax };
     });
 
-    const day = (date: string, pattern: string) => formatDate(date, pattern, this.locale, 'UTC');
+    const day = (date: string, pattern: string) =>
+      formatDate(date.includes('T') ? date : `${date}T00:00:00Z`, pattern, this.locale, 'UTC');
     const openTrend: LineDatum[] = overview.trend.map((d) => ({
       key: d.date,
       label: day(d.date, 'MMM d'),
