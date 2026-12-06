@@ -169,7 +169,7 @@ claude mcp add --transport http lydius https://lydius.example.com/mcp --header "
 
 ### Dismissing issues
 
-An issue that is not a problem (false positive), or one the team accepts (won't fix), can be dismissed with a comment: from its finding page in the dashboard (**Dismiss**), or by an assistant over MCP. From the branch's next scan on it is left out of open issues (`lydius issues`, `list_issues`) and never fails the quality gate; analyses already made keep their result. A dismissal follows the issue to branches it reaches later, so a false positive dismissed on a pull request stays dismissed once merged. **Reopen** on the finding page undoes it. The findings list marks dismissed findings and can hide them or show only them (ADR 0032).
+An issue that is not a problem (false positive), or one the team accepts (won't fix), can be dismissed with a comment: from its finding page in the dashboard (**Dismiss**), or by an assistant over MCP. From the branch's next scan on it is left out of open issues (`lydius issues`, `list_issues`) and never fails the quality gate; analyses already made keep their result. A dismissal follows the issue to branches it reaches later, so a false positive dismissed on a pull request stays dismissed once merged. **Reopen** on the finding page undoes it. The findings list hides dismissed findings by default, and can show them (marked) or show only them (ADR 0032).
 
 The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 

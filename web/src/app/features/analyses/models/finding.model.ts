@@ -14,8 +14,8 @@ export interface IssueDismissal {
   readonly at: string;
 }
 
-/** Whether the findings list shows dismissed findings: all of them (default), none, or only those. */
-export type DismissedFilter = 'hide' | 'only';
+/** Whether the findings list shows dismissed findings: none (default), all of them, or only those. */
+export type DismissedFilter = 'show' | 'only';
 
 /** One finding of an analysis. `isNew` means it was not in the baseline. */
 export interface FindingItem {

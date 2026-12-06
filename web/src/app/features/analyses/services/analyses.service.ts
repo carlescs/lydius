@@ -46,7 +46,7 @@ export class AnalysesService {
       if (severity) params['severity'] = severity;
       if (ruleId) params['ruleId'] = ruleId;
       if (newOnly) params['newOnly'] = true;
-      if (dismissed) params['dismissed'] = dismissed === 'only';
+      if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
       return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`), params };
     });
   }
