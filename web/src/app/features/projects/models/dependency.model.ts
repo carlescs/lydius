@@ -40,7 +40,7 @@ export interface DependencyList {
 }
 
 /** How the dependencies page shows them. */
-export type DependencyView = 'grid' | 'tree';
+export type DependencyView = 'grid' | 'tree' | 'graph';
 
 /** Grid order: by package name, or most severe advisory first. */
 export type DependencySort = 'name' | 'severity';

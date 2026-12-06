@@ -185,4 +185,31 @@ describe('DependenciesPageComponent', () => {
 
     expect(element(fixture).textContent).toContain('older CLI');
   });
+
+  it('switches to and renders the interactive graph view', async () => {
+    const fixture = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const graphBtn = [...element(fixture).querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Graph',
+    )!;
+    graphBtn.click();
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { view: 'graph' },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+
+    fixture.componentRef.setInput('view', 'graph');
+    fixture.detectChanges();
+    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(4);
+    expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(1);
+    expect(element(fixture).textContent).not.toContain('older CLI');
+  });
+
+  it('explains a missing graph for analyses from older CLIs', async () => {
+    const fixture = await render({ view: 'graph' }, { ...list, hasGraph: false });
+
+    expect(element(fixture).textContent).toContain('older CLI');
+  });
 });

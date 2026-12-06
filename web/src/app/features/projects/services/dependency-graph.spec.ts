@@ -1,5 +1,5 @@
 import { dependency } from '../../../testing/fixtures';
-import { buildGraph, leadingTo, matches, worstBelow } from './dependency-graph';
+import { buildDiagramData, buildGraph, leadingTo, matches, worstBelow } from './dependency-graph';
 
 describe('dependency graph', () => {
   // app -> mkdirp -> minimist (critical); app -> lodash; orphan -> lodash; loop-a <-> loop-b
@@ -51,5 +51,22 @@ describe('dependency graph', () => {
     expect(matches(items[0], { query: 'mini', vulnerableOnly: false })).toBe(false);
     expect(matches(items[0], { vulnerableOnly: true })).toBe(false);
     expect(matches(items[6], { lockfile: 'package-lock.json', vulnerableOnly: false })).toBe(false);
+  });
+
+  it('builds diagram nodes and directed links for all packages and filtered subgraphs', () => {
+    const all = buildDiagramData(items, { vulnerableOnly: false });
+    expect(all.nodes.length).toBe(7);
+    expect(all.links.map((l) => l.id)).toEqual(['1->2', '6->5', '5->6', '4->3']);
+    expect(all.byId.get(1)?.worstBelow).toBe('Critical');
+    expect(all.byId.get(2)?.parentIds).toEqual([1]);
+
+    const vulnerable = buildDiagramData(items, { vulnerableOnly: true });
+    expect(vulnerable.nodes.map((n) => n.item.name)).toEqual(['mkdirp', 'minimist']);
+    expect(vulnerable.nodes.map((n) => n.isMatch)).toEqual([false, true]);
+    expect(vulnerable.links.map((l) => l.id)).toEqual(['1->2']);
+
+    const searched = buildDiagramData(items, { query: 'mkdirp', vulnerableOnly: false });
+    expect(searched.nodes.map((n) => n.item.name)).toEqual(['mkdirp', 'minimist']);
+    expect(searched.nodes.map((n) => n.isMatch)).toEqual([true, false]);
   });
 });
