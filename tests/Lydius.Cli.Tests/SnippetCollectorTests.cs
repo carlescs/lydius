@@ -45,6 +45,23 @@ public sealed class SnippetCollectorTests : IDisposable
     }
 
     [Fact]
+    public void Extracts_the_full_snippet_range_beyond_MaxLines_when_requested()
+    {
+        var lines = Lines.Select((l, i) => i == 44 ? l + " " + new string('y', 400) : l).ToArray();
+        var finding = Finding(start: 10, end: 11) with { SnippetLines = new LineRange(10, 75) };
+
+        var snippet = SnippetCollector.Extract(lines, finding)!;
+
+        var extracted = snippet.Text.Split('\n');
+        Assert.Equal(10, snippet.StartLine);
+        Assert.Equal(66, extracted.Length);
+        Assert.Equal("line 10", extracted[0]);
+        Assert.Equal("line 75", extracted[^1]);
+        Assert.Equal(SnippetCollector.MaxLineLength + 1, extracted[35].Length);
+        Assert.EndsWith("…", extracted[35], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Masks_credential_lines_in_every_snippet_of_the_file()
     {
         // Line 2 is a credential finding's; the weak hash on line 4 has it in its context.

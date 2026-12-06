@@ -27,4 +27,13 @@ public sealed record Finding
     /// <see cref="PackageRef.MaxPathsPerFinding"/>. Empty for other findings.
     /// </summary>
     public IReadOnlyList<IReadOnlyList<PackageRef>> DependencyPaths { get; init; } = [];
+
+    /// <summary>
+    /// Overrides the lines extracted as a snippet when the finding's <see cref="Location"/> only marks part
+    /// of the construct (for example, a method's parameter list while the snippet should show the full method).
+    /// </summary>
+    public LineRange? SnippetLines { get; init; }
+
+    /// <summary>For cyclomatic complexity findings: the total, project maximum and each decision point.</summary>
+    public ComplexityBreakdown? Complexity { get; init; }
 }

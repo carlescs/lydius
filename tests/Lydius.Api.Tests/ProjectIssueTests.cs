@@ -119,7 +119,9 @@ public sealed class ProjectIssueTests(LydiusTestServer server) : IClassFixture<L
     public async Task Shows_one_issue_with_its_code_and_dependency_paths()
     {
         var (_, token) = await server.CreateProjectAsync();
-        var analysis = await UploadAsync(token, "main", "a1a1a1a", Advisory, SqlInjection);
+        var complexity = new ComplexityBreakdown(3, 1, [new("if", 11, 5), new("?:", 12, 9)]);
+        var withComplexity = SqlInjection with { Complexity = complexity };
+        var analysis = await UploadAsync(token, "main", "a1a1a1a", Advisory, withComplexity);
         using var cli = server.CreateClient(token);
         var items = (await cli.GetFromJsonAsync<ProjectIssuesResponse>("/api/project/issues", Ct))!.Items;
 
@@ -127,10 +129,12 @@ public sealed class ProjectIssueTests(LydiusTestServer server) : IClassFixture<L
         var advisory = (await cli.GetFromJsonAsync<ProjectIssueDetail>($"/api/project/issues/{items.Single(i => i.Kind == FindingKind.Sca).Id}", Ct))!;
 
         Assert.Equal(SqlInjection.Snippet, sql.Snippet);
+        Assert.Equal(complexity, sql.Complexity);
         Assert.Empty(sql.DependencyPaths);
         Assert.Equal(analysis.AnalysisId, sql.Analysis.Id);
         Assert.Equal(new Uri($"http://localhost/analyses/{analysis.AnalysisId}/findings/{sql.Issue.Id}"), sql.Url);
         Assert.Null(advisory.Snippet);
+        Assert.Null(advisory.Complexity);
         Assert.Equal("express@4.0.0 > qs@1.0.0", string.Join(" > ", advisory.DependencyPaths.Single()));
     }
 

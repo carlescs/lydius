@@ -1,3 +1,4 @@
+using Lydius.Core.Findings;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -13,34 +14,57 @@ namespace Lydius.Analyzers.CSharp;
 /// </summary>
 public static class CyclomaticComplexity
 {
-    public static int Of(SyntaxNode member)
+    public static int Of(SyntaxNode member) => Analyze(member).Complexity;
+
+    /// <summary>Counts the base path plus every decision point in <paramref name="member"/>, in source order.</summary>
+    public static ComplexityBreakdown Analyze(SyntaxNode member, int maximum = 0)
     {
         ArgumentNullException.ThrowIfNull(member);
 
-        var complexity = 1;
+        var points = new List<ComplexityPoint>();
         foreach (var node in member.DescendantNodes())
         {
-            switch (node)
+            var point = node switch
             {
-                case IfStatementSyntax or WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax or ForEachStatementSyntax
-                    or CatchClauseSyntax or ConditionalExpressionSyntax or CaseSwitchLabelSyntax or CasePatternSwitchLabelSyntax:
-                    complexity++;
-                    break;
-                case SwitchExpressionArmSyntax arm when arm.WhenClause is not null || arm.Pattern is not DiscardPatternSyntax:
-                    complexity++;
-                    break;
-                case BinaryExpressionSyntax binary when binary.Kind() is SyntaxKind.LogicalAndExpression or SyntaxKind.LogicalOrExpression or SyntaxKind.CoalesceExpression:
-                    complexity++;
-                    break;
-                case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
-                    complexity++;
-                    break;
-                case BinaryPatternSyntax pattern when pattern.Kind() is SyntaxKind.AndPattern or SyntaxKind.OrPattern:
-                    complexity++;
-                    break;
+                IfStatementSyntax s => Point("if", s.IfKeyword.GetLocation()),
+                WhileStatementSyntax s => Point("while", s.WhileKeyword.GetLocation()),
+                DoStatementSyntax s => Point("do", s.DoKeyword.GetLocation()),
+                ForStatementSyntax s => Point("for", s.ForKeyword.GetLocation()),
+                ForEachStatementSyntax s => Point("foreach", s.ForEachKeyword.GetLocation()),
+                CatchClauseSyntax s => Point("catch", s.CatchKeyword.GetLocation()),
+                ConditionalExpressionSyntax s => Point("?:", s.QuestionToken.GetLocation()),
+                CaseSwitchLabelSyntax s => Point("case", s.Keyword.GetLocation()),
+                CasePatternSwitchLabelSyntax s => Point("case", s.Keyword.GetLocation()),
+                SwitchExpressionArmSyntax arm when arm.WhenClause is not null || arm.Pattern is not DiscardPatternSyntax
+                    => Point("switch arm", arm.Pattern.GetLocation()),
+                BinaryExpressionSyntax binary when binary.Kind() is SyntaxKind.LogicalAndExpression or SyntaxKind.LogicalOrExpression or SyntaxKind.CoalesceExpression
+                    => Point(
+                        binary.Kind() switch
+                        {
+                            SyntaxKind.LogicalAndExpression => "&&",
+                            SyntaxKind.LogicalOrExpression => "||",
+                            _ => "??",
+                        },
+                        binary.OperatorToken.GetLocation()),
+                AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression)
+                    => Point("??=", assignment.OperatorToken.GetLocation()),
+                BinaryPatternSyntax pattern when pattern.Kind() is SyntaxKind.AndPattern or SyntaxKind.OrPattern
+                    => Point(pattern.IsKind(SyntaxKind.AndPattern) ? "and" : "or", pattern.OperatorToken.GetLocation()),
+                _ => null,
+            };
+
+            if (point is not null)
+            {
+                points.Add(point);
             }
         }
 
-        return complexity;
+        return new ComplexityBreakdown(1 + points.Count, maximum, points);
+    }
+
+    private static ComplexityPoint Point(string kind, Location location)
+    {
+        var pos = location.GetLineSpan().StartLinePosition;
+        return new ComplexityPoint(kind, pos.Line + 1, pos.Character + 1);
     }
 }

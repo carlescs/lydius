@@ -7,6 +7,7 @@ export interface FakeEditor {
   language: string;
   options: Record<string, unknown>;
   decorations: { range: FakeRange; options: Record<string, unknown> }[];
+  revealedLines: number[];
   theme: string;
   disposed: boolean;
 }
@@ -59,6 +60,7 @@ export function provideFakeMonaco(options: { fail?: boolean } = {}): {
           },
           options: { ...createOptions },
           decorations: [],
+          revealedLines: [],
           theme,
           disposed: false,
         };
@@ -67,6 +69,8 @@ export function provideFakeMonaco(options: { fail?: boolean } = {}): {
           getModel: () => ({
             setValue: (value: string) => (model.value = value),
             getLineCount: () => model.value.split('\n').length,
+            getLineMaxColumn: (lineNumber: number) =>
+              (model.value.split('\n')[lineNumber - 1]?.length ?? 0) + 1,
             dispose: () => undefined,
             get language() {
               return model.language;
@@ -84,6 +88,7 @@ export function provideFakeMonaco(options: { fail?: boolean } = {}): {
           onDidContentSizeChange: () => undefined,
           getContentHeight: () => 100,
           revealLinesInCenterIfOutsideViewport: () => undefined,
+          revealLineInCenter: (lineNumber: number) => state.revealedLines.push(lineNumber),
           dispose: () => (state.disposed = true),
         };
       },

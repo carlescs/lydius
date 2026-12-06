@@ -20,6 +20,16 @@ export interface LineRange {
   readonly end: number;
 }
 
+/** An inline marker on a specific line/column (e.g. a cyclomatic complexity decision point). */
+export interface CodeAnnotation {
+  readonly line: number;
+  readonly column?: number | null;
+  readonly length?: number;
+  readonly label: string;
+  readonly tooltip?: string;
+  readonly active?: boolean;
+}
+
 /**
  * Read-only code, shown with the Monaco editor: syntax colouring picked from the file name, line
  * numbers that start at `firstLine` (for an excerpt of a larger file) and highlighted lines.
@@ -40,6 +50,8 @@ export class CodeViewerComponent {
   /** Number of the first line of `code` in its file. */
   readonly firstLine = input(1);
   readonly highlight = input<LineRange | null>(null);
+  readonly annotations = input<readonly CodeAnnotation[]>([]);
+  readonly focusLine = input<{ readonly line: number; readonly nonce: number } | null>(null);
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('editor');
   protected readonly ready = signal(false);
@@ -70,7 +82,23 @@ export class CodeViewerComponent {
 
     afterRenderEffect(() => {
       if (!this.ready()) return;
-      this.render(this.code(), this.fileName(), this.firstLine(), this.highlight());
+      this.render(
+        this.code(),
+        this.fileName(),
+        this.firstLine(),
+        this.highlight(),
+        this.annotations(),
+      );
+    });
+
+    afterRenderEffect(() => {
+      const focus = this.focusLine();
+      if (!this.ready() || !focus || !this.editor) return;
+      const lineCount = this.editor.getModel()?.getLineCount() ?? 0;
+      const rel = focus.line - this.firstLine() + 1;
+      if (rel >= 1 && rel <= lineCount) {
+        this.editor.revealLineInCenter(rel);
+      }
     });
 
     destroyRef.onDestroy(() => {
@@ -79,7 +107,13 @@ export class CodeViewerComponent {
     });
   }
 
-  private render(code: string, fileName: string, firstLine: number, highlight: LineRange | null) {
+  private render(
+    code: string,
+    fileName: string,
+    firstLine: number,
+    highlight: LineRange | null,
+    annotations: readonly CodeAnnotation[],
+  ) {
     const monaco = this.monaco!;
     const language = languageFor(monaco, fileName);
     const model = this.editor?.getModel();
@@ -105,26 +139,74 @@ export class CodeViewerComponent {
       monaco.editor.setModelLanguage(model, language);
     }
 
-    const lastLine = firstLine + this.editor.getModel()!.getLineCount() - 1;
+    const currentModel = this.editor.getModel()!;
+    const lineCount = currentModel.getLineCount();
+    const lastLine = firstLine + lineCount - 1;
     this.editor.updateOptions({
       lineNumbers: (n) => String(n + firstLine - 1),
       lineNumbersMinChars: Math.max(3, String(lastLine).length + 1),
     });
 
+    const nextDecorations: editor.IModelDeltaDecoration[] = [];
+
     if (highlight) {
       const start = Math.max(1, highlight.start - firstLine + 1);
       const end = Math.max(start, highlight.end - firstLine + 1);
-      this.decorations!.set([
-        {
-          range: new monaco.Range(start, 1, end, 1),
-          options: {
-            isWholeLine: true,
-            className: 'code-viewer-highlight',
-            linesDecorationsClassName: 'code-viewer-highlight-gutter',
-          },
+      nextDecorations.push({
+        range: new monaco.Range(start, 1, end, 1),
+        options: {
+          isWholeLine: true,
+          className: 'code-viewer-highlight',
+          linesDecorationsClassName: 'code-viewer-highlight-gutter',
         },
-      ]);
+      });
       this.editor.revealLinesInCenterIfOutsideViewport(start, end);
+    }
+
+    if (annotations.length > 0) {
+      const byLine = new Map<number, CodeAnnotation[]>();
+      for (const ann of annotations) {
+        const rel = ann.line - firstLine + 1;
+        if (rel < 1 || rel > lineCount) continue;
+        const maxCol = currentModel.getLineMaxColumn(rel);
+        if (ann.column && ann.column >= 1 && ann.column < maxCol) {
+          const endCol = Math.min(maxCol, ann.column + (ann.length ?? 1));
+          nextDecorations.push({
+            range: new monaco.Range(rel, ann.column, rel, endCol),
+            options: {
+              inlineClassName: ann.active ? 'code-viewer-point-active' : 'code-viewer-point',
+              hoverMessage: ann.tooltip ? { value: ann.tooltip } : undefined,
+            },
+          });
+        }
+        const list = byLine.get(rel);
+        if (list) {
+          list.push(ann);
+        } else {
+          byLine.set(rel, [ann]);
+        }
+      }
+
+      for (const [rel, group] of byLine) {
+        const maxCol = currentModel.getLineMaxColumn(rel);
+        const labels = group.map((g) => g.label).join(', ');
+        const anyActive = group.some((g) => g.active);
+        nextDecorations.push({
+          range: new monaco.Range(rel, maxCol, rel, maxCol),
+          options: {
+            isWholeLine: anyActive,
+            className: anyActive ? 'code-viewer-point-active' : undefined,
+            after: {
+              content: `  · +${group.length} (${labels})`,
+              inlineClassName: 'code-viewer-point-badge',
+            },
+          },
+        });
+      }
+    }
+
+    if (nextDecorations.length > 0) {
+      this.decorations!.set(nextDecorations);
     } else {
       this.decorations!.clear();
     }

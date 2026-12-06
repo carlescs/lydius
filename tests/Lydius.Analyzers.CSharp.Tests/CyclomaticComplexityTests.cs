@@ -117,6 +117,81 @@ public sealed class CyclomaticComplexityTests
     public void Rejects_a_negative_maximum() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Rules.CyclomaticComplexityRule(-1));
 
+    [Fact]
+    public void Analyze_records_every_decision_point_in_source_order_with_line_and_column()
+    {
+        const string Code = """
+            class C
+            {
+                int Compute(int a, bool b, int? x)
+                {
+                    if (b && x is > 0 and < 10)
+                    {
+                        var r = a switch { 1 => 10, _ => 0 };
+                        return r > 0 ? r : (x ?? 0);
+                    }
+                    try
+                    {
+                        while (a > 0) { a--; }
+                    }
+                    catch (System.Exception)
+                    {
+                    }
+                    finally
+                    {
+                    }
+                    return x?.CompareTo(0) ?? 0;
+                }
+            }
+            """;
+        var method = Parse(Code);
+
+        var breakdown = CyclomaticComplexity.Analyze(method, maximum: 5);
+
+        Assert.Equal(5, breakdown.Maximum);
+        Assert.Equal(1 + breakdown.Points.Count, breakdown.Complexity);
+        Assert.Equal(
+            [
+                ("if", 5, 9),
+                ("&&", 5, 15),
+                ("and", 5, 27),
+                ("switch arm", 7, 32),
+                ("?:", 8, 26),
+                ("??", 8, 35),
+                ("while", 12, 13),
+                ("catch", 14, 9),
+                ("??", 20, 32),
+            ],
+            breakdown.Points.Select(p => (p.Kind, p.Line, p.Column ?? 0)));
+    }
+
+    [Fact]
+    public void Attaches_full_method_snippet_lines_and_complexity_breakdown_while_keeping_location_on_parameters()
+    {
+        const string Code = """
+            class C
+            {
+                void LongMethod(
+                    int a,
+                    bool b)
+                {
+                    if (a > 0) { }
+                    if (b) { }
+                }
+            }
+            """;
+
+        var finding = Assert.Single(Analyze(Code, maximum: 2), f => f.RuleId == RuleId);
+
+        Assert.Equal((3, 5), (finding.Location.StartLine, finding.Location.EndLine));
+        Assert.Equal(new LineRange(3, 9), finding.SnippetLines);
+        Assert.NotNull(finding.Complexity);
+        Assert.Equal((3, 2), (finding.Complexity.Complexity, finding.Complexity.Maximum));
+        Assert.Equal(
+            [new ComplexityPoint("if", 7, 9), new ComplexityPoint("if", 8, 9)],
+            finding.Complexity.Points);
+    }
+
     /// <summary>A method <c>M</c> whose complexity is <paramref name="decisions"/> + 1.</summary>
     private static string Branches(int decisions) =>
         "class C { void M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", decisions)) + "} }";

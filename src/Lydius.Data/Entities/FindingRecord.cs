@@ -36,6 +36,12 @@ public sealed class FindingRecord
     /// </summary>
     public string? DependencyPaths { get; set; }
 
+    /// <summary>
+    /// For cyclomatic complexity findings, how the score was calculated: JSON of
+    /// <see cref="Core.Findings.ComplexityBreakdown"/>, or null.
+    /// </summary>
+    public string? Complexity { get; set; }
+
     public required string Message { get; set; }
 
     public string? HelpUri { get; set; }

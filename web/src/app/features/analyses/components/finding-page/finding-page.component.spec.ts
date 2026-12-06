@@ -110,6 +110,49 @@ describe('FindingPageComponent', () => {
     expect(editors.length).toBe(0);
   });
 
+  it('shows the graphical complexity breakdown and full method when complexity is present', async () => {
+    const element = await render({
+      ...detail,
+      finding: {
+        ...detail.finding,
+        ruleId: 'csharp/cyclomatic-complexity',
+        severity: 'Low',
+        line: 10,
+        message: "'M' has a cyclomatic complexity of 4, above the maximum of 2.",
+      },
+      endLine: 10,
+      snippet: {
+        startLine: 10,
+        text: 'void M(bool b, bool c)\n{\n  if (b && c)\n  {\n    return;\n  }\n  if (!b) { }\n}',
+      },
+      complexity: {
+        complexity: 4,
+        maximum: 2,
+        points: [
+          { kind: 'if', line: 12, column: 3 },
+          { kind: '&&', line: 12, column: 9 },
+          { kind: 'if', line: 16, column: 3 },
+        ],
+      },
+    });
+
+    expect(element.querySelector('[data-testid="complexity-breakdown"]')).toBeTruthy();
+    expect(element.textContent).toContain('Full method');
+    expect(element.textContent).toContain('Lines 10–17');
+    expect(editors.length).toBe(1);
+    expect(editors[0].decorations.some((d) => d.options['after'])).toBe(true);
+
+    element.querySelector('[data-testid="flow-step-3"]')!.dispatchEvent(new MouseEvent('click'));
+    TestBed.tick();
+
+    expect(editors[0].revealedLines).toEqual([7]);
+    expect(
+      editors[0].decorations.some(
+        (d) => d.options['inlineClassName'] === 'code-viewer-point-active',
+      ),
+    ).toBe(true);
+  });
+
   it('says when a finding has no line', async () => {
     const element = await render({
       ...detail,

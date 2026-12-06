@@ -113,6 +113,23 @@ public sealed class IssuesCommandTests
     }
 
     [Fact]
+    public async Task Shows_complexity_calculation_when_present()
+    {
+        server.IssueDetails[10] = new ProjectIssueDetail(
+            Issue(10, Severity.Low, "csharp/cyclomatic-complexity", "src/Router.cs", 5, endLine: 6),
+            new CodeSnippet(5, "void Route(int a)\n{\n  if (a > 0) { }\n  if (a > 1) { }\n}"),
+            [],
+            server.IssueAnalysis,
+            new Uri("https://lydius.test/analyses/01938000-0000-7000-8000-000000000001/findings/10"),
+            Complexity: new ComplexityBreakdown(4, 2, [new("if", 7, 3), new("if", 8, 3), new("&&", 8, 12)]));
+
+        var (exitCode, output, _) = await RunAsync(["issues", "show", "10"]);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Complexity: 4 (max 2) = 1 base + 2 if + 1 &&", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Shows_how_a_vulnerable_package_gets_in()
     {
         server.IssueDetails[9] = new ProjectIssueDetail(

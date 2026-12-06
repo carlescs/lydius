@@ -227,6 +227,7 @@ internal static class DashboardEndpoints
                     f.SnippetStartLine,
                     f.Snippet,
                     f.DependencyPaths,
+                    f.Complexity,
                     Dismissal = db.Issues
                         .Where(i => i.BranchId == db.Analyses.Where(a => a.Id == f.AnalysisId).Select(a => a.BranchId).Single()
                             && i.Fingerprint == f.Fingerprint)
@@ -255,7 +256,8 @@ internal static class DashboardEndpoints
                     DependencyPathsJson.Deserialize(detail.DependencyPaths),
                     detail.Analysis.Summary,
                     detail.Analysis.ProjectId,
-                    detail.Analysis.ProjectName));
+                    detail.Analysis.ProjectName,
+                    ComplexityJson.Deserialize(detail.Complexity)));
         });
 
         api.MapGet("/analyses/{id:guid}/dependencies", async (Guid id, LydiusDbContext db, CancellationToken ct) =>

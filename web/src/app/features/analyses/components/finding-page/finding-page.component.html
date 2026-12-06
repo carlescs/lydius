@@ -119,13 +119,30 @@
         </p>
       }
     } @else {
-      <h2 class="mt-2">Affected code</h2>
+      @if (d.complexity; as complexity) {
+        <app-complexity-breakdown
+          [breakdown]="complexity"
+          [selectedLine]="focusLine()?.line ?? null"
+          [(activeKind)]="activeKind"
+          (selectLine)="jumpToLine($event)"
+        />
+      }
+
+      <h2 class="mt-2">{{ d.complexity ? 'Full method' : 'Affected code' }}</h2>
+      @if (d.complexity && d.snippet; as snippet) {
+        <p class="sub -mt-2">
+          Lines {{ snippet.startLine }}–{{ snippetEndLine(snippet) }} · Parameter list and
+          <code>+1</code> decision points highlighted.
+        </p>
+      }
       @if (d.snippet; as snippet) {
         <app-code-viewer
           [code]="snippet.text"
           [fileName]="f.filePath"
           [firstLine]="snippet.startLine"
           [highlight]="highlight()"
+          [annotations]="annotations()"
+          [focusLine]="focusLine()"
         />
       } @else if (f.line) {
         <p class="message">

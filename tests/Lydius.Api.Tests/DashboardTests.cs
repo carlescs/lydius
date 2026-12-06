@@ -208,6 +208,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     {
         var name = $"dash-{Guid.NewGuid():N}";
         var (projectId, token) = await server.CreateProjectAsync(name);
+        var complexity = new ComplexityBreakdown(4, 2, [new("if", 10, 5), new("&&", 10, 12), new("while", 12, 5)]);
         var sql = Finding("csharp/sql-injection", Severity.High) with
         {
             Kind = FindingKind.Sast,
@@ -215,6 +216,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
             Line = 12,
             EndLine = 13,
             Snippet = new CodeSnippet(8, "line 8\nline 9\nline 10\nline 11\nvar sql = \"SELECT \" +\n    name;\nline 14"),
+            Complexity = complexity,
         };
         IReadOnlyList<IReadOnlyList<PackageRef>> paths =
         [
@@ -232,10 +234,12 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
 
         Assert.Equal(("csharp/sql-injection", "src/Db.cs", 12, 13), (detail!.Finding.RuleId, detail.Finding.FilePath, detail.Finding.Line, detail.EndLine));
         Assert.Equal(sql.Snippet, detail.Snippet);
+        Assert.Equal(complexity, detail.Complexity);
         Assert.Equal((upload.AnalysisId, "main", projectId, name), (detail.Analysis.Id, detail.Analysis.BranchName, detail.ProjectId, detail.ProjectName));
         Assert.Empty(detail.DependencyPaths);
         Assert.Null(sca!.Snippet);
         Assert.Null(sca.EndLine);
+        Assert.Null(sca.Complexity);
         Assert.Equal(paths, sca.DependencyPaths);
     }
 

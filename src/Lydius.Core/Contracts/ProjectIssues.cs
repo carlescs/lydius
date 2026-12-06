@@ -57,10 +57,12 @@ public sealed record ProjectIssuesResponse(
 /// <param name="Analysis">The analysis that reported it.</param>
 /// <param name="Url">The finding's page in the dashboard.</param>
 /// <param name="Dismissal">Set when the issue is dismissed as a false positive or won't fix (ADR 0032).</param>
+/// <param name="Complexity">For cyclomatic complexity findings, how the score was calculated.</param>
 public sealed record ProjectIssueDetail(
     ProjectIssue Issue,
     CodeSnippet? Snippet,
     IReadOnlyList<IReadOnlyList<PackageRef>> DependencyPaths,
     ProjectIssueAnalysis Analysis,
     Uri Url,
-    IssueDismissal? Dismissal = null);
+    IssueDismissal? Dismissal = null,
+    ComplexityBreakdown? Complexity = null);
