@@ -129,11 +129,13 @@
       }
 
       <h2 class="mt-2">{{ d.complexity ? 'Full method' : 'Affected code' }}</h2>
-      @if (d.complexity && d.snippet; as snippet) {
-        <p class="sub -mt-2">
-          Lines {{ snippet.startLine }}–{{ snippetEndLine(snippet) }} · Parameter list and
-          <code>+1</code> decision points highlighted.
-        </p>
+      @if (d.complexity; as complexity) {
+        @if (d.snippet; as snippet) {
+          <p class="sub -mt-2">
+            Lines {{ snippet.startLine }}–{{ snippetEndLine(snippet) }} · Inline running sums shown;
+            lines above the maximum ({{ complexity.maximum }}) highlighted in red.
+          </p>
+        }
       }
       @if (d.snippet; as snippet) {
         <app-code-viewer
@@ -142,6 +144,7 @@
           [firstLine]="snippet.startLine"
           [highlight]="highlight()"
           [annotations]="annotations()"
+          [lineBadges]="lineBadges()"
           [focusLine]="focusLine()"
         />
       } @else if (f.line) {

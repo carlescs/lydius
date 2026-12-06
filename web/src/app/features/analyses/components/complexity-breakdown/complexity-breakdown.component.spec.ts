@@ -26,7 +26,7 @@ describe('ComplexityBreakdownComponent', () => {
     };
   }
 
-  it('renders the complexity formula, maximum marker, and over-limit badge', () => {
+  it('renders the complexity formula, cumulative step chart, maximum marker, and over-limit badge', () => {
     const { element } = render();
 
     expect(element.textContent).toContain('1 base path + 4 decision points = 5');
@@ -36,10 +36,18 @@ describe('ComplexityBreakdownComponent', () => {
     ).toBe('+3 over limit');
     expect(element.textContent).toContain('Max 2');
     expect(element.textContent).toContain('Maximum (2)');
-    expect(element.textContent).toContain('Total independent paths: 5');
+
+    const chart = element.querySelector('[data-testid="complexity-chart"]')!;
+    const stepPath = chart.querySelector('path.stroke-primary')?.getAttribute('d')!;
+    expect(stepPath.match(/[MHV]/g)).toEqual(['M', 'H', 'V', 'H', 'V', 'H', 'V']);
+    expect(chart.querySelector('path.stroke-danger')).toBeTruthy();
+    expect(chart.textContent).toContain('Base');
+    expect(chart.textContent).toContain('L12');
+    expect(chart.textContent).toContain('L15');
+    expect(chart.textContent).toContain('L18');
   });
 
-  it('omits the over-limit badge when complexity does not exceed the maximum', () => {
+  it('omits the over-limit badge and danger stroke when complexity does not exceed the maximum', () => {
     const { element } = render({
       complexity: 2,
       maximum: 2,
@@ -47,10 +55,10 @@ describe('ComplexityBreakdownComponent', () => {
     });
 
     expect(element.querySelector('[data-testid="complexity-over-badge"]')).toBeNull();
-    expect(element.textContent).not.toContain('Maximum (2)');
+    expect(element.querySelector('[data-testid="complexity-chart"] path.stroke-danger')).toBeNull();
   });
 
-  it('filters flow steps when a construct legend pill is toggled', () => {
+  it('dims non-matching chart stops when a construct legend pill is toggled', () => {
     const { fixture, component, element } = render();
 
     const buttons = [...element.querySelectorAll('[data-testid="complexity-legend"] button')];
@@ -65,26 +73,25 @@ describe('ComplexityBreakdownComponent', () => {
     fixture.detectChanges();
 
     expect(component.activeKind()).toBe('if');
-    expect(
-      element.querySelector('[data-testid="flow-step-1"]')?.classList.contains('opacity-30'),
-    ).toBe(false);
-    expect(
-      element.querySelector('[data-testid="flow-step-2"]')?.classList.contains('opacity-30'),
-    ).toBe(true);
+    const dots = [
+      ...element.querySelectorAll('[data-testid="complexity-chart"] circle[stroke-width="2"]'),
+    ];
+    // Stops: Base (dimmed), L12 (has if -> not dimmed), L15 (has if -> not dimmed), L18 (?: -> dimmed)
+    expect(dots.map((d) => d.classList.contains('opacity-30'))).toEqual([true, false, false, true]);
 
     (buttons[0] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(component.activeKind()).toBeNull();
   });
 
-  it('emits selectLine when clicking or activating a flow step or table line button', () => {
+  it('emits selectLine when clicking or activating a chart stop or table line button', () => {
     const { fixture, component, element } = render();
     const selected: number[] = [];
     component.selectLine.subscribe((line) => selected.push(line));
 
-    const step3 = element.querySelector('[data-testid="flow-step-3"]')!;
-    step3.dispatchEvent(new MouseEvent('click'));
-    step3.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const line15 = element.querySelector('[data-testid="complexity-line-15"]')!;
+    line15.dispatchEvent(new MouseEvent('click'));
+    line15.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     const tableButton = element.querySelector(
       'details table tbody tr:nth-child(3) button',
@@ -93,5 +100,20 @@ describe('ComplexityBreakdownComponent', () => {
     fixture.detectChanges();
 
     expect(selected).toEqual([15, 15, 12]);
+  });
+
+  it('shows a tooltip when navigating chart stops with arrow keys', () => {
+    const { fixture, element } = render();
+    const chart = element.querySelector('[data-testid="complexity-chart"]')!;
+
+    chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    fixture.detectChanges();
+
+    const tooltip = element.querySelector('.shadow-lg')!;
+    expect(tooltip.textContent).toContain('Line 12');
+    expect(tooltip.textContent).toContain('+2 (if, &&)');
+    expect(tooltip.textContent).toContain('Sum: 3');
+    expect(tooltip.textContent).toContain('+1 over max');
   });
 });

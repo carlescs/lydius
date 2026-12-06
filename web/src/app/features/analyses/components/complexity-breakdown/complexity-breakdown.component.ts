@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import { hostWidth } from '../../../../components/charts/chart-scale';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
+import {
+  compactNumber,
+  hostWidth,
+  keyboardIndex,
+  niceTicks,
+} from '../../../../components/charts/chart-scale';
 import { ComplexityBreakdown, ComplexityPoint } from '../../models/finding.model';
 
 interface PaletteEntry {
@@ -38,30 +51,39 @@ interface BarSegment {
   readonly fill: string;
 }
 
-interface FlowStep {
+interface ComplexityStep {
   readonly index: number;
   readonly point: ComplexityPoint;
   readonly running: number;
   readonly overLimit: boolean;
+}
+
+interface ChartStop {
+  readonly key: string;
+  readonly line: number | null;
+  readonly label: string;
+  readonly title: string;
+  readonly added: number;
+  readonly kinds: readonly string[];
+  readonly running: number;
+  readonly overLimit: boolean;
+  readonly x: number;
   readonly y: number;
-  readonly diamond: string;
-  readonly arc: string;
-  readonly fill: string;
-  readonly stroke: string;
+  readonly showLabel: boolean;
   readonly highlighted: boolean;
   readonly dimmed: boolean;
 }
 
-const SPINE_X = 32;
-const ROW_HEIGHT = 40;
-const ENTRY_Y = 24;
-const FIRST_STEP_Y = 68;
+const CHART_HEIGHT = 210;
+const CHART_MARGIN = { top: 20, right: 20, bottom: 26 } as const;
 const BAR_GAP = 2;
+
+let nextClipId = 0;
 
 /**
  * Graphical explanation of how a method's cyclomatic complexity was calculated:
  * 1) a stacked formula bar comparing `1 base + decision points` against the project maximum, and
- * 2) an SVG decision-path flow diagram showing each `+1` branch in source order and where it crosses the limit.
+ * 2) a cumulative step chart showing complexity rising across lines against the maximum.
  */
 @Component({
   selector: 'app-complexity-breakdown',
@@ -75,7 +97,14 @@ export class ComplexityBreakdownComponent {
   readonly activeKind = model<string | null>(null);
   readonly selectLine = output<number>();
 
+  private readonly clipSeed = ++nextClipId;
+  protected readonly underClipId = `complexity-under-${this.clipSeed}`;
+  protected readonly overClipId = `complexity-over-${this.clipSeed}`;
+
   protected readonly width = hostWidth(640);
+  protected readonly chartHeight = CHART_HEIGHT;
+  protected readonly activeStopIndex = signal<number | undefined>(undefined);
+  protected readonly format = compactNumber;
 
   protected readonly groups = computed<readonly ConstructGroup[]>(() => {
     const counts = new Map<string, number>();
@@ -89,14 +118,6 @@ export class ComplexityBreakdownComponent {
         count,
         ...PALETTE[i % PALETTE.length],
       }));
-  });
-
-  protected readonly paletteByKind = computed(() => {
-    const map = new Map<string, ConstructGroup>();
-    for (const g of this.groups()) {
-      map.set(g.kind, g);
-    }
-    return map;
   });
 
   protected readonly overBy = computed(() =>
@@ -135,50 +156,125 @@ export class ComplexityBreakdownComponent {
     return { width: usedWidth, segments, limitX, limitLabelX };
   });
 
-  protected readonly flowLayout = computed(() => {
+  protected readonly steps = computed<readonly ComplexityStep[]>(() => {
     const b = this.breakdown();
-    const byKind = this.paletteByKind();
-    const active = this.activeKind();
-    const selected = this.selectedLine();
-    const width = Math.max(300, this.width() - 48);
-
-    let thresholdY: number | null = null;
-    const steps: FlowStep[] = b.points.map((point, index) => {
+    return b.points.map((point, index) => {
       const running = index + 2;
-      const y = FIRST_STEP_Y + index * ROW_HEIGHT;
-      if (thresholdY === null && b.maximum >= 1 && running > b.maximum) {
-        thresholdY = y - ROW_HEIGHT / 2;
-      }
-      const style = byKind.get(point.kind) ?? PALETTE[0];
-      const matchesFilter = active === null || active === point.kind;
-      const matchesLine = selected !== null && selected === point.line;
       return {
         index: index + 1,
         point,
         running,
-        overLimit: running > b.maximum,
-        y,
-        diamond: `M${SPINE_X},${y - 7}L${SPINE_X + 7},${y}L${SPINE_X},${y + 7}L${SPINE_X - 7},${y}Z`,
-        arc: `M${SPINE_X + 7},${y}C${SPINE_X + 42},${y} ${SPINE_X + 42},${y + 22} ${SPINE_X},${y + 22}`,
-        fill: style.fill,
-        stroke: style.stroke,
-        highlighted: matchesLine,
-        dimmed: !matchesFilter,
+        overLimit: b.maximum > 0 && running > b.maximum,
       };
     });
+  });
 
-    const exitY =
-      steps.length > 0 ? FIRST_STEP_Y + steps.length * ROW_HEIGHT + 6 : FIRST_STEP_Y + 6;
-    const height = exitY + 26;
+  protected readonly chartLayout = computed(() => {
+    const b = this.breakdown();
+    const active = this.activeKind();
+    const selected = this.selectedLine();
+    const chartWidth = Math.max(280, this.width() - 32);
+    const ticks = niceTicks(Math.max(b.complexity, b.maximum, 1), 4);
+    const top = ticks[ticks.length - 1];
+    const endLabel = compactNumber(b.complexity);
+    const left = 12 + 7 * Math.max(...ticks.map((t) => compactNumber(t).length));
+    const right = Math.max(left + 100, chartWidth - CHART_MARGIN.right - 7 * endLabel.length);
+    const bottom = CHART_HEIGHT - CHART_MARGIN.bottom;
+    const plotHeight = bottom - CHART_MARGIN.top;
+    const y = (value: number) => bottom - (value / top) * plotHeight;
+
+    const byLine = new Map<number, { kinds: string[]; running: number }>();
+    b.points.forEach((point, index) => {
+      const running = index + 2;
+      const entry = byLine.get(point.line);
+      if (entry) {
+        entry.kinds.push(point.kind);
+        entry.running = running;
+      } else {
+        byLine.set(point.line, { kinds: [point.kind], running });
+      }
+    });
+
+    const rawStops: {
+      key: string;
+      line: number | null;
+      label: string;
+      title: string;
+      added: number;
+      kinds: readonly string[];
+      running: number;
+    }[] = [
+      {
+        key: 'base',
+        line: null,
+        label: 'Base',
+        title: 'Method entry (base path)',
+        added: 1,
+        kinds: [],
+        running: 1,
+      },
+      ...[...byLine.entries()].map(([line, info]) => ({
+        key: `line-${line}`,
+        line,
+        label: `L${line}`,
+        title: `Line ${line}`,
+        added: info.kinds.length,
+        kinds: info.kinds,
+        running: info.running,
+      })),
+    ];
+
+    const step = rawStops.length > 1 ? (right - left) / (rawStops.length - 1) : 0;
+    const every = Math.ceil(rawStops.length / Math.max(2, Math.floor((right - left) / 56)));
+    const xAt = (i: number) => (rawStops.length > 1 ? left + step * i : left);
+
+    const stops: ChartStop[] = rawStops.map((s, i) => ({
+      ...s,
+      overLimit: b.maximum > 0 && s.running > b.maximum,
+      x: xAt(i),
+      y: y(s.running),
+      showLabel: (rawStops.length - 1 - i) % every === 0,
+      highlighted: selected !== null && s.line === selected,
+      dimmed: active !== null && (s.line === null || !s.kinds.includes(active)),
+    }));
+
+    let line = `M${stops[0].x},${stops[0].y}`;
+    for (let i = 1; i < stops.length; i++) {
+      line += `H${stops[i].x}V${stops[i].y}`;
+    }
+    if (stops.length === 1) {
+      line = `M${left},${stops[0].y}H${right}`;
+    }
+    const lastX = stops.length === 1 ? right : stops[stops.length - 1].x;
+    const area = `${line}L${lastX},${bottom}L${stops[0].x},${bottom}Z`;
+    const maxY = b.maximum >= 1 ? y(b.maximum) : null;
 
     return {
-      width,
-      height,
-      spineX: SPINE_X,
-      entryY: ENTRY_Y,
-      exitY,
-      thresholdY,
-      steps,
+      width: chartWidth,
+      left,
+      right,
+      top: CHART_MARGIN.top,
+      bottom,
+      step,
+      ticks: ticks.map((value) => ({ value, y: y(value) })),
+      maxY,
+      stops,
+      line,
+      area,
+      end: stops[stops.length - 1],
+      endX: lastX,
+      endLabel,
+    };
+  });
+
+  protected readonly chartTooltip = computed(() => {
+    const index = this.activeStopIndex();
+    const layout = this.chartLayout();
+    const stop = index === undefined ? undefined : layout.stops[index];
+    if (!stop) return undefined;
+    return {
+      stop,
+      x: Math.min(Math.max(stop.x, 84), layout.width - 84),
     };
   });
 
@@ -196,7 +292,31 @@ export class ComplexityBreakdownComponent {
     this.activeKind.update((current) => (current === kind ? null : kind));
   }
 
-  protected onStepKeydown(event: KeyboardEvent, line: number): void {
+  protected onChartPointerMove(event: PointerEvent, svg: Element): void {
+    const { left, step, stops } = this.chartLayout();
+    if (stops.length === 0) return;
+    const x = event.clientX - svg.getBoundingClientRect().left;
+    const index = step > 0 ? Math.round((x - left) / step) : 0;
+    this.activeStopIndex.set(Math.min(stops.length - 1, Math.max(0, index)));
+  }
+
+  protected onChartKeydown(event: KeyboardEvent): void {
+    const stops = this.chartLayout().stops;
+    const next = keyboardIndex(event.key, this.activeStopIndex(), stops.length);
+    if (next !== undefined) {
+      event.preventDefault();
+      this.activeStopIndex.set(next);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      const idx = this.activeStopIndex();
+      const line = idx === undefined ? null : (stops[idx]?.line ?? null);
+      if (line !== null) {
+        event.preventDefault();
+        this.selectLine.emit(line);
+      }
+    }
+  }
+
+  protected onStopKeydown(event: KeyboardEvent, line: number): void {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.selectLine.emit(line);

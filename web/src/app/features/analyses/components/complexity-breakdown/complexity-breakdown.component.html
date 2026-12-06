@@ -1,6 +1,6 @@
 @let b = breakdown();
 @let bar = barLayout();
-@let flow = flowLayout();
+@let chart = chartLayout();
 
 <section
   class="card flex flex-col gap-5"
@@ -109,198 +109,236 @@
 
   <div>
     <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-      <h3 class="text-sm font-semibold">Decision-path flow</h3>
+      <h3 class="text-sm font-semibold">Cumulative complexity</h3>
       <p class="sub">
-        Each decision point branches a new independent path (+1). Click a step to jump to its line.
+        Running sum across lines vs. the maximum ({{ b.maximum }}). Click a point to jump to its
+        line.
       </p>
     </div>
 
-    <div class="max-h-[26rem] overflow-auto rounded-lg border border-line bg-surface-muted/40 p-3">
+    <div class="relative">
       <svg
-        class="block overflow-visible"
-        [attr.width]="flow.width"
-        [attr.height]="flow.height"
-        [attr.viewBox]="'0 0 ' + flow.width + ' ' + flow.height"
+        #chartSvg
+        class="block w-full overflow-visible outline-none focus-visible:outline-2 focus-visible:outline-primary"
+        [attr.width]="chart.width"
+        [attr.height]="chartHeight"
+        [attr.viewBox]="'0 0 ' + chart.width + ' ' + chartHeight"
         role="group"
-        [attr.aria-label]="'Decision-path flow for ' + summary()"
+        tabindex="0"
+        data-testid="complexity-chart"
+        [attr.aria-label]="'Cumulative complexity chart for ' + summary()"
+        (pointermove)="onChartPointerMove($event, chartSvg)"
+        (pointerleave)="activeStopIndex.set(undefined)"
+        (blur)="activeStopIndex.set(undefined)"
+        (keydown)="onChartKeydown($event)"
       >
-        <!-- Main execution spine -->
-        <line
-          [attr.x1]="flow.spineX"
-          [attr.x2]="flow.spineX"
-          [attr.y1]="flow.entryY"
-          [attr.y2]="flow.exitY"
-          class="stroke-line"
-          stroke-width="2"
-        />
+        @if (chart.maxY !== null) {
+          <defs>
+            <clipPath [id]="underClipId">
+              <rect
+                [attr.x]="chart.left - 4"
+                [attr.y]="chart.maxY - 1"
+                [attr.width]="chart.right - chart.left + 8"
+                [attr.height]="chart.bottom - chart.maxY + 4"
+              />
+            </clipPath>
+            <clipPath [id]="overClipId">
+              <rect
+                [attr.x]="chart.left - 4"
+                y="0"
+                [attr.width]="chart.right - chart.left + 8"
+                [attr.height]="chart.maxY"
+              />
+            </clipPath>
+          </defs>
+        }
 
-        <!-- Threshold line where complexity crosses the project maximum -->
-        @if (flow.thresholdY !== null) {
+        <!-- Horizontal Y-axis grid lines -->
+        @for (t of chart.ticks; track t.value) {
           <line
-            x1="8"
-            [attr.x2]="flow.width - 8"
-            [attr.y1]="flow.thresholdY"
-            [attr.y2]="flow.thresholdY"
-            class="stroke-danger/70"
+            [attr.x1]="chart.left"
+            [attr.x2]="chart.right"
+            [attr.y1]="t.y"
+            [attr.y2]="t.y"
+            class="stroke-line"
+            stroke-width="1"
+            shape-rendering="crispEdges"
+          />
+          <text
+            [attr.x]="chart.left - 8"
+            [attr.y]="t.y"
+            text-anchor="end"
+            dominant-baseline="middle"
+            class="fill-fg-muted text-[11px] tabular-nums"
+          >
+            {{ format(t.value) }}
+          </text>
+        }
+
+        <!-- X-axis line labels -->
+        @for (stop of chart.stops; track stop.key) {
+          @if (stop.showLabel) {
+            <text
+              [attr.x]="stop.x"
+              [attr.y]="chart.bottom + 16"
+              text-anchor="middle"
+              class="fill-fg-muted text-[11px] tabular-nums"
+            >
+              {{ stop.label }}
+            </text>
+          }
+        }
+
+        <!-- Cumulative step area and line -->
+        @if (chart.maxY !== null && overBy() > 0) {
+          <g [attr.clip-path]="'url(#' + underClipId + ')'">
+            <path [attr.d]="chart.area" class="fill-primary/10" />
+            <path
+              [attr.d]="chart.line"
+              class="fill-none stroke-primary"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+          </g>
+          <g [attr.clip-path]="'url(#' + overClipId + ')'">
+            <path [attr.d]="chart.area" class="fill-danger/15" />
+            <path
+              [attr.d]="chart.line"
+              class="fill-none stroke-danger"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+          </g>
+        } @else {
+          <path [attr.d]="chart.area" class="fill-primary/10" />
+          <path
+            [attr.d]="chart.line"
+            class="fill-none stroke-primary"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        }
+
+        <!-- Project maximum threshold line -->
+        @if (chart.maxY !== null) {
+          <line
+            [attr.x1]="chart.left"
+            [attr.x2]="chart.right"
+            [attr.y1]="chart.maxY"
+            [attr.y2]="chart.maxY"
+            [class]="overBy() > 0 ? 'stroke-danger' : 'stroke-fg-muted/60'"
             stroke-width="1.5"
             stroke-dasharray="4 3"
           />
           <text
-            [attr.x]="flow.width - 10"
-            [attr.y]="flow.thresholdY - 5"
+            [attr.x]="chart.right"
+            [attr.y]="chart.maxY - 6"
             text-anchor="end"
-            class="fill-danger text-[11px] font-semibold tabular-nums"
+            [class]="
+              overBy() > 0
+                ? 'fill-danger text-[11px] font-semibold tabular-nums'
+                : 'fill-fg-muted text-[11px] font-semibold tabular-nums'
+            "
           >
             Maximum ({{ b.maximum }})
           </text>
         }
 
-        <!-- Entry node -->
-        <circle
-          [attr.cx]="flow.spineX"
-          [attr.cy]="flow.entryY"
-          r="9"
-          class="fill-surface stroke-fg-muted"
-          stroke-width="2"
-        />
-        <text
-          [attr.x]="flow.spineX"
-          [attr.y]="flow.entryY + 1"
-          text-anchor="middle"
-          dominant-baseline="middle"
-          class="fill-fg text-[11px] font-semibold tabular-nums"
-        >
-          1
-        </text>
-        <text
-          [attr.x]="flow.spineX + 20"
-          [attr.y]="flow.entryY + 1"
-          dominant-baseline="middle"
-          class="fill-fg text-xs font-medium"
-        >
-          Method entry (base path)
-        </text>
-        <text
-          [attr.x]="flow.width - 10"
-          [attr.y]="flow.entryY + 1"
-          text-anchor="end"
-          dominant-baseline="middle"
-          class="fill-fg-muted text-xs font-semibold tabular-nums"
-        >
-          1
-        </text>
-
-        <!-- Decision points -->
-        @for (step of flow.steps; track step.index) {
-          <g
-            class="cursor-pointer outline-none focus-visible:opacity-100"
-            [class.opacity-30]="step.dimmed"
-            role="button"
-            tabindex="0"
-            [attr.data-testid]="'flow-step-' + step.index"
-            [attr.aria-label]="
-              'Step ' +
-              step.index +
-              ': ' +
-              step.point.kind +
-              ' on line ' +
-              step.point.line +
-              ', running total ' +
-              step.running
-            "
-            (click)="selectLine.emit(step.point.line)"
-            (keydown)="onStepKeydown($event, step.point.line)"
-          >
-            @if (step.highlighted) {
-              <rect
-                x="4"
-                [attr.y]="step.y - 14"
-                [attr.width]="flow.width - 8"
-                height="28"
-                rx="6"
-                class="fill-primary/10 stroke-primary/50"
-                stroke-width="1"
-              />
-            }
-            <!-- +1 branch arc -->
-            <path
-              [attr.d]="step.arc"
-              fill="none"
-              [class]="step.overLimit ? 'stroke-danger' : step.stroke"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-            <!-- Decision diamond -->
-            <path [attr.d]="step.diamond" [class]="step.overLimit ? 'fill-danger' : step.fill" />
-            <text
-              [attr.x]="flow.spineX + 42"
-              [attr.y]="step.y + 4"
-              class="fill-fg-muted text-[10px] font-semibold tabular-nums"
-            >
-              +1
-            </text>
-            <text
-              [attr.x]="flow.spineX + 66"
-              [attr.y]="step.y + 1"
-              dominant-baseline="middle"
-              class="fill-fg font-mono text-xs font-semibold"
-            >
-              {{ step.point.kind }}
-            </text>
-            <text
-              [attr.x]="flow.spineX + 148"
-              [attr.y]="step.y + 1"
-              dominant-baseline="middle"
-              class="fill-fg-muted text-xs tabular-nums"
-            >
-              line {{ step.point.line }}
-            </text>
-            <text
-              [attr.x]="flow.width - 10"
-              [attr.y]="step.y + 1"
-              text-anchor="end"
-              dominant-baseline="middle"
-              [class]="
-                step.overLimit
-                  ? 'fill-danger text-xs font-semibold tabular-nums'
-                  : 'fill-fg text-xs font-semibold tabular-nums'
-              "
-            >
-              {{ step.running }}
-            </text>
-          </g>
+        <!-- Hover / keyboard crosshair -->
+        @if (chartTooltip(); as tip) {
+          <line
+            [attr.x1]="tip.stop.x"
+            [attr.x2]="tip.stop.x"
+            [attr.y1]="chart.top"
+            [attr.y2]="chart.bottom"
+            class="stroke-fg-muted/50"
+            stroke-width="1"
+          />
         }
 
-        <!-- Exit node -->
-        <circle
-          [attr.cx]="flow.spineX"
-          [attr.cy]="flow.exitY"
-          r="9"
-          [class]="overBy() > 0 ? 'fill-danger-soft stroke-danger' : 'fill-surface stroke-primary'"
-          stroke-width="2"
-        />
+        <!-- Stops per line -->
+        @for (stop of chart.stops; track stop.key; let i = $index) {
+          @if (stop.highlighted) {
+            <circle
+              [attr.cx]="stop.x"
+              [attr.cy]="stop.y"
+              r="8"
+              [class]="stop.overLimit ? 'fill-none stroke-danger' : 'fill-none stroke-primary'"
+              stroke-width="1.5"
+            />
+          }
+          <circle
+            [attr.cx]="stop.x"
+            [attr.cy]="stop.y"
+            [attr.r]="activeStopIndex() === i || stop.highlighted ? 5 : 4"
+            [class]="stop.overLimit ? 'fill-danger stroke-surface' : 'fill-primary stroke-surface'"
+            [class.opacity-30]="stop.dimmed"
+            stroke-width="2"
+          />
+          @if (stop.line !== null) {
+            <g
+              class="cursor-pointer outline-none"
+              role="button"
+              tabindex="0"
+              [attr.data-testid]="'complexity-line-' + stop.line"
+              [attr.aria-label]="
+                stop.title +
+                ': +' +
+                stop.added +
+                ' (' +
+                stop.kinds.join(', ') +
+                '), total ' +
+                stop.running
+              "
+              (click)="selectLine.emit(stop.line)"
+              (keydown)="onStopKeydown($event, stop.line)"
+              (focus)="activeStopIndex.set(i)"
+            >
+              <circle [attr.cx]="stop.x" [attr.cy]="stop.y" r="12" fill="transparent" />
+            </g>
+          }
+        }
+
+        <!-- Final complexity value label -->
         <text
-          [attr.x]="flow.spineX"
-          [attr.y]="flow.exitY + 1"
-          text-anchor="middle"
+          [attr.x]="chart.endX + 8"
+          [attr.y]="chart.end.y"
           dominant-baseline="middle"
           [class]="
             overBy() > 0
-              ? 'fill-danger text-[10px] font-semibold tabular-nums'
-              : 'fill-fg text-[10px] font-semibold tabular-nums'
+              ? 'fill-danger text-xs font-semibold tabular-nums'
+              : 'fill-fg text-xs font-semibold tabular-nums'
           "
         >
-          {{ b.complexity }}
-        </text>
-        <text
-          [attr.x]="flow.spineX + 20"
-          [attr.y]="flow.exitY + 1"
-          dominant-baseline="middle"
-          class="fill-fg-muted text-xs font-medium"
-        >
-          Total independent paths: {{ b.complexity }}
+          {{ chart.endLabel }}
         </text>
       </svg>
+
+      @if (chartTooltip(); as tip) {
+        <div
+          class="pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"
+          [style.left.px]="tip.x"
+          aria-hidden="true"
+        >
+          <p class="font-medium text-fg">{{ tip.stop.title }}</p>
+          @if (tip.stop.line === null) {
+            <p class="text-fg-muted">1 base path</p>
+          } @else {
+            <p class="text-fg-muted tabular-nums">
+              +{{ tip.stop.added }} (<code>{{ tip.stop.kinds.join(', ') }}</code
+              >)
+            </p>
+          }
+          <p class="mt-0.5 tabular-nums">
+            <span class="font-semibold" [class.text-danger]="tip.stop.overLimit"
+              >Sum: {{ tip.stop.running }}</span
+            >
+            @if (tip.stop.overLimit) {
+              <span class="text-danger"> (+{{ tip.stop.running - b.maximum }} over max)</span>
+            }
+          </p>
+        </div>
+      }
     </div>
 
     <details class="mt-2 text-sm">
@@ -329,7 +367,7 @@
               <td class="numeric">+1</td>
               <td class="numeric">1</td>
             </tr>
-            @for (step of flow.steps; track step.index) {
+            @for (step of steps(); track step.index) {
               <tr>
                 <td class="numeric">{{ step.index }}</td>
                 <td>

@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   CodeAnnotation,
+  CodeLineBadge,
   CodeViewerComponent,
 } from '../../../../components/code-viewer/code-viewer.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
@@ -89,16 +90,69 @@ export class FindingPageComponent {
     if (!complexity) return [];
     const activeKind = this.activeKind();
     const selectedLine = this.focusLine()?.line ?? null;
-    return complexity.points.map((p) => ({
-      line: p.line,
-      column: p.column,
-      length: tokenLength(p.kind),
-      label: p.kind,
-      tooltip: `+1 complexity (${p.kind})`,
-      active:
+    return complexity.points.map((p, index) => {
+      const running = index + 2;
+      const overLimit = complexity.maximum > 0 && running > complexity.maximum;
+      return {
+        line: p.line,
+        column: p.column,
+        length: tokenLength(p.kind),
+        label: p.kind,
+        tooltip: `+1 (${p.kind}) · sum ${running}`,
+        active:
+          (activeKind !== null && p.kind === activeKind) ||
+          (selectedLine !== null && p.line === selectedLine),
+        overLimit,
+      };
+    });
+  });
+
+  protected readonly lineBadges = computed<readonly CodeLineBadge[]>(() => {
+    const d = this.detail.value();
+    const complexity = d?.complexity;
+    if (!d || !complexity) return [];
+    const activeKind = this.activeKind();
+    const selectedLine = this.focusLine()?.line ?? null;
+    const baseLine = d.finding.line ?? d.snippet?.startLine ?? null;
+
+    const byLine = new Map<number, { kinds: string[]; running: number; active: boolean }>();
+    complexity.points.forEach((p, index) => {
+      const running = index + 2;
+      const isActive =
         (activeKind !== null && p.kind === activeKind) ||
-        (selectedLine !== null && p.line === selectedLine),
-    }));
+        (selectedLine !== null && p.line === selectedLine);
+      const entry = byLine.get(p.line);
+      if (entry) {
+        entry.kinds.push(p.kind);
+        entry.running = running;
+        entry.active = entry.active || isActive;
+      } else {
+        byLine.set(p.line, { kinds: [p.kind], running, active: isActive });
+      }
+    });
+
+    const badges: CodeLineBadge[] = [];
+    if (baseLine !== null && !byLine.has(baseLine)) {
+      badges.push({
+        line: baseLine,
+        text: '  · 1 (base)',
+        overLimit: complexity.maximum > 0 && 1 > complexity.maximum,
+        active: selectedLine !== null && selectedLine === baseLine,
+      });
+    }
+
+    for (const [line, group] of byLine) {
+      const labels = group.kinds.join(', ');
+      const prefix = line === baseLine ? '1 (base) + ' : '+';
+      badges.push({
+        line,
+        text: `  · ${prefix}${group.kinds.length} (${labels}) · sum ${group.running}`,
+        overLimit: complexity.maximum > 0 && group.running > complexity.maximum,
+        active: group.active,
+      });
+    }
+
+    return badges;
   });
 
   protected readonly location = computed(() => {

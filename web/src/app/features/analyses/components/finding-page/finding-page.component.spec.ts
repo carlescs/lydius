@@ -140,9 +140,22 @@ describe('FindingPageComponent', () => {
     expect(element.textContent).toContain('Full method');
     expect(element.textContent).toContain('Lines 10–17');
     expect(editors.length).toBe(1);
-    expect(editors[0].decorations.some((d) => d.options['after'])).toBe(true);
 
-    element.querySelector('[data-testid="flow-step-3"]')!.dispatchEvent(new MouseEvent('click'));
+    const badges = editors[0].decorations.filter((d) => d.options['after']);
+    expect(badges.map((b) => (b.options['after'] as { content: string }).content)).toEqual([
+      '  · 1 (base)',
+      '  · +2 (if, &&) · sum 3',
+      '  · +1 (if) · sum 4',
+    ]);
+    expect(badges[0].options['className']).toBeUndefined();
+    expect(badges[1].options['className']).toBe('code-viewer-line-over');
+    expect((badges[1].options['after'] as { inlineClassName: string }).inlineClassName).toBe(
+      'code-viewer-point-badge-over',
+    );
+
+    element
+      .querySelector('[data-testid="complexity-line-16"]')!
+      .dispatchEvent(new MouseEvent('click'));
     TestBed.tick();
 
     expect(editors[0].revealedLines).toEqual([7]);
