@@ -16,7 +16,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
-- C# SAST using Roslyn, starting with 5 rules (see M5), now 13.
+- C# SAST using Roslyn, starting with 5 rules (see M5), now 24.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
@@ -150,6 +150,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Five more rules: command injection, weak ciphers (DES, RC2, Triple DES, ECB), XML external entities, `System.Random` for secrets, disabled JWT validation (ADR 0023)
 - [x] Rules: regular expression DoS (built patterns, nested quantifiers) and possible null dereferences (the compiler's nullable analysis, also where the project turns it off; ADR 0024)
 - [x] Rule: `async void` methods, local functions and void-returning async lambdas, excluding event handlers (ADR 0034)
+- [x] Eleven CWE Top 25 rules: XSS, disabled CSRF validation, path traversal, code injection, unrestricted file upload, unbounded `stackalloc`, disabled input validation, permissive CORS, sensitive data exposure, SSRF and disabled request size limits (ADR 0035)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)

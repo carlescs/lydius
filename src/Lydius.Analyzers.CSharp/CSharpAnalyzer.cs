@@ -40,6 +40,17 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
         new RegexDosRule(),
         new NullDereferenceRule(),
         new AsyncVoidRule(),
+        new XssRule(),
+        new CsrfDisabledRule(),
+        new PathTraversalRule(),
+        new CodeInjectionRule(),
+        new UnrestrictedFileUploadRule(),
+        new UnboundedStackallocRule(),
+        new InputValidationDisabledRule(),
+        new PermissiveCorsRule(),
+        new SensitiveDataExposureRule(),
+        new SsrfRule(),
+        new RequestSizeLimitDisabledRule(),
     ];
 
     private readonly IReadOnlyList<ICSharpRule> rules = rules ?? DefaultRules;

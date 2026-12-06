@@ -6,4 +6,7 @@
     <!-- BinaryFormatter is obsolete; the fixture uses it on purpose. -->
     <NoWarn>$(NoWarn);SYSLIB0011;SYSLIB0014;SYSLIB0021</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 </Project>
