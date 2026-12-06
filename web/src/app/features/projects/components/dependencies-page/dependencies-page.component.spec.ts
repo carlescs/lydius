@@ -17,6 +17,7 @@ describe('DependenciesPageComponent', () => {
     mainBranch: 'main',
     createdAt: '2026-01-01T00:00:00Z',
     disabledRules: [],
+    maxCyclomaticComplexity: 15,
     branches: [
       {
         id: 'b-main',

@@ -4,6 +4,7 @@ using Lydius.Cli.Server;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
@@ -143,10 +144,68 @@ public sealed class ScanCommandTests
         var handler = new FakeHttpHandler();
         var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
 
-        var disabled = await client.GetDisabledRulesAsync(TestContext.Current.CancellationToken);
+        var rules = await client.GetProjectRulesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Empty(disabled);
+        Assert.Empty(rules.DisabledRules);
+        Assert.Equal(ComplexityLimits.Default, rules.MaxCyclomaticComplexity);
         Assert.Equal(["/api/project/rules"], handler.Requests);
+    }
+
+    [Fact]
+    public async Task Reports_methods_above_the_projects_cyclomatic_complexity_maximum()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Router.cs"),
+            """
+            class Router
+            {
+                int Route(int a, int b)
+                {
+                    if (a > 0 && b > 0) { return 1; }
+                    return a > b ? 2 : 3;
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        server.MaxCyclomaticComplexity = 3;
+
+        await RunAsync(Scan(repo.Path));
+
+        var finding = Assert.Single(server.Uploads.Single().Findings);
+        Assert.Equal("csharp/cyclomatic-complexity", finding.RuleId);
+        Assert.Contains("complexity of 4, above the maximum of 3", finding.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Allows_methods_up_to_the_projects_cyclomatic_complexity_maximum()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Router.cs"),
+            "class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
+            TestContext.Current.CancellationToken);
+        server.MaxCyclomaticComplexity = 4;
+
+        await RunAsync(Scan(repo.Path));
+
+        Assert.Empty(server.Uploads.Single().Findings);
+    }
+
+    [Fact]
+    public async Task Leaves_out_complexity_findings_when_the_project_turned_the_rule_off()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Router.cs"),
+            "class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
+            TestContext.Current.CancellationToken);
+        server.MaxCyclomaticComplexity = 1;
+        server.DisabledRules.Add("csharp/cyclomatic-complexity");
+
+        await RunAsync(Scan(repo.Path));
+
+        Assert.Empty(server.Uploads.Single().Findings);
     }
 
     [Fact]

@@ -69,6 +69,59 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     [Fact]
+    public async Task Projects_start_with_the_default_cyclomatic_complexity_maximum()
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        using var cli = server.CreateClient(token);
+
+        var detail = await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct);
+        var forCli = await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct);
+
+        Assert.Equal(ComplexityLimits.Default, detail!.MaxCyclomaticComplexity);
+        Assert.Equal(ComplexityLimits.Default, forCli!.MaxCyclomaticComplexity);
+    }
+
+    [Fact]
+    public async Task Admins_set_the_cyclomatic_complexity_maximum_per_project()
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        var (otherId, otherToken) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { maxCyclomaticComplexity = 25 }, Ct);
+        using var cli = server.CreateClient(token);
+        using var otherCli = server.CreateClient(otherToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(25, (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.MaxCyclomaticComplexity);
+        Assert.Equal(25, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
+        Assert.Equal(ComplexityLimits.Default, (await otherCli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
+        Assert.NotEqual(otherId, id);
+
+        // Other fields leave it alone.
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = (string[])["secret/jwt"] }, Ct);
+        Assert.Equal(25, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    [InlineData(ComplexityLimits.Maximum + 1)]
+    public async Task Out_of_range_cyclomatic_complexity_maximums_are_rejected(int maximum)
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { maxCyclomaticComplexity = maximum }, Ct);
+        using var cli = server.CreateClient(token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("maxCyclomaticComplexity", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(ComplexityLimits.Default, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
+    }
+
+    [Fact]
     public async Task Project_rules_need_a_project_token()
     {
         using var anonymous = server.CreateClient(bearerToken: null);

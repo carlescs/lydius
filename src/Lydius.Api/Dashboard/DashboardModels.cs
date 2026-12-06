@@ -45,7 +45,8 @@ public sealed record ProjectDetail(
     string MainBranch,
     DateTimeOffset CreatedAt,
     IReadOnlyList<BranchSummary> Branches,
-    IReadOnlyList<string> DisabledRules);
+    IReadOnlyList<string> DisabledRules,
+    int MaxCyclomaticComplexity);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

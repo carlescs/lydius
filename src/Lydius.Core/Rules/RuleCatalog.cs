@@ -103,6 +103,12 @@ public static class RuleCatalog
         new("csharp/request-size-limit-disabled", FindingKind.Sast, "Request size limit disabled",
             "[DisableRequestSizeLimit], MaxRequestBodySize = null, [RequestSizeLimit(long.MaxValue)] and unbounded FormOptions.MultipartBodyLengthLimit.",
             Severity.Medium, new("https://cwe.mitre.org/data/definitions/770.html")),
+        new("csharp/insecure-temp-file", FindingKind.Sast, "Insecure temporary file",
+            "Path.GetTempFileName(), which makes predictable names in a shared folder and leaves the file behind. Use Path.GetRandomFileName() in a private directory.",
+            Severity.Medium, new("https://cwe.mitre.org/data/definitions/377.html")),
+        new("csharp/cyclomatic-complexity", FindingKind.Sast, "Cyclomatic complexity",
+            "Methods, constructors and operators whose cyclomatic complexity is above the project's maximum (15 unless the project sets another).",
+            Severity.Low, new("https://en.wikipedia.org/wiki/Cyclomatic_complexity")),
 
         Secret("secret/private-key", "Private key", Severity.Critical, "PEM private key blocks (RSA, EC, OpenSSH, PGP, ...)."),
         Secret("secret/aws-access-key-id", "AWS access key ID", Severity.Critical, "AWS access key IDs (AKIA..., ASIA...)."),

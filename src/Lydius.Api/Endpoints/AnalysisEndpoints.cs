@@ -34,12 +34,15 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
-        // The CLI asks which rules the token's project turned off before it scans (ADR 0020).
+        // The CLI asks which rules the token's project turned off, and its complexity maximum, before it scans (ADR 0020, 0036).
         api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
         {
             var projectId = user.GetProjectId();
-            var disabled = await db.Projects.Where(p => p.Id == projectId).Select(p => p.DisabledRules).SingleAsync(ct);
-            return new ProjectRulesResponse(disabled);
+            var rules = await db.Projects
+                .Where(p => p.Id == projectId)
+                .Select(p => new ProjectRulesResponse(p.DisabledRules, p.MaxCyclomaticComplexity))
+                .SingleAsync(ct);
+            return rules;
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
