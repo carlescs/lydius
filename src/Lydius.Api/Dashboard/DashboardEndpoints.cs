@@ -81,7 +81,8 @@ internal static class DashboardEndpoints
                 .Select(b => new BranchSummary(b.Id, b.Name, b.IsMain, b.Count, b.Latest))
                 .ToList();
 
-            return Results.Ok(new ProjectDetail(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered, project.DisabledRules));
+            return Results.Ok(new ProjectDetail(
+                project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered, project.DisabledRules, project.MaxCyclomaticComplexity));
         });
 
         api.MapGet("/branches/{id:guid}/analyses", async (Guid id, int? page, int? pageSize, LydiusDbContext db, CancellationToken ct) =>

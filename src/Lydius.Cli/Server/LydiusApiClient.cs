@@ -20,11 +20,11 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
         return matches;
     }
 
-    public async Task<IReadOnlyList<string>> GetDisabledRulesAsync(CancellationToken ct)
+    public async Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct)
     {
         var body = await SendAsync<ProjectRulesResponse>(
             () => http.GetAsync(new Uri("api/project/rules", UriKind.Relative), ct), "the rules request", ct, notFoundIsEmpty: true);
-        return body?.DisabledRules ?? [];
+        return body is null ? new ProjectRulesResponse([]) : body with { DisabledRules = body.DisabledRules ?? [] };
     }
 
     public Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct) =>

@@ -17,7 +17,9 @@ public sealed record CSharpResult(IReadOnlyList<Finding> Findings, LoadMode Mode
 
 /// <summary>Roslyn-based checks for C# code (see <see cref="Rules"/>).</summary>
 /// <param name="solutionPath">Solution or project to load, relative to the workspace root. Null to discover.</param>
-public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<ICSharpRule>? rules = null) : IAnalyzer
+/// <param name="rules">The rules to run; <see cref="DefaultRules"/> when null.</param>
+/// <param name="maxCyclomaticComplexity">The project's maximum for <see cref="CyclomaticComplexityRule"/>; null keeps the rule's own.</param>
+public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<ICSharpRule>? rules = null, int? maxCyclomaticComplexity = null) : IAnalyzer
 {
     /// <summary>A comment containing this, on the finding's first line or the line above, suppresses it.</summary>
     public const string AllowMarker = "lydius:allow";
@@ -40,9 +42,25 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
         new RegexDosRule(),
         new NullDereferenceRule(),
         new AsyncVoidRule(),
+        new XssRule(),
+        new CsrfDisabledRule(),
+        new PathTraversalRule(),
+        new CodeInjectionRule(),
+        new UnrestrictedFileUploadRule(),
+        new UnboundedStackallocRule(),
+        new InputValidationDisabledRule(),
+        new PermissiveCorsRule(),
+        new SensitiveDataExposureRule(),
+        new SsrfRule(),
+        new RequestSizeLimitDisabledRule(),
+        new InsecureTempFileRule(),
+        new CyclomaticComplexityRule(),
     ];
 
-    private readonly IReadOnlyList<ICSharpRule> rules = rules ?? DefaultRules;
+    private readonly IReadOnlyList<ICSharpRule> rules =
+    [
+        .. (rules ?? DefaultRules).Select(r => r is CyclomaticComplexityRule && maxCyclomaticComplexity is { } max ? new CyclomaticComplexityRule(max) : r),
+    ];
 
     public string Id => "csharp";
 

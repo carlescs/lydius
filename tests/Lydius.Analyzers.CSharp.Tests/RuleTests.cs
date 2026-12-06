@@ -103,6 +103,77 @@ public sealed class RuleTests
         { "csharp/async-void", """using System; using System.Threading.Tasks; class C { void M() { Action a = async delegate { await Task.Yield(); }; a(); } }""" },
         { "csharp/async-void", """using System; using System.Threading.Tasks; class C { Task M() => Task.Run(new Action(async () => await Task.Yield())); }""" },
         { "csharp/async-void", """using System.Threading.Tasks; class C { void M() { var a = async void () => await Task.Yield(); a(); } }""" },
+
+        // Cross-site scripting (CWE-79)
+        { "csharp/xss", """using Microsoft.AspNetCore.Http; class C { object M(string name) => Results.Content($"<div>Hello {name}</div>", "text/html"); }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Mvc; class HomeController : Controller { public object Greet(string name) => Content("<b>" + name + "</b>", "text/html; charset=utf-8"); }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Mvc.Rendering; class C { object M(IHtmlHelper html, string bio) => html.Raw(bio); }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Html; class C { object M(string user) => new HtmlString($"<span>{user}</span>"); }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Components; class C { object M(string raw) => (MarkupString)raw; }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Http; class C { System.Threading.Tasks.Task M(HttpResponse response, string q) => response.WriteAsync($"<p>Search: {q}</p>"); }""" },
+
+        // CSRF disabled (CWE-352)
+        { "csharp/csrf-disabled", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpPost, IgnoreAntiforgeryToken] public object Save() => null!; }""" },
+        { "csharp/csrf-disabled", """using Microsoft.AspNetCore.Mvc; [IgnoreAntiforgeryToken] class EditModel : Microsoft.AspNetCore.Mvc.RazorPages.PageModel { }""" },
+        { "csharp/csrf-disabled", """using Microsoft.AspNetCore.Builder; class C { void M(WebApplication app) => app.MapPost("/hook", () => "ok").DisableAntiforgery(); }""" },
+
+        // Path traversal (CWE-22)
+        { "csharp/path-traversal", """using System.IO; using Microsoft.AspNetCore.Mvc; class FilesController : ControllerBase { [HttpGet] public byte[] Get(string name) => File.ReadAllBytes(Path.Combine("/data", name)); }""" },
+        { "csharp/path-traversal", """using System.IO; using Microsoft.AspNetCore.Builder; class C { void M(WebApplication app) => app.MapGet("/dl", (string path) => new FileStream("/srv/" + path, FileMode.Open)); }""" },
+        { "csharp/path-traversal", """using System.IO; using Microsoft.AspNetCore.Mvc; class DocsController : ControllerBase { public object Download(string file) => PhysicalFile(Path.Combine("/docs", file), "application/pdf"); }""" },
+        { "csharp/path-traversal", """using System.IO; using System.IO.Compression; class C { void M(ZipArchiveEntry entry, string dest) => entry.ExtractToFile(Path.Combine(dest, entry.FullName)); }""" },
+
+        // Code injection (CWE-94)
+        { "csharp/code-injection", """using Microsoft.CodeAnalysis.CSharp.Scripting; class C { object M(string expr) => CSharpScript.EvaluateAsync($"1 + {expr}"); }""" },
+        { "csharp/code-injection", """using System.Data; class C { object M(DataTable t, string filter) => t.Compute("COUNT(Id)", "Name = '" + filter + "'"); }""" },
+        { "csharp/code-injection", """using System.CodeDom.Compiler; class C { object M(CodeDomProvider p, CompilerParameters o, string body) => p.CompileAssemblyFromSource(o, $"class Gen {{ void Run() {{ {body} }} }}"); }""" },
+        { "csharp/code-injection", """using Microsoft.AspNetCore.Mvc; using Microsoft.CodeAnalysis.CSharp.Scripting; class EvalController : ControllerBase { [HttpPost] public object Run(string code) => CSharpScript.RunAsync(code); }""" },
+
+        // Unrestricted file upload (CWE-434)
+        { "csharp/unrestricted-file-upload", """using System.IO; using System.Threading.Tasks; using Microsoft.AspNetCore.Http; class C { async Task M(IFormFile file) { using var s = File.Create(Path.Combine("/uploads", Path.GetFileName(file.FileName))); await file.CopyToAsync(s); } }""" },
+        { "csharp/unrestricted-file-upload", """using System; using System.IO; using Microsoft.AspNetCore.Http; class C { void M(IFormFile file) { var ext = Path.GetExtension(file.FileName); using var s = File.Create($"/uploads/{Guid.NewGuid()}{ext}"); file.CopyTo(s); } }""" },
+        { "csharp/unrestricted-file-upload", """using System.IO; using System.Web; class C { void M(HttpPostedFileBase file) => file.SaveAs(Path.Combine("/uploads", file.FileName)); }""" },
+
+        // Unbounded stackalloc (CWE-121)
+        { "csharp/unbounded-stackalloc", """using System; class C { int M(int n) { Span<byte> b = stackalloc byte[n]; return b.Length; } }""" },
+        { "csharp/unbounded-stackalloc", """using System; class C { int M() { Span<byte> b = stackalloc byte[65536]; return b.Length; } }""" },
+        { "csharp/unbounded-stackalloc", """using System; class C { int M(int items) { var sum = 0; for (var i = 0; i < items; i++) { Span<char> buf = stackalloc char[32]; sum += buf.Length; } return sum; } }""" },
+
+        // Input validation disabled (CWE-20)
+        { "csharp/input-validation-disabled", """using Microsoft.AspNetCore.Mvc; class C { void M(ApiBehaviorOptions o) => o.SuppressModelStateInvalidFilter = true; }""" },
+        { "csharp/input-validation-disabled", """using Microsoft.AspNetCore.Mvc; class C { void M(MvcOptions o) => o.ModelValidatorProviders.Clear(); }""" },
+        { "csharp/input-validation-disabled", """using System.Web.Mvc; class PostsController : Controller { [ValidateInput(false)] public object Save(string body) => body; }""" },
+        { "csharp/input-validation-disabled", """using System.Web.Mvc; class PostDto { [AllowHtml] public string Body { get; set; } = ""; }""" },
+
+        // Permissive CORS (CWE-284)
+        { "csharp/permissive-cors", """using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.AllowAnyOrigin(); }""" },
+        { "csharp/permissive-cors", """using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.SetIsOriginAllowed(_ => true).AllowCredentials(); }""" },
+        { "csharp/permissive-cors", """using System.Web.Http.Cors; [EnableCors("*", "*", "*")] class ItemsController { }""" },
+
+        // Sensitive data exposure (CWE-200)
+        { "csharp/sensitive-data-exposure", """using Microsoft.AspNetCore.Builder; class C { void M(IApplicationBuilder app) => app.UseDeveloperExceptionPage(); }""" },
+        { "csharp/sensitive-data-exposure", """using Microsoft.EntityFrameworkCore; class C { void M(DbContextOptionsBuilder b) => b.EnableSensitiveDataLogging(); }""" },
+        { "csharp/sensitive-data-exposure", """using Microsoft.AspNetCore.SignalR; class C { void M(HubOptions o) => o.EnableDetailedErrors = true; }""" },
+
+        // Server-side request forgery (CWE-918)
+        { "csharp/ssrf", """using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class WebhooksController : ControllerBase { [HttpPost] public Task<string> Test(HttpClient http, string targetUrl) => http.GetStringAsync(targetUrl); }""" },
+        { "csharp/ssrf", """using System.Net.Http; using Microsoft.AspNetCore.Builder; class C { void M(WebApplication app) => app.MapGet("/fetch", (HttpClient http, string host) => http.GetAsync($"https://{host}/status")); }""" },
+        { "csharp/ssrf", """using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class ProxyController : ControllerBase { [HttpGet] public Task<HttpResponseMessage> Lookup(HttpClient http, string slug) => http.GetAsync("https://internal.api/items/" + slug); }""" },
+
+        // Request size limit disabled (CWE-770)
+        { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [DisableRequestSizeLimit] public object Post() => null!; }""" },
+        { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Server.Kestrel.Core; class C { void M(KestrelServerLimits l) => l.MaxRequestBodySize = null; }""" },
+        { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Http.Features; class C { void M(FormOptions o) => o.MultipartBodyLengthLimit = long.MaxValue; }""" },
+        { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [RequestSizeLimit(long.MaxValue)] public object Post() => null!; }""" },
+
+        // Insecure temporary files (CWE-377)
+        { "csharp/insecure-temp-file", """using System.IO; class C { string M() => Path.GetTempFileName(); }""" },
+        { "csharp/insecure-temp-file", """class C { string M() => System.IO.Path.GetTempFileName(); }""" },
+        { "csharp/insecure-temp-file", """using static System.IO.Path; class C { string M() => GetTempFileName(); }""" },
+
+        // Cyclomatic complexity: 16 paths, above the default maximum of 15.
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 15)) + "return a; } }" },
+        { "csharp/cyclomatic-complexity", "class C { C(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0 && a < 9) a++; ", 8)) + "} }" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -185,6 +256,74 @@ public sealed class RuleTests
         { "csharp/async-void", """using System.Threading.Tasks; class C { Task M() => Task.Run(async () => await Task.Yield()); }""" },
         { "csharp/async-void", """using System; using System.Threading.Tasks; class C { void M() { Func<Task> f = async () => await Task.Yield(); var g = async () => await Task.Yield(); _ = (f, g); } }""" },
         { "csharp/async-void", """using System.Threading.Tasks; class C { void M(UnknownLib lib) => lib.Run(async () => await Task.Yield()); }""" },
+
+        // Constant HTML, HTML-encoded values, plain-text Content, non-HTML primitives, unrelated Raw methods.
+        { "csharp/xss", """using Microsoft.AspNetCore.Mvc.Rendering; class C { object M(IHtmlHelper html) => html.Raw("<strong>Note</strong>"); }""" },
+        { "csharp/xss", """using System.Net; using Microsoft.AspNetCore.Http; class C { object M(string name) => Results.Content($"<h1>{WebUtility.HtmlEncode(name)}</h1>", "text/html"); }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Http; class C { object M(string name) => Results.Content($"Hello {name}", "text/plain"); }""" },
+        { "csharp/xss", """using Microsoft.AspNetCore.Http; class C { object M(int count) => Results.Content($"<p>{count}</p>", "text/html"); }""" },
+        { "csharp/xss", """class Parser { public string Raw(string s) => s; } class C { string M(Parser p, string s) => p.Raw(s); }""" },
+
+        // Safe GET endpoints and unrelated methods.
+        { "csharp/csrf-disabled", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpGet, IgnoreAntiforgeryToken] public object Status() => null!; }""" },
+        { "csharp/csrf-disabled", """using Microsoft.AspNetCore.Builder; class C { void M(WebApplication app) => app.MapGet("/ping", () => "ok").DisableAntiforgery(); }""" },
+        { "csharp/csrf-disabled", """class CustomEndpoint { public void DisableAntiforgery() { } } class C { void M(CustomEndpoint e) => e.DisableAntiforgery(); }""" },
+
+        // Non-HTTP file utilities, Path.GetFileName, and GetFullPath + StartsWith canonicalization.
+        { "csharp/path-traversal", """using System.IO; class CliTool { public string Read(string path) => File.ReadAllText(path); }""" },
+        { "csharp/path-traversal", """using System.IO; using Microsoft.AspNetCore.Mvc; class FilesController : ControllerBase { [HttpGet] public byte[] Get(string name) => File.ReadAllBytes(Path.Combine("/data", Path.GetFileName(name))); }""" },
+        { "csharp/path-traversal", """using System; using System.IO; using Microsoft.AspNetCore.Mvc; class FilesController : ControllerBase { [HttpGet] public byte[]? Get(string name) { var full = Path.GetFullPath(Path.Combine("/data", name)); if (!full.StartsWith("/data/", StringComparison.Ordinal)) return null; return File.ReadAllBytes(full); } }""" },
+        { "csharp/path-traversal", """using System; using System.IO; using System.IO.Compression; class C { void M(ZipArchiveEntry entry, string dest) { var full = Path.GetFullPath(Path.Combine(dest, entry.FullName)); if (!full.StartsWith(dest + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return; entry.ExtractToFile(full); } }""" },
+
+        // Constant expressions, Roslyn AST parsing (not execution), unrelated Compute methods.
+        { "csharp/code-injection", """using System.Data; class C { object M(DataTable t) => t.Compute("SUM(Total)", "Active = true"); }""" },
+        { "csharp/code-injection", """using Microsoft.CodeAnalysis.CSharp.Scripting; class C { object M() => CSharpScript.EvaluateAsync("1 + 2"); }""" },
+        { "csharp/code-injection", """class Calculator { public int Compute(string s) => s.Length; } class C { int M(Calculator c, string x) => c.Compute("a" + x); }""" },
+
+        // Extension allowlists, generated file names without client FileName, in-memory copies.
+        { "csharp/unrestricted-file-upload", """using System; using System.IO; using System.Linq; using System.Threading.Tasks; using Microsoft.AspNetCore.Http; class C { static readonly string[] Allowed = [".png", ".jpg"]; async Task M(IFormFile file) { var ext = Path.GetExtension(file.FileName); if (!Allowed.Contains(ext)) return; using var s = File.Create($"/uploads/{Guid.NewGuid()}{ext}"); await file.CopyToAsync(s); } }""" },
+        { "csharp/unrestricted-file-upload", """using System; using System.IO; using System.Threading.Tasks; using Microsoft.AspNetCore.Http; class C { async Task M(IFormFile file) { using var s = File.Create($"/uploads/{Guid.NewGuid()}.bin"); await file.CopyToAsync(s); } }""" },
+        { "csharp/unrestricted-file-upload", """using System.IO; using System.Threading.Tasks; using Microsoft.AspNetCore.Http; class C { async Task M(IFormFile file) { using var ms = new MemoryStream(); await file.CopyToAsync(ms); } }""" },
+
+        // Small constant stackalloc, initializer list, Math.Min, ternary and guard bounds.
+        { "csharp/unbounded-stackalloc", """using System; class C { int M() { Span<byte> b = stackalloc byte[256]; Span<int> v = stackalloc[] { 1, 2, 3 }; return b.Length + v.Length; } }""" },
+        { "csharp/unbounded-stackalloc", """using System; class C { int M(int n) { Span<byte> b = stackalloc byte[Math.Min(n, 512)]; return b.Length; } }""" },
+        { "csharp/unbounded-stackalloc", """using System; class C { int M(int n) { Span<byte> b = n <= 256 ? stackalloc byte[n] : new byte[n]; return b.Length; } }""" },
+        { "csharp/unbounded-stackalloc", """using System; class C { int M(int n) { if (n > 256) throw new ArgumentOutOfRangeException(nameof(n)); Span<byte> b = stackalloc byte[n]; return b.Length; } }""" },
+
+        // Validation kept enabled, or unrelated options types.
+        { "csharp/input-validation-disabled", """using Microsoft.AspNetCore.Mvc; class C { void M(ApiBehaviorOptions o) => o.SuppressModelStateInvalidFilter = false; }""" },
+        { "csharp/input-validation-disabled", """using System.Web.Mvc; class PostsController : Controller { [ValidateInput(true)] public object Save(string body) => body; }""" },
+        { "csharp/input-validation-disabled", """class CustomOptions { public bool SuppressModelStateInvalidFilter { get; set; } } class C { void M(CustomOptions o) => o.SuppressModelStateInvalidFilter = true; }""" },
+
+        // Explicit origins, real origin predicates, unrelated AllowAnyOrigin methods.
+        { "csharp/permissive-cors", """using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.WithOrigins("https://app.example.com").AllowCredentials(); }""" },
+        { "csharp/permissive-cors", """using System; using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.SetIsOriginAllowed(o => Uri.TryCreate(o, UriKind.Absolute, out var u) && u.Host == "app.example.com"); }""" },
+        { "csharp/permissive-cors", """class CustomPolicy { public void AllowAnyOrigin() { } } class C { void M(CustomPolicy p) => p.AllowAnyOrigin(); }""" },
+
+        // Guarded by IsDevelopment / IsEnvironment / Debugger.IsAttached, or passed false / env.IsDevelopment().
+        { "csharp/sensitive-data-exposure", """using Microsoft.AspNetCore.Builder; using Microsoft.Extensions.Hosting; class C { void M(WebApplication app) { if (app.Environment.IsDevelopment()) app.UseDeveloperExceptionPage(); } }""" },
+        { "csharp/sensitive-data-exposure", """using Microsoft.EntityFrameworkCore; class C { void M(DbContextOptionsBuilder b, bool dev) { b.EnableSensitiveDataLogging(false); } }""" },
+        { "csharp/sensitive-data-exposure", """using Microsoft.EntityFrameworkCore; using Microsoft.Extensions.Hosting; class C { void M(DbContextOptionsBuilder b, IHostEnvironment env) => b.EnableSensitiveDataLogging(env.IsDevelopment()); }""" },
+
+        // Non-HTTP client code, constant URLs, safe int/Guid segments, escaped segments, host allowlist checks.
+        { "csharp/ssrf", """using System.Net.Http; using System.Threading.Tasks; class ApiClient { public Task<string> Fetch(HttpClient http, string url) => http.GetStringAsync(url); }""" },
+        { "csharp/ssrf", """using System; using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class OrdersController : ControllerBase { [HttpGet] public Task<string> Get(HttpClient http, Guid id, string tag) => http.GetStringAsync($"https://orders.internal/{id}?tag={Uri.EscapeDataString(tag)}"); }""" },
+        { "csharp/ssrf", """using System; using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class WebhooksController : ControllerBase { [HttpPost] public async Task<string> Send(HttpClient http, string url) { var uri = new Uri(url); if (uri.Host != "hooks.example.com") return ""; return await http.GetStringAsync(uri); } }""" },
+
+        // Explicit bounded request limits and unrelated properties.
+        { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [RequestSizeLimit(25_000_000)] public object Post() => null!; }""" },
+        { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Server.Kestrel.Core; class C { void M(KestrelServerLimits l) => l.MaxRequestBodySize = 10_485_760; }""" },
+        { "csharp/request-size-limit-disabled", """class Settings { public long? MaxRequestBodySize { get; set; } } class C { void M(Settings s) => s.MaxRequestBodySize = null; }""" },
+
+        // Random names, and a Path of the project's own.
+        { "csharp/insecure-temp-file", """using System.IO; class C { string M() => Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()); }""" },
+        { "csharp/insecure-temp-file", """class Path { public static string GetTempFileName() => "x"; } class C { string M() => Path.GetTempFileName(); }""" },
+
+        // 15 paths is at the default maximum; a switch's default label and discard arm add none.
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 14)) + "return a; } }" },
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) { switch (a) { case 1: return 1; default: return 0; } } int N(int a) => a switch { 1 => 1, _ => 0 }; }" },
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) => a; }" },
     };
 
     [Theory]
@@ -219,6 +358,14 @@ public sealed class RuleTests
     [InlineData("""using System.Xml; class C { XmlReaderSettings M() => new() { DtdProcessing = DtdProcessing.Parse }; }""", Severity.Medium)]
     [InlineData("""using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireSignedTokens = false }; }""", Severity.High)]
     [InlineData("""using Microsoft.IdentityModel.Tokens; class C { object M() => new TokenValidationParameters { RequireExpirationTime = false }; }""", Severity.Medium)]
+    [InlineData("""using Microsoft.AspNetCore.Mvc.Rendering; class C { object M(IHtmlHelper html, string x) => html.Raw($"<b>{x}</b>"); }""", Severity.High)]
+    [InlineData("""using Microsoft.AspNetCore.Mvc.Rendering; class C { object M(IHtmlHelper html, string x) => html.Raw(x); }""", Severity.Medium)]
+    [InlineData("""using Microsoft.AspNetCore.Mvc; class WebController : Controller { [HttpPost, IgnoreAntiforgeryToken] public object Post() => null!; }""", Severity.High)]
+    [InlineData("""using Microsoft.AspNetCore.Mvc; [ApiController] class ApiItemsController : ControllerBase { [HttpPost, IgnoreAntiforgeryToken] public object Post() => null!; }""", Severity.Medium)]
+    [InlineData("""using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.SetIsOriginAllowed(_ => true).AllowCredentials(); }""", Severity.High)]
+    [InlineData("""using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.AllowAnyOrigin(); }""", Severity.Medium)]
+    [InlineData("""using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class PController : ControllerBase { [HttpGet] public Task<string> Go(HttpClient h, string url) => h.GetStringAsync(url); }""", Severity.High)]
+    [InlineData("""using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class PController : ControllerBase { [HttpGet] public Task<string> Go(HttpClient h, string id) => h.GetStringAsync($"https://api.internal/v1/{id}"); }""", Severity.Medium)]
     public void Severities_follow_the_risk(string code, Severity severity) =>
         Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
 

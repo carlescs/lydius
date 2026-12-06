@@ -18,6 +18,7 @@ describe('ProjectRulesComponent', () => {
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
     disabledRules: ['secret/jwt'],
+    maxCyclomaticComplexity: 15,
   };
 
   beforeEach(async () => {
@@ -44,6 +45,17 @@ describe('ProjectRulesComponent', () => {
 
   function checkbox(id: string): HTMLInputElement {
     return element.querySelector<HTMLInputElement>(`input[data-rule="${id}"]`)!;
+  }
+
+  function complexityInput(): HTMLInputElement {
+    return element.querySelector<HTMLInputElement>('input[data-test="max-complexity"]')!;
+  }
+
+  async function typeComplexity(value: string): Promise<void> {
+    const input = complexityInput();
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
   }
 
   function button(text: string): HTMLButtonElement {
@@ -74,12 +86,54 @@ describe('ProjectRulesComponent', () => {
 
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ disabledRules: ['csharp/weak-hash'] });
+    expect(request.request.body).toEqual({
+      disabledRules: ['csharp/weak-hash'],
+      maxCyclomaticComplexity: 15,
+    });
     request.flush({ ...project, disabledRules: ['csharp/weak-hash'] });
     await settle();
 
     expect(saved).toHaveBeenCalled();
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
+  });
+
+  it('shows the maximum cyclomatic complexity and saves a new one', async () => {
+    expect(complexityInput().value).toBe('15');
+
+    await typeComplexity('25');
+    expect(button('Save rules').disabled).toBe(false);
+    await click(button('Save rules'));
+
+    const request = http.expectOne('/api/admin/projects/p1');
+    expect(request.request.body).toEqual({
+      disabledRules: ['secret/jwt'],
+      maxCyclomaticComplexity: 25,
+    });
+    request.flush({ ...project, maxCyclomaticComplexity: 25 });
+    await settle();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
+  });
+
+  it('does not save a maximum outside 1 to 1000', async () => {
+    for (const value of ['0', '1001', '', '2.5']) {
+      await typeComplexity(value);
+
+      expect(element.querySelector('.field-error')?.textContent).toContain('from 1 to 1000');
+      expect(button('Save rules').disabled).toBe(true);
+    }
+
+    await typeComplexity('1000');
+    expect(element.querySelector('.field-error')).toBeNull();
+    expect(button('Save rules').disabled).toBe(false);
+  });
+
+  it('discards an edited maximum', async () => {
+    await typeComplexity('30');
+    await click(button('Discard changes'));
+
+    expect(complexityInput().value).toBe('15');
+    expect(button('Save rules').disabled).toBe(true);
   });
 
   it('turns a whole group off and discards changes', async () => {

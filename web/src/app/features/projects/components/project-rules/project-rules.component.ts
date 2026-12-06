@@ -12,10 +12,17 @@ import { SeverityBadgeComponent } from '../../../../components/severity-badge/se
 import { apiErrorMessage } from '../../../../services/api.service';
 import { groupRules, RuleGroup } from '../../../rules/models/rule.model';
 import { RulesService } from '../../../rules/services/rules.service';
-import { ProjectDetail } from '../../models/project.model';
+import {
+  MAX_CYCLOMATIC_COMPLEXITY,
+  MIN_CYCLOMATIC_COMPLEXITY,
+  ProjectDetail,
+} from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 
-/** Which rules run on a project: one checkbox per rule, saved together. Admins only. */
+/**
+ * Which rules run on a project: one checkbox per rule, and the maximum cyclomatic complexity of a method,
+ * saved together. Admins only.
+ */
 @Component({
   selector: 'app-project-rules',
   imports: [SeverityBadgeComponent],
@@ -34,8 +41,22 @@ export class ProjectRulesComponent {
 
   /** Ids of the rules turned off, as edited (not saved yet). */
   protected readonly disabled = signal<ReadonlySet<string>>(new Set());
+  /** The maximum cyclomatic complexity, as edited (NaN while the field is empty). */
+  protected readonly maxComplexity = signal<number>(Number.NaN);
+  protected readonly minComplexity = MIN_CYCLOMATIC_COMPLEXITY;
+  protected readonly maxComplexityLimit = MAX_CYCLOMATIC_COMPLEXITY;
+  protected readonly complexityValid = computed(() => {
+    const value = this.maxComplexity();
+    return (
+      Number.isInteger(value) &&
+      value >= MIN_CYCLOMATIC_COMPLEXITY &&
+      value <= MAX_CYCLOMATIC_COMPLEXITY
+    );
+  });
   protected readonly dirty = computed(
-    () => !sameIds(this.disabled(), new Set(this.project().disabledRules)),
+    () =>
+      !sameIds(this.disabled(), new Set(this.project().disabledRules)) ||
+      this.maxComplexity() !== this.project().maxCyclomaticComplexity,
   );
   protected readonly enabledCount = computed(
     () => this.rules.value().filter((rule) => !this.disabled().has(rule.id)).length,
@@ -47,7 +68,15 @@ export class ProjectRulesComponent {
 
   constructor() {
     // Follow the project as loaded (again after each save).
-    effect(() => this.disabled.set(new Set(this.project().disabledRules)));
+    effect(() => {
+      this.disabled.set(new Set(this.project().disabledRules));
+      this.maxComplexity.set(this.project().maxCyclomaticComplexity);
+    });
+  }
+
+  protected setMaxComplexity(value: number): void {
+    this.maxComplexity.set(value);
+    this.notice.set(null);
   }
 
   protected isEnabled(id: string): boolean {
@@ -72,6 +101,7 @@ export class ProjectRulesComponent {
 
   protected reset(): void {
     this.disabled.set(new Set(this.project().disabledRules));
+    this.maxComplexity.set(this.project().maxCyclomaticComplexity);
     this.notice.set(null);
     this.error.set(null);
   }
@@ -82,7 +112,10 @@ export class ProjectRulesComponent {
     this.notice.set(null);
     try {
       const disabledRules = [...this.disabled()].sort((a, b) => a.localeCompare(b));
-      await this.projects.update(this.project().id, { disabledRules });
+      await this.projects.update(this.project().id, {
+        disabledRules,
+        maxCyclomaticComplexity: this.maxComplexity(),
+      });
       this.notice.set('Rules saved. They apply from the next scan.');
       this.saved.emit();
     } catch (error) {

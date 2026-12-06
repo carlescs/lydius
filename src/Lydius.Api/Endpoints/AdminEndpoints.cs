@@ -16,13 +16,20 @@ internal static class AdminEndpoints
     /// <summary>
     /// Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.
     /// <c>DisabledRules</c> replaces the list of rules turned off (catalog ids); an empty list turns every rule on.
+    /// <c>MaxCyclomaticComplexity</c> is the highest complexity a method may have before it is reported (<see cref="ComplexityLimits"/>).
     /// </summary>
-    public sealed record UpdateProjectRequest(string? Name, string? RepoUrl, string? MainBranch, IReadOnlyList<string>? DisabledRules = null);
+    public sealed record UpdateProjectRequest(
+        string? Name,
+        string? RepoUrl,
+        string? MainBranch,
+        IReadOnlyList<string>? DisabledRules = null,
+        int? MaxCyclomaticComplexity = null);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
 
-    public sealed record ProjectSettings(Guid Id, string Name, string? RepoUrl, string MainBranch, IReadOnlyList<string> DisabledRules);
+    public sealed record ProjectSettings(
+        Guid Id, string Name, string? RepoUrl, string MainBranch, IReadOnlyList<string> DisabledRules, int MaxCyclomaticComplexity);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -83,6 +90,14 @@ internal static class AdminEndpoints
                 });
             }
 
+            if (request.MaxCyclomaticComplexity is { } maxComplexity && !ComplexityLimits.IsValid(maxComplexity))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["maxCyclomaticComplexity"] = [$"Must be between {ComplexityLimits.Minimum} and {ComplexityLimits.Maximum}."],
+                });
+            }
+
             if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
             {
                 return NameTaken(name);
@@ -105,10 +120,16 @@ internal static class AdminEndpoints
                 project.DisabledRules = [.. request.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             }
 
+            if (request.MaxCyclomaticComplexity is { } complexity)
+            {
+                project.MaxCyclomaticComplexity = complexity;
+            }
+
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
 
-            return Results.Ok(new ProjectSettings(project.Id, project.Name, project.RepoUrl, project.MainBranch, project.DisabledRules));
+            return Results.Ok(new ProjectSettings(
+                project.Id, project.Name, project.RepoUrl, project.MainBranch, project.DisabledRules, project.MaxCyclomaticComplexity));
         });
 
         admin.MapDelete("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>

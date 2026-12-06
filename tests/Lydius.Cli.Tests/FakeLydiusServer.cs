@@ -48,10 +48,13 @@ internal sealed class FakeLydiusServer : ILydiusServer
             return AzureDevOps;
         });
 
-    /// <summary>What <see cref="GetDisabledRulesAsync"/> answers.</summary>
+    /// <summary>What <see cref="GetProjectRulesAsync"/> answers.</summary>
     public List<string> DisabledRules { get; } = [];
 
-    public Task<IReadOnlyList<string>> GetDisabledRulesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(DisabledRules);
+    public int MaxCyclomaticComplexity { get; set; } = Lydius.Core.Rules.ComplexityLimits.Default;
+
+    public Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct) =>
+        Task.FromResult(new ProjectRulesResponse([.. DisabledRules], MaxCyclomaticComplexity));
 
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>
         advisories.QueryAsync(packages, ct);

@@ -33,6 +33,7 @@ describe('ProjectPageComponent', () => {
       },
     ],
     disabledRules: [],
+    maxCyclomaticComplexity: 15,
   };
 
   beforeEach(() => {

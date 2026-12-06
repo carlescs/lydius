@@ -1,3 +1,5 @@
+using Lydius.Core.Rules;
+
 namespace Lydius.Data.Entities;
 
 /// <summary>One per repository.</summary>
@@ -19,6 +21,9 @@ public sealed class Project
 
     /// <summary>Catalog ids of the rules turned off for this project (<c>RuleCatalog</c>); every other rule is on, new ones included.</summary>
     public List<string> DisabledRules { get; set; } = [];
+
+    /// <summary>The highest cyclomatic complexity a method may have before <c>csharp/cyclomatic-complexity</c> reports it (<see cref="ComplexityLimits"/>).</summary>
+    public int MaxCyclomaticComplexity { get; set; } = ComplexityLimits.Default;
 
     public List<Branch> Branches { get; set; } = [];
 }

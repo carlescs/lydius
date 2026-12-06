@@ -135,7 +135,8 @@ internal static class ScanCommand
 
             try
             {
-                var disabled = (await lydius.GetDisabledRulesAsync(ct)).ToHashSet(StringComparer.Ordinal);
+                var projectRules = await lydius.GetProjectRulesAsync(ct);
+                var disabled = projectRules.DisabledRules.ToHashSet(StringComparer.Ordinal);
                 if (disabled.Count > 0)
                 {
                     output.WriteLine($"Rules turned off for this project: {string.Join(", ", disabled.Order(StringComparer.Ordinal))}");
@@ -149,7 +150,8 @@ internal static class ScanCommand
                 ScanReport.WriteProblems(error, secrets.Problems);
                 ScanReport.WriteSecretsScan(output, secrets);
 
-                var csharp = await new CSharpAnalyzer(parseResult.GetValue(solutionOption)).ScanAsync(workspace, options, ct);
+                var csharp = await new CSharpAnalyzer(parseResult.GetValue(solutionOption), maxCyclomaticComplexity: projectRules.MaxCyclomaticComplexity)
+                    .ScanAsync(workspace, options, ct);
                 ScanReport.WriteProblems(error, csharp.Problems);
                 ScanReport.WriteCSharpScan(output, csharp);
 

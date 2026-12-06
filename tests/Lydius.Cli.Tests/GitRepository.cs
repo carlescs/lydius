@@ -40,5 +40,14 @@ internal sealed class GitRepository : IDisposable
             : throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed: {error}");
     }
 
-    public void Dispose() => Directory.Delete(Path, recursive: true);
+    public void Dispose()
+    {
+        // Git writes its objects read-only, which Windows refuses to delete.
+        foreach (var file in new DirectoryInfo(Path).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            file.Attributes = FileAttributes.Normal;
+        }
+
+        Directory.Delete(Path, recursive: true);
+    }
 }

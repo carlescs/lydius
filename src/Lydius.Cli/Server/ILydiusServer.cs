@@ -7,8 +7,11 @@ namespace Lydius.Cli.Server;
 /// <summary>What the CLI needs from a Lydius server.</summary>
 internal interface ILydiusServer : IAdvisorySource
 {
-    /// <summary>Catalog ids of the rules the token's project turned off; none when the server predates rule selection.</summary>
-    Task<IReadOnlyList<string>> GetDisabledRulesAsync(CancellationToken ct);
+    /// <summary>
+    /// The token's project's rule settings: the rules it turned off and its complexity maximum. Nothing is off and the
+    /// maximum is the default when the server predates them.
+    /// </summary>
+    Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct);
 
     Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct);
 
