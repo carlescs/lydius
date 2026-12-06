@@ -68,6 +68,6 @@ public sealed class PostgresDatabase : IAsyncLifetime
     {
         await using var context = CreateDbContext();
         await context.Database.ExecuteSqlRawAsync(
-            "TRUNCATE advisory_packages, advisories, advisory_sync_states, projects RESTART IDENTITY CASCADE");
+            "TRUNCATE advisory_packages, advisories, advisory_sync_states, package_metadata, projects RESTART IDENTITY CASCADE");
     }
 }

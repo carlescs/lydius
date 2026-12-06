@@ -1,5 +1,12 @@
 import { dependency } from '../../../testing/fixtures';
-import { buildDiagramData, buildGraph, leadingTo, matches, worstBelow } from './dependency-graph';
+import {
+  buildDiagramData,
+  buildGraph,
+  filterDiagramData,
+  leadingTo,
+  matches,
+  worstBelow,
+} from './dependency-graph';
 
 describe('dependency graph', () => {
   // app -> mkdirp -> minimist (critical); app -> lodash; orphan -> lodash; loop-a <-> loop-b
@@ -68,5 +75,24 @@ describe('dependency graph', () => {
     const searched = buildDiagramData(items, { query: 'mkdirp', vulnerableOnly: false });
     expect(searched.nodes.map((n) => n.item.name)).toEqual(['mkdirp', 'minimist']);
     expect(searched.nodes.map((n) => n.isMatch)).toEqual([true, false]);
+  });
+
+  it('filters diagram data by name with optional outgoing dependencies', () => {
+    const chain = [
+      dependency({ id: 1, name: 'app-root', dependsOn: [2] }),
+      dependency({ id: 2, name: 'mid-pkg', isDirect: false, dependsOn: [3] }),
+      dependency({ id: 3, name: 'leaf-pkg', isDirect: false }),
+      dependency({ id: 4, name: 'other-pkg' }),
+    ];
+    const base = buildDiagramData(chain, { vulnerableOnly: false });
+
+    const matchesOnly = filterDiagramData(base, 'app', false);
+    expect(matchesOnly.nodes.map((n) => n.item.name)).toEqual(['app-root']);
+    expect(matchesOnly.links).toEqual([]);
+
+    const withDeps = filterDiagramData(base, 'app', true);
+    expect(withDeps.nodes.map((n) => n.item.name)).toEqual(['app-root', 'leaf-pkg', 'mid-pkg']);
+    expect(withDeps.nodes.map((n) => n.isMatch)).toEqual([true, false, false]);
+    expect(withDeps.links.map((l) => l.id)).toEqual(['1->2', '2->3']);
   });
 });

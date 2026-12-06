@@ -212,4 +212,78 @@ describe('DependenciesPageComponent', () => {
 
     expect(element(fixture).textContent).toContain('older CLI');
   });
+
+  it('shows package descriptions under the package name in the grid', async () => {
+    const withDescriptions: DependencyList = {
+      hasGraph: true,
+      items: [
+        dependency({
+          id: 1,
+          name: 'lodash',
+          description: 'Lodash modular utilities.',
+        }),
+        dependency({
+          id: 2,
+          name: 'minimist',
+          description: null,
+        }),
+      ],
+    };
+
+    const fixture = await render({}, withDescriptions);
+    const firstCell = element(fixture).querySelector('tbody tr:first-child td:first-child')!;
+    expect(firstCell.textContent).toContain('lodash');
+    expect(firstCell.querySelector('p.sub')?.textContent?.trim()).toBe('Lodash modular utilities.');
+    expect(firstCell.querySelector('p.sub')?.getAttribute('title')).toBe(
+      'Lodash modular utilities.',
+    );
+
+    const secondCell = element(fixture).querySelector('tbody tr:nth-child(2) td:first-child')!;
+    expect(secondCell.textContent).toContain('minimist');
+    expect(secondCell.querySelector('p.sub')).toBeNull();
+  });
+
+  it('reloads once when pendingMetadata is true to display newly cached descriptions', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(DependenciesPageComponent);
+      fixture.componentRef.setInput('projectId', 'p1');
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne('/api/projects/p1').flush(detail);
+      await vi.advanceTimersByTimeAsync(0);
+      TestBed.tick();
+      http.expectOne('/api/analyses/a-main/dependencies').flush({
+        hasGraph: true,
+        pendingMetadata: true,
+        items: [dependency({ id: 1, name: 'lodash', description: null })],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('tbody p.sub')).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(2500);
+      TestBed.tick();
+      http.expectOne('/api/analyses/a-main/dependencies').flush({
+        hasGraph: true,
+        pendingMetadata: false,
+        items: [
+          dependency({
+            id: 1,
+            name: 'lodash',
+            description: 'Lodash modular utilities.',
+          }),
+        ],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('tbody p.sub')?.textContent?.trim()).toBe(
+        'Lodash modular utilities.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

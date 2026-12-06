@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,7 +35,12 @@ import { IconComponent } from '../../../../components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { Severity } from '../../../../models/analysis.model';
 import { DependencyFilter, DependencyItem, ECOSYSTEM_LABELS } from '../../models/dependency.model';
-import { buildDiagramData, DiagramData, DiagramNode } from '../../services/dependency-graph';
+import {
+  buildDiagramData,
+  DiagramData,
+  DiagramNode,
+  filterDiagramData,
+} from '../../services/dependency-graph';
 
 interface SimNode extends SimulationNodeDatum {
   readonly id: number;
@@ -58,7 +64,7 @@ const SEVERITY_CSS_VAR: Record<Severity, string> = {
 };
 
 const DEFAULT_WIDTH = 800;
-const DEFAULT_HEIGHT = 560;
+const DEFAULT_HEIGHT = 600;
 const AUTO_LABEL_THRESHOLD = 60;
 const ZOOM_LABEL_THRESHOLD = 1.35;
 const LARGE_GRAPH_THRESHOLD = 200;
@@ -66,8 +72,8 @@ const LARGE_GRAPH_THRESHOLD = 200;
 /**
  * Interactive force-directed (gravity layout) dependency graph diagram.
  * Nodes are packages; directed arrows (`A → B`) show that `A` depends on `B`.
- * Direct dependencies feel stronger gravity toward the center while transitive dependencies
- * settle outward around the packages that pull them in.
+ * Supports searching (highlighting matches in place) and filtering (showing only matching packages
+ * and optionally their outgoing dependencies).
  */
 @Component({
   selector: 'app-dependency-graph',
@@ -77,26 +83,63 @@ const LARGE_GRAPH_THRESHOLD = 200;
 })
 export class DependencyGraphComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
-  /** All dependencies of the analysis (the diagram filters them itself). */
+  /** All dependencies of the analysis (filtered by page-level controls first). */
   readonly items = input.required<readonly DependencyItem[]>();
   readonly filter = input.required<DependencyFilter>();
   /** For links to the advisories' findings. */
   readonly analysisId = input.required<string>();
 
+  private readonly diagramCardRef = viewChild<ElementRef<HTMLDivElement>>('diagramCard');
   private readonly canvasRef = viewChild<ElementRef<HTMLDivElement>>('canvas');
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   private readonly viewportRef = viewChild<ElementRef<SVGGElement>>('viewport');
 
-  protected readonly graphData = computed<DiagramData>(() =>
+  /** Base graph after page-level filters (ecosystem, lockfile, vulnerableOnly, page query). */
+  protected readonly baseData = computed<DiagramData>(() =>
     buildDiagramData(this.items(), this.filter()),
   );
+
+  /** Diagram-local search & filter state. */
+  protected readonly searchQuery = signal('');
+  protected readonly filterToMatches = signal(false);
+  protected readonly includeDependencies = signal(false);
+
+  protected readonly normalizedQuery = computed(() => this.searchQuery().trim().toLowerCase());
+  protected readonly hasSearchQuery = computed(() => this.normalizedQuery().length > 0);
+
+  /**
+   * Nodes & links currently rendered in the diagram.
+   * When Filter is off, returns `baseData()` directly so typing a search only updates visual
+   * highlights without rebuilding or restarting the physics simulation.
+   */
+  protected readonly graphData = computed<DiagramData>(() => {
+    const base = this.baseData();
+    const q = this.normalizedQuery();
+    if (!q || !this.filterToMatches()) return base;
+    return filterDiagramData(base, q, this.includeDependencies());
+  });
+
+  protected readonly searchMatches = computed<readonly DiagramNode[]>(() => {
+    const q = this.normalizedQuery();
+    if (!q) return [];
+    return this.graphData().nodes.filter((n) => n.item.name.toLowerCase().includes(q));
+  });
+
+  protected readonly searchMatchIds = computed<ReadonlySet<number>>(
+    () => new Set(this.searchMatches().map((n) => n.id)),
+  );
+
+  protected readonly searchMatchIndex = signal(0);
 
   protected readonly viewportSize = signal({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT });
   protected readonly selectedId = signal<number | null>(null);
   protected readonly hoveredId = signal<number | null>(null);
   protected readonly showAllLabels = signal(false);
+  protected readonly isFullscreen = signal(false);
   protected readonly zoomScale = signal(1);
+  protected readonly zoomPercent = computed(() => Math.round(this.zoomScale() * 100));
 
   protected readonly activeId = computed(() => this.hoveredId() ?? this.selectedId());
 
@@ -130,7 +173,7 @@ export class DependencyGraphComponent {
     if (!node || !sim) return undefined;
     const [sx, sy] = this.currentTransform.apply([sim.x, sim.y]);
     const { width, height } = this.viewportSize();
-    const x = Math.min(Math.max(sx, 110), Math.max(110, width - 110));
+    const x = Math.min(Math.max(sx, 144), Math.max(144, width - 144));
     const y = sy < 110 ? sy + node.radius + 14 : Math.max(8, sy - node.radius - 12);
     const above = sy >= 110;
     return {
@@ -156,9 +199,51 @@ export class DependencyGraphComponent {
   private simNodes: SimNode[] = [];
   private simNodesById = new Map<number, SimNode>();
   private simLinks: SimLink[] = [];
+  private renderPositionsFn: (() => void) | null = null;
+  private nativeFullscreenActive = false;
+  private previousBodyOverflow: string | null = null;
+  private refitFrameId: number | null = null;
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.stopSimulation());
+    const onFullscreenChange = () => {
+      const cardEl = this.diagramCardRef()?.nativeElement;
+      if (cardEl && this.document.fullscreenElement === cardEl) {
+        this.nativeFullscreenActive = true;
+        this.isFullscreen.set(true);
+        this.refitAfterLayoutChange();
+      } else if (this.nativeFullscreenActive) {
+        this.nativeFullscreenActive = false;
+        this.isFullscreen.set(false);
+        this.refitAfterLayoutChange();
+      }
+    };
+
+    const onDocumentKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.isFullscreen() && !this.nativeFullscreenActive) {
+        void this.exitFullscreen();
+      }
+    };
+
+    this.document.addEventListener('fullscreenchange', onFullscreenChange);
+    this.document.addEventListener('keydown', onDocumentKeydown);
+
+    this.destroyRef.onDestroy(() => {
+      this.stopSimulation();
+      this.document.removeEventListener('fullscreenchange', onFullscreenChange);
+      this.document.removeEventListener('keydown', onDocumentKeydown);
+      if (this.refitFrameId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.refitFrameId);
+      }
+      this.restoreBodyOverflow();
+      const cardEl = this.diagramCardRef()?.nativeElement;
+      if (
+        cardEl &&
+        this.document.fullscreenElement === cardEl &&
+        typeof this.document.exitFullscreen === 'function'
+      ) {
+        void this.document.exitFullscreen().catch(() => {});
+      }
+    });
 
     // Observe the diagram container's dimensions so centering and fit-to-view adapt on resize.
     effect((onCleanup) => {
@@ -206,7 +291,7 @@ export class DependencyGraphComponent {
       this.zoomBehavior = behavior;
     });
 
-    // Rebuild the D3 simulation whenever the filtered graph data changes.
+    // Rebuild the D3 simulation whenever the displayed graph data changes.
     effect(() => {
       const data = this.graphData();
       const svgEl = this.svgRef()?.nativeElement;
@@ -225,15 +310,54 @@ export class DependencyGraphComponent {
       });
     });
 
-    // Update node/link highlighting and label visibility without restarting the simulation.
+    // Update highlighting, search matches, and label visibility without restarting the simulation.
     effect(() => {
       const active = this.activeId();
+      const hasSearch = this.hasSearchQuery();
+      const matches = this.searchMatchIds();
       const showAll = this.showAllLabels();
       const scale = this.zoomScale();
       const viewportEl = this.viewportRef()?.nativeElement;
       if (!viewportEl) return;
-      this.applyVisualState(viewportEl, active, showAll, scale);
+      this.applyVisualState(viewportEl, active, hasSearch, matches, showAll, scale);
     });
+  }
+
+  protected setSearchQuery(value: string): void {
+    this.searchQuery.set(value);
+    this.searchMatchIndex.set(0);
+  }
+
+  protected clearSearch(): void {
+    this.searchQuery.set('');
+    this.searchMatchIndex.set(0);
+  }
+
+  protected toggleFilter(): void {
+    this.filterToMatches.update((v) => !v);
+  }
+
+  protected toggleIncludeDependencies(): void {
+    this.includeDependencies.update((v) => !v);
+  }
+
+  protected stepMatch(delta: number): void {
+    const matches = this.searchMatches();
+    if (matches.length === 0) return;
+    const current = this.searchMatchIndex();
+    const nextIndex = (current + delta + matches.length) % matches.length;
+    this.searchMatchIndex.set(nextIndex);
+    this.selectPackage(matches[nextIndex].id);
+  }
+
+  protected focusFirstOrNextMatch(): void {
+    const matches = this.searchMatches();
+    if (matches.length === 0) return;
+    const selected = this.selectedId();
+    const idx = matches.findIndex((m) => m.id === selected);
+    const nextIndex = idx >= 0 ? (idx + 1) % matches.length : 0;
+    this.searchMatchIndex.set(nextIndex);
+    this.selectPackage(matches[nextIndex].id);
   }
 
   protected zoomIn(): void {
@@ -260,7 +384,7 @@ export class DependencyGraphComponent {
     let maxX = -Infinity;
     let maxY = -Infinity;
     for (const n of this.simNodes) {
-      const pad = n.data.radius + 24;
+      const pad = n.data.radius + 28;
       if (n.x - pad < minX) minX = n.x - pad;
       if (n.y - pad < minY) minY = n.y - pad;
       if (n.x + pad > maxX) maxX = n.x + pad;
@@ -294,11 +418,11 @@ export class DependencyGraphComponent {
     this.simulation
       ?.force(
         'gravityX',
-        forceX<SimNode>(cx).strength((d) => (d.data.item.isDirect ? 0.16 : 0.065)),
+        forceX<SimNode>(cx).strength((d) => (d.data.item.isDirect ? 0.1 : 0.055)),
       )
       .force(
         'gravityY',
-        forceY<SimNode>(cy).strength((d) => (d.data.item.isDirect ? 0.16 : 0.065)),
+        forceY<SimNode>(cy).strength((d) => (d.data.item.isDirect ? 0.1 : 0.055)),
       )
       .force('center', forceCenter<SimNode>(cx, cy).strength(0.05));
 
@@ -314,6 +438,94 @@ export class DependencyGraphComponent {
 
   protected toggleLabels(): void {
     this.showAllLabels.update((v) => !v);
+  }
+
+  protected toggleFullscreen(): void {
+    if (this.isFullscreen()) {
+      void this.exitFullscreen();
+    } else {
+      void this.enterFullscreen();
+    }
+  }
+
+  private async enterFullscreen(): Promise<void> {
+    const cardEl = this.diagramCardRef()?.nativeElement;
+    if (!cardEl) return;
+
+    if (this.document.fullscreenEnabled && typeof cardEl.requestFullscreen === 'function') {
+      try {
+        await cardEl.requestFullscreen();
+        this.nativeFullscreenActive = true;
+        this.isFullscreen.set(true);
+        this.refitAfterLayoutChange();
+        return;
+      } catch {
+        // Fall back to viewport-fixed fullscreen if the browser blocks native fullscreen.
+      }
+    }
+
+    this.nativeFullscreenActive = false;
+    this.setFallbackFullscreen(true);
+    this.refitAfterLayoutChange();
+  }
+
+  private async exitFullscreen(): Promise<void> {
+    const cardEl = this.diagramCardRef()?.nativeElement;
+    if (
+      cardEl &&
+      this.document.fullscreenElement === cardEl &&
+      typeof this.document.exitFullscreen === 'function'
+    ) {
+      try {
+        await this.document.exitFullscreen();
+      } catch {
+        // Ignore and reset local fullscreen state below.
+      }
+    }
+
+    this.nativeFullscreenActive = false;
+    this.setFallbackFullscreen(false);
+    this.refitAfterLayoutChange();
+  }
+
+  private setFallbackFullscreen(active: boolean): void {
+    if (active) {
+      if (this.previousBodyOverflow === null) {
+        this.previousBodyOverflow = this.document.body.style.overflow;
+        this.document.body.style.overflow = 'hidden';
+      }
+      this.isFullscreen.set(true);
+    } else {
+      this.restoreBodyOverflow();
+      this.isFullscreen.set(false);
+    }
+  }
+
+  private restoreBodyOverflow(): void {
+    if (this.previousBodyOverflow !== null) {
+      this.document.body.style.overflow = this.previousBodyOverflow;
+      this.previousBodyOverflow = null;
+    }
+  }
+
+  private refitAfterLayoutChange(): void {
+    if (typeof requestAnimationFrame !== 'function') return;
+    if (this.refitFrameId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.refitFrameId);
+    }
+    this.refitFrameId = requestAnimationFrame(() => {
+      this.refitFrameId = null;
+      const el = this.canvasRef()?.nativeElement;
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+        this.viewportSize.set({
+          width: Math.round(el.clientWidth),
+          height: Math.round(el.clientHeight),
+        });
+      }
+      if (!this.userTransformed) {
+        this.fitToView(false);
+      }
+    });
   }
 
   protected selectPackage(id: number): void {
@@ -342,7 +554,7 @@ export class DependencyGraphComponent {
     const node = this.simNodesById.get(id);
     if (!svgEl || !this.zoomBehavior || !node) return;
     const { width, height } = this.viewportSize();
-    const scale = Math.max(this.currentTransform.k, 1);
+    const scale = Math.max(this.currentTransform.k, 1.05);
     const next = zoomIdentity
       .translate(width / 2 - node.x * scale, height / 2 - node.y * scale)
       .scale(scale);
@@ -366,6 +578,7 @@ export class DependencyGraphComponent {
       this.simNodes = [];
       this.simNodesById = new Map();
       this.simLinks = [];
+      this.renderPositionsFn = null;
       linksLayer.selectAll('*').remove();
       nodesLayer.selectAll('*').remove();
       return;
@@ -375,11 +588,11 @@ export class DependencyGraphComponent {
     const cx = width / 2;
     const cy = height / 2;
 
-    // Seed positions in a golden-angle spiral so gravity layout converges quickly and cleanly.
+    // Seed positions in a wide golden-angle spiral so clusters separate cleanly from tick 1.
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     this.simNodes = data.nodes.map((node, i): SimNode => {
       const angle = i * goldenAngle;
-      const dist = (node.item.isDirect ? 20 : 65) + Math.sqrt(i) * 20;
+      const dist = (node.item.isDirect ? 36 : 105) + Math.sqrt(i) * 30;
       return {
         id: node.id,
         data: node,
@@ -397,7 +610,6 @@ export class DependencyGraphComponent {
       targetId: l.targetId,
     }));
 
-    // Bind links
     const linkSel = linksLayer
       .selectAll<SVGLineElement, SimLink>('line.graph-link')
       .data(this.simLinks, (d) => d.id)
@@ -405,7 +617,6 @@ export class DependencyGraphComponent {
       .attr('class', 'graph-link')
       .attr('stroke-linecap', 'round');
 
-    // Bind nodes
     const nodeSel = nodesLayer
       .selectAll<SVGGElement, SimNode>('g.graph-node')
       .data(this.simNodes, (d) => String(d.id))
@@ -423,8 +634,7 @@ export class DependencyGraphComponent {
           .attr('class', 'node-label')
           .attr('text-anchor', 'middle')
           .style('pointer-events', 'none')
-          .style('font-size', '11px')
-          .style('font-weight', '500');
+          .style('font-size', '11px');
         return g;
       });
 
@@ -459,11 +669,11 @@ export class DependencyGraphComponent {
       .attr('stroke', (d) => this.nodeStroke(d.data))
       .attr('stroke-width', (d) => (d.data.worstAdvisory || d.data.item.isDirect ? 2 : 1.5));
 
-    nodeSel.select<SVGCircleElement>('circle.node-halo').attr('r', (d) => d.data.radius + 4);
+    nodeSel.select<SVGCircleElement>('circle.node-halo').attr('r', (d) => d.data.radius + 4.5);
 
     nodeSel
       .select<SVGTextElement>('text.node-label')
-      .attr('y', (d) => d.data.radius + 13)
+      .attr('y', (d) => d.data.radius + 14)
       .text((d) => d.data.item.name);
 
     const simulation = forceSimulation<SimNode>(this.simNodes)
@@ -474,25 +684,31 @@ export class DependencyGraphComponent {
           .distance((l) => {
             const s = this.simNodesById.get(l.sourceId);
             const t = this.simNodesById.get(l.targetId);
-            return (s?.data.radius ?? 8) + (t?.data.radius ?? 8) + 46;
+            const maxDeg = Math.max(s?.data.degree ?? 0, t?.data.degree ?? 0);
+            return (s?.data.radius ?? 8) + (t?.data.radius ?? 8) + 56 + Math.min(maxDeg, 12) * 3;
           })
           .strength(0.65),
       )
       .force(
         'charge',
         forceManyBody<SimNode>()
-          .strength((d) => -140 - Math.min(d.data.degree, 16) * 14)
-          .distanceMax(420),
+          .strength((d) => -210 - Math.min(d.data.degree, 20) * 18)
+          .distanceMax(520),
       )
       .force(
         'gravityX',
-        forceX<SimNode>(cx).strength((d) => (d.data.item.isDirect ? 0.16 : 0.065)),
+        forceX<SimNode>(cx).strength((d) => (d.data.item.isDirect ? 0.1 : 0.055)),
       )
       .force(
         'gravityY',
-        forceY<SimNode>(cy).strength((d) => (d.data.item.isDirect ? 0.16 : 0.065)),
+        forceY<SimNode>(cy).strength((d) => (d.data.item.isDirect ? 0.1 : 0.055)),
       )
-      .force('collide', forceCollide<SimNode>((d) => d.data.radius + 8).iterations(2))
+      .force(
+        'collide',
+        forceCollide<SimNode>((d) => d.data.radius + 18)
+          .strength(0.85)
+          .iterations(3),
+      )
       .force('center', forceCenter<SimNode>(cx, cy).strength(0.05));
 
     const dragBehavior = drag<SVGGElement, SimNode>()
@@ -546,12 +762,12 @@ export class DependencyGraphComponent {
 
     if (this.prefersReducedMotion() || this.simNodes.length > LARGE_GRAPH_THRESHOLD) {
       simulation.stop();
-      simulation.tick(150);
+      simulation.tick(160);
       renderTick();
       simulation.on('tick', renderTick);
       this.fitToView(false);
     } else {
-      simulation.tick(35);
+      simulation.tick(45);
       renderTick();
       this.fitToView(false);
       simulation
@@ -565,10 +781,15 @@ export class DependencyGraphComponent {
         .restart();
     }
 
-    this.applyVisualState(viewportEl, this.activeId(), this.showAllLabels(), this.zoomScale());
+    this.applyVisualState(
+      viewportEl,
+      this.activeId(),
+      this.hasSearchQuery(),
+      this.searchMatchIds(),
+      this.showAllLabels(),
+      this.zoomScale(),
+    );
   }
-
-  private renderPositionsFn: (() => void) | null = null;
 
   private renderPositions(): void {
     this.renderPositionsFn?.();
@@ -577,6 +798,8 @@ export class DependencyGraphComponent {
   private applyVisualState(
     viewportEl: SVGGElement,
     activeId: number | null,
+    hasSearch: boolean,
+    searchMatches: ReadonlySet<number>,
     showAllLabels: boolean,
     scale: number,
   ): void {
@@ -595,57 +818,97 @@ export class DependencyGraphComponent {
     viewport
       .selectAll<SVGLineElement, SimLink>('line.graph-link')
       .attr('stroke', (l) => {
-        if (activeId === null) return 'var(--color-line)';
-        if (l.sourceId === activeId) return 'var(--color-primary)';
-        if (l.targetId === activeId) return 'var(--color-severity-high)';
+        if (activeId !== null) {
+          if (l.sourceId === activeId) return 'var(--color-primary)';
+          if (l.targetId === activeId) return 'var(--color-severity-high)';
+          return 'var(--color-line)';
+        }
+        if (hasSearch && (searchMatches.has(l.sourceId) || searchMatches.has(l.targetId))) {
+          return 'var(--color-primary)';
+        }
         return 'var(--color-line)';
       })
       .attr('stroke-width', (l) =>
         activeId !== null && (l.sourceId === activeId || l.targetId === activeId) ? 2 : 1.25,
       )
       .attr('stroke-opacity', (l) => {
-        if (activeId === null) return 0.75;
-        return l.sourceId === activeId || l.targetId === activeId ? 0.95 : 0.12;
+        if (activeId !== null) {
+          return l.sourceId === activeId || l.targetId === activeId ? 0.95 : 0.12;
+        }
+        if (hasSearch) {
+          return searchMatches.has(l.sourceId) || searchMatches.has(l.targetId) ? 0.75 : 0.14;
+        }
+        return 0.75;
       })
       .attr('marker-end', (l) => {
-        if (activeId === null) return 'url(#dep-arrow-muted)';
-        if (l.sourceId === activeId) return 'url(#dep-arrow-outgoing)';
-        if (l.targetId === activeId) return 'url(#dep-arrow-incoming)';
+        if (activeId !== null) {
+          if (l.sourceId === activeId) return 'url(#dep-arrow-outgoing)';
+          if (l.targetId === activeId) return 'url(#dep-arrow-incoming)';
+          return 'url(#dep-arrow-muted)';
+        }
+        if (hasSearch && (searchMatches.has(l.sourceId) || searchMatches.has(l.targetId))) {
+          return 'url(#dep-arrow-outgoing)';
+        }
         return 'url(#dep-arrow-muted)';
       });
 
     const selected = this.selectedId();
 
     const nodes = viewport.selectAll<SVGGElement, SimNode>('g.graph-node');
-    nodes.style('opacity', (d) => {
-      if (activeId !== null) {
-        return connectedIds.has(d.id) ? 1 : 0.2;
-      }
-      return d.data.isMatch ? 1 : 0.65;
-    });
+    nodes
+      .attr('data-search-match', (d) => (hasSearch && searchMatches.has(d.id) ? 'true' : null))
+      .style('opacity', (d) => {
+        const isMatch = hasSearch && searchMatches.has(d.id);
+        if (activeId !== null) {
+          return connectedIds.has(d.id) || isMatch ? 1 : 0.18;
+        }
+        if (hasSearch) {
+          return isMatch ? 1 : 0.22;
+        }
+        return d.data.isMatch ? 1 : 0.65;
+      });
 
     nodes
       .select<SVGCircleElement>('circle.node-halo')
       .attr('stroke', (d) => {
         if (d.id === selected || d.id === activeId) return 'var(--color-fg)';
+        if (hasSearch && searchMatches.has(d.id)) {
+          return d.data.item.isDirect && !d.data.worstAdvisory
+            ? 'var(--color-fg)'
+            : 'var(--color-primary)';
+        }
         if (d.data.worstBelow) return SEVERITY_CSS_VAR[d.data.worstBelow];
         return 'none';
       })
-      .attr('stroke-width', (d) => (d.id === selected || d.id === activeId ? 2 : 1.5))
-      .attr('stroke-dasharray', (d) =>
-        d.id !== selected && d.id !== activeId && d.data.worstBelow ? '3 2' : null,
-      );
+      .attr('stroke-width', (d) => {
+        if (d.id === selected || d.id === activeId) return 2.25;
+        if (hasSearch && searchMatches.has(d.id)) return 2.25;
+        return 1.5;
+      })
+      .attr('stroke-dasharray', (d) => {
+        if (d.id === selected || d.id === activeId) return null;
+        if (hasSearch && searchMatches.has(d.id)) return null;
+        return d.data.worstBelow ? '3 2' : null;
+      });
 
     nodes
       .select<SVGTextElement>('text.node-label')
       .style('display', (d) => {
         if (showAllLabels || autoShowAll) return null;
+        if (hasSearch && searchMatches.has(d.id)) return null;
         if (activeId !== null && connectedIds.has(d.id)) return null;
         if (d.data.item.isDirect || d.data.worstAdvisory !== undefined) return null;
         return 'none';
       })
+      .style('font-weight', (d) =>
+        (hasSearch && searchMatches.has(d.id)) || (activeId !== null && connectedIds.has(d.id))
+          ? '600'
+          : '500',
+      )
       .attr('fill', (d) =>
-        activeId !== null && connectedIds.has(d.id) ? 'var(--color-fg)' : 'var(--color-fg-muted)',
+        (hasSearch && searchMatches.has(d.id)) || (activeId !== null && connectedIds.has(d.id))
+          ? 'var(--color-fg)'
+          : 'var(--color-fg-muted)',
       )
       .style('paint-order', 'stroke')
       .style('stroke', 'var(--color-surface)')

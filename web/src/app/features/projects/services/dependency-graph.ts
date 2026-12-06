@@ -287,3 +287,68 @@ export function buildDiagramData(
     byId: new Map(nodes.map((n) => [n.id, n])),
   };
 }
+
+/**
+ * Filters `data` to packages whose name matches `query` (case-insensitive) and, when
+ * `includeDependencies` is true, all direct and transitive packages they depend on.
+ */
+export function filterDiagramData(
+  data: DiagramData,
+  query: string,
+  includeDependencies: boolean,
+): DiagramData {
+  const q = query.trim().toLowerCase();
+  if (!q) return data;
+
+  const matchingIds = new Set<number>();
+  for (const node of data.nodes) {
+    if (node.item.name.toLowerCase().includes(q)) {
+      matchingIds.add(node.id);
+    }
+  }
+
+  const shownIds = new Set<number>(matchingIds);
+  if (includeDependencies) {
+    const stack = [...matchingIds];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      const node = data.byId.get(id);
+      if (!node) continue;
+      for (const childId of node.childIds) {
+        if (!shownIds.has(childId)) {
+          shownIds.add(childId);
+          stack.push(childId);
+        }
+      }
+    }
+  }
+
+  const nodes: DiagramNode[] = data.nodes
+    .filter((n) => shownIds.has(n.id))
+    .map((n) => {
+      const childIds = n.childIds.filter((id) => shownIds.has(id));
+      const parentIds = n.parentIds.filter((id) => shownIds.has(id));
+      const degree = childIds.length + parentIds.length;
+      const radius = n.item.isDirect
+        ? 10 + Math.min(6, Math.sqrt(degree) * 1.6)
+        : 6.5 + Math.min(5, Math.sqrt(degree) * 1.4);
+      return {
+        ...n,
+        isMatch: matchingIds.has(n.id),
+        childIds,
+        parentIds,
+        degree,
+        radius,
+      };
+    });
+
+  const links: DiagramLink[] = data.links.filter(
+    (l) => shownIds.has(l.sourceId) && shownIds.has(l.targetId),
+  );
+
+  return {
+    nodes,
+    links,
+    byId: new Map(nodes.map((n) => [n.id, n])),
+  };
+}

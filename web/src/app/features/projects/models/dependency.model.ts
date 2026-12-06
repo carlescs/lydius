@@ -28,6 +28,8 @@ export interface DependencyItem {
   readonly dependsOn: readonly number[];
   /** Most severe first. */
   readonly advisories: readonly DependencyAdvisory[];
+  /** Cached package description from its public registry, when available. */
+  readonly description?: string | null;
 }
 
 /**
@@ -37,6 +39,7 @@ export interface DependencyItem {
 export interface DependencyList {
   readonly items: readonly DependencyItem[];
   readonly hasGraph: boolean;
+  readonly pendingMetadata?: boolean;
 }
 
 /** How the dependencies page shows them. */

@@ -42,8 +42,13 @@
           }
           @for (d of group.items; track d.id) {
             <tr>
-              <td class="min-w-40 [overflow-wrap:anywhere]">
+              <td class="max-w-md min-w-40 [overflow-wrap:anywhere]">
                 <span class="font-medium">{{ d.name }}</span>
+                @if (d.description) {
+                  <p class="sub mt-0.5 line-clamp-2" [attr.title]="d.description">
+                    {{ d.description }}
+                  </p>
+                }
                 <div class="sub sm:hidden">{{ d.isDirect ? 'Direct' : 'Transitive' }}</div>
               </td>
               <td>

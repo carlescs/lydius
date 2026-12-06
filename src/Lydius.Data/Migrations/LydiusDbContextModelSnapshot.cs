@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206174800_AddFindingComplexity";
+    public override string LastMigrationId => "20261206215832_AddPackageMetadata";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -390,6 +390,35 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ProjectId", "Status");
 
                 b.ToTable("issues");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.PackageMetadata", b =>
+            {
+                b.Property<string>("Ecosystem")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<string>("Version")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTimeOffset>("FetchedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("RetryAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Ecosystem", "Name", "Version");
+
+                b.ToTable("package_metadata");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.PersonalAccessToken", b =>

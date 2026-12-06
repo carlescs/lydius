@@ -77,6 +77,7 @@ public sealed class LydiusTestServer : WebApplicationFactory<Program>, IAsyncLif
         builder.UseSetting("ConnectionStrings:Lydius", Database.ConnectionString);
         builder.UseSetting("Lydius:AdminApiKey", AdminKey);
         builder.UseSetting("Lydius:SignInAttemptsPerMinute", "1000");
+        builder.UseSetting("PackageMetadata:Enabled", "false");
     }
 
     public override async ValueTask DisposeAsync()

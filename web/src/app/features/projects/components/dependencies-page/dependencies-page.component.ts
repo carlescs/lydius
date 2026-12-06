@@ -4,9 +4,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   numberAttribute,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
@@ -126,6 +128,27 @@ export class DependenciesPageComponent {
     const f = this.filter();
     return !!f.query || !!f.lockfile || f.vulnerableOnly;
   });
+
+  private metadataRefreshes = 0;
+  private lastAnalysisId: string | undefined;
+
+  constructor() {
+    effect((onCleanup) => {
+      const id = this.analysis()?.id;
+      const loading = this.dependencies.isLoading();
+      const pending = this.dependencies.hasValue() && this.dependencies.value().pendingMetadata;
+      untracked(() => {
+        if (id !== this.lastAnalysisId) {
+          this.lastAnalysisId = id;
+          this.metadataRefreshes = 0;
+        }
+        if (loading || !pending || this.metadataRefreshes >= 3) return;
+        this.metadataRefreshes++;
+        const timer = setTimeout(() => this.dependencies.reload(), 2500);
+        onCleanup(() => clearTimeout(timer));
+      });
+    });
+  }
 
   protected selectBranch(name: string): void {
     this.navigate({ branch: name, page: null });

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
+using Lydius.Api.Dependencies;
 using Lydius.Api.Notifications;
 using Lydius.Core.Contracts;
 using Lydius.Data;
@@ -13,7 +14,14 @@ internal static class AnalysisEndpoints
     public static IEndpointRouteBuilder MapAnalysisEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapPost("/analyses", async (
-            AnalysisUploadRequest request, ClaimsPrincipal user, AnalysisService service, PushNotificationQueue notifications, HttpRequest http, IConfiguration configuration, CancellationToken ct) =>
+            AnalysisUploadRequest request,
+            ClaimsPrincipal user,
+            AnalysisService service,
+            PushNotificationQueue notifications,
+            PackageMetadataQueue metadataQueue,
+            HttpRequest http,
+            IConfiguration configuration,
+            CancellationToken ct) =>
         {
             var errors = AnalysisUploadValidator.Validate(request);
             if (errors.Count > 0)
@@ -28,6 +36,13 @@ internal static class AnalysisEndpoints
             {
                 // Sent in the background: the CLI does not wait for push services (ADR 0028).
                 notifications.Enqueue(new AnalysisNotification(response.AnalysisId, dashboardUrl));
+            }
+
+            if (normalized.Dependencies.Count > 0)
+            {
+                metadataQueue.EnqueueRange(normalized.Dependencies
+                    .Select(d => PackageKey.TryNormalize(d.Ecosystem, d.Name, d.Version))
+                    .OfType<PackageKey>());
             }
 
             return Results.Created($"/api/analyses/{response.AnalysisId}", response);
