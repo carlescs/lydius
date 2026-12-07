@@ -1,0 +1,31 @@
+@let l = layout();
+<svg
+  class="block overflow-visible"
+  [attr.width]="width()"
+  [attr.height]="height()"
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+  role="img"
+  [attr.aria-label]="label()"
+>
+  @if (l.area) {
+    <path [attr.d]="l.area" class="fill-primary/10" />
+  }
+  @if (l.line) {
+    <path
+      [attr.d]="l.line"
+      class="fill-none stroke-primary"
+      stroke-width="2"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    />
+  }
+  @if (l.end; as end) {
+    <circle
+      [attr.cx]="end.x"
+      [attr.cy]="end.y"
+      r="2.5"
+      class="fill-primary stroke-surface"
+      stroke-width="1.5"
+    />
+  }
+</svg>

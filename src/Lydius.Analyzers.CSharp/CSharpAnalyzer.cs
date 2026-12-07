@@ -55,6 +55,7 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
         new RequestSizeLimitDisabledRule(),
         new InsecureTempFileRule(),
         new CyclomaticComplexityRule(),
+        new NestedTernaryRule(),
     ];
 
     private readonly IReadOnlyList<ICSharpRule> rules =

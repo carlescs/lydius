@@ -4,7 +4,7 @@ Roslyn-based checks for C#. `ProjectLoader` opens the repository's solution (or 
 MSBuild for full type information, and falls back to compiling the files against the .NET framework
 when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/0023-more-csharp-rules.md`,
 `docs/adr/0024-regex-dos-and-null-dereference.md`, `docs/adr/0034-async-void.md`,
-`docs/adr/0035-cwe-top-25-rules.md` and `docs/adr/0036-temp-file-and-cyclomatic-complexity-rules.md`.
+`docs/adr/0035-cwe-top-25-rules.md`, `docs/adr/0036-temp-file-and-cyclomatic-complexity-rules.md` and `docs/adr/0038-nested-ternary-rule.md`.
 
 | Rule | Severity | Finds |
 | --- | --- | --- |
@@ -34,3 +34,4 @@ when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/002
 | `csharp/request-size-limit-disabled` | Medium | `[DisableRequestSizeLimit]`, `MaxRequestBodySize = null`, `[RequestSizeLimit(long.MaxValue)]` and unbounded `MultipartBodyLengthLimit` |
 | `csharp/insecure-temp-file` | Medium | `Path.GetTempFileName()`: predictable names in a shared folder; use `Path.GetRandomFileName()` in a private directory |
 | `csharp/cyclomatic-complexity` | Low | Methods, constructors and operators with a cyclomatic complexity above the project's maximum (15 unless the project sets another; `CyclomaticComplexity.Of` counts the decision points) |
+| `csharp/nested-ternary` | Low | Conditional (`?:`) expressions nested inside another conditional expression, including chained ternaries |

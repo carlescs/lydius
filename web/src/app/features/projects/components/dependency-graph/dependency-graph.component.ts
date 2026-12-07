@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +7,8 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
+  output,
   signal,
   untracked,
   viewChild,
@@ -81,31 +82,41 @@ const LARGE_GRAPH_THRESHOLD = 200;
   imports: [RouterLink, IconComponent, SeverityBadgeComponent],
   templateUrl: './dependency-graph.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex min-h-0 flex-1 flex-col' },
 })
 export class DependencyGraphComponent {
   private readonly destroyRef = inject(DestroyRef);
-  private readonly document = inject(DOCUMENT);
 
   /** All dependencies of the analysis (filtered by page-level controls first). */
   readonly items = input.required<readonly DependencyItem[]>();
   readonly filter = input.required<DependencyFilter>();
   /** For links to the advisories' findings. */
   readonly analysisId = input.required<string>();
+  /** Unified search query from the page toolbar. */
+  readonly searchQuery = input('');
+  /** Whether to hide packages not matching `searchQuery`. */
+  readonly filterToMatches = input(false);
+  /** When `filterToMatches` is true, also show outgoing dependencies of matches. */
+  readonly includeDependencies = input(false);
+  /** Show all package labels regardless of zoom level or node count. */
+  readonly showAllLabels = input(false);
+  /** Controlled by the parent workspace container when expanded to full screen. */
+  readonly isFullscreen = input(false);
+  /** Whether page-level filters are active (to offer recovery when no nodes match). */
+  readonly hasPageFilters = input(false);
 
-  private readonly diagramCardRef = viewChild<ElementRef<HTMLDivElement>>('diagramCard');
+  readonly clearSearch = output<void>();
+  readonly showAllPackages = output<void>();
+  readonly clearFilters = output<void>();
+  readonly matchCountChange = output<number>();
+  readonly zoomPercentChange = output<number>();
+
   private readonly canvasRef = viewChild<ElementRef<HTMLDivElement>>('canvas');
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   private readonly viewportRef = viewChild<ElementRef<SVGGElement>>('viewport');
 
-  /** Base graph after page-level filters (ecosystem, lockfile, vulnerableOnly, page query). */
-  protected readonly baseData = computed<DiagramData>(() =>
-    buildDiagramData(this.items(), this.filter()),
-  );
-
-  /** Diagram-local search & filter state. */
-  protected readonly searchQuery = signal('');
-  protected readonly filterToMatches = signal(false);
-  protected readonly includeDependencies = signal(false);
+  /** Base graph after page-level filters (ecosystem, lockfile, vulnerableOnly). */
+  readonly baseData = computed<DiagramData>(() => buildDiagramData(this.items(), this.filter()));
 
   protected readonly normalizedQuery = computed(() => this.searchQuery().trim().toLowerCase());
   protected readonly hasSearchQuery = computed(() => this.normalizedQuery().length > 0);
@@ -115,14 +126,14 @@ export class DependencyGraphComponent {
    * When Filter is off, returns `baseData()` directly so typing a search only updates visual
    * highlights without rebuilding or restarting the physics simulation.
    */
-  protected readonly graphData = computed<DiagramData>(() => {
+  readonly graphData = computed<DiagramData>(() => {
     const base = this.baseData();
     const q = this.normalizedQuery();
     if (!q || !this.filterToMatches()) return base;
     return filterDiagramData(base, q, this.includeDependencies());
   });
 
-  protected readonly searchMatches = computed<readonly DiagramNode[]>(() => {
+  readonly searchMatches = computed<readonly DiagramNode[]>(() => {
     const q = this.normalizedQuery();
     if (!q) return [];
     return this.graphData().nodes.filter((n) => n.item.name.toLowerCase().includes(q));
@@ -132,15 +143,16 @@ export class DependencyGraphComponent {
     () => new Set(this.searchMatches().map((n) => n.id)),
   );
 
-  protected readonly searchMatchIndex = signal(0);
+  private readonly searchMatchIndex = linkedSignal<string, number>({
+    source: this.normalizedQuery,
+    computation: () => 0,
+  });
 
   protected readonly viewportSize = signal({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT });
   protected readonly selectedId = signal<number | null>(null);
   protected readonly hoveredId = signal<number | null>(null);
-  protected readonly showAllLabels = signal(false);
-  protected readonly isFullscreen = signal(false);
-  protected readonly zoomScale = signal(1);
-  protected readonly zoomPercent = computed(() => Math.round(this.zoomScale() * 100));
+  readonly zoomScale = signal(1);
+  readonly zoomPercent = computed(() => Math.round(this.zoomScale() * 100));
 
   protected readonly activeId = computed(() => this.hoveredId() ?? this.selectedId());
 
@@ -201,49 +213,27 @@ export class DependencyGraphComponent {
   private simNodesById = new Map<number, SimNode>();
   private simLinks: SimLink[] = [];
   private renderPositionsFn: (() => void) | null = null;
-  private nativeFullscreenActive = false;
-  private previousBodyOverflow: string | null = null;
   private refitFrameId: number | null = null;
 
   constructor() {
-    const onFullscreenChange = () => {
-      const cardEl = this.diagramCardRef()?.nativeElement;
-      if (cardEl && this.document.fullscreenElement === cardEl) {
-        this.nativeFullscreenActive = true;
-        this.isFullscreen.set(true);
-        this.refitAfterLayoutChange();
-      } else if (this.nativeFullscreenActive) {
-        this.nativeFullscreenActive = false;
-        this.isFullscreen.set(false);
-        this.refitAfterLayoutChange();
-      }
-    };
-
-    const onDocumentKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && this.isFullscreen() && !this.nativeFullscreenActive) {
-        void this.exitFullscreen();
-      }
-    };
-
-    this.document.addEventListener('fullscreenchange', onFullscreenChange);
-    this.document.addEventListener('keydown', onDocumentKeydown);
-
     this.destroyRef.onDestroy(() => {
       this.stopSimulation();
-      this.document.removeEventListener('fullscreenchange', onFullscreenChange);
-      this.document.removeEventListener('keydown', onDocumentKeydown);
       if (this.refitFrameId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(this.refitFrameId);
       }
-      this.restoreBodyOverflow();
-      const cardEl = this.diagramCardRef()?.nativeElement;
-      if (
-        cardEl &&
-        this.document.fullscreenElement === cardEl &&
-        typeof this.document.exitFullscreen === 'function'
-      ) {
-        void this.document.exitFullscreen().catch(() => {});
-      }
+    });
+
+    effect(() => {
+      this.isFullscreen();
+      untracked(() => this.refitAfterLayoutChange());
+    });
+
+    effect(() => {
+      this.matchCountChange.emit(this.searchMatches().length);
+    });
+
+    effect(() => {
+      this.zoomPercentChange.emit(this.zoomPercent());
     });
 
     // Observe the diagram container's dimensions so centering and fit-to-view adapt on resize.
@@ -324,25 +314,7 @@ export class DependencyGraphComponent {
     });
   }
 
-  protected setSearchQuery(value: string): void {
-    this.searchQuery.set(value);
-    this.searchMatchIndex.set(0);
-  }
-
-  protected clearSearch(): void {
-    this.searchQuery.set('');
-    this.searchMatchIndex.set(0);
-  }
-
-  protected toggleFilter(): void {
-    this.filterToMatches.update((v) => !v);
-  }
-
-  protected toggleIncludeDependencies(): void {
-    this.includeDependencies.update((v) => !v);
-  }
-
-  protected stepMatch(delta: number): void {
+  stepMatch(delta: number): void {
     const matches = this.searchMatches();
     if (matches.length === 0) return;
     const current = this.searchMatchIndex();
@@ -351,7 +323,7 @@ export class DependencyGraphComponent {
     this.selectPackage(matches[nextIndex].id);
   }
 
-  protected focusFirstOrNextMatch(): void {
+  focusFirstOrNextMatch(): void {
     const matches = this.searchMatches();
     if (matches.length === 0) return;
     const selected = this.selectedId();
@@ -361,21 +333,21 @@ export class DependencyGraphComponent {
     this.selectPackage(matches[nextIndex].id);
   }
 
-  protected zoomIn(): void {
+  zoomIn(): void {
     const svgEl = this.svgRef()?.nativeElement;
     if (!svgEl || !this.zoomBehavior) return;
     this.userTransformed = true;
     select(svgEl).transition().duration(180).call(this.zoomBehavior.scaleBy, 1.35);
   }
 
-  protected zoomOut(): void {
+  zoomOut(): void {
     const svgEl = this.svgRef()?.nativeElement;
     if (!svgEl || !this.zoomBehavior) return;
     this.userTransformed = true;
     select(svgEl).transition().duration(180).call(this.zoomBehavior.scaleBy, 0.74);
   }
 
-  protected fitToView(animate = true): void {
+  fitToView(animate = true): void {
     const svgEl = this.svgRef()?.nativeElement;
     if (!svgEl || !this.zoomBehavior || this.simNodes.length === 0) return;
 
@@ -407,7 +379,7 @@ export class DependencyGraphComponent {
     }
   }
 
-  protected resetLayout(): void {
+  resetLayout(): void {
     this.userTransformed = false;
     for (const n of this.simNodes) {
       n.fx = null;
@@ -437,79 +409,7 @@ export class DependencyGraphComponent {
     this.fitToView(true);
   }
 
-  protected toggleLabels(): void {
-    this.showAllLabels.update((v) => !v);
-  }
-
-  protected toggleFullscreen(): void {
-    if (this.isFullscreen()) {
-      void this.exitFullscreen();
-    } else {
-      void this.enterFullscreen();
-    }
-  }
-
-  private async enterFullscreen(): Promise<void> {
-    const cardEl = this.diagramCardRef()?.nativeElement;
-    if (!cardEl) return;
-
-    if (this.document.fullscreenEnabled && typeof cardEl.requestFullscreen === 'function') {
-      try {
-        await cardEl.requestFullscreen();
-        this.nativeFullscreenActive = true;
-        this.isFullscreen.set(true);
-        this.refitAfterLayoutChange();
-        return;
-      } catch {
-        // Fall back to viewport-fixed fullscreen if the browser blocks native fullscreen.
-      }
-    }
-
-    this.nativeFullscreenActive = false;
-    this.setFallbackFullscreen(true);
-    this.refitAfterLayoutChange();
-  }
-
-  private async exitFullscreen(): Promise<void> {
-    const cardEl = this.diagramCardRef()?.nativeElement;
-    if (
-      cardEl &&
-      this.document.fullscreenElement === cardEl &&
-      typeof this.document.exitFullscreen === 'function'
-    ) {
-      try {
-        await this.document.exitFullscreen();
-      } catch {
-        // Ignore and reset local fullscreen state below.
-      }
-    }
-
-    this.nativeFullscreenActive = false;
-    this.setFallbackFullscreen(false);
-    this.refitAfterLayoutChange();
-  }
-
-  private setFallbackFullscreen(active: boolean): void {
-    if (active) {
-      if (this.previousBodyOverflow === null) {
-        this.previousBodyOverflow = this.document.body.style.overflow;
-        this.document.body.style.overflow = 'hidden';
-      }
-      this.isFullscreen.set(true);
-    } else {
-      this.restoreBodyOverflow();
-      this.isFullscreen.set(false);
-    }
-  }
-
-  private restoreBodyOverflow(): void {
-    if (this.previousBodyOverflow !== null) {
-      this.document.body.style.overflow = this.previousBodyOverflow;
-      this.previousBodyOverflow = null;
-    }
-  }
-
-  private refitAfterLayoutChange(): void {
+  refitAfterLayoutChange(): void {
     if (typeof requestAnimationFrame !== 'function') return;
     if (this.refitFrameId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.refitFrameId);

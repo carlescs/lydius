@@ -41,11 +41,6 @@ describe('DependencyGraphComponent', () => {
       n.getAttribute('aria-label')?.startsWith(`${name} `),
     );
 
-  const searchInput = (fixture: ComponentFixture<DependencyGraphComponent>) =>
-    element(fixture).querySelector<HTMLInputElement>(
-      'input[aria-label="Search or filter packages in diagram"]',
-    )!;
-
   const buttonByText = (fixture: ComponentFixture<DependencyGraphComponent>, text: string) =>
     [...element(fixture).querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
 
@@ -77,9 +72,7 @@ describe('DependencyGraphComponent', () => {
 
   it('highlights matching packages when searching without hiding the graph', () => {
     const fixture = render();
-    const input = searchInput(fixture);
-    input.value = 'mini';
-    input.dispatchEvent(new Event('input'));
+    fixture.componentRef.setInput('searchQuery', 'mini');
     fixture.detectChanges();
 
     // All 3 nodes stay visible; only minimist is marked as a search match.
@@ -88,19 +81,17 @@ describe('DependencyGraphComponent', () => {
     expect(findNode(fixture, 'minimist')?.style.opacity).toBe('1');
     expect(findNode(fixture, 'lodash')?.getAttribute('data-search-match')).toBeNull();
     expect(findNode(fixture, 'lodash')?.style.opacity).toBe('0.22');
-    expect(element(fixture).textContent).toContain('1 match');
+    expect(fixture.componentInstance.searchMatches().length).toBe(1);
 
     // Stepping to next match selects and opens the inspector for minimist.
-    element(fixture).querySelector<HTMLButtonElement>('button[aria-label="Next match"]')!.click();
+    fixture.componentInstance.stepMatch(1);
     fixture.detectChanges();
     expect(
       element(fixture).querySelector('aside[aria-label="Selected package details"]')?.textContent,
     ).toContain('minimist');
 
     // Clearing the search removes search highlights while preserving selection; closing details restores full opacity.
-    element(fixture)
-      .querySelector<HTMLButtonElement>('button[aria-label="Clear diagram search"]')!
-      .click();
+    fixture.componentRef.setInput('searchQuery', '');
     fixture.detectChanges();
     expect(findNode(fixture, 'minimist')?.getAttribute('data-search-match')).toBeNull();
     expect(findNode(fixture, 'lodash')?.style.opacity).toBe('0.18');
@@ -114,42 +105,33 @@ describe('DependencyGraphComponent', () => {
 
   it('filters to matching packages and optionally includes outgoing dependencies', () => {
     const fixture = render();
-    const input = searchInput(fixture);
-    input.value = 'mkdirp';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    const showAllSpy = vi.fn();
+    fixture.componentInstance.showAllPackages.subscribe(showAllSpy);
 
-    const filterBtn = buttonByText(fixture, 'Filter');
-    const depsBtn = buttonByText(fixture, 'Dependencies') as HTMLButtonElement;
-    expect(depsBtn.disabled).toBe(true);
+    fixture.componentRef.setInput('searchQuery', 'mkdirp');
+    fixture.componentRef.setInput('filterToMatches', true);
+    fixture.detectChanges();
 
     // Filter without dependencies: only mkdirp is shown.
-    filterBtn.click();
-    fixture.detectChanges();
-    expect(filterBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(depsBtn.disabled).toBe(false);
     expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(1);
     expect(findNode(fixture, 'mkdirp')).toBeDefined();
     expect(findNode(fixture, 'minimist')).toBeUndefined();
     expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(0);
 
     // Enable Dependencies: mkdirp and its outgoing dependency minimist are shown.
-    depsBtn.click();
+    fixture.componentRef.setInput('includeDependencies', true);
     fixture.detectChanges();
-    expect(depsBtn.getAttribute('aria-pressed')).toBe('true');
     expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(2);
     expect(findNode(fixture, 'mkdirp')?.getAttribute('data-search-match')).toBe('true');
     expect(findNode(fixture, 'minimist')?.getAttribute('data-search-match')).toBeNull();
     expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(1);
 
-    // Searching a non-existent name in Filter mode keeps the toolbar visible and offers recovery.
-    input.value = 'nonexistent';
-    input.dispatchEvent(new Event('input'));
+    // Searching a non-existent name in Filter mode keeps the canvas empty overlay visible and offers recovery.
+    fixture.componentRef.setInput('searchQuery', 'nonexistent');
     fixture.detectChanges();
     expect(element(fixture).textContent).toContain('No packages match');
     buttonByText(fixture, 'Show all packages').click();
-    fixture.detectChanges();
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(3);
+    expect(showAllSpy).toHaveBeenCalledTimes(1);
   });
 
   it('opens the package inspector on click and navigates to connected packages', () => {
@@ -183,7 +165,7 @@ describe('DependencyGraphComponent', () => {
     expect(element(fixture).querySelector('aside')).toBeNull();
   });
 
-  it('shows a tooltip on hover and supports toolbar controls', () => {
+  it('shows a tooltip on hover and reveals all labels when showAllLabels is true', () => {
     const fixture = render();
 
     const minimistNode = findNode(fixture, 'minimist')!;
@@ -197,11 +179,9 @@ describe('DependencyGraphComponent', () => {
     fixture.detectChanges();
     expect(element(fixture).textContent).not.toContain('Depends on 0 · Required by 1');
 
-    const labelsBtn = buttonByText(fixture, 'Labels');
-    expect(labelsBtn.getAttribute('aria-pressed')).toBe('false');
-    labelsBtn.click();
+    fixture.componentRef.setInput('showAllLabels', true);
     fixture.detectChanges();
-    expect(labelsBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(minimistNode.querySelector<SVGTextElement>('text.node-label')?.style.display).toBe('');
   });
 
   it('shows package description in both the hover tooltip and the selected inspector', () => {
@@ -277,104 +257,5 @@ describe('DependencyGraphComponent', () => {
     expect(zoomedInFont * 2.5).toBeGreaterThan(12);
     expect(zoomedInFont * 2.5).toBeLessThanOrEqual(14);
     expect(transitiveLabel().getAttribute('fill')).toBe('var(--color-fg)');
-  });
-
-  it('toggles full screen and shows a restore button (fallback mode and Escape)', async () => {
-    const fixture = render();
-
-    const fullScreenBtn = buttonByText(fixture, 'Full screen');
-    expect(fullScreenBtn.getAttribute('aria-label')).toBe('Show diagram in full screen');
-
-    fullScreenBtn.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const card = element(fixture).firstElementChild as HTMLElement;
-    expect(card.classList.contains('fixed')).toBe(true);
-    expect(card.classList.contains('inset-0')).toBe(true);
-    expect(document.body.style.overflow).toBe('hidden');
-
-    const restoreBtn = buttonByText(fixture, 'Restore');
-    expect(restoreBtn.getAttribute('aria-label')).toBe('Restore diagram');
-    expect(element(fixture).textContent).not.toContain('Full screen');
-
-    restoreBtn.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(card.classList.contains('fixed')).toBe(false);
-    expect(document.body.style.overflow).toBe('');
-    expect(buttonByText(fixture, 'Full screen')).toBeDefined();
-
-    // Pressing Escape also restores from fallback fullscreen mode.
-    buttonByText(fixture, 'Full screen').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(buttonByText(fixture, 'Restore')).toBeDefined();
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(buttonByText(fixture, 'Full screen')).toBeDefined();
-    expect(document.body.style.overflow).toBe('');
-  });
-
-  it('uses native Fullscreen API when supported and syncs with fullscreenchange', async () => {
-    const fixture = render();
-    const card = element(fixture).firstElementChild as HTMLElement;
-
-    let fsElement: Element | null = null;
-    const origFullscreenEnabled = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled');
-    const origFullscreenElement = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
-    const origExitFullscreen = Object.getOwnPropertyDescriptor(document, 'exitFullscreen');
-
-    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
-    Object.defineProperty(document, 'fullscreenElement', {
-      configurable: true,
-      get: () => fsElement,
-    });
-    const exitSpy = vi.fn(async () => {
-      fsElement = null;
-      document.dispatchEvent(new Event('fullscreenchange'));
-    });
-    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitSpy });
-
-    const requestSpy = vi.fn(async () => {
-      fsElement = card;
-      document.dispatchEvent(new Event('fullscreenchange'));
-    });
-    card.requestFullscreen = requestSpy;
-
-    try {
-      buttonByText(fixture, 'Full screen').click();
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      expect(requestSpy).toHaveBeenCalledTimes(1);
-      expect(buttonByText(fixture, 'Restore')).toBeDefined();
-
-      buttonByText(fixture, 'Restore').click();
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      expect(exitSpy).toHaveBeenCalledTimes(1);
-      expect(buttonByText(fixture, 'Full screen')).toBeDefined();
-    } finally {
-      if (origFullscreenEnabled) {
-        Object.defineProperty(document, 'fullscreenEnabled', origFullscreenEnabled);
-      } else {
-        delete (document as unknown as Record<string, unknown>)['fullscreenEnabled'];
-      }
-      if (origFullscreenElement) {
-        Object.defineProperty(document, 'fullscreenElement', origFullscreenElement);
-      } else {
-        delete (document as unknown as Record<string, unknown>)['fullscreenElement'];
-      }
-      if (origExitFullscreen) {
-        Object.defineProperty(document, 'exitFullscreen', origExitFullscreen);
-      } else {
-        delete (document as unknown as Record<string, unknown>)['exitFullscreen'];
-      }
-    }
   });
 });

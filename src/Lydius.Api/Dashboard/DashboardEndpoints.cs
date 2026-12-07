@@ -21,6 +21,8 @@ internal static class DashboardEndpoints
 
     private static readonly IssueStatus[] Dismissed = [IssueStatus.FalsePositive, IssueStatus.WontFix];
 
+    private const int ProjectTrendLength = 10;
+
     internal static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
@@ -52,6 +54,18 @@ internal static class DashboardEndpoints
                         .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
                         .Select(ToSummary)
                         .FirstOrDefault(),
+                    RecentMain = db.Analyses
+                        .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain)
+                        .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                        .Take(ProjectTrendLength)
+                        .Select(a => new ProjectTrendPoint(
+                            a.Id,
+                            a.CreatedAt,
+                            a.GateStatus,
+                            a.NewIssues + a.ExistingIssues,
+                            a.NewIssues,
+                            a.FixedIssues))
+                        .ToList(),
                     BranchActivity = p.Branches.Select(b => new
                     {
                         b.IsMain,
@@ -64,13 +78,59 @@ internal static class DashboardEndpoints
                 })
                 .ToListAsync(ct);
 
+            var latestIds = rows.Where(p => p.LatestMain is not null).Select(p => p.LatestMain!.Id).ToList();
+            var findingCounts = await db.Findings
+                .AsNoTracking()
+                .Where(f => latestIds.Contains(f.AnalysisId))
+                .NotDismissed(db)
+                .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind })
+                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, Count = g.Count() })
+                .ToListAsync(ct);
+            var findingsByAnalysis = findingCounts.ToLookup(c => c.AnalysisId);
+
+            var mergeRequestActivity = await db.Analyses
+                .AsNoTracking()
+                .Where(a => a.MergeRequestId != null)
+                .GroupBy(a => new { a.Branch!.ProjectId, a.MergeRequestId })
+                .Select(g => new { g.Key.ProjectId, LatestAt = g.Max(a => a.CreatedAt) })
+                .ToListAsync(ct);
+            var mrByProject = mergeRequestActivity.ToLookup(m => m.ProjectId);
+
             return rows.Select(p =>
             {
                 var windowDays = p.ActiveBranchWindowDays ?? defaultWindowDays;
                 var activeCount = windowDays <= 0
                     ? p.BranchCount
                     : p.BranchActivity.Count(b => b.IsMain || (b.LatestAt is { } at && at >= now.AddDays(-windowDays)));
-                return new ProjectSummary(p.Id, p.Name, p.RepoUrl, p.MainBranch, p.CreatedAt, p.BranchCount, p.LatestMain, activeCount);
+                var activeMrCount = windowDays <= 0
+                    ? mrByProject[p.Id].Count()
+                    : mrByProject[p.Id].Count(m => m.LatestAt >= now.AddDays(-windowDays));
+                IReadOnlyList<SeverityCount> severities = p.LatestMain is null
+                    ? []
+                    : [.. findingsByAnalysis[p.LatestMain.Id]
+                        .GroupBy(c => c.Severity)
+                        .OrderByDescending(g => g.Key)
+                        .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+                IReadOnlyList<KindCount> kinds = p.LatestMain is null
+                    ? []
+                    : [.. findingsByAnalysis[p.LatestMain.Id]
+                        .GroupBy(c => c.Kind)
+                        .OrderBy(g => g.Key)
+                        .Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))];
+                IReadOnlyList<ProjectTrendPoint> mainTrend = [.. p.RecentMain.AsEnumerable().Reverse()];
+                return new ProjectSummary(
+                    p.Id,
+                    p.Name,
+                    p.RepoUrl,
+                    p.MainBranch,
+                    p.CreatedAt,
+                    p.BranchCount,
+                    p.LatestMain,
+                    activeCount,
+                    severities,
+                    kinds,
+                    mainTrend,
+                    activeMrCount);
             }).ToList();
         });
 

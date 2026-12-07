@@ -1,6 +1,11 @@
-<section class="flex flex-col gap-4">
+<section class="flex flex-col gap-5">
   <header class="page-header">
-    <h1>Projects</h1>
+    <div>
+      <h1>Projects</h1>
+      <p class="mt-1 text-sm text-fg-muted">
+        Quality gates, issue distributions and recent main-branch trends across your repositories.
+      </p>
+    </div>
     <div class="flex gap-2">
       <button
         type="button"
@@ -32,8 +37,8 @@
   } @else if (projects.isLoading() && projects.value().length === 0) {
     <p class="message">Loading…</p>
   } @else {
-    @let items = projects.value();
-    @if (items.length === 0) {
+    @let v = view();
+    @if (v.total === 0) {
       <p class="message">
         No projects yet.
         @if (isAdmin()) {
@@ -44,70 +49,455 @@
         }
       </p>
     } @else {
-      <div class="table-scroll">
-        <table class="table">
-          <thead>
-            <tr>
-              <th scope="col">Project</th>
-              <th scope="col">Quality gate</th>
-              <th scope="col" class="hidden md:table-cell">Last analysis of main</th>
-              <th scope="col" class="numeric">Open<span class="hidden sm:inline"> issues</span></th>
-              <th scope="col" class="numeric hidden sm:table-cell">Branches</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (project of items; track project.id) {
-              @let latest = project.latestMainAnalysis;
-              <tr>
-                <td class="sm:max-w-64">
-                  <a class="font-medium break-words" [routerLink]="['/projects', project.id]">{{
-                    project.name
-                  }}</a>
-                  @if (project.repoUrl) {
-                    <div class="sub hidden truncate sm:block">{{ project.repoUrl }}</div>
-                  }
-                </td>
-                <td>
-                  @if (latest) {
-                    <app-gate-badge [status]="latest.gate" [reason]="latest.gateReason" />
-                  } @else {
-                    <span class="muted">Not analyzed</span>
-                  }
-                </td>
-                <td class="hidden md:table-cell">
-                  @if (latest) {
-                    <a [routerLink]="['/analyses', latest.id]">{{
-                      latest.createdAt | date: 'medium'
-                    }}</a>
-                    <div class="sub">
-                      {{ project.mainBranch }} · <code>{{ latest.commitSha | shortSha }}</code>
-                    </div>
-                  } @else {
-                    <span class="muted">—</span>
-                  }
-                </td>
-                <td class="numeric">
-                  {{ latest ? latest.newIssues + latest.existingIssues : '—' }}
-                </td>
-                <td
-                  class="numeric hidden sm:table-cell"
-                  [title]="
-                    project.activeBranchCount !== undefined &&
-                    project.activeBranchCount !== project.branchCount
-                      ? project.activeBranchCount +
-                        ' active of ' +
-                        project.branchCount +
-                        ' total branches'
-                      : ''
-                  "
-                >
-                  {{ project.activeBranchCount ?? project.branchCount }}
-                </td>
-              </tr>
+      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4" [class.opacity-60]="projects.isLoading()">
+        <div class="flex flex-col gap-1.5 rounded-lg border border-line bg-surface-muted px-4 py-3">
+          <dt class="text-[0.8125rem] text-fg-muted">Quality gates</dt>
+          <dd class="text-2xl font-semibold tabular-nums">
+            {{ v.passing
+            }}<span class="text-base font-normal text-fg-muted"> of {{ v.total }}</span>
+          </dd>
+          <dd>
+            <app-segmented-bar
+              variant="thin"
+              [parts]="v.gateParts"
+              label="Projects by quality gate"
+            />
+          </dd>
+          <dd class="text-[0.8125rem] text-fg-muted">
+            @if (v.failing > 0) {
+              <span class="font-semibold text-danger">✕ {{ v.failing }} failing</span>
+            } @else if (v.analyzed > 0) {
+              <span class="font-semibold text-success">✓ all passing</span>
             }
-          </tbody>
-        </table>
+            @if (v.unanalyzed > 0) {
+              @if (v.analyzed > 0) {
+                ·
+              }
+              {{ v.unanalyzed }} not analyzed
+            }
+          </dd>
+        </div>
+
+        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
+          <dt class="text-[0.8125rem] text-fg-muted">Open issues</dt>
+          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.totalOpen) }}</dd>
+          <dd class="text-[0.8125rem] text-fg-muted">
+            @if (v.totalSevere > 0) {
+              <span class="font-semibold text-danger"
+                >{{ format(v.totalSevere) }} critical &amp; high</span
+              >
+            } @else {
+              <span>no critical or high</span>
+            }
+            @if (v.totalNew > 0 || v.totalFixed > 0) {
+              · +{{ v.totalNew }} new / -{{ v.totalFixed }} fixed
+            }
+          </dd>
+        </div>
+
+        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
+          <dt class="text-[0.8125rem] text-fg-muted">Gate pass rate</dt>
+          <dd class="text-2xl font-semibold tabular-nums">
+            @if (v.passRate !== undefined) {
+              {{ v.passRate | percent }}
+            } @else {
+              —
+            }
+          </dd>
+          <dd class="text-[0.8125rem] text-fg-muted">
+            @if (v.analyzed > 0) {
+              {{ v.clean }} of {{ v.analyzed }} clean (0 open)
+            } @else {
+              no main analyses yet
+            }
+          </dd>
+        </div>
+
+        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
+          <dt class="text-[0.8125rem] text-fg-muted">Active footprint</dt>
+          <dd class="text-2xl font-semibold tabular-nums">
+            {{ format(v.activeBranches) }}
+            <span class="text-base font-normal text-fg-muted">branches</span>
+          </dd>
+          <dd class="text-[0.8125rem] text-fg-muted">
+            {{ format(v.totalBranches) }} total
+            @if (v.activeMrs > 0) {
+              · {{ format(v.activeMrs) }} active MRs
+            }
+          </dd>
+        </div>
+      </dl>
+
+      @if (v.analyzed > 0 && v.hasSeverityBreakdown) {
+        <div class="grid gap-4 lg:grid-cols-3" [class.opacity-60]="projects.isLoading()">
+          <div class="card min-w-0 lg:col-span-2">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2>Open issues by project</h2>
+              @if (v.chartTruncatedCount > 0) {
+                <span class="sub">Top 20 by open issues</span>
+              }
+            </div>
+            <p class="mb-3 text-[0.8125rem] text-fg-muted">
+              Latest main-branch findings per project, stacked by severity. Select a column to open
+              the project.
+            </p>
+            <app-column-chart
+              [series]="severitySeries"
+              [data]="v.openByProjectColumns"
+              label="Open issues by project and severity"
+              categoryLabel="Project"
+              [height]="180"
+            />
+          </div>
+
+          <div class="card flex min-w-0 flex-col gap-5">
+            <div>
+              <div class="mb-2 flex items-baseline justify-between gap-2">
+                <h2>Open issues by severity</h2>
+                @if (severity()) {
+                  <button
+                    type="button"
+                    class="cursor-pointer text-xs text-primary hover:underline"
+                    (click)="toggleSeverity(severity()!)"
+                  >
+                    Clear
+                  </button>
+                }
+              </div>
+              <app-segmented-bar
+                [parts]="v.allSeverityParts"
+                [selectable]="true"
+                (partSelect)="toggleSeverity($event)"
+                label="Open issues across projects by severity"
+              />
+              <p class="mt-2 text-xs text-fg-muted">
+                Select a severity to filter the projects list.
+              </p>
+            </div>
+
+            @if (v.hasKindBreakdown) {
+              <div>
+                <h2 class="mb-3">By kind</h2>
+                <ul class="flex flex-col gap-2.5">
+                  @for (k of v.kinds; track k.kind) {
+                    <li class="grid grid-cols-[7rem_1fr] items-center gap-3 text-sm">
+                      <span class="text-fg-muted">{{ k.label }}</span>
+                      <span class="flex items-center gap-2">
+                        @if (k.count > 0) {
+                          <span
+                            class="h-3 rounded-r bg-primary"
+                            [style.width.%]="k.share * 85"
+                            aria-hidden="true"
+                          ></span>
+                        }
+                        <span class="font-semibold tabular-nums">{{ format(k.count) }}</span>
+                      </span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by gate">
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+            [class]="
+              status() === 'all'
+                ? 'border-primary bg-primary/10 text-fg'
+                : 'border-line bg-surface text-fg-muted hover:text-fg'
+            "
+            [attr.aria-pressed]="status() === 'all'"
+            (click)="setStatus('all')"
+          >
+            All <span class="tabular-nums opacity-80">{{ v.total }}</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+            [class]="
+              status() === 'failed'
+                ? 'border-danger bg-danger-soft text-danger'
+                : 'border-line bg-surface text-fg-muted hover:text-fg'
+            "
+            [attr.aria-pressed]="status() === 'failed'"
+            (click)="setStatus('failed')"
+          >
+            <span class="size-2 rounded-full bg-danger" aria-hidden="true"></span>
+            Failing <span class="tabular-nums opacity-80">{{ v.failing }}</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+            [class]="
+              status() === 'passed'
+                ? 'border-success bg-success-soft text-success'
+                : 'border-line bg-surface text-fg-muted hover:text-fg'
+            "
+            [attr.aria-pressed]="status() === 'passed'"
+            (click)="setStatus('passed')"
+          >
+            <span class="size-2 rounded-full bg-success" aria-hidden="true"></span>
+            Passing <span class="tabular-nums opacity-80">{{ v.passing }}</span>
+          </button>
+          @if (v.unanalyzed > 0) {
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+              [class]="
+                status() === 'unanalyzed'
+                  ? 'border-primary bg-surface-muted text-fg'
+                  : 'border-line bg-surface text-fg-muted hover:text-fg'
+              "
+              [attr.aria-pressed]="status() === 'unanalyzed'"
+              (click)="setStatus('unanalyzed')"
+            >
+              <span class="size-2 rounded-full bg-fg-muted" aria-hidden="true"></span>
+              Not analyzed <span class="tabular-nums opacity-80">{{ v.unanalyzed }}</span>
+            </button>
+          }
+
+          @if (severity(); as sev) {
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-xs font-medium text-fg"
+              (click)="toggleSeverity(sev)"
+              [attr.aria-label]="'Clear ' + sev + ' severity filter'"
+            >
+              Severity: {{ sev }}
+              <app-icon name="close" class="size-3" />
+            </button>
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="relative flex items-center">
+            <span class="sr-only">Filter projects</span>
+            <app-icon
+              name="search"
+              class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
+            />
+            <input
+              #searchInput
+              type="search"
+              class="input w-48 pl-8 sm:w-56"
+              placeholder="Filter projects…"
+              [value]="q()"
+              (input)="setSearch(searchInput.value)"
+            />
+          </label>
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span class="sr-only sm:not-sr-only">Sort</span>
+            <select
+              #sortSelect
+              class="input w-auto"
+              aria-label="Sort projects"
+              [value]="sort()"
+              (change)="setSort(sortSelect.value)"
+            >
+              <option value="status">Gate status</option>
+              <option value="issues">Most open issues</option>
+              <option value="severe">Critical &amp; high</option>
+              <option value="recent">Recently analyzed</option>
+              <option value="name">Name (A–Z)</option>
+            </select>
+          </label>
+        </div>
       </div>
+
+      @if (v.filtered.length === 0) {
+        <div class="card flex flex-wrap items-center justify-between gap-3">
+          <p class="message">No projects match the current filters.</p>
+          @if (v.hasFilters) {
+            <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+          }
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Project</th>
+                <th scope="col">Quality gate</th>
+                <th scope="col">Open<span class="hidden sm:inline"> issues</span></th>
+                <th scope="col" class="hidden lg:table-cell">Main trend</th>
+                <th scope="col" class="hidden md:table-cell">Last analysis of main</th>
+                <th scope="col" class="numeric hidden sm:table-cell">Branches</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of v.filtered; track row.project.id) {
+                @let project = row.project;
+                @let latest = project.latestMainAnalysis;
+                <tr>
+                  <td class="sm:max-w-64">
+                    <div class="flex items-start gap-2">
+                      <span
+                        class="mt-1.5 size-2 shrink-0 rounded-full"
+                        [class.bg-danger]="row.status === 'failed'"
+                        [class.bg-success]="row.status === 'passed'"
+                        [class.bg-fg-muted]="row.status === 'unanalyzed'"
+                        aria-hidden="true"
+                      ></span>
+                      <div class="min-w-0">
+                        <a
+                          class="font-medium break-words"
+                          [routerLink]="['/projects', project.id]"
+                          >{{ project.name }}</a
+                        >
+                        @if (project.repoUrl) {
+                          <div class="sub hidden truncate sm:block">{{ project.repoUrl }}</div>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    @if (latest) {
+                      <div class="flex flex-col items-start gap-1.5">
+                        <app-gate-badge [status]="latest.gate" [reason]="latest.gateReason" />
+                        @if (row.trend.length > 1) {
+                          <div
+                            class="flex items-center gap-0.5"
+                            role="img"
+                            [attr.aria-label]="gateHistoryLabel(row)"
+                          >
+                            @for (pt of row.trend; track pt.analysisId) {
+                              <span
+                                class="h-2.5 w-1.5 rounded-xs"
+                                [class.bg-success]="pt.gate === 'Passed'"
+                                [class.bg-danger]="pt.gate === 'Failed'"
+                                [title]="trendPointTitle(pt)"
+                              ></span>
+                            }
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <span class="muted">Not analyzed</span>
+                    }
+                  </td>
+                  <td>
+                    @if (latest) {
+                      <div class="flex flex-col gap-1.5">
+                        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span class="font-semibold tabular-nums">{{ row.open }}</span>
+                          @if (latest.newIssues > 0) {
+                            <span class="text-xs font-medium text-danger tabular-nums"
+                              >+{{ latest.newIssues }} new</span
+                            >
+                          }
+                          @if (latest.fixedIssues > 0) {
+                            <span class="text-xs font-medium text-success tabular-nums"
+                              >-{{ latest.fixedIssues }} fixed</span
+                            >
+                          }
+                          @if (row.critical > 0) {
+                            <span
+                              class="inline-flex items-center gap-1 rounded bg-severity-critical/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-severity-critical tabular-nums"
+                              [title]="row.critical + ' critical'"
+                            >
+                              {{ row.critical }} crit
+                            </span>
+                          }
+                          @if (row.high > 0) {
+                            <span
+                              class="inline-flex items-center gap-1 rounded bg-severity-high/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-severity-high tabular-nums"
+                              [title]="row.high + ' high'"
+                            >
+                              {{ row.high }} high
+                            </span>
+                          }
+                        </div>
+                        @if (row.severities.length > 0 && row.open > 0) {
+                          <app-segmented-bar
+                            class="max-w-36"
+                            variant="thin"
+                            [parts]="row.severityParts"
+                            [label]="'Open issues of ' + project.name + ' by severity'"
+                          />
+                        }
+                      </div>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td class="hidden align-middle lg:table-cell">
+                    @if (row.trendValues.length > 1) {
+                      <div class="flex items-center gap-2">
+                        <app-sparkline [values]="row.trendValues" [label]="trendSummary(row)" />
+                        @if (row.trendDelta !== undefined) {
+                          <span
+                            class="text-xs font-medium tabular-nums"
+                            [class.text-danger]="row.trendDelta > 0"
+                            [class.text-success]="row.trendDelta < 0"
+                            [class.text-fg-muted]="row.trendDelta === 0"
+                            [title]="'Change from previous main analysis'"
+                          >
+                            @if (row.trendDelta > 0) {
+                              ↑ {{ row.trendDelta }}
+                            } @else if (row.trendDelta < 0) {
+                              ↓ {{ -row.trendDelta }}
+                            } @else {
+                              → 0
+                            }
+                          </span>
+                        }
+                      </div>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td class="hidden md:table-cell">
+                    @if (latest) {
+                      <a [routerLink]="['/analyses', latest.id]">{{
+                        latest.createdAt | date: 'medium'
+                      }}</a>
+                      <div class="sub">
+                        {{ project.mainBranch }} · <code>{{ latest.commitSha | shortSha }}</code>
+                        @if (latest.dismissedIssues > 0) {
+                          · {{ latest.dismissedIssues }} dismissed
+                        }
+                      </div>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td
+                    class="numeric hidden sm:table-cell"
+                    [title]="
+                      project.activeBranchCount !== undefined &&
+                      project.activeBranchCount !== project.branchCount
+                        ? project.activeBranchCount +
+                          ' active of ' +
+                          project.branchCount +
+                          ' total branches'
+                        : ''
+                    "
+                  >
+                    {{ row.activeBranches }}
+                    @if (row.activeMrs > 0) {
+                      <div class="sub">
+                        <a
+                          class="inline-flex items-center gap-1 text-fg-muted hover:text-primary"
+                          [routerLink]="['/projects', project.id, 'merge-requests']"
+                          [title]="row.activeMrs + ' active merge request(s)'"
+                        >
+                          <app-icon name="git-pull-request" class="size-3.5" />
+                          <span class="tabular-nums">{{ row.activeMrs }}</span>
+                        </a>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     }
   }
 </section>

@@ -1,4 +1,15 @@
-import { AnalysisSummary, Severity } from '../../../models/analysis.model';
+import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.model';
+import { FindingKind } from '../../analyses/models/finding.model';
+
+/** One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. */
+export interface ProjectTrendPoint {
+  readonly analysisId: string;
+  readonly createdAt: string;
+  readonly gate: GateStatus;
+  readonly openIssues: number;
+  readonly newIssues: number;
+  readonly fixedIssues: number;
+}
 
 /** A project as listed by `GET /api/projects`. One per repository. */
 export interface ProjectSummary {
@@ -10,6 +21,10 @@ export interface ProjectSummary {
   readonly branchCount: number;
   readonly activeBranchCount?: number;
   readonly latestMainAnalysis: AnalysisSummary | null;
+  readonly severities?: readonly { readonly severity: Severity; readonly count: number }[];
+  readonly kinds?: readonly { readonly kind: FindingKind; readonly count: number }[];
+  readonly mainTrend?: readonly ProjectTrendPoint[];
+  readonly activeMergeRequestCount?: number;
 }
 
 /** A branch of a project, with its most recent analysis. */

@@ -23,6 +23,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         ("Net/Clients.cs", "csharp/tls-validation-disabled", Severity.High),
         ("Net/Clients.cs", "csharp/tls-validation-disabled", Severity.High),
         ("Quality/Router.cs", "csharp/cyclomatic-complexity", Severity.Low),
+        ("Quality/Router.cs", "csharp/nested-ternary", Severity.Low),
         ("Security/Ciphers.cs", "csharp/weak-cipher", Severity.High),
         ("Security/Ciphers.cs", "csharp/weak-cipher", Severity.Medium),
         ("Security/Credentials.cs", "csharp/hardcoded-credential", Severity.High),
@@ -110,9 +111,9 @@ public sealed class CSharpAnalyzerTests : IDisposable
         CopyFixture();
         Directory.CreateDirectory(Path.Combine(root, "other"));
         File.Move(Path.Combine(root, "VulnerableApp.slnx"), Path.Combine(root, "other", "Moved.slnx"));
-        File.WriteAllText(
+        await File.WriteAllTextAsync(
             Path.Combine(root, "other", "Moved.slnx"),
-            "<Solution><Project Path=\"../VulnerableApp.csproj\" /></Solution>");
+            "<Solution><Project Path=\"../VulnerableApp.csproj\" /></Solution>", TestContext.Current.CancellationToken);
 
         var result = await new CSharpAnalyzer("other/Moved.slnx").ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
@@ -124,7 +125,8 @@ public sealed class CSharpAnalyzerTests : IDisposable
     public async Task Falls_back_to_source_only_when_msbuild_cannot_load()
     {
         CopyFixture();
-        File.WriteAllText(Path.Combine(root, "VulnerableApp.csproj"), "<Project><this is not xml");
+        await File.WriteAllTextAsync(Path.Combine(root, "VulnerableApp.csproj"), "<Project><this is not xml",
+            TestContext.Current.CancellationToken);
 
         var result = await ScanAsync();
 

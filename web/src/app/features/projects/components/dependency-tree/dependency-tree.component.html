@@ -5,7 +5,9 @@
         Direct dependencies at the top; open one to see the transitive packages it brings in. A
         <span class="font-semibold text-fg">!</span> marks packages that pull in a vulnerable one.
       </p>
-      <button type="button" class="btn" (click)="collapseAll()">Collapse all</button>
+      @if (showCollapseButton()) {
+        <button type="button" class="btn" (click)="collapseAll()">Collapse all</button>
+      }
     </div>
   }
 

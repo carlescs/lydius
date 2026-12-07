@@ -36,4 +36,11 @@ public static class Router
         "DELETE" => "Remove",
         _ => "Unsupported",
     };
+
+    // Nested ternary: chained ?: inside ?: (complexity 3, well below 15).
+    public static string Tier(int score, bool vip) =>
+        vip ? "Platinum" : score >= 100 ? "Gold" : "Standard";
+
+    // Safe: a single ternary.
+    public static string Label(bool active) => active ? "Active" : "Inactive";
 }

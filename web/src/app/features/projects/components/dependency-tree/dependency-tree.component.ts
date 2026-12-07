@@ -82,6 +82,8 @@ export class DependencyTreeComponent {
   readonly filter = input.required<DependencyFilter>();
   /** For links to the advisories' findings. */
   readonly analysisId = input.required<string>();
+  /** When false, the parent page renders Collapse all in its unified toolbar. */
+  readonly showCollapseButton = input(true);
 
   protected readonly dotColours = DOT_COLOURS;
   protected readonly maxRows = DependencyTreeComponent.maxRows;
@@ -109,7 +111,7 @@ export class DependencyTreeComponent {
   });
 
   protected readonly truncated = computed(() => this.layout().truncated);
-  protected readonly ecosystems = computed(() => this.layout().ecosystems);
+  readonly ecosystems = computed(() => this.layout().ecosystems);
   private readonly rows = computed(() =>
     this.ecosystems().flatMap((e) => e.lockfiles.flatMap((l) => l.rows)),
   );
@@ -222,7 +224,7 @@ export class DependencyTreeComponent {
   }
 
   /** Closes every line. */
-  protected collapseAll(): void {
+  collapseAll(): void {
     // Unfiltered, closed is the default; filtered, every open line has to be toggled.
     const relevant = this.relevant();
     this.toggled.set(
