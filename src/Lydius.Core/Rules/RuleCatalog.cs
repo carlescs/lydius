@@ -109,6 +109,9 @@ public static class RuleCatalog
         new("csharp/cyclomatic-complexity", FindingKind.Sast, "Cyclomatic complexity",
             "Methods, constructors and operators whose cyclomatic complexity is above the project's maximum (15 unless the project sets another).",
             Severity.Low, new("https://en.wikipedia.org/wiki/Cyclomatic_complexity")),
+        new("csharp/nested-ternary", FindingKind.Sast, "Nested ternary",
+            "Conditional (?:) expressions nested inside another conditional expression, including chained ternaries.",
+            Severity.Low, new("https://en.wikipedia.org/wiki/Ternary_conditional_operator")),
 
         Secret("secret/private-key", "Private key", Severity.Critical, "PEM private key blocks (RSA, EC, OpenSSH, PGP, ...)."),
         Secret("secret/aws-access-key-id", "AWS access key ID", Severity.Critical, "AWS access key IDs (AKIA..., ASIA...)."),

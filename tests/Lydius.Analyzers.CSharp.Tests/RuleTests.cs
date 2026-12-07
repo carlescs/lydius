@@ -174,6 +174,12 @@ public sealed class RuleTests
         // Cyclomatic complexity: 16 paths, above the default maximum of 15.
         { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 15)) + "return a; } }" },
         { "csharp/cyclomatic-complexity", "class C { C(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0 && a < 9) a++; ", 8)) + "} }" },
+
+        // Nested ternary expressions.
+        { "csharp/nested-ternary", """class C { int M(bool a, bool b) => a ? (b ? 1 : 2) : 3; }""" },
+        { "csharp/nested-ternary", """class C { int M(bool a, bool b) => a ? 1 : b ? 2 : 3; }""" },
+        { "csharp/nested-ternary", """class C { int M(bool a, bool b, bool c) => (a ? b : c) ? 1 : 2; }""" },
+        { "csharp/nested-ternary", """class C { int M(bool a, bool b) => a ? F(b ? 1 : 2) : 3; int F(int x) => x; }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -324,6 +330,14 @@ public sealed class RuleTests
         { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 14)) + "return a; } }" },
         { "csharp/cyclomatic-complexity", "class C { int M(int a) { switch (a) { case 1: return 1; default: return 0; } } int N(int a) => a switch { 1 => 1, _ => 0 }; }" },
         { "csharp/cyclomatic-complexity", "class C { int M(int a) => a; }" },
+
+        // Single ternaries, sibling ternaries, lambdas/LINQ query bodies, and null-coalescing / switch alternatives.
+        { "csharp/nested-ternary", """class C { int M(bool a) => a ? 1 : 2; }""" },
+        { "csharp/nested-ternary", """class C { int M(bool a, bool b) => (a ? 1 : 2) + (b ? 3 : 4); }""" },
+        { "csharp/nested-ternary", """using System.Linq; class C { object M(bool a, int[] xs) => a ? xs.Select(x => x > 0 ? 1 : 0) : xs; }""" },
+        { "csharp/nested-ternary", """using System.Linq; class C { object M(bool a, int[] xs) => a ? (from x in xs select x > 0 ? 1 : 0) : xs; }""" },
+        { "csharp/nested-ternary", """class C { int M(int? a, int? b) => (a ?? b) is int v ? v : 0; }""" },
+        { "csharp/nested-ternary", """class C { string M(int a) => a switch { 1 => "one", 2 => "two", _ => "other" }; }""" },
     };
 
     [Theory]
