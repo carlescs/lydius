@@ -116,7 +116,28 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { name = " " }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { mainBranch = "" }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { repoUrl = "not a url" }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = -1 }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = BranchWindowLimits.MaximumDays + 1 }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PatchAsJsonAsync($"/api/admin/projects/{Guid.NewGuid()}", new { name = "x" }, ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sets_and_clears_a_projects_active_branch_window()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, _) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        var set = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = 14 }, ct))
+            .Content.ReadFromJsonAsync<WindowSettings>(ct);
+        var unlimited = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = 0 }, ct))
+            .Content.ReadFromJsonAsync<WindowSettings>(ct);
+        var cleared = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { clearActiveBranchWindowDays = true }, ct))
+            .Content.ReadFromJsonAsync<WindowSettings>(ct);
+
+        Assert.Equal(14, set!.ActiveBranchWindowDays);
+        Assert.Equal(0, unlimited!.ActiveBranchWindowDays);
+        Assert.Null(cleared!.ActiveBranchWindowDays);
     }
 
     [Fact]
@@ -209,4 +230,6 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
     private sealed record Created(Guid Id, string Name, string MainBranch, string Token);
 
     private sealed record Settings(Guid Id, string Name, string? RepoUrl, string MainBranch);
+
+    private sealed record WindowSettings(Guid Id, int? ActiveBranchWindowDays);
 }

@@ -19,7 +19,23 @@
           <p class="mt-1 text-sm text-fg-muted">
             {{ a.createdAt | date: 'medium' }} ·
             @if (a.mergeRequestId) {
-              merge request {{ a.mergeRequestId }} into {{ a.targetBranch }} ·
+              <a [routerLink]="['/projects', d.projectId, 'merge-requests', a.mergeRequestId]"
+                >merge request {{ a.mergeRequestId }}</a
+              >
+              into {{ a.targetBranch }}
+              @if (a.mergeRequestTitle) {
+                — {{ a.mergeRequestTitle }}
+              }
+              @if (a.mergeRequestUrl) {
+                <a
+                  class="ml-1 inline-flex items-center gap-1"
+                  [href]="a.mergeRequestUrl"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                  >Open PR/MR <app-icon name="external-link" class="size-3.5"
+                /></a>
+              }
+              ·
             }
             @if (a.baselineAnalysisId) {
               compared with

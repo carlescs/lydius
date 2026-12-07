@@ -60,6 +60,7 @@ export class DependenciesPageComponent {
   readonly projectId = input.required<string>();
   /** Query parameters. */
   readonly branch = input<string | undefined>();
+  readonly allBranches = input(false, { transform: booleanAttribute });
   readonly view = input('grid', { transform: toView });
   readonly ecosystem = input(undefined, { transform: toEcosystem });
   readonly q = input<string | undefined>();
@@ -68,7 +69,10 @@ export class DependenciesPageComponent {
   readonly sort = input('name', { transform: toSort });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
-  protected readonly project = this.service.project(this.projectId);
+  protected readonly project = this.service.project(this.projectId, {
+    branch: this.branch,
+    includeAllBranches: this.allBranches,
+  });
 
   protected readonly selectedBranch = computed(() => {
     const branches = this.project.value()?.branches ?? [];
@@ -152,6 +156,10 @@ export class DependenciesPageComponent {
 
   protected selectBranch(name: string): void {
     this.navigate({ branch: name, page: null });
+  }
+
+  protected toggleAllBranches(includeAll: boolean): void {
+    this.navigate({ allBranches: includeAll ? true : null });
   }
 
   protected setEcosystem(ecosystem: Ecosystem | undefined): void {

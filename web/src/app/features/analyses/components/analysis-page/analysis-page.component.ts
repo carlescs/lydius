@@ -11,6 +11,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { IconComponent } from '../../../../components/icon/icon.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
@@ -37,6 +38,7 @@ type AnalysisTab = 'findings' | 'fixed';
     DatePipe,
     RouterLink,
     GateBadgeComponent,
+    IconComponent,
     PagerComponent,
     SegmentedBarComponent,
     ShortShaPipe,

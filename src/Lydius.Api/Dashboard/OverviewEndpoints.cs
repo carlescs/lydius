@@ -105,7 +105,8 @@ internal static class OverviewEndpoints
                 {
                     Summary = new AnalysisSummary(
                         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues),
+                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+                        a.MergeRequestTitle, a.MergeRequestUrl),
                     a.Branch.ProjectId,
                     ProjectName = a.Branch.Project!.Name,
                 })
@@ -128,31 +129,57 @@ internal static class OverviewEndpoints
                 return Results.NotFound();
             }
 
-            var take = Math.Clamp(limit ?? DefaultTrendLimit, 1, MaxTrendLimit);
-            var analyses = await db.Analyses
-                .AsNoTracking()
-                .Where(a => a.BranchId == id)
-                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                .Take(take)
-                .Select(DashboardEndpoints.ToSummary)
-                .ToListAsync(ct);
-            var ids = analyses.Select(a => a.Id).ToList();
-            var counts = (await db.Findings
-                    .AsNoTracking()
-                    .Where(f => ids.Contains(f.AnalysisId))
-                    .NotDismissed(db)
-                    .GroupBy(f => new { f.AnalysisId, f.Severity })
-                    .Select(g => new { g.Key.AnalysisId, g.Key.Severity, Count = g.Count() })
-                    .ToListAsync(ct))
-                .ToLookup(c => c.AnalysisId);
+            return Results.Ok(await BuildTrendAsync(db, db.Analyses.AsNoTracking().Where(a => a.BranchId == id), limit, ct));
+        });
 
-            analyses.Reverse();
-            return Results.Ok(analyses
-                .Select(a => new TrendPoint(a, SeverityCounts(counts[a.Id].Select(c => (c.Severity, c.Count)))))
-                .ToList());
+        // A merge request's latest analyses, oldest first, with their findings per severity.
+        api.MapGet("/projects/{id:guid}/merge-requests/{mergeRequestId}/trend", async (
+            Guid id,
+            string mergeRequestId,
+            int? limit,
+            LydiusDbContext db,
+            CancellationToken ct) =>
+        {
+            var query = db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Branch!.ProjectId == id && a.MergeRequestId == mergeRequestId);
+            if (!await query.AnyAsync(ct))
+            {
+                return Results.NotFound();
+            }
+
+            return Results.Ok(await BuildTrendAsync(db, query, limit, ct));
         });
 
         return api;
+    }
+
+    private static async Task<List<TrendPoint>> BuildTrendAsync(
+        LydiusDbContext db,
+        IQueryable<Data.Entities.Analysis> source,
+        int? limit,
+        CancellationToken ct)
+    {
+        var take = Math.Clamp(limit ?? DefaultTrendLimit, 1, MaxTrendLimit);
+        var analyses = await source
+            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+            .Take(take)
+            .Select(DashboardEndpoints.ToSummary)
+            .ToListAsync(ct);
+        var ids = analyses.Select(a => a.Id).ToList();
+        var counts = (await db.Findings
+                .AsNoTracking()
+                .Where(f => ids.Contains(f.AnalysisId))
+                .NotDismissed(db)
+                .GroupBy(f => new { f.AnalysisId, f.Severity })
+                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, Count = g.Count() })
+                .ToListAsync(ct))
+            .ToLookup(c => c.AnalysisId);
+
+        analyses.Reverse();
+        return analyses
+            .Select(a => new TrendPoint(a, SeverityCounts(counts[a.Id].Select(c => (c.Severity, c.Count)))))
+            .ToList();
     }
 
     private static DateOnly Day(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);

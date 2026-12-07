@@ -79,9 +79,12 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.Property(a => a.CommitSha).HasMaxLength(64);
             analysis.Property(a => a.GateStatus).HasConversion<string>().HasMaxLength(20);
             analysis.Property(a => a.GateReason).HasMaxLength(500);
-            analysis.Property(a => a.MergeRequestId).HasMaxLength(100);
+            analysis.Property(a => a.MergeRequestId).HasMaxLength(MergeRequestRef.MaxIdLength);
             analysis.Property(a => a.TargetBranch).HasMaxLength(255);
+            analysis.Property(a => a.MergeRequestTitle).HasMaxLength(MergeRequestRef.MaxTitleLength);
+            analysis.Property(a => a.MergeRequestUrl).HasMaxLength(MergeRequestRef.MaxUrlLength);
             analysis.HasIndex(a => new { a.BranchId, a.CreatedAt });
+            analysis.HasIndex(a => a.MergeRequestId);
             analysis.HasMany(a => a.Findings).WithOne().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
             analysis.HasMany(a => a.Dependencies).WithOne().HasForeignKey(d => d.AnalysisId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -227,6 +230,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             settings.ToTable("server_settings");
             settings.HasKey(s => s.Id);
             settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Property(s => s.ActiveBranchWindowDays).HasDefaultValue(BranchWindowLimits.DefaultDays);
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");

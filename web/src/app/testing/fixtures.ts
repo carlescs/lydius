@@ -20,6 +20,8 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
     baselineAnalysisId: null,
     mergeRequestId: null,
     targetBranch: null,
+    mergeRequestTitle: null,
+    mergeRequestUrl: null,
     ...overrides,
   };
 }

@@ -50,10 +50,22 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         var off = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { mcpEnabled = false }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
 
         Assert.False(initial!.McpEnabled);
+        Assert.Equal(BranchWindowLimits.DefaultDays, initial.ActiveBranchWindowDays);
         Assert.True(on!.McpEnabled);
         Assert.True(unchanged!.McpEnabled);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         Assert.False(off!.McpEnabled);
+
+        var windowUpdated = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { activeBranchWindowDays = 14 }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        var windowZero = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { activeBranchWindowDays = 0 }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        var invalidNeg = await admin.PatchAsJsonAsync("/api/admin/settings", new { activeBranchWindowDays = -1 }, Ct);
+        var invalidTooHigh = await admin.PatchAsJsonAsync("/api/admin/settings", new { activeBranchWindowDays = BranchWindowLimits.MaximumDays + 1 }, Ct);
+        await admin.PatchAsJsonAsync("/api/admin/settings", new { activeBranchWindowDays = BranchWindowLimits.DefaultDays }, Ct);
+
+        Assert.Equal(14, windowUpdated!.ActiveBranchWindowDays);
+        Assert.Equal(0, windowZero!.ActiveBranchWindowDays);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidNeg.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidTooHigh.StatusCode);
     }
 
     [Fact]
@@ -288,7 +300,7 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         return (await response.Content.ReadFromJsonAsync<PersonalTokenEndpoints.CreatedPersonalTokenResponse>(Ct))!;
     }
 
-    private sealed record Settings(bool McpEnabled);
+    private sealed record Settings(bool McpEnabled, int ActiveBranchWindowDays);
 
     private sealed record ProjectRow(Guid Id, string Name, GateStatus? Gate, int? OpenIssues);
 }

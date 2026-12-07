@@ -136,6 +136,24 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
     }
 
     [Fact]
+    public async Task Stores_merge_request_title_and_url()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, Upload("main", "a1a1a1a"));
+
+        var result = await UploadAsync(
+            token,
+            Upload("feature/x", "f1f1f1f") with
+            {
+                MergeRequest = new("18", "main", "  Add PR metadata  ", "https://github.com/acme/app/pull/18"),
+            });
+
+        await using var db = server.Database.CreateDbContext();
+        var stored = await db.Analyses.SingleAsync(a => a.Id == result.AnalysisId, TestContext.Current.CancellationToken);
+        Assert.Equal(("Add PR metadata", "https://github.com/acme/app/pull/18"), (stored.MergeRequestTitle, stored.MergeRequestUrl));
+    }
+
+    [Fact]
     public async Task A_merge_request_into_a_branch_without_analyses_falls_back_to_the_usual_baseline()
     {
         var (_, token) = await server.CreateProjectAsync();
@@ -148,19 +166,35 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
     }
 
     [Theory]
-    [InlineData("", "main", "mergeRequest.id")]
-    [InlineData("7", "", "mergeRequest.targetBranch")]
-    [InlineData("7", "feature/x", "mergeRequest.targetBranch")]
-    public async Task Invalid_merge_requests_are_rejected(string id, string target, string field)
+    [InlineData("", "main", null, null, "mergeRequest.id")]
+    [InlineData("7", "", null, null, "mergeRequest.targetBranch")]
+    [InlineData("7", "feature/x", null, null, "mergeRequest.targetBranch")]
+    [InlineData("7", "main", null, "not-a-url", "mergeRequest.url")]
+    [InlineData("7", "main", null, "ftp://example.com/pr/7", "mergeRequest.url")]
+    public async Task Invalid_merge_requests_are_rejected(string id, string target, string? title, string? url, string field)
     {
         var (_, token) = await server.CreateProjectAsync();
         using var client = server.CreateClient(token);
 
         var response = await client.PostAsJsonAsync(
-            "/api/analyses", Upload("feature/x", "a1a1a1a") with { MergeRequest = new(id, target) }, TestContext.Current.CancellationToken);
+            "/api/analyses", Upload("feature/x", "a1a1a1a") with { MergeRequest = new(id, target, title, url) }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Oversized_merge_request_title_is_rejected()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        using var client = server.CreateClient(token);
+        var tooLong = new string('t', MergeRequestRef.MaxTitleLength + 1);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/analyses", Upload("feature/x", "a1a1a1a") with { MergeRequest = new("7", "main", tooLong, null) }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("mergeRequest.title", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

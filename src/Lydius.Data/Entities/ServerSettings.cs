@@ -1,3 +1,5 @@
+using Lydius.Core.Contracts;
+
 namespace Lydius.Data.Entities;
 
 /// <summary>
@@ -12,4 +14,10 @@ public sealed class ServerSettings
 
     /// <summary>Whether <c>/mcp</c> answers and users may make personal access tokens (ADR 0031). Off by default.</summary>
     public bool McpEnabled { get; set; }
+
+    /// <summary>
+    /// Default number of days a branch or merge request stays visible in a project's default list
+    /// (<c>0</c> means show all). Projects may override this individually.
+    /// </summary>
+    public int ActiveBranchWindowDays { get; set; } = BranchWindowLimits.DefaultDays;
 }

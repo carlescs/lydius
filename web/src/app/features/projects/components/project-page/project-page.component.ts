@@ -1,5 +1,6 @@
 import { DatePipe, formatDate } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -19,8 +20,8 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 /**
- * `/projects/:projectId?branch=<name>&page=<n>`: the analyses tab of a project, with the latest
- * analysis of a branch, its issues over the latest analyses and the branch's history.
+ * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
+ * with the latest analysis of a branch, its issues over the latest analyses and the branch's history.
  */
 @Component({
   selector: 'app-project-page',
@@ -45,6 +46,8 @@ export class ProjectPageComponent {
   readonly projectId = input.required<string>();
   /** Query parameter: branch name. Defaults to the main branch. */
   readonly branch = input<string | undefined>();
+  /** Query parameter: show branches outside the project's active day window. */
+  readonly allBranches = input(false, { transform: booleanAttribute });
   /** Query parameter: history page, from 1. */
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
@@ -59,7 +62,10 @@ export class ProjectPageComponent {
     { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
   ];
 
-  protected readonly project = this.service.project(this.projectId);
+  protected readonly project = this.service.project(this.projectId, {
+    branch: this.branch,
+    includeAllBranches: this.allBranches,
+  });
 
   protected readonly selectedBranch = computed(() => {
     const branches = this.project.value()?.branches ?? [];
@@ -91,6 +97,13 @@ export class ProjectPageComponent {
   protected selectBranch(name: string): void {
     void this.router.navigate([], {
       queryParams: { branch: name, page: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected toggleAllBranches(includeAll: boolean): void {
+    void this.router.navigate([], {
+      queryParams: { allBranches: includeAll ? true : null },
       queryParamsHandling: 'merge',
     });
   }

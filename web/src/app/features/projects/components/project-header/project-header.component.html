@@ -16,7 +16,7 @@
         }
       </div>
       <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-        @if (detail.branches.length > 0) {
+        @if (showBranchPicker() && detail.branches.length > 0) {
           <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
             Branch
             <select
@@ -31,6 +31,31 @@
               }
             </select>
           </label>
+          @if (showOlderToggle()) {
+            <label
+              class="checkbox whitespace-nowrap text-fg-muted"
+              [title]="
+                detail.effectiveBranchWindowDays
+                  ? 'Include branches last analyzed more than ' +
+                    detail.effectiveBranchWindowDays +
+                    ' day(s) ago'
+                  : 'Include older branches'
+              "
+            >
+              <input
+                #olderBranches
+                type="checkbox"
+                class="size-4 accent-primary"
+                [checked]="includeAllBranches()"
+                (change)="includeAllBranchesChange.emit(olderBranches.checked)"
+              />
+              Show older{{
+                !includeAllBranches() && hiddenBranchCount() > 0
+                  ? ' (' + hiddenBranchCount() + ')'
+                  : ''
+              }}
+            </label>
+          }
         }
         @if (isAdmin()) {
           <a class="btn" [routerLink]="['/settings/projects', detail.id]">Settings</a>
@@ -46,9 +71,9 @@
           <a
             class="-mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors hover:text-fg hover:no-underline"
             [routerLink]="tab.path ? ['/projects', detail.id, tab.path] : ['/projects', detail.id]"
-            [queryParams]="branchParams()"
+            [queryParams]="tab.path === 'merge-requests' ? null : branchParams()"
             routerLinkActive="!border-primary !text-fg"
-            [routerLinkActiveOptions]="activeOptions"
+            [routerLinkActiveOptions]="tab.activeOptions"
             ariaCurrentWhenActive="page"
           >
             <app-icon [name]="tab.icon" class="size-4" />

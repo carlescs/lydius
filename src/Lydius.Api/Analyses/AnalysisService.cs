@@ -75,6 +75,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             BaselineAnalysisId = baseline?.Id,
             MergeRequestId = request.MergeRequest?.Id.Trim(),
             TargetBranch = targetBranch,
+            MergeRequestTitle = string.IsNullOrWhiteSpace(request.MergeRequest?.Title) ? null : request.MergeRequest.Title.Trim(),
+            MergeRequestUrl = string.IsNullOrWhiteSpace(request.MergeRequest?.Url) ? null : request.MergeRequest.Url.Trim(),
             GateReason = string.Empty,
             FixedIssues = fixedCount,
             Findings = [.. findings.Select(f => new FindingRecord

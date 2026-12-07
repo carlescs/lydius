@@ -11,6 +11,8 @@ namespace Lydius.Api.Dashboard;
 /// <param name="NewIssues">New issues, not counting dismissed ones (ADR 0033).</param>
 /// <param name="ExistingIssues">Issues also in the baseline, not counting dismissed ones.</param>
 /// <param name="DismissedIssues">Issues the analysis reports that are dismissed as false positive or won't fix.</param>
+/// <param name="MergeRequestTitle">The merge (pull) request's title, when sent by the CLI.</param>
+/// <param name="MergeRequestUrl">The merge (pull) request's web URL, when sent by the CLI.</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -25,7 +27,9 @@ public sealed record AnalysisSummary(
     Guid? BaselineAnalysisId,
     string? MergeRequestId = null,
     string? TargetBranch = null,
-    int DismissedIssues = 0);
+    int DismissedIssues = 0,
+    string? MergeRequestTitle = null,
+    string? MergeRequestUrl = null);
 
 public sealed record ProjectSummary(
     Guid Id,
@@ -34,9 +38,24 @@ public sealed record ProjectSummary(
     string MainBranch,
     DateTimeOffset CreatedAt,
     int BranchCount,
-    AnalysisSummary? LatestMainAnalysis);
+    AnalysisSummary? LatestMainAnalysis,
+    int ActiveBranchCount = 0);
 
 public sealed record BranchSummary(Guid Id, string Name, bool IsMain, int AnalysisCount, AnalysisSummary? LatestAnalysis);
+
+public sealed record MergeRequestSummary(
+    string Id,
+    string SourceBranch,
+    string TargetBranch,
+    string? Title,
+    string? Url,
+    int AnalysisCount,
+    AnalysisSummary LatestAnalysis);
+
+public sealed record MergeRequestList(
+    IReadOnlyList<MergeRequestSummary> Items,
+    int TotalCount,
+    int EffectiveWindowDays);
 
 public sealed record ProjectDetail(
     Guid Id,
@@ -46,7 +65,11 @@ public sealed record ProjectDetail(
     DateTimeOffset CreatedAt,
     IReadOnlyList<BranchSummary> Branches,
     IReadOnlyList<string> DisabledRules,
-    int MaxCyclomaticComplexity);
+    int MaxCyclomaticComplexity,
+    int TotalBranchCount = 0,
+    int? ActiveBranchWindowDays = null,
+    int EffectiveBranchWindowDays = BranchWindowLimits.DefaultDays,
+    int DefaultBranchWindowDays = BranchWindowLimits.DefaultDays);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

@@ -26,6 +26,32 @@
           <span class="field-error">A branch name is required.</span>
         }
       </label>
+      <label class="field">
+        <span class="field-label">
+          Active branch &amp; MR window (days) <span class="muted">(optional)</span>
+        </span>
+        @let globalDays = project().defaultBranchWindowDays ?? defaultWindowDays;
+        <input
+          class="input"
+          type="number"
+          formControlName="activeBranchWindowDays"
+          [min]="minWindowDays"
+          [max]="maxWindowDays"
+          step="1"
+          [placeholder]="
+            globalDays === 0 ? 'Global default (all)' : 'Global default (' + globalDays + ' days)'
+          "
+        />
+        <span class="sub">Leave blank for the global default, or enter 0 to show all.</span>
+        @if (
+          form.controls.activeBranchWindowDays.touched &&
+          form.controls.activeBranchWindowDays.invalid
+        ) {
+          <span class="field-error">
+            Enter a whole number between {{ minWindowDays }} and {{ maxWindowDays }}.
+          </span>
+        }
+      </label>
     </div>
     <div class="actions">
       <button

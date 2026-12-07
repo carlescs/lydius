@@ -198,6 +198,41 @@ public sealed class GitHubReportingTests : IDisposable
         Assert.Null(GitHubContext.Detect(Environment(variables)));
     }
 
+    [Fact]
+    public async Task Pull_request_title_and_url_come_from_event_or_server_url_fallback()
+    {
+        File.WriteAllText(
+            eventFile,
+            JsonSerializer.Serialize(new
+            {
+                pull_request = new
+                {
+                    number = 7,
+                    title = "Add security checks",
+                    html_url = "https://github.com/owner/repo/pull/7",
+                    head = new { sha = HeadSha },
+                },
+            }));
+
+        var firstVariables = PullRequestVariables();
+        firstVariables["GITHUB_BASE_REF"] = "main";
+        await RunAsync(firstVariables);
+        Assert.Equal(
+            new MergeRequestRef("7", "main", "Add security checks", "https://github.com/owner/repo/pull/7"),
+            server.Uploads.Single().MergeRequest);
+
+        server.Uploads.Clear();
+        File.WriteAllText(eventFile, JsonSerializer.Serialize(new { pull_request = new { number = 7, title = "Fallback URL PR", head = new { sha = HeadSha } } }));
+        var variables = PullRequestVariables();
+        variables["GITHUB_SERVER_URL"] = "https://github.example.com";
+        variables["GITHUB_BASE_REF"] = "develop";
+
+        await RunAsync(variables);
+        Assert.Equal(
+            new MergeRequestRef("7", "develop", "Fallback URL PR", "https://github.example.com/owner/repo/pull/7"),
+            server.Uploads.Single().MergeRequest);
+    }
+
     public void Dispose() => File.Delete(eventFile);
 
     private Dictionary<string, string> PullRequestVariables()

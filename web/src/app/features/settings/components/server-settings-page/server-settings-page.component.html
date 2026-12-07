@@ -1,36 +1,87 @@
-<section class="card flex max-w-2xl flex-col gap-4" aria-labelledby="mcp-title">
-  <div class="flex flex-col gap-1">
-    <h2 id="mcp-title">MCP</h2>
-    <p class="message text-sm">
-      The Model Context Protocol endpoint (<code>/mcp</code>) lets assistants such as Claude list
-      the projects, read their open issues with the code around each one, and fix them. Each user
-      connects with an access token from their <a routerLink="/account">account page</a>, which
-      reads what they can read and cannot change anything.
-    </p>
-  </div>
+<div class="flex max-w-2xl flex-col gap-4">
+  <section class="card flex flex-col gap-4" aria-labelledby="mcp-title">
+    <div class="flex flex-col gap-1">
+      <h2 id="mcp-title">MCP</h2>
+      <p class="message text-sm">
+        The Model Context Protocol endpoint (<code>/mcp</code>) lets assistants such as Claude list
+        the projects, read their open issues with the code around each one, and fix them. Each user
+        connects with an access token from their <a routerLink="/account">account page</a>, which
+        reads what they can read and cannot change anything.
+      </p>
+    </div>
 
-  @if (settings.error()) {
-    <p class="message-error" role="alert">Could not load the settings.</p>
-  } @else if (settings.value(); as current) {
-    <label class="checkbox">
-      <input
-        #mcp
-        type="checkbox"
-        class="size-4 accent-primary"
-        [checked]="current.mcpEnabled"
-        [disabled]="saving()"
-        (change)="setMcp(mcp)"
-      />
-      Turn on the MCP endpoint
-    </label>
-  } @else {
-    <p class="message">Loading…</p>
-  }
+    @if (settings.error()) {
+      <p class="message-error" role="alert">Could not load the settings.</p>
+    } @else if (settings.value(); as current) {
+      <label class="checkbox">
+        <input
+          #mcp
+          type="checkbox"
+          class="size-4 accent-primary"
+          [checked]="current.mcpEnabled"
+          [disabled]="saving()"
+          (change)="setMcp(mcp)"
+        />
+        Turn on the MCP endpoint
+      </label>
+    } @else {
+      <p class="message">Loading…</p>
+    }
 
-  @if (error(); as message) {
-    <p class="message-error" role="alert">{{ message }}</p>
-  }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
-  }
-</section>
+    @if (error(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+    @if (notice(); as message) {
+      <p class="message" role="status">{{ message }}</p>
+    }
+  </section>
+
+  <section class="card flex flex-col gap-4" aria-labelledby="branches-title">
+    <div class="flex flex-col gap-1">
+      <h2 id="branches-title">Branches and merge requests</h2>
+      <p class="message text-sm">
+        Hide branches and merge requests that have not been analyzed recently. The main branch is
+        always shown, and individual projects can override this window.
+      </p>
+    </div>
+
+    @if (settings.error()) {
+      <p class="message-error" role="alert">Could not load the settings.</p>
+    } @else if (settings.value(); as current) {
+      <form class="flex flex-col gap-3" (submit)="saveBranchWindow($event)" novalidate>
+        <label class="field max-w-xs">
+          <span class="field-label">Active window (days)</span>
+          <input
+            type="number"
+            class="input"
+            [min]="minWindowDays"
+            [max]="maxWindowDays"
+            step="1"
+            [value]="windowDaysInput()"
+            [disabled]="windowSaving()"
+            (input)="windowDaysInput.set($any($event.target).value)"
+          />
+          <span class="sub">Enter <code>0</code> to show all branches and merge requests.</span>
+        </label>
+        <div>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="windowSaving() || windowDaysUnchanged()"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    } @else {
+      <p class="message">Loading…</p>
+    }
+
+    @if (windowError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+    @if (windowNotice(); as message) {
+      <p class="message" role="status">{{ message }}</p>
+    }
+  </section>
+</div>

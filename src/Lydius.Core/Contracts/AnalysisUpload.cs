@@ -26,9 +26,13 @@ public sealed record AnalysisUploadRequest(
 /// <summary>A merge request (GitLab) or pull request (GitHub, Azure DevOps) on the code host.</summary>
 /// <param name="Id">The request's number on its host (GitLab IID, GitHub pull request number), as text.</param>
 /// <param name="TargetBranch">The branch it merges into.</param>
-public sealed record MergeRequestRef(string Id, string TargetBranch)
+/// <param name="Title">The request's title on its host, if known.</param>
+/// <param name="Url">The request's web URL on its host, if known.</param>
+public sealed record MergeRequestRef(string Id, string TargetBranch, string? Title = null, string? Url = null)
 {
     public const int MaxIdLength = 100;
+    public const int MaxTitleLength = 500;
+    public const int MaxUrlLength = 2000;
 }
 
 /// <param name="EndLine">Last line of the finding when it spans several; null for one line or none.</param>

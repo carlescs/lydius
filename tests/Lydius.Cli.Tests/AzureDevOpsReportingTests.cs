@@ -23,7 +23,9 @@ public sealed class AzureDevOpsReportingTests
 
         Assert.Equal(ExitCodes.GateFailed, exitCode);
         var upload = Assert.Single(server.Uploads);
-        Assert.Equal(("feature/x", HeadSha, new MergeRequestRef("31", "main")), (upload.Branch, upload.CommitSha, upload.MergeRequest));
+        Assert.Equal(
+            ("feature/x", HeadSha, new MergeRequestRef("31", "main", null, "https://dev.azure.com/acme/Shop/_git/repo-guid/pullrequest/31")),
+            (upload.Branch, upload.CommitSha, upload.MergeRequest));
         Assert.Equal(
             new AzureDevOpsContext(new Uri("https://dev.azure.com/acme/"), "Shop", "repo-guid", "ado-test-token", "31", TestPaths.Fixture()),
             Assert.Single(server.AzureDevOps.Connections));

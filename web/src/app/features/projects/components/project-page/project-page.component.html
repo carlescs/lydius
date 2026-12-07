@@ -5,7 +5,9 @@
     <app-project-header
       [project]="detail"
       [selectedBranch]="selectedBranch()"
+      [includeAllBranches]="allBranches()"
       (branchChange)="selectBranch($event)"
+      (includeAllBranchesChange)="toggleAllBranches($event)"
     />
 
     @if (detail.branches.length === 0) {
@@ -82,10 +84,22 @@
                     <td class="hidden sm:table-cell">
                       <code>{{ a.commitSha | shortSha }}</code>
                       @if (a.mergeRequestId) {
-                        <span
-                          class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted"
-                          [title]="'Merge request ' + a.mergeRequestId + ' into ' + a.targetBranch"
-                          >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</span
+                        <a
+                          class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted no-underline hover:border-primary hover:text-fg hover:no-underline"
+                          [routerLink]="[
+                            '/projects',
+                            detail.id,
+                            'merge-requests',
+                            a.mergeRequestId,
+                          ]"
+                          [title]="
+                            (a.mergeRequestTitle ? a.mergeRequestTitle + ' · ' : '') +
+                            'Merge request ' +
+                            a.mergeRequestId +
+                            ' into ' +
+                            a.targetBranch
+                          "
+                          >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</a
                         >
                       }
                     </td>

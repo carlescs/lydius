@@ -89,7 +89,20 @@
                 <td class="numeric">
                   {{ latest ? latest.newIssues + latest.existingIssues : '—' }}
                 </td>
-                <td class="numeric hidden sm:table-cell">{{ project.branchCount }}</td>
+                <td
+                  class="numeric hidden sm:table-cell"
+                  [title]="
+                    project.activeBranchCount !== undefined &&
+                    project.activeBranchCount !== project.branchCount
+                      ? project.activeBranchCount +
+                        ' active of ' +
+                        project.branchCount +
+                        ' total branches'
+                      : ''
+                  "
+                >
+                  {{ project.activeBranchCount ?? project.branchCount }}
+                </td>
               </tr>
             }
           </tbody>

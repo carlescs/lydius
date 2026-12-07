@@ -124,4 +124,50 @@ describe('ProjectSettingsComponent', () => {
 
     expect(deleted).toHaveBeenCalled();
   });
+
+  it('saves and clears the active branch window override only when modified', async () => {
+    input('activeBranchWindowDays').value = '7';
+    input('activeBranchWindowDays').dispatchEvent(new Event('input'));
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    const setRequest = http.expectOne('/api/admin/projects/p1');
+    expect(setRequest.request.body).toEqual({
+      name: 'alpha',
+      repoUrl: 'https://github.com/acme/alpha',
+      mainBranch: 'main',
+      activeBranchWindowDays: 7,
+    });
+    setRequest.flush({
+      id: 'p1',
+      name: 'alpha',
+      repoUrl: 'https://github.com/acme/alpha',
+      mainBranch: 'main',
+      disabledRules: [],
+      maxCyclomaticComplexity: 15,
+      activeBranchWindowDays: 7,
+    });
+    await settle();
+
+    input('activeBranchWindowDays').value = '';
+    input('activeBranchWindowDays').dispatchEvent(new Event('input'));
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    const clearRequest = http.expectOne('/api/admin/projects/p1');
+    expect(clearRequest.request.body).toEqual({
+      name: 'alpha',
+      repoUrl: 'https://github.com/acme/alpha',
+      mainBranch: 'main',
+      clearActiveBranchWindowDays: true,
+    });
+    clearRequest.flush({
+      id: 'p1',
+      name: 'alpha',
+      repoUrl: 'https://github.com/acme/alpha',
+      mainBranch: 'main',
+      disabledRules: [],
+      maxCyclomaticComplexity: 15,
+      activeBranchWindowDays: null,
+    });
+    await settle();
+  });
 });

@@ -1,0 +1,107 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { analysisSummary } from '../../../../testing/fixtures';
+import { MergeRequestSummary, ProjectDetail, TrendPoint } from '../../models/project.model';
+import { MergeRequestPageComponent } from './merge-request-page.component';
+
+describe('MergeRequestPageComponent', () => {
+  let http: HttpTestingController;
+
+  const project: ProjectDetail = {
+    id: 'p1',
+    name: 'alpha',
+    repoUrl: null,
+    mainBranch: 'main',
+    createdAt: '2026-01-01T00:00:00Z',
+    branches: [],
+    disabledRules: [],
+    maxCyclomaticComplexity: 15,
+  };
+
+  const mr: MergeRequestSummary = {
+    id: '42',
+    sourceBranch: 'feature/auth',
+    targetBranch: 'main',
+    title: 'Add SSO login',
+    url: 'https://github.com/acme/alpha/pull/42',
+    analysisCount: 2,
+    latestAnalysis: analysisSummary({
+      id: 'a2',
+      branchName: 'feature/auth',
+      mergeRequestId: '42',
+      targetBranch: 'main',
+      gate: 'Failed',
+      gateReason: '1 new critical or high issue(s).',
+      newIssues: 1,
+      existingIssues: 2,
+      fixedIssues: 1,
+    }),
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MergeRequestPageComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(
+    trend: TrendPoint[] = [],
+  ): Promise<ComponentFixture<MergeRequestPageComponent>> {
+    const fixture = TestBed.createComponent(MergeRequestPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('mrId', '42');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http.expectOne('/api/projects/p1').flush(project);
+    http.expectOne('/api/projects/p1/merge-requests/42').flush(mr);
+    const historyReq = http.expectOne(
+      '/api/projects/p1/merge-requests/42/analyses?page=1&pageSize=20',
+    );
+    historyReq.flush({
+      items: [
+        mr.latestAnalysis,
+        analysisSummary({ id: 'a1', commitSha: 'abcdef1234', mergeRequestId: '42' }),
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    const trendReq = http.expectOne('/api/projects/p1/merge-requests/42/trend?limit=30');
+    trendReq.flush(trend);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('shows merge request title, branches, external link, and runs', async () => {
+    const fixture = await render([
+      { analysis: analysisSummary({ id: 'a1' }), severities: [{ severity: 'High', count: 1 }] },
+      { analysis: mr.latestAnalysis, severities: [{ severity: 'High', count: 2 }] },
+    ]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('h2')?.textContent).toContain('MR #42: Add SSO login');
+    const hostLink = element.querySelector<HTMLAnchorElement>(
+      'a[href="https://github.com/acme/alpha/pull/42"]',
+    );
+    expect(hostLink?.textContent).toContain('Open PR/MR');
+    expect(hostLink?.getAttribute('target')).toBe('_blank');
+
+    expect(element.querySelector('app-column-chart')).toBeTruthy();
+    const runLinks = [...element.querySelectorAll('tbody tr td:first-child a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(runLinks).toEqual(['/analyses/a2', '/analyses/a1']);
+  });
+
+  it('leaves the chart out when the merge request has only one run', async () => {
+    const fixture = await render([{ analysis: mr.latestAnalysis, severities: [] }]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
+  });
+});
