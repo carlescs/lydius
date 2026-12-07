@@ -1,0 +1,188 @@
+using Lydius.Core.Contracts;
+using Lydius.Core.Findings;
+using Lydius.Data;
+using Lydius.Data.Entities;
+using Lydius.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Lydius.Worker.Tests;
+
+public sealed class RetentionCleanupTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>, IAsyncLifetime
+{
+    private static readonly DateTimeOffset Now = new(2030, 6, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => await database.ResetAsync();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public async Task Prunes_expired_analyses_while_keeping_branch_latest_baselines_and_open_issues()
+    {
+        var projectId = Guid.NewGuid();
+        var mainBranchId = Guid.NewGuid();
+        var staleBranchId = Guid.NewGuid();
+
+        var oldExpiredAnalysisId = Guid.NewGuid();
+        var activeBaselineId = Guid.NewGuid();
+        var openIssueLastSeenId = Guid.NewGuid();
+        var mainLatestId = Guid.NewGuid();
+        var staleBranchLatestId = Guid.NewGuid();
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ServerSettings.Add(new ServerSettings { AnalysisRetentionDays = 30 });
+
+            var sharedBlob = new ContentBlob { Hash = new string('a', 64), Content = "shared snippet" };
+            var expiredOnlyBlob = new ContentBlob { Hash = new string('b', 64), Content = "expired snippet" };
+            db.ContentBlobs.AddRange(sharedBlob, expiredOnlyBlob);
+
+            var keptSnapshot = new DependencySnapshot { Hash = new string('1', 64), DependenciesJson = "[{\"name\":\"kept\"}]" };
+            var expiredOnlySnapshot = new DependencySnapshot { Hash = new string('2', 64), DependenciesJson = "[{\"name\":\"old\"}]" };
+            db.DependencySnapshots.AddRange(keptSnapshot, expiredOnlySnapshot);
+            await db.SaveChangesAsync(Ct);
+
+            db.Projects.Add(new Project
+            {
+                Id = projectId,
+                Name = "retention-test",
+                MainBranch = "main",
+                TokenHash = "hash",
+                CreatedAt = Now.AddDays(-200),
+            });
+            db.Branches.AddRange(
+                new Branch { Id = mainBranchId, ProjectId = projectId, Name = "main", IsMain = true, CreatedAt = Now.AddDays(-200) },
+                new Branch { Id = staleBranchId, ProjectId = projectId, Name = "feature/old", IsMain = false, CreatedAt = Now.AddDays(-100) });
+
+            db.Analyses.AddRange(
+                new Analysis
+                {
+                    Id = oldExpiredAnalysisId,
+                    BranchId = mainBranchId,
+                    CommitSha = "1111111",
+                    CreatedAt = Now.AddDays(-60),
+                    GateStatus = GateStatus.Passed,
+                    GateReason = "old",
+                    DependencySnapshotId = expiredOnlySnapshot.Id,
+                    Findings =
+                    [
+                        Finding(oldExpiredAnalysisId, "fp-expired", expiredOnlyBlob.Hash),
+                        Finding(oldExpiredAnalysisId, "fp-shared", sharedBlob.Hash),
+                    ],
+                },
+                new Analysis
+                {
+                    Id = activeBaselineId,
+                    BranchId = mainBranchId,
+                    CommitSha = "2222222",
+                    CreatedAt = Now.AddDays(-45),
+                    GateStatus = GateStatus.Passed,
+                    GateReason = "baseline of recent",
+                    DependencySnapshotId = keptSnapshot.Id,
+                },
+                new Analysis
+                {
+                    Id = openIssueLastSeenId,
+                    BranchId = mainBranchId,
+                    CommitSha = "3333333",
+                    CreatedAt = Now.AddDays(-40),
+                    GateStatus = GateStatus.Passed,
+                    GateReason = "open issue last seen",
+                },
+                new Analysis
+                {
+                    Id = mainLatestId,
+                    BranchId = mainBranchId,
+                    CommitSha = "4444444",
+                    CreatedAt = Now.AddDays(-5),
+                    BaselineAnalysisId = activeBaselineId,
+                    GateStatus = GateStatus.Passed,
+                    GateReason = "latest",
+                    DependencySnapshotId = keptSnapshot.Id,
+                    Findings = [Finding(mainLatestId, "fp-shared", sharedBlob.Hash)],
+                },
+                new Analysis
+                {
+                    Id = staleBranchLatestId,
+                    BranchId = staleBranchId,
+                    CommitSha = "5555555",
+                    CreatedAt = Now.AddDays(-90),
+                    GateStatus = GateStatus.Passed,
+                    GateReason = "stale branch latest",
+                });
+
+            db.Issues.Add(new Issue
+            {
+                Id = Guid.NewGuid(),
+                ProjectId = projectId,
+                BranchId = mainBranchId,
+                Fingerprint = "fp-suspended",
+                Status = IssueStatus.Open,
+                FirstSeenAnalysisId = openIssueLastSeenId,
+                LastSeenAnalysisId = openIssueLastSeenId,
+            });
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var cleanupDb = database.CreateDbContext();
+        var result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+
+        Assert.Equal(new RetentionCleanupResult(DeletedAnalyses: 1, DeletedDependencySnapshots: 1, DeletedContentBlobs: 1), result);
+
+        var remainingAnalysisIds = await cleanupDb.Analyses.Select(a => a.Id).ToListAsync(Ct);
+        Assert.DoesNotContain(oldExpiredAnalysisId, remainingAnalysisIds);
+        Assert.Contains(activeBaselineId, remainingAnalysisIds);
+        Assert.Contains(openIssueLastSeenId, remainingAnalysisIds);
+        Assert.Contains(mainLatestId, remainingAnalysisIds);
+        Assert.Contains(staleBranchLatestId, remainingAnalysisIds);
+
+        Assert.Equal([new string('a', 64)], await cleanupDb.ContentBlobs.Select(b => b.Hash).ToListAsync(Ct));
+        Assert.Equal([new string('1', 64)], await cleanupDb.DependencySnapshots.Select(s => s.Hash).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Zero_retention_keeps_all_analyses_while_reclaiming_orphaned_snapshots_and_blobs()
+    {
+        var projectId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var oldAnalysisId = Guid.NewGuid();
+        var latestAnalysisId = Guid.NewGuid();
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ServerSettings.Add(new ServerSettings { AnalysisRetentionDays = 0 });
+            db.ContentBlobs.Add(new ContentBlob { Hash = new string('c', 64), Content = "orphan" });
+            db.DependencySnapshots.Add(new DependencySnapshot { Hash = new string('3', 64), DependenciesJson = "[]" });
+
+            db.Projects.Add(new Project { Id = projectId, Name = "keep-all", MainBranch = "main", TokenHash = "h2", CreatedAt = Now.AddDays(-400) });
+            db.Branches.Add(new Branch { Id = branchId, ProjectId = projectId, Name = "main", IsMain = true, CreatedAt = Now.AddDays(-400) });
+            db.Analyses.AddRange(
+                new Analysis { Id = oldAnalysisId, BranchId = branchId, CommitSha = "aaaaaaa", CreatedAt = Now.AddDays(-365), GateStatus = GateStatus.Passed, GateReason = "old" },
+                new Analysis { Id = latestAnalysisId, BranchId = branchId, CommitSha = "bbbbbbb", CreatedAt = Now.AddDays(-1), GateStatus = GateStatus.Passed, GateReason = "new" });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var cleanupDb = database.CreateDbContext();
+        var result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+
+        Assert.Equal(new RetentionCleanupResult(DeletedAnalyses: 0, DeletedDependencySnapshots: 1, DeletedContentBlobs: 1), result);
+        Assert.Equal(2, await cleanupDb.Analyses.CountAsync(Ct));
+    }
+
+    private static FindingRecord Finding(Guid analysisId, string fingerprint, string snippetHash) => new()
+    {
+        AnalysisId = analysisId,
+        Fingerprint = fingerprint,
+        RuleId = "csharp/sql-injection",
+        Kind = FindingKind.Sast,
+        Severity = Severity.High,
+        FilePath = "src/Test.cs",
+        Line = 10,
+        Message = "test",
+        SnippetStartLine = 8,
+        SnippetHash = snippetHash,
+    };
+}

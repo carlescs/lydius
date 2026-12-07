@@ -18,19 +18,48 @@ internal sealed class AdvisoryStore(LydiusDbContext db, TimeProvider time)
         }
 
         // The same id can appear twice in one batch (e.g. listed twice in modified_id.csv): last one wins.
-        var entities = advisories
+        var candidates = advisories
             .GroupBy(a => a.Id, StringComparer.Ordinal)
             .Select(g => AdvisoryMapper.ToEntity(g.MaxBy(a => a.Modified)!))
             .ToList();
-        var ids = entities.Select(e => e.Id).ToList();
+        var ids = candidates.Select(e => e.Id).ToList();
 
+        var existing = await db.Advisories
+            .AsNoTracking()
+            .Where(a => ids.Contains(a.Id))
+            .Select(a => new { a.Id, a.Modified, a.Withdrawn })
+            .ToDictionaryAsync(a => a.Id, StringComparer.Ordinal, ct);
+
+        var entities = candidates
+            .Where(e => !existing.TryGetValue(e.Id, out var cur)
+                || !TimestampsEqual(cur.Modified, e.Modified)
+                || !NullableTimestampsEqual(cur.Withdrawn, e.Withdrawn))
+            .ToList();
+        if (entities.Count == 0)
+        {
+            return;
+        }
+
+        var changedIds = entities.Select(e => e.Id).ToList();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Advisories.Where(a => ids.Contains(a.Id)).ExecuteDeleteAsync(ct); // packages cascade
+        await db.Advisories.Where(a => changedIds.Contains(a.Id)).ExecuteDeleteAsync(ct); // packages cascade
         db.Advisories.AddRange(entities);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         db.ChangeTracker.Clear();
     }
+
+    // PostgreSQL timestamptz has microsecond resolution, whereas OSV JSON timestamps can include 100ns ticks.
+    private static bool TimestampsEqual(DateTimeOffset a, DateTimeOffset b) =>
+        Math.Abs((a.ToUniversalTime() - b.ToUniversalTime()).Ticks) < TimeSpan.TicksPerMicrosecond;
+
+    private static bool NullableTimestampsEqual(DateTimeOffset? a, DateTimeOffset? b) =>
+        (a, b) switch
+        {
+            (null, null) => true,
+            ({ } x, { } y) => TimestampsEqual(x, y),
+            _ => false,
+        };
 
     public async Task<DateTimeOffset?> GetLastModifiedAsync(Ecosystem ecosystem, CancellationToken ct) =>
         await db.AdvisorySyncStates

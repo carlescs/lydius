@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Lydius.Api.Analyses;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
@@ -246,13 +247,78 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         var result = await UploadAsync(token, upload);
 
         await using var db = server.Database.CreateDbContext();
-        var analysis = await db.Analyses.Include(a => a.Findings).Include(a => a.Dependencies)
+        var analysis = await db.Analyses.Include(a => a.Findings).Include(a => a.DependencySnapshot)
             .SingleAsync(a => a.Id == result.AnalysisId, TestContext.Current.CancellationToken);
         Assert.Equal("abcdef1234", analysis.CommitSha);
         Assert.Equal("A", Assert.Single(analysis.Findings).RuleId);
-        Assert.Equal(["@acme/widgets", "lodash"], analysis.Dependencies.Select(d => d.Name).Order(StringComparer.Ordinal));
-        Assert.Equal(["lodash@4.17.20"], analysis.Dependencies.Single(d => d.Name == "@acme/widgets").DependsOn);
-        Assert.Empty(analysis.Dependencies.Single(d => d.Name == "lodash").DependsOn);
+        Assert.NotNull(analysis.DependencySnapshot);
+        var dependencies = DependencySnapshotJson.Deserialize(analysis.DependencySnapshot.DependenciesJson);
+        Assert.Equal(["@acme/widgets", "lodash"], dependencies.Select(d => d.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["lodash@4.17.20"], dependencies.Single(d => d.Name == "@acme/widgets").DependsOn);
+        Assert.Null(dependencies.Single(d => d.Name == "lodash").DependsOn);
+    }
+
+    [Fact]
+    public async Task Deduplicates_identical_snapshots_content_blobs_and_default_help_uris()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var snippet = new CodeSnippet(10, "var cmd = new SqlCommand(\"SELECT \" + userId);");
+        var paths = new List<IReadOnlyList<PackageRef>> { new[] { new PackageRef("express", "4.0.0"), new PackageRef("qs", "1.0.0") } };
+        var complexity = new ComplexityBreakdown(4, 2, [new("if", 11, 3)]);
+        var sast = new UploadedFinding(
+            "csharp/sql-injection", FindingKind.Sast, Severity.High, "SQL injection", "src/Repo.cs", 12,
+            Fingerprint.Compute("csharp/sql-injection", "src/Repo.cs", "M", null).Value,
+            new Uri("https://cwe.mitre.org/data/definitions/89.html"),
+            Snippet: snippet, Complexity: complexity);
+        var sca = new UploadedFinding(
+            "GHSA-1234-5678", FindingKind.Sca, Severity.High, "Vulnerable qs", "package-lock.json", null,
+            Fingerprint.Compute("GHSA-1234-5678", "package-lock.json", "npm:qs@1.0.0", null).Value,
+            new Uri("https://osv.dev/vulnerability/GHSA-1234-5678"),
+            DependencyPaths: paths);
+        var deps = new UploadedDependency[]
+        {
+            new(Ecosystem.Npm, "express", "4.0.0", true, "package-lock.json", [new("qs", "1.0.0")]),
+            new(Ecosystem.Npm, "qs", "1.0.0", false, "package-lock.json"),
+        };
+
+        var first = await UploadAsync(token, new AnalysisUploadRequest("main", "1111111", [sast, sca], deps));
+        var second = await UploadAsync(token, new AnalysisUploadRequest("main", "2222222", [sast, sca], deps));
+
+        await using var db = server.Database.CreateDbContext();
+        var analyses = await db.Analyses.Where(a => a.Id == first.AnalysisId || a.Id == second.AnalysisId).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, analyses.Count);
+        Assert.NotNull(analyses[0].DependencySnapshotId);
+        Assert.Equal(analyses[0].DependencySnapshotId, analyses[1].DependencySnapshotId);
+
+        var storedFindings = await db.Findings.Where(f => f.AnalysisId == first.AnalysisId || f.AnalysisId == second.AnalysisId).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(4, storedFindings.Count);
+        Assert.All(storedFindings, f => Assert.Null(f.HelpUri));
+
+        var firstSast = storedFindings.Single(f => f.AnalysisId == first.AnalysisId && f.Kind == FindingKind.Sast);
+        var secondSast = storedFindings.Single(f => f.AnalysisId == second.AnalysisId && f.Kind == FindingKind.Sast);
+        Assert.NotNull(firstSast.SnippetHash);
+        Assert.Equal(firstSast.SnippetHash, secondSast.SnippetHash);
+        Assert.Equal(firstSast.ComplexityHash, secondSast.ComplexityHash);
+
+        var firstSca = storedFindings.Single(f => f.AnalysisId == first.AnalysisId && f.Kind == FindingKind.Sca);
+        var secondSca = storedFindings.Single(f => f.AnalysisId == second.AnalysisId && f.Kind == FindingKind.Sca);
+        Assert.NotNull(firstSca.DependencyPathsHash);
+        Assert.Equal(firstSca.DependencyPathsHash, secondSca.DependencyPathsHash);
+
+        // HelpUri is still returned to callers via RuleCatalog defaults
+        using var client = server.CreateClient(token);
+        var listed = await client.GetFromJsonAsync<ProjectIssuesResponse>("/api/project/issues", TestContext.Current.CancellationToken);
+        var listedSast = Assert.Single(listed!.Items, i => i.RuleId == "csharp/sql-injection");
+        var listedSca = Assert.Single(listed.Items, i => i.RuleId == "GHSA-1234-5678");
+        Assert.Equal("https://cwe.mitre.org/data/definitions/89.html", listedSast.HelpUri);
+        Assert.Equal("https://osv.dev/vulnerability/GHSA-1234-5678", listedSca.HelpUri);
+
+        var sastDetail = await client.GetFromJsonAsync<ProjectIssueDetail>($"/api/project/issues/{listedSast.Id}", TestContext.Current.CancellationToken);
+        Assert.Equal(snippet, sastDetail!.Snippet);
+        Assert.Equal(complexity, sastDetail.Complexity);
+
+        var scaDetail = await client.GetFromJsonAsync<ProjectIssueDetail>($"/api/project/issues/{listedSca.Id}", TestContext.Current.CancellationToken);
+        Assert.Equal("express@4.0.0 > qs@1.0.0", string.Join(" > ", scaDetail!.DependencyPaths.Single()));
     }
 
     [Fact]

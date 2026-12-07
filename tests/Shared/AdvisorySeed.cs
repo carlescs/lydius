@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Lydius.Analyzers.Sca.Osv;
 using Lydius.Core.Dependencies;
 using Lydius.Data;
@@ -14,18 +13,22 @@ internal static class AdvisorySeed
         foreach (var file in Directory.EnumerateFiles(TestPaths.Fixture("osv"), "*.json"))
         {
             var osv = OsvJson.Deserialize(await File.ReadAllTextAsync(file));
+            var isWithdrawn = withdrawnIds.Contains(osv.Id);
             var packages = new List<AdvisoryPackage>();
-            foreach (var affected in osv.Affected)
+            if (!isWithdrawn)
             {
-                if (affected.Package is not null && EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
+                foreach (var affected in osv.Affected)
                 {
-                    packages.Add(new AdvisoryPackage
+                    if (affected.Package is not null && EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
                     {
-                        AdvisoryId = osv.Id,
-                        Ecosystem = ecosystem,
-                        Name = ecosystem.NormalizePackageName(affected.Package.Name),
-                        AffectedJson = JsonSerializer.Serialize(affected, OsvJson.Options),
-                    });
+                        packages.Add(new AdvisoryPackage
+                        {
+                            AdvisoryId = osv.Id,
+                            Ecosystem = ecosystem,
+                            Name = ecosystem.NormalizePackageName(affected.Package.Name),
+                            AffectedJson = OsvJson.SerializeAffectedForStorage(affected),
+                        });
+                    }
                 }
             }
 
@@ -36,7 +39,7 @@ internal static class AdvisorySeed
                 Severity = AdvisorySeverity.FromOsv(osv),
                 Aliases = [.. osv.Aliases],
                 Modified = osv.Modified,
-                Withdrawn = withdrawnIds.Contains(osv.Id) ? DateTimeOffset.UtcNow : null,
+                Withdrawn = isWithdrawn ? DateTimeOffset.UtcNow : null,
                 Packages = packages,
             });
         }

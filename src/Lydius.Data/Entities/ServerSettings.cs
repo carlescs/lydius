@@ -20,4 +20,10 @@ public sealed class ServerSettings
     /// (<c>0</c> means show all). Projects may override this individually.
     /// </summary>
     public int ActiveBranchWindowDays { get; set; } = BranchWindowLimits.DefaultDays;
+
+    /// <summary>
+    /// Number of days historical analyses are kept before background cleanup deletes them
+    /// (<c>0</c> means keep forever). The latest analysis of every branch is always kept.
+    /// </summary>
+    public int AnalysisRetentionDays { get; set; } = RetentionLimits.DefaultDays;
 }

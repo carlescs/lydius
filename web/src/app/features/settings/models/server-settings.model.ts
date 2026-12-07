@@ -4,4 +4,6 @@ export interface ServerSettings {
   readonly mcpEnabled: boolean;
   /** Default number of days a branch or merge request stays in a project's default list (`0` = all). */
   readonly activeBranchWindowDays: number;
+  /** Days historical analyses are kept before background cleanup (`0` = keep forever). */
+  readonly analysisRetentionDays: number;
 }

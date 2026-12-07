@@ -38,7 +38,7 @@ internal sealed partial class PackageMetadataService(
     ILogger<PackageMetadataService> logger)
 {
     public async Task<CachedPackageMetadata> GetCachedAsync(
-        IReadOnlyList<DependencyRecord> dependencies,
+        IEnumerable<(Ecosystem Ecosystem, string Name, string Version)> dependencies,
         CancellationToken ct)
     {
         var keys = dependencies
