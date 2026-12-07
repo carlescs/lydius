@@ -1,5 +1,3 @@
-using Lydius.Core.Findings;
-
 namespace Lydius.Data.Entities;
 
 public enum IssueStatus
@@ -20,15 +18,6 @@ public sealed class Issue
     public Guid BranchId { get; set; }
 
     public required string Fingerprint { get; set; }
-
-    public required string RuleId { get; set; }
-
-    /// <summary>Severity, path and message as last reported.</summary>
-    public Severity Severity { get; set; }
-
-    public required string FilePath { get; set; }
-
-    public required string Message { get; set; }
 
     public IssueStatus Status { get; set; }
 

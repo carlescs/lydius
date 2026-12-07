@@ -137,6 +137,13 @@ public static class RuleCatalog
     public static bool IsEnabled(FindingKind kind, string ruleId, IReadOnlyCollection<string> disabled) =>
         disabled.Count == 0 || !disabled.Contains(CatalogIdFor(kind, ruleId));
 
+    /// <summary>The built-in documentation URL for a finding's rule, or null when none is defined.</summary>
+    public static string? DefaultHelpUri(FindingKind kind, string ruleId) => kind switch
+    {
+        FindingKind.Sca => $"https://osv.dev/vulnerability/{Uri.EscapeDataString(ruleId)}",
+        _ => Find(ruleId)?.HelpUri?.AbsoluteUri,
+    };
+
     private static RuleDefinition Secret(string id, string name, Severity severity, string description) =>
         new(id, FindingKind.Secret, name, description, severity);
 }

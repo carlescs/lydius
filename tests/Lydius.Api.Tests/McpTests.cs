@@ -51,6 +51,7 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
 
         Assert.False(initial!.McpEnabled);
         Assert.Equal(BranchWindowLimits.DefaultDays, initial.ActiveBranchWindowDays);
+        Assert.Equal(RetentionLimits.DefaultDays, initial.AnalysisRetentionDays);
         Assert.True(on!.McpEnabled);
         Assert.True(unchanged!.McpEnabled);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -66,6 +67,32 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         Assert.Equal(0, windowZero!.ActiveBranchWindowDays);
         Assert.Equal(HttpStatusCode.BadRequest, invalidNeg.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, invalidTooHigh.StatusCode);
+
+        var retentionUpdated = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { analysisRetentionDays = 180 }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        var retentionZero = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { analysisRetentionDays = 0 }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        var invalidRetentionNeg = await admin.PatchAsJsonAsync("/api/admin/settings", new { analysisRetentionDays = -1 }, Ct);
+        var invalidRetentionTooHigh = await admin.PatchAsJsonAsync("/api/admin/settings", new { analysisRetentionDays = RetentionLimits.MaximumDays + 1 }, Ct);
+        await admin.PatchAsJsonAsync("/api/admin/settings", new { analysisRetentionDays = RetentionLimits.DefaultDays }, Ct);
+
+        Assert.Equal(180, retentionUpdated!.AnalysisRetentionDays);
+        Assert.Equal(0, retentionZero!.AnalysisRetentionDays);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRetentionNeg.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRetentionTooHigh.StatusCode);
+
+        await using (var db = server.Database.CreateDbContext())
+        {
+            await db.ServerSettings.ExecuteDeleteAsync(Ct);
+        }
+
+        var firstInsertZero = await (await admin.PatchAsJsonAsync(
+            "/api/admin/settings",
+            new { activeBranchWindowDays = 0, analysisRetentionDays = 0 },
+            Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        Assert.Equal((0, 0), (firstInsertZero!.ActiveBranchWindowDays, firstInsertZero.AnalysisRetentionDays));
+        await admin.PatchAsJsonAsync(
+            "/api/admin/settings",
+            new { activeBranchWindowDays = BranchWindowLimits.DefaultDays, analysisRetentionDays = RetentionLimits.DefaultDays },
+            Ct);
     }
 
     [Fact]
@@ -300,7 +327,7 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         return (await response.Content.ReadFromJsonAsync<PersonalTokenEndpoints.CreatedPersonalTokenResponse>(Ct))!;
     }
 
-    private sealed record Settings(bool McpEnabled, int ActiveBranchWindowDays);
+    private sealed record Settings(bool McpEnabled, int ActiveBranchWindowDays, int AnalysisRetentionDays);
 
     private sealed record ProjectRow(Guid Id, string Name, GateStatus? Gate, int? OpenIssues);
 }

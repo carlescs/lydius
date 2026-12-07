@@ -15,6 +15,10 @@ import {
 } from '../../../projects/models/project.model';
 import { ServerSettingsService } from '../../services/server-settings.service';
 
+export const DEFAULT_ANALYSIS_RETENTION_DAYS = 90;
+export const MIN_ANALYSIS_RETENTION_DAYS = 0;
+export const MAX_ANALYSIS_RETENTION_DAYS = 3650;
+
 /** `/settings/server`: server-wide switches and defaults. */
 @Component({
   selector: 'app-server-settings-page',
@@ -27,6 +31,8 @@ export class ServerSettingsPageComponent {
 
   protected readonly minWindowDays = MIN_BRANCH_WINDOW_DAYS;
   protected readonly maxWindowDays = MAX_BRANCH_WINDOW_DAYS;
+  protected readonly minRetentionDays = MIN_ANALYSIS_RETENTION_DAYS;
+  protected readonly maxRetentionDays = MAX_ANALYSIS_RETENTION_DAYS;
 
   protected readonly settings = this.service.settings();
   protected readonly saving = signal(false);
@@ -42,11 +48,21 @@ export class ServerSettingsPageComponent {
     return !!current && this.windowDaysInput().trim() === String(current.activeBranchWindowDays);
   });
 
+  protected readonly retentionDaysInput = signal(String(DEFAULT_ANALYSIS_RETENTION_DAYS));
+  protected readonly retentionSaving = signal(false);
+  protected readonly retentionError = signal<string | null>(null);
+  protected readonly retentionNotice = signal<string | null>(null);
+  protected readonly retentionDaysUnchanged = computed(() => {
+    const current = this.settings.value();
+    return !!current && this.retentionDaysInput().trim() === String(current.analysisRetentionDays);
+  });
+
   constructor() {
     effect(() => {
       const current = this.settings.value();
       if (current) {
         this.windowDaysInput.set(String(current.activeBranchWindowDays));
+        this.retentionDaysInput.set(String(current.analysisRetentionDays));
       }
     });
   }
@@ -103,6 +119,41 @@ export class ServerSettingsPageComponent {
       this.windowError.set(apiErrorMessage(error, 'Could not save the setting.'));
     } finally {
       this.windowSaving.set(false);
+    }
+  }
+
+  protected async saveAnalysisRetention(event: Event): Promise<void> {
+    event.preventDefault();
+    const raw = this.retentionDaysInput().trim();
+    const parsed = Number(raw);
+    if (
+      raw.length === 0 ||
+      !Number.isInteger(parsed) ||
+      parsed < MIN_ANALYSIS_RETENTION_DAYS ||
+      parsed > MAX_ANALYSIS_RETENTION_DAYS
+    ) {
+      this.retentionError.set(
+        `Enter a whole number between ${MIN_ANALYSIS_RETENTION_DAYS} and ${MAX_ANALYSIS_RETENTION_DAYS} (0 keeps all).`,
+      );
+      this.retentionNotice.set(null);
+      return;
+    }
+
+    this.retentionSaving.set(true);
+    this.retentionError.set(null);
+    this.retentionNotice.set(null);
+    try {
+      const saved = await this.service.update({ analysisRetentionDays: parsed });
+      this.settings.set(saved);
+      this.retentionNotice.set(
+        saved.analysisRetentionDays === 0
+          ? 'Saved. All historical analyses are kept indefinitely.'
+          : `Saved. Historical analyses older than ${saved.analysisRetentionDays} day(s) are cleaned up automatically.`,
+      );
+    } catch (error) {
+      this.retentionError.set(apiErrorMessage(error, 'Could not save the setting.'));
+    } finally {
+      this.retentionSaving.set(false);
     }
   }
 }

@@ -77,4 +77,24 @@ public static class OsvJson
     public static async Task<OsvAdvisory> DeserializeAsync(Stream stream, CancellationToken ct) =>
         await JsonSerializer.DeserializeAsync<OsvAdvisory>(stream, Options, ct).ConfigureAwait(false)
         ?? throw new JsonException("Empty OSV document.");
+
+    /// <summary>
+    /// Serializes an OSV <c>affected</c> entry for storage in <c>advisory_packages</c>: keeps only the fields
+    /// <see cref="Matching.AffectedVersionMatcher"/> reads (<c>ranges</c> of type SEMVER/ECOSYSTEM and <c>versions</c>),
+    /// omitting <c>package</c> (stored in columns), GIT ranges and empty lists.
+    /// </summary>
+    public static string SerializeAffectedForStorage(OsvAffected affected)
+    {
+        ArgumentNullException.ThrowIfNull(affected);
+        var ranges = affected.Ranges
+            .Where(r => r.Type is "SEMVER" or "ECOSYSTEM" && r.Events.Count > 0)
+            .ToArray();
+        return JsonSerializer.Serialize(
+            new CompactAffected(
+                ranges.Length > 0 ? ranges : null,
+                affected.Versions.Count > 0 ? affected.Versions : null),
+            Options);
+    }
+
+    private sealed record CompactAffected(IReadOnlyList<OsvRange>? Ranges, IReadOnlyList<string>? Versions);
 }

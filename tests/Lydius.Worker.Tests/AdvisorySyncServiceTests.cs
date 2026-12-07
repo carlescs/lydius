@@ -63,20 +63,60 @@ public sealed class AdvisorySyncServiceTests(PostgresDatabase database) : IClass
         var minimist = await db.Advisories.SingleAsync(a => a.Id == "GHSA-xvch-5gv4-984h", TestContext.Current.CancellationToken);
         Assert.Equal(Later, minimist.Withdrawn);
         Assert.Equal(Later, (await db.AdvisorySyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastModified);
-        Assert.Equal(2, await db.AdvisoryPackages.CountAsync(p => p.AdvisoryId == "GHSA-xvch-5gv4-984h", TestContext.Current.CancellationToken));
+        Assert.Equal(0, await db.AdvisoryPackages.CountAsync(p => p.AdvisoryId == "GHSA-xvch-5gv4-984h", TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task Falls_back_to_full_sync_when_too_much_changed()
+    public async Task Falls_back_to_full_sync_when_too_much_changed_and_skips_unchanged_advisories()
     {
-        var osv = new FakeOsv().WithArchive("npm", ("GHSA-35jh-r3h4-6jhm", FakeOsv.Fixture("GHSA-35jh-r3h4-6jhm")));
+        var osv = new FakeOsv().WithArchive(
+            "npm",
+            ("GHSA-35jh-r3h4-6jhm", FakeOsv.Fixture("GHSA-35jh-r3h4-6jhm")),
+            ("GHSA-xvch-5gv4-984h", FakeOsv.Fixture("GHSA-xvch-5gv4-984h")));
         var service = CreateService(osv, fullSyncThreshold: 1);
         await service.SyncAsync(Ecosystem.Npm, TestContext.Current.CancellationToken);
-        osv.WithModifiedIndex("npm", (Later, "A"), (Later.AddSeconds(-1), "B"));
+
+        await using var beforeDb = database.CreateDbContext();
+        var unchangedBefore = await beforeDb.AdvisoryPackages
+            .Where(p => p.AdvisoryId == "GHSA-35jh-r3h4-6jhm")
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        var changedBefore = await beforeDb.AdvisoryPackages
+            .Where(p => p.AdvisoryId == "GHSA-xvch-5gv4-984h")
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.All(
+            await beforeDb.AdvisoryPackages.Select(p => p.AffectedJson).ToListAsync(TestContext.Current.CancellationToken),
+            json =>
+            {
+                Assert.DoesNotContain("\"package\"", json, StringComparison.Ordinal);
+                Assert.DoesNotContain("\"GIT\"", json, StringComparison.Ordinal);
+            });
+
+        osv.WithModifiedIndex("npm", (Later, "GHSA-xvch-5gv4-984h"), (Later.AddSeconds(-1), "OTHER-1"))
+            .WithArchive(
+                "npm",
+                ("GHSA-35jh-r3h4-6jhm", FakeOsv.Fixture("GHSA-35jh-r3h4-6jhm")),
+                ("GHSA-xvch-5gv4-984h", FakeOsv.Modified("GHSA-xvch-5gv4-984h", Later)));
 
         var result = await service.SyncAsync(Ecosystem.Npm, TestContext.Current.CancellationToken);
 
         Assert.True(result.WasFullSync);
+        await using var afterDb = database.CreateDbContext();
+        var unchangedAfter = await afterDb.AdvisoryPackages
+            .Where(p => p.AdvisoryId == "GHSA-35jh-r3h4-6jhm")
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        var changedAfter = await afterDb.AdvisoryPackages
+            .Where(p => p.AdvisoryId == "GHSA-xvch-5gv4-984h")
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(unchangedBefore, unchangedAfter);
+        Assert.NotEqual(changedBefore, changedAfter);
     }
 
     [Fact]

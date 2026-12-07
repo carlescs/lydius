@@ -9,17 +9,20 @@ namespace Lydius.Api.Settings;
 /// <summary>Settings admins change in the dashboard (Settings → Server).</summary>
 internal static class ServerSettingsEndpoints
 {
-    public sealed record ServerSettingsResponse(bool McpEnabled, int ActiveBranchWindowDays);
+    public sealed record ServerSettingsResponse(bool McpEnabled, int ActiveBranchWindowDays, int AnalysisRetentionDays);
 
     /// <summary>Fields left out (null) keep their value.</summary>
-    public sealed record UpdateServerSettingsRequest(bool? McpEnabled = null, int? ActiveBranchWindowDays = null);
+    public sealed record UpdateServerSettingsRequest(
+        bool? McpEnabled = null,
+        int? ActiveBranchWindowDays = null,
+        int? AnalysisRetentionDays = null);
 
     public static RouteGroupBuilder MapServerSettingsEndpoints(this RouteGroupBuilder admin)
     {
         admin.MapGet("/settings", async (LydiusDbContext db, CancellationToken ct) =>
         {
             var settings = await ServerSettingsStore.GetAsync(db, ct);
-            return new ServerSettingsResponse(settings.McpEnabled, settings.ActiveBranchWindowDays);
+            return new ServerSettingsResponse(settings.McpEnabled, settings.ActiveBranchWindowDays, settings.AnalysisRetentionDays);
         });
 
         admin.MapPatch("/settings", async (UpdateServerSettingsRequest request, LydiusDbContext db, CancellationToken ct) =>
@@ -29,6 +32,14 @@ internal static class ServerSettingsEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
                     ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
+                });
+            }
+
+            if (request.AnalysisRetentionDays is { } retention && !RetentionLimits.IsValid(retention))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["analysisRetentionDays"] = [$"Must be between {RetentionLimits.MinimumDays} and {RetentionLimits.MaximumDays} days (0 keeps all)."],
                 });
             }
 
@@ -49,8 +60,13 @@ internal static class ServerSettingsEndpoints
                 settings.ActiveBranchWindowDays = windowDays;
             }
 
+            if (request.AnalysisRetentionDays is { } analysisRetentionDays)
+            {
+                settings.AnalysisRetentionDays = analysisRetentionDays;
+            }
+
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new ServerSettingsResponse(settings.McpEnabled, settings.ActiveBranchWindowDays));
+            return Results.Ok(new ServerSettingsResponse(settings.McpEnabled, settings.ActiveBranchWindowDays, settings.AnalysisRetentionDays));
         });
 
         return admin;

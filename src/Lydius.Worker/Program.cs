@@ -7,6 +7,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddLydiusData(builder.Configuration.GetConnectionString(DataServiceCollectionExtensions.ConnectionStringName));
 builder.Services.AddOptions<AdvisorySyncOptions>().BindConfiguration(AdvisorySyncOptions.SectionName);
+builder.Services.AddOptions<RetentionOptions>().BindConfiguration(RetentionOptions.SectionName);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient<OsvClient>((services, http) =>
 {
@@ -15,6 +16,8 @@ builder.Services.AddHttpClient<OsvClient>((services, http) =>
 });
 builder.Services.AddScoped<AdvisoryStore>();
 builder.Services.AddScoped<AdvisorySyncService>();
+builder.Services.AddScoped<RetentionCleanupService>();
 builder.Services.AddHostedService<AdvisorySyncWorker>();
+builder.Services.AddHostedService<RetentionWorker>();
 
 await builder.Build().RunAsync();

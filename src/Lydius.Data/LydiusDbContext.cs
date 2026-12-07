@@ -16,7 +16,9 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<FindingRecord> Findings => Set<FindingRecord>();
 
-    public DbSet<DependencyRecord> Dependencies => Set<DependencyRecord>();
+    public DbSet<DependencySnapshot> DependencySnapshots => Set<DependencySnapshot>();
+
+    public DbSet<ContentBlob> ContentBlobs => Set<ContentBlob>();
 
     public DbSet<PackageMetadata> PackageMetadata => Set<PackageMetadata>();
 
@@ -76,8 +78,9 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.HasKey(a => a.Id);
             analysis.HasOne(a => a.Branch).WithMany().HasForeignKey(a => a.BranchId).OnDelete(DeleteBehavior.Cascade);
             analysis.HasOne<Analysis>().WithMany().HasForeignKey(a => a.BaselineAnalysisId).OnDelete(DeleteBehavior.SetNull);
+            analysis.HasOne(a => a.DependencySnapshot).WithMany().HasForeignKey(a => a.DependencySnapshotId).OnDelete(DeleteBehavior.SetNull);
             analysis.Property(a => a.CommitSha).HasMaxLength(64);
-            analysis.Property(a => a.GateStatus).HasConversion<string>().HasMaxLength(20);
+            analysis.Property(a => a.GateStatus).HasConversion<short>();
             analysis.Property(a => a.GateReason).HasMaxLength(500);
             analysis.Property(a => a.MergeRequestId).HasMaxLength(MergeRequestRef.MaxIdLength);
             analysis.Property(a => a.TargetBranch).HasMaxLength(255);
@@ -85,8 +88,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.Property(a => a.MergeRequestUrl).HasMaxLength(MergeRequestRef.MaxUrlLength);
             analysis.HasIndex(a => new { a.BranchId, a.CreatedAt });
             analysis.HasIndex(a => a.MergeRequestId);
+            analysis.HasIndex(a => a.DependencySnapshotId).HasFilter("\"DependencySnapshotId\" IS NOT NULL");
             analysis.HasMany(a => a.Findings).WithOne().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
-            analysis.HasMany(a => a.Dependencies).WithOne().HasForeignKey(d => d.AnalysisId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<FindingRecord>(finding =>
@@ -95,26 +98,37 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             finding.HasKey(f => f.Id);
             finding.Property(f => f.Fingerprint).HasMaxLength(64);
             finding.Property(f => f.RuleId).HasMaxLength(200);
-            finding.Property(f => f.Kind).HasConversion<string>().HasMaxLength(20);
-            finding.Property(f => f.Severity).HasConversion<string>().HasMaxLength(20);
+            finding.Property(f => f.Kind).HasConversion<short>();
+            finding.Property(f => f.Severity).HasConversion<short>();
             finding.Property(f => f.FilePath).HasMaxLength(1000);
             finding.Property(f => f.Message).HasMaxLength(4000);
             finding.Property(f => f.HelpUri).HasMaxLength(2000);
-            finding.Property(f => f.Snippet).HasMaxLength(CodeSnippet.MaxLength);
-            finding.Property(f => f.DependencyPaths).HasColumnType("jsonb");
-            finding.Property(f => f.Complexity).HasColumnType("jsonb");
+            finding.Property(f => f.SnippetHash).HasMaxLength(64);
+            finding.Property(f => f.DependencyPathsHash).HasMaxLength(64);
+            finding.Property(f => f.ComplexityHash).HasMaxLength(64);
+            finding.HasOne(f => f.SnippetBlob).WithMany().HasForeignKey(f => f.SnippetHash).OnDelete(DeleteBehavior.Restrict);
+            finding.HasOne(f => f.DependencyPathsBlob).WithMany().HasForeignKey(f => f.DependencyPathsHash).OnDelete(DeleteBehavior.Restrict);
+            finding.HasOne(f => f.ComplexityBlob).WithMany().HasForeignKey(f => f.ComplexityHash).OnDelete(DeleteBehavior.Restrict);
             finding.HasIndex(f => new { f.AnalysisId, f.Fingerprint });
+            finding.HasIndex(f => f.SnippetHash).HasFilter("\"SnippetHash\" IS NOT NULL");
+            finding.HasIndex(f => f.DependencyPathsHash).HasFilter("\"DependencyPathsHash\" IS NOT NULL");
+            finding.HasIndex(f => f.ComplexityHash).HasFilter("\"ComplexityHash\" IS NOT NULL");
         });
 
-        modelBuilder.Entity<DependencyRecord>(dependency =>
+        modelBuilder.Entity<DependencySnapshot>(snapshot =>
         {
-            dependency.ToTable("dependencies");
-            dependency.HasKey(d => d.Id);
-            dependency.Property(d => d.Ecosystem).HasConversion<string>().HasMaxLength(20);
-            dependency.Property(d => d.Name).HasMaxLength(300);
-            dependency.Property(d => d.Version).HasMaxLength(200);
-            dependency.Property(d => d.ManifestPath).HasMaxLength(1000);
-            dependency.HasIndex(d => d.AnalysisId);
+            snapshot.ToTable("dependency_snapshots");
+            snapshot.HasKey(s => s.Id);
+            snapshot.Property(s => s.Hash).HasMaxLength(64);
+            snapshot.HasIndex(s => s.Hash).IsUnique();
+            snapshot.Property(s => s.DependenciesJson).HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<ContentBlob>(blob =>
+        {
+            blob.ToTable("content_blobs");
+            blob.HasKey(b => b.Hash);
+            blob.Property(b => b.Hash).HasMaxLength(64);
         });
 
         modelBuilder.Entity<Issue>(issue =>
@@ -124,16 +138,11 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             issue.HasOne<Project>().WithMany().HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
             issue.HasOne<Branch>().WithMany().HasForeignKey(i => i.BranchId).OnDelete(DeleteBehavior.Cascade);
             issue.Property(i => i.Fingerprint).HasMaxLength(64);
-            issue.Property(i => i.RuleId).HasMaxLength(200);
-            issue.Property(i => i.Severity).HasConversion<string>().HasMaxLength(20);
-            issue.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
-            issue.Property(i => i.FilePath).HasMaxLength(1000);
-            issue.Property(i => i.Message).HasMaxLength(4000);
+            issue.Property(i => i.Status).HasConversion<short>();
             issue.Property(i => i.DismissedBy).HasMaxLength(200);
             issue.Property(i => i.DismissalComment).HasMaxLength(Issue.MaxDismissalCommentLength);
             issue.HasIndex(i => new { i.ProjectId, i.Fingerprint });
             issue.HasIndex(i => new { i.BranchId, i.Fingerprint }).IsUnique();
-            issue.HasIndex(i => new { i.ProjectId, i.Status });
         });
 
         modelBuilder.Entity<Advisory>(advisory =>
@@ -141,7 +150,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             advisory.ToTable("advisories");
             advisory.HasKey(a => a.Id);
             advisory.Property(a => a.Id).HasMaxLength(100);
-            advisory.Property(a => a.Severity).HasConversion<string>().HasMaxLength(20);
+            advisory.Property(a => a.Severity).HasConversion<short>();
             advisory.HasMany(a => a.Packages)
                 .WithOne(p => p.Advisory)
                 .HasForeignKey(p => p.AdvisoryId)
@@ -152,7 +161,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
         {
             package.ToTable("advisory_packages");
             package.HasKey(p => p.Id);
-            package.Property(p => p.Ecosystem).HasConversion<string>().HasMaxLength(20);
+            package.Property(p => p.Ecosystem).HasConversion<short>();
             package.Property(p => p.Name).HasMaxLength(300);
             package.Property(p => p.AffectedJson).HasColumnType("jsonb");
             package.HasIndex(p => new { p.Ecosystem, p.Name });
@@ -230,7 +239,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             settings.ToTable("server_settings");
             settings.HasKey(s => s.Id);
             settings.Property(s => s.Id).ValueGeneratedNever();
-            settings.Property(s => s.ActiveBranchWindowDays).HasDefaultValue(BranchWindowLimits.DefaultDays);
+            settings.Property(s => s.ActiveBranchWindowDays).HasDefaultValue(BranchWindowLimits.DefaultDays).HasSentinel(-1);
+            settings.Property(s => s.AnalysisRetentionDays).HasDefaultValue(RetentionLimits.DefaultDays).HasSentinel(-1);
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");
@@ -239,14 +249,14 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
         {
             state.ToTable("advisory_sync_states");
             state.HasKey(s => s.Ecosystem);
-            state.Property(s => s.Ecosystem).HasConversion<string>().HasMaxLength(20);
+            state.Property(s => s.Ecosystem).HasConversion<short>();
         });
 
         modelBuilder.Entity<Entities.PackageMetadata>(meta =>
         {
             meta.ToTable("package_metadata");
             meta.HasKey(m => new { m.Ecosystem, m.Name, m.Version });
-            meta.Property(m => m.Ecosystem).HasConversion<string>().HasMaxLength(20);
+            meta.Property(m => m.Ecosystem).HasConversion<short>();
             meta.Property(m => m.Name).HasMaxLength(300);
             meta.Property(m => m.Version).HasMaxLength(200);
             meta.Property(m => m.Description).HasMaxLength(Entities.PackageMetadata.MaxDescriptionLength);

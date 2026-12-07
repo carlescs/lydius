@@ -24,23 +24,23 @@ public sealed class FindingRecord
     /// <summary>Last line when the finding spans several.</summary>
     public int? EndLine { get; set; }
 
-    /// <summary>Line number of the first line of <see cref="Snippet"/>.</summary>
+    /// <summary>Line number of the first line of <see cref="SnippetHash"/>.</summary>
     public int? SnippetStartLine { get; set; }
 
-    /// <summary>The lines around the finding as uploaded by the CLI (secrets masked), for the dashboard.</summary>
-    public string? Snippet { get; set; }
+    /// <summary>SHA-256 hash of the snippet text in <see cref="ContentBlob"/>, or null when no snippet was uploaded.</summary>
+    public string? SnippetHash { get; set; }
 
-    /// <summary>
-    /// For a vulnerable dependency, how it gets into the project: the CLI's <c>dependencyPaths</c> as JSON
-    /// (lists of <c>{ name, version }</c>), or null.
-    /// </summary>
-    public string? DependencyPaths { get; set; }
+    public ContentBlob? SnippetBlob { get; set; }
 
-    /// <summary>
-    /// For cyclomatic complexity findings, how the score was calculated: JSON of
-    /// <see cref="Core.Findings.ComplexityBreakdown"/>, or null.
-    /// </summary>
-    public string? Complexity { get; set; }
+    /// <summary>SHA-256 hash of the dependency paths JSON in <see cref="ContentBlob"/>, or null.</summary>
+    public string? DependencyPathsHash { get; set; }
+
+    public ContentBlob? DependencyPathsBlob { get; set; }
+
+    /// <summary>SHA-256 hash of the complexity breakdown JSON in <see cref="ContentBlob"/>, or null.</summary>
+    public string? ComplexityHash { get; set; }
+
+    public ContentBlob? ComplexityBlob { get; set; }
 
     public required string Message { get; set; }
 

@@ -12,12 +12,15 @@ describe('ServerSettingsPageComponent', () => {
   async function render(
     mcpEnabled: boolean,
     activeBranchWindowDays = 30,
+    analysisRetentionDays = 90,
   ): Promise<HTMLInputElement> {
     fixture = TestBed.createComponent(ServerSettingsPageComponent);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/admin/settings').flush({ mcpEnabled, activeBranchWindowDays });
+    http
+      .expectOne('/api/admin/settings')
+      .flush({ mcpEnabled, activeBranchWindowDays, analysisRetentionDays });
     await fixture.whenStable();
     return element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   }
@@ -46,7 +49,7 @@ describe('ServerSettingsPageComponent', () => {
     await settle();
     const save = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
     expect(save.request.body).toEqual({ mcpEnabled: true });
-    save.flush({ mcpEnabled: true, activeBranchWindowDays: 30 });
+    save.flush({ mcpEnabled: true, activeBranchWindowDays: 30, analysisRetentionDays: 90 });
     await settle();
 
     expect(checkbox.checked).toBe(true);
@@ -60,7 +63,7 @@ describe('ServerSettingsPageComponent', () => {
     await settle();
     http
       .expectOne({ method: 'PATCH', url: '/api/admin/settings' })
-      .flush({ mcpEnabled: false, activeBranchWindowDays: 30 });
+      .flush({ mcpEnabled: false, activeBranchWindowDays: 30, analysisRetentionDays: 90 });
     await settle();
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain('stop working');
@@ -81,7 +84,7 @@ describe('ServerSettingsPageComponent', () => {
   });
 
   it('saves and validates the active branch and merge request window', async () => {
-    await render(false, 30);
+    await render(false, 30, 90);
     const input = element.querySelector<HTMLInputElement>('input[type="number"]')!;
     const form = input.closest('form')!;
     expect(input.value).toBe('30');
@@ -102,11 +105,41 @@ describe('ServerSettingsPageComponent', () => {
 
     const save = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
     expect(save.request.body).toEqual({ activeBranchWindowDays: 14 });
-    save.flush({ mcpEnabled: false, activeBranchWindowDays: 14 });
+    save.flush({ mcpEnabled: false, activeBranchWindowDays: 14, analysisRetentionDays: 90 });
     await settle();
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain(
       'last 14 day(s) by default',
+    );
+  });
+
+  it('saves and validates the analysis retention days', async () => {
+    await render(false, 30, 90);
+    const input = element.querySelector<HTMLInputElement>('input[name="analysisRetentionDays"]')!;
+    const form = input.closest('form')!;
+    expect(input.value).toBe('90');
+
+    input.value = '-1';
+    input.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    http.expectNone({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'whole number between 0',
+    );
+
+    input.value = '180';
+    input.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit'));
+    await settle();
+
+    const save = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(save.request.body).toEqual({ analysisRetentionDays: 180 });
+    save.flush({ mcpEnabled: false, activeBranchWindowDays: 30, analysisRetentionDays: 180 });
+    await settle();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'older than 180 day(s)',
     );
   });
 });

@@ -84,4 +84,54 @@
       <p class="message" role="status">{{ message }}</p>
     }
   </section>
+
+  <section class="card flex flex-col gap-4" aria-labelledby="retention-title">
+    <div class="flex flex-col gap-1">
+      <h2 id="retention-title">Analysis retention</h2>
+      <p class="message text-sm">
+        Remove historical analyses and unreferenced snippets or dependency snapshots older than this
+        many days. The latest analysis of each branch is always kept.
+      </p>
+    </div>
+
+    @if (settings.error()) {
+      <p class="message-error" role="alert">Could not load the settings.</p>
+    } @else if (settings.value(); as current) {
+      <form class="flex flex-col gap-3" (submit)="saveAnalysisRetention($event)" novalidate>
+        <label class="field max-w-xs">
+          <span class="field-label">Keep analyses for (days)</span>
+          <input
+            type="number"
+            name="analysisRetentionDays"
+            class="input"
+            [min]="minRetentionDays"
+            [max]="maxRetentionDays"
+            step="1"
+            [value]="retentionDaysInput()"
+            [disabled]="retentionSaving()"
+            (input)="retentionDaysInput.set($any($event.target).value)"
+          />
+          <span class="sub">Enter <code>0</code> to keep all analyses.</span>
+        </label>
+        <div>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="retentionSaving() || retentionDaysUnchanged()"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    } @else {
+      <p class="message">Loading…</p>
+    }
+
+    @if (retentionError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+    @if (retentionNotice(); as message) {
+      <p class="message" role="status">{{ message }}</p>
+    }
+  </section>
 </div>

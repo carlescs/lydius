@@ -45,7 +45,9 @@ public sealed class Analysis
 
     public int FixedIssues { get; set; }
 
-    public List<FindingRecord> Findings { get; set; } = [];
+    public long? DependencySnapshotId { get; set; }
 
-    public List<DependencyRecord> Dependencies { get; set; } = [];
+    public DependencySnapshot? DependencySnapshot { get; set; }
+
+    public List<FindingRecord> Findings { get; set; } = [];
 }

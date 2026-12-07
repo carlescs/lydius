@@ -66,6 +66,40 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         var fixedFingerprints = baselineFingerprints.Where(fp => !current.ContainsKey(fp)).ToArray();
         var fixedCount = fixedFingerprints.Length;
 
+        var blobsByHash = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? InternBlob(string? content)
+        {
+            if (content is null)
+            {
+                return null;
+            }
+
+            var hash = DependencySnapshotJson.Sha256Hex(content);
+            blobsByHash.TryAdd(hash, content);
+            return hash;
+        }
+
+        var findingRecords = findings.Select(f => new FindingRecord
+        {
+            Fingerprint = f.Fingerprint.ToLowerInvariant(),
+            RuleId = f.RuleId,
+            Kind = f.Kind,
+            Severity = f.Severity,
+            FilePath = f.FilePath,
+            Line = f.Line,
+            EndLine = f.EndLine,
+            SnippetStartLine = f.Snippet?.StartLine,
+            SnippetHash = InternBlob(f.Snippet?.Text),
+            DependencyPathsHash = InternBlob(DependencyPathsJson.Serialize(f.DependencyPaths)),
+            ComplexityHash = InternBlob(ComplexityJson.Serialize(f.Complexity)),
+            Message = Truncate(f.Message),
+            HelpUri = StoredHelpUri(f),
+            IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
+        }).ToList();
+
+        await EnsureContentBlobsAsync(blobsByHash, ct);
+        var dependencySnapshotId = await EnsureDependencySnapshotAsync(request.Dependencies, ct);
+
         var analysis = new Analysis
         {
             Id = Guid.CreateVersion7(now),
@@ -79,32 +113,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
             MergeRequestUrl = string.IsNullOrWhiteSpace(request.MergeRequest?.Url) ? null : request.MergeRequest.Url.Trim(),
             GateReason = string.Empty,
             FixedIssues = fixedCount,
-            Findings = [.. findings.Select(f => new FindingRecord
-            {
-                Fingerprint = f.Fingerprint.ToLowerInvariant(),
-                RuleId = f.RuleId,
-                Kind = f.Kind,
-                Severity = f.Severity,
-                FilePath = f.FilePath,
-                Line = f.Line,
-                EndLine = f.EndLine,
-                SnippetStartLine = f.Snippet?.StartLine,
-                Snippet = f.Snippet?.Text,
-                DependencyPaths = DependencyPathsJson.Serialize(f.DependencyPaths),
-                Complexity = ComplexityJson.Serialize(f.Complexity),
-                Message = Truncate(f.Message),
-                HelpUri = f.HelpUri?.AbsoluteUri,
-                IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
-            })],
-            Dependencies = [.. request.Dependencies.Select(d => new DependencyRecord
-            {
-                Ecosystem = d.Ecosystem,
-                Name = d.Name,
-                Version = d.Version,
-                IsDirect = d.IsDirect,
-                ManifestPath = d.ManifestPath,
-                DependsOn = [.. (d.DependsOn ?? []).Select(c => DependencyRecord.Key(c.Name, c.Version ?? string.Empty)).Distinct(StringComparer.Ordinal)],
-            })],
+            DependencySnapshotId = dependencySnapshotId,
+            Findings = findingRecords,
         };
         db.Analyses.Add(analysis);
 
@@ -234,7 +244,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
 
-        foreach (var (fingerprint, finding) in current)
+        foreach (var fingerprint in current.Keys)
         {
             if (issues.TryGetValue(fingerprint, out var issue))
             {
@@ -256,9 +266,6 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                     ProjectId = projectId,
                     BranchId = branchId,
                     Fingerprint = fingerprint,
-                    RuleId = finding.RuleId,
-                    FilePath = finding.FilePath,
-                    Message = string.Empty,
                     Status = IssueStatus.Open,
                     FirstSeenAnalysisId = analysisId,
                 };
@@ -274,10 +281,6 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 db.Issues.Add(issue);
             }
 
-            issue.RuleId = finding.RuleId;
-            issue.Severity = finding.Severity;
-            issue.FilePath = finding.FilePath;
-            issue.Message = Truncate(finding.Message);
             issue.LastSeenAnalysisId = analysisId;
         }
 
@@ -290,6 +293,80 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         }
 
         return triaged;
+    }
+
+    private async Task EnsureContentBlobsAsync(Dictionary<string, string> blobsByHash, CancellationToken ct)
+    {
+        if (blobsByHash.Count == 0)
+        {
+            return;
+        }
+
+        var hashes = blobsByHash.Keys.ToArray();
+        var existing = (await db.Database
+                .SqlQuery<string>($"SELECT \"Hash\" AS \"Value\" FROM content_blobs WHERE \"Hash\" = ANY ({hashes}) FOR KEY SHARE")
+                .ToListAsync(ct))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var missing = blobsByHash.Where(kv => !existing.Contains(kv.Key)).ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        var missingHashes = missing.Select(kv => kv.Key).ToArray();
+        var missingContents = missing.Select(kv => kv.Value).ToArray();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO content_blobs ("Hash", "Content")
+            SELECT h, c
+            FROM unnest({missingHashes}, {missingContents}) AS t(h, c)
+            ON CONFLICT ("Hash") DO NOTHING
+            """,
+            ct);
+    }
+
+    private async Task<long?> EnsureDependencySnapshotAsync(IReadOnlyList<UploadedDependency> dependencies, CancellationToken ct)
+    {
+        if (dependencies.Count == 0)
+        {
+            return null;
+        }
+
+        var (hash, json) = DependencySnapshotJson.SerializeCanonical(dependencies);
+        var existingIds = await db.Database
+            .SqlQuery<long>($"SELECT \"Id\" AS \"Value\" FROM dependency_snapshots WHERE \"Hash\" = {hash} FOR KEY SHARE")
+            .ToListAsync(ct);
+        if (existingIds.Count > 0)
+        {
+            return existingIds[0];
+        }
+
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO dependency_snapshots ("Hash", "DependenciesJson")
+            VALUES ({hash}, {json}::jsonb)
+            ON CONFLICT ("Hash") DO NOTHING
+            """,
+            ct);
+
+        var insertedIds = await db.Database
+            .SqlQuery<long>($"SELECT \"Id\" AS \"Value\" FROM dependency_snapshots WHERE \"Hash\" = {hash} FOR KEY SHARE")
+            .ToListAsync(ct);
+        return insertedIds.Single();
+    }
+
+    private static string? StoredHelpUri(UploadedFinding finding)
+    {
+        if (finding.HelpUri is null)
+        {
+            return null;
+        }
+
+        var defaultUri = RuleCatalog.DefaultHelpUri(finding.Kind, finding.RuleId);
+        return string.Equals(finding.HelpUri.AbsoluteUri, defaultUri, StringComparison.Ordinal)
+            ? null
+            : finding.HelpUri.AbsoluteUri;
     }
 
     /// <summary>

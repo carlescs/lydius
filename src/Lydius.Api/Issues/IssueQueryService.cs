@@ -1,6 +1,7 @@
 using Lydius.Api.Analyses;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -54,11 +55,12 @@ internal sealed class IssueQueryService(LydiusDbContext db)
         var (page, size) = FindingQueries.Paging(query.Page, query.PageSize, ProjectIssuesResponse.DefaultPageSize, ProjectIssuesResponse.MaxPageSize);
         var findings = Open(analysis)
             .Matching(query.Severities, query.Kinds, query.RuleId, query.PathPrefix, query.NewOnly);
-        var items = await findings
+        var rows = await findings
             .NewAndSevereFirst()
             .Skip((page - 1) * size).Take(size)
             .Select(f => new ProjectIssue(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.EndLine, f.Message, f.HelpUri, f.IsNew))
             .ToListAsync(ct);
+        var items = rows.Select(i => i with { HelpUri = i.HelpUri ?? RuleCatalog.DefaultHelpUri(i.Kind, i.RuleId) }).ToList();
 
         return new ProjectIssuesResponse(analysis.ToContract(dashboardUrl), items, await findings.CountAsync(ct), page, size);
     }
@@ -77,9 +79,9 @@ internal sealed class IssueQueryService(LydiusDbContext db)
                 {
                     Issue = new ProjectIssue(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.EndLine, f.Message, f.HelpUri, f.IsNew),
                     f.SnippetStartLine,
-                    f.Snippet,
-                    f.DependencyPaths,
-                    f.Complexity,
+                    Snippet = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
+                    DependencyPaths = f.DependencyPathsBlob != null ? f.DependencyPathsBlob.Content : null,
+                    Complexity = f.ComplexityBlob != null ? f.ComplexityBlob.Content : null,
                     Dismissal = db.Issues
                         .Where(i => i.BranchId == a.BranchId && i.Fingerprint == f.Fingerprint)
                         .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
@@ -91,7 +93,7 @@ internal sealed class IssueQueryService(LydiusDbContext db)
         return detail is null
             ? null
             : new ProjectIssueDetail(
-                detail.Issue,
+                detail.Issue with { HelpUri = detail.Issue.HelpUri ?? RuleCatalog.DefaultHelpUri(detail.Issue.Kind, detail.Issue.RuleId) },
                 detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
                 DependencyPathsJson.Deserialize(detail.DependencyPaths),
                 detail.Analysis.ToContract(dashboardUrl),

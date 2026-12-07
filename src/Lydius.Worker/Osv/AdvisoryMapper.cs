@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Lydius.Analyzers.Sca.Osv;
 using Lydius.Core.Dependencies;
 using Lydius.Data.Entities;
@@ -14,18 +13,21 @@ internal static class AdvisoryMapper
     public static Advisory ToEntity(OsvAdvisory osv)
     {
         var packages = new List<AdvisoryPackage>();
-        foreach (var affected in osv.Affected)
+        if (osv.Withdrawn is null)
         {
-            // Entries without a package (GIT ranges only) can't match a dependency, so they aren't stored.
-            if (affected.Package is not null && EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
+            foreach (var affected in osv.Affected)
             {
-                packages.Add(new AdvisoryPackage
+                // Entries without a package (GIT ranges only) can't match a dependency, so they aren't stored.
+                if (affected.Package is not null && EcosystemExtensions.TryParseOsvName(affected.Package.Ecosystem, out var ecosystem))
                 {
-                    AdvisoryId = osv.Id,
-                    Ecosystem = ecosystem,
-                    Name = ecosystem.NormalizePackageName(affected.Package.Name),
-                    AffectedJson = JsonSerializer.Serialize(affected, OsvJson.Options),
-                });
+                    packages.Add(new AdvisoryPackage
+                    {
+                        AdvisoryId = osv.Id,
+                        Ecosystem = ecosystem,
+                        Name = ecosystem.NormalizePackageName(affected.Package.Name),
+                        AffectedJson = OsvJson.SerializeAffectedForStorage(affected),
+                    });
+                }
             }
         }
 

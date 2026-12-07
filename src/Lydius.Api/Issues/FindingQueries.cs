@@ -53,13 +53,9 @@ internal static class FindingQueries
 
     /// <summary>New first, then most severe, then by path, rule and id (a stable order for paging).</summary>
     public static IOrderedQueryable<FindingRecord> NewAndSevereFirst(this IQueryable<FindingRecord> findings) =>
-        // Severity is stored as text, so rank it explicitly.
         findings
             .OrderByDescending(f => f.IsNew)
-            .ThenByDescending(f => f.Severity == Severity.Critical ? 4
-                : f.Severity == Severity.High ? 3
-                : f.Severity == Severity.Medium ? 2
-                : f.Severity == Severity.Low ? 1 : 0)
+            .ThenByDescending(f => f.Severity)
             .ThenBy(f => f.FilePath).ThenBy(f => f.RuleId).ThenBy(f => f.Line).ThenBy(f => f.Id);
 
     public static (int Page, int PageSize) Paging(int? page, int? pageSize, int defaultSize, int maxSize) =>

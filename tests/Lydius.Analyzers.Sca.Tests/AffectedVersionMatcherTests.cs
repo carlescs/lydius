@@ -106,4 +106,28 @@ public sealed class AffectedVersionMatcherTests
 
         Assert.Equal(["1.2.0-rc.1", "1.2.0", "1.10.0", "also-weird", "weird"], ordered);
     }
+
+    [Fact]
+    public void Compact_storage_serialization_preserves_version_matching_without_package_or_git_ranges()
+    {
+        var original = new OsvAffected
+        {
+            Package = new OsvPackage("npm", "lodash", "pkg:npm/lodash"),
+            Ranges =
+            [
+                new OsvRange { Type = "GIT", Events = [new OsvEvent { Introduced = "0" }] },
+                new OsvRange { Type = "SEMVER", Events = [new OsvEvent { Introduced = "0" }, new OsvEvent { Fixed = "4.17.21" }] },
+            ],
+            Versions = [],
+        };
+
+        var json = OsvJson.SerializeAffectedForStorage(original);
+        var restored = System.Text.Json.JsonSerializer.Deserialize<OsvAffected>(json, OsvJson.Options)!;
+
+        Assert.DoesNotContain("\"package\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"GIT\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"versions\"", json, StringComparison.Ordinal);
+        Assert.True(AffectedVersionMatcher.Evaluate(Ecosystem.Npm, restored, "4.17.20").IsAffected);
+        Assert.False(AffectedVersionMatcher.Evaluate(Ecosystem.Npm, restored, "4.17.21").IsAffected);
+    }
 }

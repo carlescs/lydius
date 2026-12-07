@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207073758_AddBranchWindowAndMergeRequestMetadata";
+    public override string LastMigrationId => "20261207193038_AddAnalysisRetentionSetting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -44,10 +44,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("Published")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<string>("Severity")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Severity")
+                    .HasColumnType("smallint");
 
                 b.Property<string>("Summary")
                     .HasColumnType("text");
@@ -76,10 +74,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
-                b.Property<string>("Ecosystem")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Ecosystem")
+                    .HasColumnType("smallint");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -97,9 +93,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Lydius.Data.Entities.AdvisorySyncState", b =>
             {
-                b.Property<string>("Ecosystem")
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Ecosystem")
+                    .HasColumnType("smallint");
 
                 b.Property<DateTimeOffset>("LastModified")
                     .HasColumnType("timestamp with time zone");
@@ -132,6 +127,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<long?>("DependencySnapshotId")
+                    .HasColumnType("bigint");
+
                 b.Property<int>("DismissedIssues")
                     .HasColumnType("integer");
 
@@ -146,10 +144,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)");
 
-                b.Property<string>("GateStatus")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("GateStatus")
+                    .HasColumnType("smallint");
 
                 b.Property<string>("MergeRequestId")
                     .HasMaxLength(100)
@@ -173,6 +169,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("BaselineAnalysisId");
+
+                b.HasIndex("DependencySnapshotId")
+                    .HasFilter("\"DependencySnapshotId\" IS NOT NULL");
 
                 b.HasIndex("MergeRequestId");
 
@@ -209,7 +208,22 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("branches");
             });
 
-        modelBuilder.Entity("Lydius.Data.Entities.DependencyRecord", b =>
+        modelBuilder.Entity("Lydius.Data.Entities.ContentBlob", b =>
+            {
+                b.Property<string>("Hash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Hash");
+
+                b.ToTable("content_blobs");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.DependencySnapshot", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -217,41 +231,21 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<Guid>("AnalysisId")
-                    .HasColumnType("uuid");
-
-                b.PrimitiveCollection<List<string>>("DependsOn")
+                b.Property<string>("DependenciesJson")
                     .IsRequired()
-                    .HasColumnType("text[]");
+                    .HasColumnType("jsonb");
 
-                b.Property<string>("Ecosystem")
+                b.Property<string>("Hash")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
-
-                b.Property<bool>("IsDirect")
-                    .HasColumnType("boolean");
-
-                b.Property<string>("ManifestPath")
-                    .IsRequired()
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(300)
-                    .HasColumnType("character varying(300)");
-
-                b.Property<string>("Version")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.HasKey("Id");
 
-                b.HasIndex("AnalysisId");
+                b.HasIndex("Hash")
+                    .IsUnique();
 
-                b.ToTable("dependencies");
+                b.ToTable("dependency_snapshots");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.FindingRecord", b =>
@@ -265,11 +259,13 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AnalysisId")
                     .HasColumnType("uuid");
 
-                b.Property<string>("Complexity")
-                    .HasColumnType("jsonb");
+                b.Property<string>("ComplexityHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
-                b.Property<string>("DependencyPaths")
-                    .HasColumnType("jsonb");
+                b.Property<string>("DependencyPathsHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<int?>("EndLine")
                     .HasColumnType("integer");
@@ -291,10 +287,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsNew")
                     .HasColumnType("boolean");
 
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Kind")
+                    .HasColumnType("smallint");
 
                 b.Property<int?>("Line")
                     .HasColumnType("integer");
@@ -309,19 +303,26 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
-                b.Property<string>("Severity")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Severity")
+                    .HasColumnType("smallint");
 
-                b.Property<string>("Snippet")
-                    .HasMaxLength(64000)
-                    .HasColumnType("character varying(64000)");
+                b.Property<string>("SnippetHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<int?>("SnippetStartLine")
                     .HasColumnType("integer");
 
                 b.HasKey("Id");
+
+                b.HasIndex("ComplexityHash")
+                    .HasFilter("\"ComplexityHash\" IS NOT NULL");
+
+                b.HasIndex("DependencyPathsHash")
+                    .HasFilter("\"DependencyPathsHash\" IS NOT NULL");
+
+                b.HasIndex("SnippetHash")
+                    .HasFilter("\"SnippetHash\" IS NOT NULL");
 
                 b.HasIndex("AnalysisId", "Fingerprint");
 
@@ -348,11 +349,6 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
-                b.Property<string>("FilePath")
-                    .IsRequired()
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
-
                 b.Property<string>("Fingerprint")
                     .IsRequired()
                     .HasMaxLength(64)
@@ -367,28 +363,11 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("LastSeenAnalysisId")
                     .HasColumnType("uuid");
 
-                b.Property<string>("Message")
-                    .IsRequired()
-                    .HasMaxLength(4000)
-                    .HasColumnType("character varying(4000)");
-
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("uuid");
 
-                b.Property<string>("RuleId")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
-
-                b.Property<string>("Severity")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
-
-                b.Property<string>("Status")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Status")
+                    .HasColumnType("smallint");
 
                 b.HasKey("Id");
 
@@ -397,16 +376,13 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProjectId", "Fingerprint");
 
-                b.HasIndex("ProjectId", "Status");
-
                 b.ToTable("issues");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.PackageMetadata", b =>
             {
-                b.Property<string>("Ecosystem")
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                b.Property<short>("Ecosystem")
+                    .HasColumnType("smallint");
 
                 b.Property<string>("Name")
                     .HasMaxLength(300)
@@ -579,6 +555,11 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(30);
+
+                b.Property<int>("AnalysisRetentionDays")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(90);
 
                 b.Property<bool>("McpEnabled")
                     .HasColumnType("boolean");
@@ -789,7 +770,14 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("Lydius.Data.Entities.DependencySnapshot", "DependencySnapshot")
+                    .WithMany()
+                    .HasForeignKey("DependencySnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.Navigation("Branch");
+
+                b.Navigation("DependencySnapshot");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.Branch", b =>
@@ -803,15 +791,6 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
             });
 
-        modelBuilder.Entity("Lydius.Data.Entities.DependencyRecord", b =>
-            {
-                b.HasOne("Lydius.Data.Entities.Analysis", null)
-                    .WithMany("Dependencies")
-                    .HasForeignKey("AnalysisId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
         modelBuilder.Entity("Lydius.Data.Entities.FindingRecord", b =>
             {
                 b.HasOne("Lydius.Data.Entities.Analysis", null)
@@ -819,6 +798,27 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AnalysisId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("Lydius.Data.Entities.ContentBlob", "ComplexityBlob")
+                    .WithMany()
+                    .HasForeignKey("ComplexityHash")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Lydius.Data.Entities.ContentBlob", "DependencyPathsBlob")
+                    .WithMany()
+                    .HasForeignKey("DependencyPathsHash")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Lydius.Data.Entities.ContentBlob", "SnippetBlob")
+                    .WithMany()
+                    .HasForeignKey("SnippetHash")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("ComplexityBlob");
+
+                b.Navigation("DependencyPathsBlob");
+
+                b.Navigation("SnippetBlob");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.Issue", b =>
@@ -876,8 +876,6 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Lydius.Data.Entities.Analysis", b =>
             {
-                b.Navigation("Dependencies");
-
                 b.Navigation("Findings");
             });
 

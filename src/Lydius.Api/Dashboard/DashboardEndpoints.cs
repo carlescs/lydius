@@ -332,7 +332,11 @@ internal static class DashboardEndpoints
                         .FirstOrDefault(),
                 })
                 .ToListAsync(ct);
-            var items = rows.Select(r => r.Item with { Dismissal = r.Dismissal?.ToContract() }).ToList();
+            var items = rows.Select(r => r.Item with
+            {
+                HelpUri = r.Item.HelpUri ?? RuleCatalog.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
+                Dismissal = r.Dismissal?.ToContract(),
+            }).ToList();
             var total = await all.CountAsync(ct);
 
             // Dismissed findings do not count (ADR 0033): the severity, rule and new counts leave them out.
@@ -377,6 +381,7 @@ internal static class DashboardEndpoints
                     .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                     .ToListAsync(ct))
                 .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+                .Select(f => f with { HelpUri = f.HelpUri ?? RuleCatalog.DefaultHelpUri(f.Kind, f.RuleId) })
                 .OrderByDescending(f => f.Severity)
                 .ThenBy(f => f.FilePath, StringComparer.Ordinal)
                 .ThenBy(f => f.RuleId, StringComparer.Ordinal)
@@ -397,9 +402,9 @@ internal static class DashboardEndpoints
                     Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew),
                     f.EndLine,
                     f.SnippetStartLine,
-                    f.Snippet,
-                    f.DependencyPaths,
-                    f.Complexity,
+                    Snippet = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
+                    DependencyPaths = f.DependencyPathsBlob != null ? f.DependencyPathsBlob.Content : null,
+                    Complexity = f.ComplexityBlob != null ? f.ComplexityBlob.Content : null,
                     Dismissal = db.Issues
                         .Where(i => i.BranchId == db.Analyses.Where(a => a.Id == f.AnalysisId).Select(a => a.BranchId).Single()
                             && i.Fingerprint == f.Fingerprint)
@@ -423,7 +428,11 @@ internal static class DashboardEndpoints
             return detail is null
                 ? Results.NotFound()
                 : Results.Ok(new FindingDetail(
-                    detail.Item with { Dismissal = detail.Dismissal?.ToContract() },
+                    detail.Item with
+                    {
+                        HelpUri = detail.Item.HelpUri ?? RuleCatalog.DefaultHelpUri(detail.Item.Kind, detail.Item.RuleId),
+                        Dismissal = detail.Dismissal?.ToContract(),
+                    },
                     detail.EndLine,
                     detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
                     DependencyPathsJson.Deserialize(detail.DependencyPaths),
@@ -440,17 +449,29 @@ internal static class DashboardEndpoints
             PackageMetadataQueue metadataQueue,
             CancellationToken ct) =>
         {
-            if (!await db.Analyses.AnyAsync(a => a.Id == id, ct))
+            var analysis = await db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Id == id)
+                .Select(a => new
+                {
+                    a.Id,
+                    DependenciesJson = a.DependencySnapshot != null ? a.DependencySnapshot.DependenciesJson : null,
+                })
+                .SingleOrDefaultAsync(ct);
+            if (analysis is null)
             {
                 return Results.NotFound();
             }
 
             // Sorted here, not by the database, so the order does not depend on its collation.
-            var dependencies = (await db.Dependencies.AsNoTracking().Where(d => d.AnalysisId == id).ToListAsync(ct))
+            // Assign deterministic 1-based IDs per response for DependsOn tree links.
+            var dependencies = DependencySnapshotJson.Deserialize(analysis.DependenciesJson)
                 .OrderBy(d => d.ManifestPath, StringComparer.Ordinal)
                 .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(d => d.Name, StringComparer.Ordinal)
                 .ThenBy(d => d.Version, StringComparer.Ordinal)
-                .ThenBy(d => d.Id)
+                .ThenBy(d => d.Ecosystem)
+                .Select((d, index) => (Id: (long)(index + 1), Dependency: d))
                 .ToList();
             var scaFindings = await db.Findings
                 .AsNoTracking()
@@ -461,40 +482,43 @@ internal static class DashboardEndpoints
             // Advisories by (lockfile, package, version), read back from the SCA findings' messages.
             var advisories = scaFindings
                 .SelectMany(f => ScaFindingMessage.AffectedPackages(f.Message)
-                    .Select(p => (Key: (f.FilePath, DependencyRecord.Key(p.Name, p.Version!)), Advisory: new DependencyAdvisory(f.RuleId, f.Severity, f.Id))))
+                    .Select(p => (Key: (f.FilePath, DependencySnapshot.Key(p.Name, p.Version!)), Advisory: new DependencyAdvisory(f.RuleId, f.Severity, f.Id))))
                 .ToLookup(x => x.Key, x => x.Advisory, ManifestKeyComparer.Instance);
 
-            var metadata = await metadataService.GetCachedAsync(dependencies, ct);
+            var metadata = await metadataService.GetCachedAsync(
+                dependencies.Select(x => (x.Dependency.Ecosystem, x.Dependency.Name, x.Dependency.Version)),
+                ct);
             if (metadataQueue.IsEnabled && metadata.Missing.Count > 0)
             {
                 metadataQueue.EnqueueRange(metadata.Missing);
             }
 
             var items = new List<DependencyItem>(dependencies.Count);
-            foreach (var lockfile in dependencies.GroupBy(d => d.ManifestPath, StringComparer.Ordinal))
+            foreach (var lockfile in dependencies.GroupBy(x => x.Dependency.ManifestPath, StringComparer.Ordinal))
             {
                 // NuGet ids are case-insensitive; npm names are lowercase. Duplicate keys keep the first.
                 var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-                foreach (var d in lockfile)
+                foreach (var x in lockfile)
                 {
-                    ids.TryAdd(DependencyRecord.Key(d.Name, d.Version), d.Id);
+                    ids.TryAdd(DependencySnapshot.Key(x.Dependency.Name, x.Dependency.Version), x.Id);
                 }
 
-                items.AddRange(lockfile.Select(d =>
+                items.AddRange(lockfile.Select(x =>
                 {
+                    var d = x.Dependency;
                     var description = PackageKey.TryNormalize(d.Ecosystem, d.Name, d.Version) is { } key
                         && metadata.Descriptions.TryGetValue(key, out var desc)
                         ? desc
                         : null;
                     return new DependencyItem(
-                        d.Id,
+                        x.Id,
                         d.Ecosystem,
                         d.Name,
                         d.Version,
                         d.IsDirect,
                         d.ManifestPath,
-                        [.. d.DependsOn.Select(k => ids.TryGetValue(k, out var childId) ? childId : (long?)null).OfType<long>().Distinct()],
-                        [.. advisories[(d.ManifestPath, DependencyRecord.Key(d.Name, d.Version))]
+                        [.. (d.DependsOn ?? []).Select(k => ids.TryGetValue(k, out var childId) ? childId : (long?)null).OfType<long>().Distinct()],
+                        [.. advisories[(d.ManifestPath, DependencySnapshot.Key(d.Name, d.Version))]
                             .DistinctBy(a => a.Id)
                             .OrderByDescending(a => a.Severity).ThenBy(a => a.Id, StringComparer.Ordinal)],
                         description);
@@ -503,7 +527,7 @@ internal static class DashboardEndpoints
 
             return Results.Ok(new DependencyList(
                 items,
-                dependencies.Any(d => d.DependsOn.Count > 0),
+                dependencies.Any(x => x.Dependency.DependsOn is { Count: > 0 }),
                 PendingMetadata: metadataQueue.IsEnabled && metadata.Missing.Count > 0));
         });
 
