@@ -36,39 +36,6 @@
           before scanning).
         </p>
       } @else {
-        @if (ecosystems().length > 1) {
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Ecosystem">
-            <button
-              type="button"
-              class="cursor-pointer rounded-full border px-3 py-1 text-sm font-medium"
-              [class]="
-                !ecosystem()
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-line text-fg-muted hover:text-fg'
-              "
-              [attr.aria-pressed]="!ecosystem()"
-              (click)="setEcosystem(undefined)"
-            >
-              All <span class="tabular-nums opacity-80">{{ items().length }}</span>
-            </button>
-            @for (e of ecosystems(); track e.ecosystem) {
-              <button
-                type="button"
-                class="cursor-pointer rounded-full border px-3 py-1 text-sm font-medium"
-                [class]="
-                  ecosystem() === e.ecosystem
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-line text-fg-muted hover:text-fg'
-                "
-                [attr.aria-pressed]="ecosystem() === e.ecosystem"
-                (click)="setEcosystem(e.ecosystem)"
-              >
-                {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
-              </button>
-            }
-          </div>
-        }
-
         <dl
           class="flex flex-wrap gap-x-8 gap-y-2 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
         >
@@ -90,130 +57,465 @@
           </div>
         </dl>
 
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <form
-            class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
-            aria-label="Filter dependencies"
-            (submit)="$event.preventDefault()"
-          >
-            <input
-              #search
-              type="search"
-              class="input sm:w-64"
-              placeholder="Search packages"
-              aria-label="Search packages"
-              [value]="q() ?? ''"
-              (input)="setQuery(search.value)"
-            />
-            @if (lockfiles().length > 1) {
-              <label class="flex items-center gap-2 text-sm text-fg-muted">
-                <span class="w-16 shrink-0 sm:w-auto">Manifest</span>
-                <select
-                  class="input sm:w-auto sm:max-w-80"
-                  #lock
-                  (change)="setLockfile(lock.value)"
-                >
-                  <option value="" [selected]="!lockfile()">All</option>
-                  @for (path of lockfiles(); track path) {
-                    <option [value]="path" [selected]="path === lockfile()">{{ path }}</option>
-                  }
-                </select>
-              </label>
-            }
-            <label class="checkbox text-fg-muted">
-              <input
-                #vulnerableOnly
-                type="checkbox"
-                class="size-4 accent-primary"
-                [checked]="vulnerable()"
-                (change)="setVulnerableOnly(vulnerableOnly.checked)"
-              />
-              With advisories only
-            </label>
-            @if (hasFilter()) {
-              <button type="button" class="btn self-start" (click)="clearFilters()">
-                Clear filters
-              </button>
-            }
-          </form>
-
+        <div
+          #viewPanel
+          [class]="
+            view() === 'graph'
+              ? isFullscreen()
+                ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface'
+                : 'flex flex-col overflow-hidden rounded-lg border border-line bg-surface'
+              : 'flex flex-col gap-4'
+          "
+        >
           <div
-            class="inline-flex self-start rounded-md border border-line p-0.5"
-            role="group"
-            aria-label="View"
+            [class]="
+              view() === 'graph'
+                ? 'flex shrink-0 flex-col gap-2 border-b border-line bg-surface-muted/50 px-3 py-2'
+                : 'flex flex-col gap-2 rounded-lg border border-line bg-surface-muted/50 px-3 py-2'
+            "
+            role="toolbar"
+            aria-label="Dependencies toolbar"
           >
-            <button
-              type="button"
-              class="cursor-pointer rounded px-3 py-1 text-sm font-medium"
-              [class]="
-                view() === 'grid' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
-              "
-              [attr.aria-pressed]="view() === 'grid'"
-              (click)="setView('grid')"
-            >
-              Grid
-            </button>
-            <button
-              type="button"
-              class="cursor-pointer rounded px-3 py-1 text-sm font-medium"
-              [class]="
-                view() === 'tree' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
-              "
-              [attr.aria-pressed]="view() === 'tree'"
-              (click)="setView('tree')"
-            >
-              Tree
-            </button>
-            <button
-              type="button"
-              class="cursor-pointer rounded px-3 py-1 text-sm font-medium"
-              [class]="
-                view() === 'graph' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
-              "
-              [attr.aria-pressed]="view() === 'graph'"
-              (click)="setView('graph')"
-            >
-              Graph
-            </button>
-          </div>
-        </div>
+            @if (isFullscreen()) {
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2"
+              >
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="text-sm font-semibold">{{ detail.name }}</span>
+                  @if (detail.branches.length > 0) {
+                    <label class="flex items-center gap-2 text-xs font-medium text-fg-muted">
+                      Branch
+                      <select
+                        class="input h-8 w-auto max-w-64 text-sm"
+                        aria-label="Branch"
+                        #fsBranch
+                        (change)="selectBranch(fsBranch.value)"
+                      >
+                        @for (b of detail.branches; track b.id) {
+                          <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
+                            {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                    @if (showOlderToggle()) {
+                      <label
+                        class="checkbox text-xs whitespace-nowrap text-fg-muted"
+                        [title]="
+                          detail.effectiveBranchWindowDays
+                            ? 'Include branches last analyzed more than ' +
+                              detail.effectiveBranchWindowDays +
+                              ' day(s) ago'
+                            : 'Include older branches'
+                        "
+                      >
+                        <input
+                          #fsOlderBranches
+                          type="checkbox"
+                          class="size-4 accent-primary"
+                          [checked]="allBranches()"
+                          (change)="toggleAllBranches(fsOlderBranches.checked)"
+                        />
+                        Show older{{
+                          !allBranches() && hiddenBranchCount() > 0
+                            ? ' (' + hiddenBranchCount() + ')'
+                            : ''
+                        }}
+                      </label>
+                    }
+                  }
+                </div>
+                @if (analysis(); as a) {
+                  <span class="text-xs text-fg-muted">
+                    <code>{{ a.commitSha | shortSha }}</code> · {{ a.branchName }}
+                  </span>
+                }
+              </div>
+            }
 
-        @if (view() === 'tree') {
-          @if (!list.hasGraph) {
-            <p class="message" role="status">
-              This analysis was uploaded by an older CLI that does not record which package depends
-              on which, so only the top of the tree is shown. Upgrade the CLI to see the whole tree.
-            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative flex items-center">
+                  <app-icon
+                    name="search"
+                    class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
+                  />
+                  <input
+                    #search
+                    type="search"
+                    class="input h-8 w-48 pr-7 pl-8 text-sm sm:w-56"
+                    placeholder="Search packages…"
+                    aria-label="Search packages"
+                    [value]="searchQuery()"
+                    (input)="setQuery(search.value)"
+                    (keydown.enter)="onSearchEnter($event)"
+                  />
+                  @if (hasSearchQuery()) {
+                    <button
+                      type="button"
+                      class="absolute right-1.5 flex size-5 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg"
+                      aria-label="Clear search"
+                      title="Clear search"
+                      (click)="setQuery('')"
+                    >
+                      <app-icon name="close" class="size-3.5" />
+                    </button>
+                  }
+                </div>
+
+                @if (view() === 'graph') {
+                  @if (hasSearchQuery()) {
+                    <div class="flex items-center gap-1">
+                      <span class="px-1 text-xs font-medium text-fg-muted tabular-nums">
+                        {{ graphMatchCount() }}
+                        {{ graphMatchCount() === 1 ? 'match' : 'matches' }}
+                      </span>
+                      @if (graphMatchCount() > 0) {
+                        <div
+                          class="inline-flex items-center rounded-md border border-line bg-surface"
+                        >
+                          <button
+                            type="button"
+                            class="flex size-7 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                            aria-label="Previous match"
+                            title="Previous match"
+                            (click)="stepGraphMatch(-1)"
+                          >
+                            <app-icon name="chevron-left" class="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            class="flex size-7 cursor-pointer items-center justify-center rounded-r-md border-l border-line text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                            aria-label="Next match"
+                            title="Next match"
+                            (click)="stepGraphMatch(1)"
+                          >
+                            <app-icon name="chevron-right" class="size-3.5" />
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  <div
+                    class="inline-flex items-center rounded-md border border-line bg-surface p-0.5"
+                  >
+                    <button
+                      type="button"
+                      class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
+                      [class]="
+                        filterToMatches()
+                          ? 'bg-primary text-on-primary'
+                          : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                      "
+                      [attr.aria-pressed]="filterToMatches()"
+                      title="Show only packages matching the search"
+                      (click)="toggleGraphFilter()"
+                    >
+                      <app-icon name="filter" class="size-3.5" />
+                      Filter
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
+                      [class]="
+                        !filterToMatches()
+                          ? 'cursor-default text-fg-muted opacity-45'
+                          : includeDependencies()
+                            ? 'cursor-pointer bg-primary/15 text-primary'
+                            : 'cursor-pointer text-fg-muted hover:bg-surface-muted hover:text-fg'
+                      "
+                      [disabled]="!filterToMatches()"
+                      [attr.aria-pressed]="filterToMatches() && includeDependencies()"
+                      [attr.title]="
+                        filterToMatches()
+                          ? 'Include direct and transitive dependencies of matching packages'
+                          : 'Enable Filter to include dependencies'
+                      "
+                      (click)="toggleGraphDependencies()"
+                    >
+                      <app-icon name="git-branch" class="size-3.5" />
+                      Dependencies
+                    </button>
+                  </div>
+                }
+
+                @if (ecosystems().length > 1) {
+                  <div
+                    class="inline-flex flex-wrap items-center gap-1"
+                    role="group"
+                    aria-label="Ecosystem"
+                  >
+                    <button
+                      type="button"
+                      class="h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors"
+                      [class]="
+                        !ecosystem()
+                          ? 'border-primary bg-primary text-on-primary'
+                          : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
+                      "
+                      [attr.aria-pressed]="!ecosystem()"
+                      (click)="setEcosystem(undefined)"
+                    >
+                      All <span class="tabular-nums opacity-80">{{ items().length }}</span>
+                    </button>
+                    @for (e of ecosystems(); track e.ecosystem) {
+                      <button
+                        type="button"
+                        class="h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors"
+                        [class]="
+                          ecosystem() === e.ecosystem
+                            ? 'border-primary bg-primary text-on-primary'
+                            : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
+                        "
+                        [attr.aria-pressed]="ecosystem() === e.ecosystem"
+                        (click)="setEcosystem(e.ecosystem)"
+                      >
+                        {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+
+                @if (lockfiles().length > 1) {
+                  <label class="flex items-center gap-2 text-xs font-medium text-fg-muted">
+                    <span>Manifest</span>
+                    <select
+                      class="input h-8 w-auto max-w-64 text-sm sm:max-w-80"
+                      aria-label="Manifest"
+                      #lock
+                      (change)="setLockfile(lock.value)"
+                    >
+                      <option value="" [selected]="!lockfile()">All</option>
+                      @for (path of lockfiles(); track path) {
+                        <option [value]="path" [selected]="path === lockfile()">{{ path }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+
+                <label
+                  class="checkbox h-8 px-1 text-xs font-medium whitespace-nowrap text-fg-muted"
+                >
+                  <input
+                    #vulnerableOnly
+                    type="checkbox"
+                    class="size-4 accent-primary"
+                    [checked]="vulnerable()"
+                    (change)="setVulnerableOnly(vulnerableOnly.checked)"
+                  />
+                  With advisories only
+                </label>
+
+                @if (hasFilter()) {
+                  <button type="button" class="btn h-8 px-2.5 text-xs" (click)="clearFilters()">
+                    Clear filters
+                  </button>
+                }
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                @if (view() === 'tree' && filtered().length > 0) {
+                  <button type="button" class="btn h-8 px-2.5 text-xs" (click)="collapseTreeAll()">
+                    Collapse all
+                  </button>
+                }
+
+                @if (view() === 'graph') {
+                  <button
+                    type="button"
+                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      showAllLabels()
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="showAllLabels()"
+                    title="Toggle all package labels"
+                    (click)="toggleGraphLabels()"
+                  >
+                    <app-icon name="tag" class="size-3.5" />
+                    Labels
+                  </button>
+
+                  <div
+                    class="inline-flex items-center rounded-md border border-line bg-surface"
+                    role="group"
+                    aria-label="Zoom controls"
+                  >
+                    <button
+                      type="button"
+                      class="flex size-8 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                      aria-label="Zoom out"
+                      title="Zoom out"
+                      (click)="zoomGraphOut()"
+                    >
+                      <app-icon name="minus" class="size-3.5" />
+                    </button>
+                    <span
+                      class="min-w-11 border-x border-line px-1.5 text-center text-xs font-medium text-fg-muted tabular-nums select-none"
+                      aria-hidden="true"
+                    >
+                      {{ graphZoomPercent() }}%
+                    </span>
+                    <button
+                      type="button"
+                      class="flex size-8 cursor-pointer items-center justify-center text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                      aria-label="Zoom in"
+                      title="Zoom in"
+                      (click)="zoomGraphIn()"
+                    >
+                      <app-icon name="plus" class="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="flex h-8 cursor-pointer items-center gap-1 rounded-r-md border-l border-line px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                      aria-label="Fit to view"
+                      title="Fit graph to view"
+                      (click)="fitGraphToView()"
+                    >
+                      <app-icon name="fit" class="size-3.5" />
+                      <span class="hidden sm:inline">Fit</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                    aria-label="Reset layout"
+                    title="Reset gravity layout"
+                    (click)="resetGraphLayout()"
+                  >
+                    <app-icon name="refresh" class="size-3.5" />
+                    <span class="hidden sm:inline">Reset</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      isFullscreen()
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-label]="
+                      isFullscreen() ? 'Restore diagram' : 'Show diagram in full screen'
+                    "
+                    [attr.title]="
+                      isFullscreen() ? 'Restore diagram (Esc)' : 'Show diagram in full screen'
+                    "
+                    (click)="toggleFullscreen()"
+                  >
+                    <app-icon [name]="isFullscreen() ? 'minimize' : 'maximize'" class="size-3.5" />
+                    <span class="hidden sm:inline">{{
+                      isFullscreen() ? 'Restore' : 'Full screen'
+                    }}</span>
+                  </button>
+                }
+
+                <div
+                  class="inline-flex items-center rounded-md border border-line bg-surface p-0.5"
+                  role="group"
+                  aria-label="View"
+                >
+                  <button
+                    type="button"
+                    class="h-7 cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      view() === 'grid'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="view() === 'grid'"
+                    (click)="setView('grid')"
+                  >
+                    Grid
+                  </button>
+                  <button
+                    type="button"
+                    class="h-7 cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      view() === 'tree'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="view() === 'tree'"
+                    (click)="setView('tree')"
+                  >
+                    Tree
+                  </button>
+                  <button
+                    type="button"
+                    class="h-7 cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      view() === 'graph'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="view() === 'graph'"
+                    (click)="setView('graph')"
+                  >
+                    Graph
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          @if (view() === 'tree') {
+            @if (!list.hasGraph) {
+              <p class="message" role="status">
+                This analysis was uploaded by an older CLI that does not record which package
+                depends on which, so only the top of the tree is shown. Upgrade the CLI to see the
+                whole tree.
+              </p>
+            }
+            <app-dependency-tree
+              [items]="list.items"
+              [filter]="filter()"
+              [analysisId]="analysis()!.id"
+              [showCollapseButton]="false"
+            />
+          } @else if (view() === 'graph') {
+            @if (!list.hasGraph) {
+              <p
+                class="shrink-0 border-b border-line bg-surface-muted/30 px-3 py-1.5 text-xs text-fg-muted"
+                role="status"
+              >
+                This analysis was uploaded by an older CLI that does not record which package
+                depends on which, so no dependency links are shown. Upgrade the CLI to see the full
+                graph.
+              </p>
+            }
+            <app-dependency-graph
+              [items]="list.items"
+              [filter]="graphFilter()"
+              [analysisId]="analysis()!.id"
+              [searchQuery]="searchQuery()"
+              [filterToMatches]="filterToMatches()"
+              [includeDependencies]="includeDependencies()"
+              [showAllLabels]="showAllLabels()"
+              [isFullscreen]="isFullscreen()"
+              [hasPageFilters]="hasFilter()"
+              (clearSearch)="setQuery('')"
+              (showAllPackages)="filterToMatches.set(false)"
+              (clearFilters)="clearFilters()"
+              (matchCountChange)="graphMatchCount.set($event)"
+              (zoomPercentChange)="graphZoomPercent.set($event)"
+            />
+          } @else if (filtered().length === 0) {
+            <p class="message">No dependencies match these filters.</p>
+          } @else {
+            <app-dependency-grid
+              [items]="filtered()"
+              [analysisId]="analysis()!.id"
+              [sort]="sort()"
+              [page]="page()"
+              (sortChange)="setSort($event)"
+              (pageChange)="goToPage($event)"
+            />
           }
-          <app-dependency-tree
-            [items]="list.items"
-            [filter]="filter()"
-            [analysisId]="analysis()!.id"
-          />
-        } @else if (view() === 'graph') {
-          @if (!list.hasGraph) {
-            <p class="message" role="status">
-              This analysis was uploaded by an older CLI that does not record which package depends
-              on which, so no dependency links are shown. Upgrade the CLI to see the full graph.
-            </p>
-          }
-          <app-dependency-graph
-            [items]="list.items"
-            [filter]="filter()"
-            [analysisId]="analysis()!.id"
-          />
-        } @else if (filtered().length === 0) {
-          <p class="message">No dependencies match these filters.</p>
-        } @else {
-          <app-dependency-grid
-            [items]="filtered()"
-            [analysisId]="analysis()!.id"
-            [sort]="sort()"
-            [page]="page()"
-            (sortChange)="setSort($event)"
-            (pageChange)="goToPage($event)"
-          />
-        }
+        </div>
       }
     } @else {
       <p class="message">Loading…</p>

@@ -322,4 +322,166 @@ describe('DependenciesPageComponent', () => {
       vi.useRealTimers();
     }
   });
+
+  it('uses a single unified toolbar in graph view with search, filter, and labels controls', async () => {
+    const fixture = await render({ view: 'graph' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(element(fixture).querySelectorAll('[role="toolbar"]').length).toBe(1);
+    expect(element(fixture).querySelectorAll('input[type="search"]').length).toBe(1);
+
+    const search = element(fixture).querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'mkdirp';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { q: 'mkdirp', page: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    // Without Filter enabled, all 4 nodes stay visible and match count is shown in the unified toolbar.
+    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(4);
+    expect(element(fixture).textContent).toContain('1 match');
+
+    const buttonByText = (text: string) =>
+      [...element(fixture).querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+    const filterBtn = buttonByText('Filter');
+    const depsBtn = buttonByText('Dependencies') as HTMLButtonElement;
+    expect(depsBtn.disabled).toBe(true);
+
+    filterBtn.click();
+    fixture.detectChanges();
+    expect(filterBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(depsBtn.disabled).toBe(false);
+    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(1);
+
+    depsBtn.click();
+    fixture.detectChanges();
+    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(2);
+
+    const labelsBtn = buttonByText('Labels');
+    expect(labelsBtn.getAttribute('aria-pressed')).toBe('false');
+    labelsBtn.click();
+    fixture.detectChanges();
+    expect(labelsBtn.getAttribute('aria-pressed')).toBe('true');
+
+    element(fixture).querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click();
+    fixture.detectChanges();
+    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(4);
+  });
+
+  it('keeps ecosystem, manifest, and branch selectors available in fullscreen graph mode', async () => {
+    const fixture = await render({ view: 'graph' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const buttonByText = (text: string) =>
+      [...element(fixture).querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+    const fullScreenBtn = buttonByText('Full screen');
+    expect(fullScreenBtn.getAttribute('aria-label')).toBe('Show diagram in full screen');
+
+    fullScreenBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const panel = element(fixture).querySelector('[role="toolbar"]')?.parentElement as HTMLElement;
+    expect(panel.classList.contains('fixed')).toBe(true);
+    expect(panel.classList.contains('inset-0')).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Inside the fullscreen panel, Ecosystem, Manifest, and Branch selectors are all accessible.
+    expect(panel.querySelector('[aria-label="Ecosystem"]')).not.toBeNull();
+    const manifestSelect = panel.querySelector<HTMLSelectElement>('select[aria-label="Manifest"]')!;
+    expect(manifestSelect).not.toBeNull();
+    manifestSelect.value = 'api/packages.lock.json';
+    manifestSelect.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { lockfile: 'api/packages.lock.json', page: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+
+    const branchSelect = panel.querySelector<HTMLSelectElement>('select[aria-label="Branch"]')!;
+    expect(branchSelect).not.toBeNull();
+    branchSelect.value = 'feature/x';
+    branchSelect.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { branch: 'feature/x', page: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+
+    // Pressing Escape restores from fallback fullscreen mode.
+    expect(buttonByText('Restore').getAttribute('aria-label')).toBe('Restore diagram');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(panel.classList.contains('fixed')).toBe(false);
+    expect(document.body.style.overflow).toBe('');
+    expect(buttonByText('Full screen')).toBeDefined();
+  });
+
+  it('uses native Fullscreen API on the unified panel and syncs with fullscreenchange', async () => {
+    const fixture = await render({ view: 'graph' });
+    const panel = element(fixture).querySelector('[role="toolbar"]')?.parentElement as HTMLElement;
+    const buttonByText = (text: string) =>
+      [...element(fixture).querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+    let fsElement: Element | null = null;
+    const origFullscreenEnabled = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled');
+    const origFullscreenElement = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    const origExitFullscreen = Object.getOwnPropertyDescriptor(document, 'exitFullscreen');
+
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fsElement,
+    });
+    const exitSpy = vi.fn(async () => {
+      fsElement = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitSpy });
+
+    const requestSpy = vi.fn(async () => {
+      fsElement = panel;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    panel.requestFullscreen = requestSpy;
+
+    try {
+      buttonByText('Full screen').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(requestSpy).toHaveBeenCalledTimes(1);
+      expect(buttonByText('Restore')).toBeDefined();
+      expect(panel.querySelector('select[aria-label="Manifest"]')).not.toBeNull();
+
+      buttonByText('Restore').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(exitSpy).toHaveBeenCalledTimes(1);
+      expect(buttonByText('Full screen')).toBeDefined();
+    } finally {
+      if (origFullscreenEnabled) {
+        Object.defineProperty(document, 'fullscreenEnabled', origFullscreenEnabled);
+      } else {
+        delete (document as unknown as Record<string, unknown>)['fullscreenEnabled'];
+      }
+      if (origFullscreenElement) {
+        Object.defineProperty(document, 'fullscreenElement', origFullscreenElement);
+      } else {
+        delete (document as unknown as Record<string, unknown>)['fullscreenElement'];
+      }
+      if (origExitFullscreen) {
+        Object.defineProperty(document, 'exitFullscreen', origExitFullscreen);
+      } else {
+        delete (document as unknown as Record<string, unknown>)['exitFullscreen'];
+      }
+    }
+  });
 });

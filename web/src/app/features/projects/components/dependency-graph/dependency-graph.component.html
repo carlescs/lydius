@@ -1,483 +1,290 @@
 @let base = baseData();
 @let data = graphData();
-@if (base.nodes.length === 0) {
-  <p class="message">No dependencies match these filters.</p>
-} @else {
+<div class="grid min-h-0 flex-1" [class.lg:grid-cols-[1fr_20rem]]="selectedNode() !== undefined">
   <div
-    #diagramCard
-    class="overflow-hidden bg-surface"
-    [class]="isFullscreen() ? 'fixed inset-0 z-50 flex flex-col' : 'rounded-lg border border-line'"
+    #canvas
+    class="relative w-full overflow-hidden bg-surface bg-[radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:20px_20px]"
+    [class]="isFullscreen() ? 'h-full min-h-0' : 'h-[34rem] sm:h-[40rem]'"
+    (keydown)="onCanvasKeydown($event)"
   >
-    <div
-      class="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line bg-surface-muted/50 px-3 py-2"
-      role="toolbar"
-      aria-label="Diagram toolbar"
-    >
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex items-center">
-          <app-icon
-            name="search"
-            class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
-          />
-          <input
-            #diagramSearch
-            type="search"
-            class="input h-8 w-48 pr-7 pl-8 text-sm sm:w-56"
-            placeholder="Search or filter packages…"
-            aria-label="Search or filter packages in diagram"
-            [value]="searchQuery()"
-            (input)="setSearchQuery(diagramSearch.value)"
-            (keydown.enter)="$event.preventDefault(); focusFirstOrNextMatch()"
-          />
-          @if (hasSearchQuery()) {
-            <button
-              type="button"
-              class="absolute right-1.5 flex size-5 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg"
-              aria-label="Clear diagram search"
-              title="Clear search"
-              (click)="clearSearch()"
-            >
-              <app-icon name="close" class="size-3.5" />
-            </button>
-          }
-        </div>
-
-        @if (hasSearchQuery()) {
-          <div class="flex items-center gap-1">
-            <span class="px-1 text-xs font-medium text-fg-muted tabular-nums">
-              {{ searchMatches().length }}
-              {{ searchMatches().length === 1 ? 'match' : 'matches' }}
-            </span>
-            @if (searchMatches().length > 0) {
-              <div class="inline-flex items-center rounded-md border border-line bg-surface">
-                <button
-                  type="button"
-                  class="flex size-7 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-                  aria-label="Previous match"
-                  title="Previous match"
-                  (click)="stepMatch(-1)"
-                >
-                  <app-icon name="chevron-left" class="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="flex size-7 cursor-pointer items-center justify-center rounded-r-md border-l border-line text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-                  aria-label="Next match"
-                  title="Next match"
-                  (click)="stepMatch(1)"
-                >
-                  <app-icon name="chevron-right" class="size-3.5" />
-                </button>
-              </div>
-            }
-          </div>
-        }
-
-        <div class="inline-flex items-center rounded-md border border-line bg-surface p-0.5">
-          <button
-            type="button"
-            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
-            [class]="
-              filterToMatches()
-                ? 'bg-primary text-on-primary'
-                : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
-            "
-            [attr.aria-pressed]="filterToMatches()"
-            title="Show only packages matching the search"
-            (click)="toggleFilter()"
-          >
-            <app-icon name="filter" class="size-3.5" />
-            Filter
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
-            [class]="
-              !filterToMatches()
-                ? 'cursor-default text-fg-muted opacity-45'
-                : includeDependencies()
-                  ? 'cursor-pointer bg-primary/15 text-primary'
-                  : 'cursor-pointer text-fg-muted hover:bg-surface-muted hover:text-fg'
-            "
-            [disabled]="!filterToMatches()"
-            [attr.aria-pressed]="filterToMatches() && includeDependencies()"
-            [attr.title]="
-              filterToMatches()
-                ? 'Include direct and transitive dependencies of matching packages'
-                : 'Enable Filter to include dependencies'
-            "
-            (click)="toggleIncludeDependencies()"
-          >
-            <app-icon name="git-branch" class="size-3.5" />
-            Dependencies
-          </button>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors"
-          [class]="
-            showAllLabels()
-              ? 'border-primary bg-primary/15 text-primary'
-              : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
-          "
-          [attr.aria-pressed]="showAllLabels()"
-          title="Toggle all package labels"
-          (click)="toggleLabels()"
-        >
-          <app-icon name="tag" class="size-3.5" />
-          Labels
-        </button>
-
-        <div
-          class="inline-flex items-center rounded-md border border-line bg-surface"
-          role="group"
-          aria-label="Zoom controls"
-        >
-          <button
-            type="button"
-            class="flex size-8 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-            aria-label="Zoom out"
-            title="Zoom out"
-            (click)="zoomOut()"
-          >
-            <app-icon name="minus" class="size-3.5" />
-          </button>
-          <span
-            class="min-w-11 border-x border-line px-1.5 text-center text-xs font-medium text-fg-muted tabular-nums select-none"
-            aria-hidden="true"
-          >
-            {{ zoomPercent() }}%
-          </span>
-          <button
-            type="button"
-            class="flex size-8 cursor-pointer items-center justify-center text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-            aria-label="Zoom in"
-            title="Zoom in"
-            (click)="zoomIn()"
-          >
-            <app-icon name="plus" class="size-3.5" />
-          </button>
-          <button
-            type="button"
-            class="flex h-8 cursor-pointer items-center gap-1 rounded-r-md border-l border-line px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-            aria-label="Fit to view"
-            title="Fit graph to view"
-            (click)="fitToView()"
-          >
-            <app-icon name="fit" class="size-3.5" />
-            <span class="hidden sm:inline">Fit</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-          aria-label="Reset layout"
-          title="Reset gravity layout"
-          (click)="resetLayout()"
-        >
-          <app-icon name="refresh" class="size-3.5" />
-          <span class="hidden sm:inline">Reset</span>
-        </button>
-
-        <button
-          type="button"
-          class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors"
-          [class]="
-            isFullscreen()
-              ? 'border-primary bg-primary/15 text-primary'
-              : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
-          "
-          [attr.aria-label]="isFullscreen() ? 'Restore diagram' : 'Show diagram in full screen'"
-          [attr.title]="isFullscreen() ? 'Restore diagram (Esc)' : 'Show diagram in full screen'"
-          (click)="toggleFullscreen()"
-        >
-          <app-icon [name]="isFullscreen() ? 'minimize' : 'maximize'" class="size-3.5" />
-          <span class="hidden sm:inline">{{ isFullscreen() ? 'Restore' : 'Full screen' }}</span>
-        </button>
-      </div>
-    </div>
-
-    <div
-      class="grid min-h-0 flex-1"
-      [class.lg:grid-cols-[1fr_20rem]]="selectedNode() !== undefined"
-    >
-      <div
-        #canvas
-        class="relative w-full overflow-hidden bg-surface bg-[radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:20px_20px]"
-        [class]="isFullscreen() ? 'h-full min-h-0' : 'h-[34rem] sm:h-[40rem]'"
-        (keydown)="onCanvasKeydown($event)"
+    @if (base.nodes.length > 0) {
+      <svg
+        #svg
+        class="block size-full cursor-grab touch-none select-none active:cursor-grabbing"
+        role="img"
+        [attr.aria-label]="summary()"
+        (click)="onBackgroundClick($event)"
       >
-        <svg
-          #svg
-          class="block size-full cursor-grab touch-none select-none active:cursor-grabbing"
-          role="img"
-          [attr.aria-label]="summary()"
-          (click)="onBackgroundClick($event)"
-        >
-          <defs>
-            <marker
-              id="dep-arrow-muted"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="5"
-              markerHeight="5"
-              orient="auto"
-            >
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--color-fg-muted)" fill-opacity="0.7" />
-            </marker>
-            <marker
-              id="dep-arrow-outgoing"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="5.5"
-              markerHeight="5.5"
-              orient="auto"
-            >
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--color-primary)" />
-            </marker>
-            <marker
-              id="dep-arrow-incoming"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="5.5"
-              markerHeight="5.5"
-              orient="auto"
-            >
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--color-severity-high)" />
-            </marker>
-          </defs>
-          <g #viewport>
-            <g class="links"></g>
-            <g class="nodes"></g>
-          </g>
-        </svg>
-
-        @if (data.nodes.length === 0) {
-          <div
-            class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface/85 p-6 text-center backdrop-blur-[1px]"
+        <defs>
+          <marker
+            id="dep-arrow-muted"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="5"
+            markerHeight="5"
+            orient="auto"
           >
-            <p class="message">
-              No packages match “<span class="font-medium text-fg">{{ searchQuery().trim() }}</span
-              >”.
-            </p>
-            <div class="flex flex-wrap justify-center gap-2">
-              <button type="button" class="btn" (click)="clearSearch()">Clear search</button>
-              <button type="button" class="btn" (click)="toggleFilter()">Show all packages</button>
-            </div>
-          </div>
-        }
-
-        @if (tooltip(); as tip) {
-          <div
-            class="pointer-events-none absolute z-10 max-w-72 min-w-44 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"
-            [class.-translate-y-full]="tip.above"
-            [style.left.px]="tip.x"
-            [style.top.px]="tip.y"
-            aria-hidden="true"
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--color-fg-muted)" fill-opacity="0.7" />
+          </marker>
+          <marker
+            id="dep-arrow-outgoing"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="5.5"
+            markerHeight="5.5"
+            orient="auto"
           >
-            <p class="font-semibold [overflow-wrap:anywhere]">
-              {{ tip.node.item.name }}
-              <code class="ml-1 font-normal text-fg-muted">{{ tip.node.item.version }}</code>
-            </p>
-            @if (tip.node.item.description) {
-              <p class="sub mt-1 line-clamp-2 [overflow-wrap:anywhere]">
-                {{ tip.node.item.description }}
-              </p>
-            }
-            <p class="sub mt-0.5">
-              {{ tip.node.item.isDirect ? 'Direct' : 'Transitive' }} · {{ tip.ecosystemLabel }}
-            </p>
-            <p class="sub mt-0.5 tabular-nums">
-              Depends on {{ tip.node.childIds.length }} · Required by
-              {{ tip.node.parentIds.length }}
-            </p>
-            @if (tip.node.worstAdvisory; as adv) {
-              <p class="mt-1 flex items-center gap-1.5 font-medium text-danger">
-                <app-severity-badge [severity]="adv" />
-                <span
-                  >{{ tip.node.item.advisories.length }}
-                  {{ tip.node.item.advisories.length === 1 ? 'advisory' : 'advisories' }}</span
-                >
-              </p>
-            } @else if (tip.node.worstBelow; as below) {
-              <p class="sub mt-1">Pulls in a {{ below.toLowerCase() }} advisory</p>
-            }
-          </div>
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--color-primary)" />
+          </marker>
+          <marker
+            id="dep-arrow-incoming"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="5.5"
+            markerHeight="5.5"
+            orient="auto"
+          >
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--color-severity-high)" />
+          </marker>
+        </defs>
+        <g #viewport>
+          <g class="links"></g>
+          <g class="nodes"></g>
+        </g>
+      </svg>
+    }
+
+    @if (base.nodes.length === 0) {
+      <div
+        class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface/85 p-6 text-center backdrop-blur-[1px]"
+      >
+        <p class="message">No dependencies match these filters.</p>
+        @if (hasPageFilters()) {
+          <button type="button" class="btn" (click)="clearFilters.emit()">Clear filters</button>
         }
       </div>
-
-      @if (selectedNode(); as node) {
-        <aside
-          class="flex flex-col gap-4 overflow-y-auto border-t border-line bg-surface-muted/20 p-4 lg:border-t-0 lg:border-l"
-          [class]="isFullscreen() ? 'max-h-[45vh] lg:max-h-full' : 'max-h-[34rem] sm:max-h-[40rem]'"
-          aria-label="Selected package details"
-        >
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <h3 class="text-base font-semibold [overflow-wrap:anywhere]">
-                {{ node.item.name }}
-              </h3>
-              <p class="sub mt-0.5 [overflow-wrap:anywhere]">
-                <code>{{ node.item.version }}</code> ·
-                {{ node.item.isDirect ? 'Direct' : 'Transitive' }} · {{ node.item.ecosystem }}
-              </p>
-              <p class="sub mt-0.5 [overflow-wrap:anywhere]">
-                <code>{{ node.item.manifestPath }}</code>
-              </p>
-            </div>
-            <button
-              type="button"
-              class="btn shrink-0 p-1"
-              aria-label="Close details"
-              title="Close details"
-              (click)="clearSelection()"
-            >
-              <app-icon name="close" class="size-4" />
-            </button>
-          </div>
-
-          @if (node.item.description) {
-            <p class="text-sm [overflow-wrap:anywhere] text-fg-muted">
-              {{ node.item.description }}
-            </p>
-          }
-
-          @if (node.item.advisories.length > 0) {
-            <div class="flex flex-col gap-1.5">
-              <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
-                Advisories ({{ node.item.advisories.length }})
-              </h4>
-              <ul class="flex flex-col gap-1.5">
-                @for (a of node.item.advisories; track a.id) {
-                  <li class="flex items-center justify-between gap-2 text-sm">
-                    <a [routerLink]="['/analyses', analysisId(), 'findings', a.findingId]">{{
-                      a.id
-                    }}</a>
-                    <app-severity-badge [severity]="a.severity" />
-                  </li>
-                }
-              </ul>
-            </div>
-          } @else if (node.worstBelow; as below) {
-            <p class="sub rounded-md border border-line bg-surface-muted px-2.5 py-2">
-              Pulls in a package with a
-              <span class="font-medium text-fg">{{ below.toLowerCase() }}</span> advisory.
-            </p>
-          }
-
-          <div class="flex flex-col gap-1.5">
-            <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
-              Depends on ({{ selectedChildren().length }})
-            </h4>
-            @if (selectedChildren().length === 0) {
-              <p class="sub">No outgoing package dependencies.</p>
-            } @else {
-              <ul class="flex flex-col gap-1">
-                @for (child of selectedChildren(); track child.id) {
-                  <li>
-                    <button
-                      type="button"
-                      class="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-surface-muted"
-                      (click)="selectPackage(child.id)"
-                    >
-                      <span class="min-w-0 truncate font-medium">{{ child.item.name }}</span>
-                      <span class="flex shrink-0 items-center gap-1.5">
-                        @if (child.worstAdvisory; as adv) {
-                          <app-severity-badge [severity]="adv" />
-                        }
-                        <code class="text-xs text-fg-muted">{{ child.item.version }}</code>
-                      </span>
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
-              Required by ({{ selectedParents().length }})
-            </h4>
-            @if (selectedParents().length === 0) {
-              <p class="sub">
-                {{
-                  node.item.isDirect
-                    ? 'Direct project dependency.'
-                    : 'Not reached from any package in view.'
-                }}
-              </p>
-            } @else {
-              <ul class="flex flex-col gap-1">
-                @for (parent of selectedParents(); track parent.id) {
-                  <li>
-                    <button
-                      type="button"
-                      class="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-surface-muted"
-                      (click)="selectPackage(parent.id)"
-                    >
-                      <span class="min-w-0 truncate font-medium">{{ parent.item.name }}</span>
-                      <span class="flex shrink-0 items-center gap-1.5">
-                        @if (parent.worstAdvisory; as adv) {
-                          <app-severity-badge [severity]="adv" />
-                        }
-                        <code class="text-xs text-fg-muted">{{ parent.item.version }}</code>
-                      </span>
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-        </aside>
-      }
-    </div>
-
-    <div
-      class="flex shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-line bg-surface-muted/40 px-3 py-2 text-xs text-fg-muted"
-    >
-      <p>
-        <span class="font-medium text-fg tabular-nums">{{ data.nodes.length }}</span> packages ·
-        <span class="font-medium text-fg tabular-nums">{{ data.links.length }}</span> links · Drag
-        nodes, scroll to zoom, click to inspect
-      </p>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full bg-primary" aria-hidden="true"></span>
-          Direct
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span
-            class="size-2.5 rounded-full border border-fg-muted bg-surface-muted"
-            aria-hidden="true"
-          ></span>
-          Transitive
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full bg-severity-critical" aria-hidden="true"></span>
-          Advisory
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span
-            class="size-3 rounded-full border border-dashed border-severity-high"
-            aria-hidden="true"
-          ></span>
-          Pulls in vulnerable
-        </span>
-        @if (hasSearchQuery()) {
-          <span class="inline-flex items-center gap-1.5 font-medium text-fg">
-            <span class="size-3 rounded-full border-2 border-primary" aria-hidden="true"></span>
-            Search match
-          </span>
-        }
-        <span>A → B depends on</span>
+    } @else if (data.nodes.length === 0) {
+      <div
+        class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface/85 p-6 text-center backdrop-blur-[1px]"
+      >
+        <p class="message">
+          No packages match “<span class="font-medium text-fg">{{ searchQuery().trim() }}</span
+          >”.
+        </p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button type="button" class="btn" (click)="clearSearch.emit()">Clear search</button>
+          <button type="button" class="btn" (click)="showAllPackages.emit()">
+            Show all packages
+          </button>
+        </div>
       </div>
-    </div>
+    }
+
+    @if (tooltip(); as tip) {
+      <div
+        class="pointer-events-none absolute z-10 max-w-72 min-w-44 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"
+        [class.-translate-y-full]="tip.above"
+        [style.left.px]="tip.x"
+        [style.top.px]="tip.y"
+        aria-hidden="true"
+      >
+        <p class="font-semibold [overflow-wrap:anywhere]">
+          {{ tip.node.item.name }}
+          <code class="ml-1 font-normal text-fg-muted">{{ tip.node.item.version }}</code>
+        </p>
+        @if (tip.node.item.description) {
+          <p class="sub mt-1 line-clamp-2 [overflow-wrap:anywhere]">
+            {{ tip.node.item.description }}
+          </p>
+        }
+        <p class="sub mt-0.5">
+          {{ tip.node.item.isDirect ? 'Direct' : 'Transitive' }} · {{ tip.ecosystemLabel }}
+        </p>
+        <p class="sub mt-0.5 tabular-nums">
+          Depends on {{ tip.node.childIds.length }} · Required by
+          {{ tip.node.parentIds.length }}
+        </p>
+        @if (tip.node.worstAdvisory; as adv) {
+          <p class="mt-1 flex items-center gap-1.5 font-medium text-danger">
+            <app-severity-badge [severity]="adv" />
+            <span
+              >{{ tip.node.item.advisories.length }}
+              {{ tip.node.item.advisories.length === 1 ? 'advisory' : 'advisories' }}</span
+            >
+          </p>
+        } @else if (tip.node.worstBelow; as below) {
+          <p class="sub mt-1">Pulls in a {{ below.toLowerCase() }} advisory</p>
+        }
+      </div>
+    }
   </div>
-}
+
+  @if (selectedNode(); as node) {
+    <aside
+      class="flex flex-col gap-4 overflow-y-auto border-t border-line bg-surface-muted/20 p-4 lg:border-t-0 lg:border-l"
+      [class]="isFullscreen() ? 'max-h-[45vh] lg:max-h-full' : 'max-h-[34rem] sm:max-h-[40rem]'"
+      aria-label="Selected package details"
+    >
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold [overflow-wrap:anywhere]">
+            {{ node.item.name }}
+          </h3>
+          <p class="sub mt-0.5 [overflow-wrap:anywhere]">
+            <code>{{ node.item.version }}</code> ·
+            {{ node.item.isDirect ? 'Direct' : 'Transitive' }} · {{ node.item.ecosystem }}
+          </p>
+          <p class="sub mt-0.5 [overflow-wrap:anywhere]">
+            <code>{{ node.item.manifestPath }}</code>
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn shrink-0 p-1"
+          aria-label="Close details"
+          title="Close details"
+          (click)="clearSelection()"
+        >
+          <app-icon name="close" class="size-4" />
+        </button>
+      </div>
+
+      @if (node.item.description) {
+        <p class="text-sm [overflow-wrap:anywhere] text-fg-muted">
+          {{ node.item.description }}
+        </p>
+      }
+
+      @if (node.item.advisories.length > 0) {
+        <div class="flex flex-col gap-1.5">
+          <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
+            Advisories ({{ node.item.advisories.length }})
+          </h4>
+          <ul class="flex flex-col gap-1.5">
+            @for (a of node.item.advisories; track a.id) {
+              <li class="flex items-center justify-between gap-2 text-sm">
+                <a [routerLink]="['/analyses', analysisId(), 'findings', a.findingId]">{{
+                  a.id
+                }}</a>
+                <app-severity-badge [severity]="a.severity" />
+              </li>
+            }
+          </ul>
+        </div>
+      } @else if (node.worstBelow; as below) {
+        <p class="sub rounded-md border border-line bg-surface-muted px-2.5 py-2">
+          Pulls in a package with a
+          <span class="font-medium text-fg">{{ below.toLowerCase() }}</span> advisory.
+        </p>
+      }
+
+      <div class="flex flex-col gap-1.5">
+        <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
+          Depends on ({{ selectedChildren().length }})
+        </h4>
+        @if (selectedChildren().length === 0) {
+          <p class="sub">No outgoing package dependencies.</p>
+        } @else {
+          <ul class="flex flex-col gap-1">
+            @for (child of selectedChildren(); track child.id) {
+              <li>
+                <button
+                  type="button"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-surface-muted"
+                  (click)="selectPackage(child.id)"
+                >
+                  <span class="min-w-0 truncate font-medium">{{ child.item.name }}</span>
+                  <span class="flex shrink-0 items-center gap-1.5">
+                    @if (child.worstAdvisory; as adv) {
+                      <app-severity-badge [severity]="adv" />
+                    }
+                    <code class="text-xs text-fg-muted">{{ child.item.version }}</code>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
+          Required by ({{ selectedParents().length }})
+        </h4>
+        @if (selectedParents().length === 0) {
+          <p class="sub">
+            {{
+              node.item.isDirect
+                ? 'Direct project dependency.'
+                : 'Not reached from any package in view.'
+            }}
+          </p>
+        } @else {
+          <ul class="flex flex-col gap-1">
+            @for (parent of selectedParents(); track parent.id) {
+              <li>
+                <button
+                  type="button"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-surface-muted"
+                  (click)="selectPackage(parent.id)"
+                >
+                  <span class="min-w-0 truncate font-medium">{{ parent.item.name }}</span>
+                  <span class="flex shrink-0 items-center gap-1.5">
+                    @if (parent.worstAdvisory; as adv) {
+                      <app-severity-badge [severity]="adv" />
+                    }
+                    <code class="text-xs text-fg-muted">{{ parent.item.version }}</code>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </aside>
+  }
+</div>
+
+<div
+  class="flex shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-line bg-surface-muted/40 px-3 py-2 text-xs text-fg-muted"
+>
+  <p>
+    <span class="font-medium text-fg tabular-nums">{{ data.nodes.length }}</span> packages ·
+    <span class="font-medium text-fg tabular-nums">{{ data.links.length }}</span> links · Drag
+    nodes, scroll to zoom, click to inspect
+  </p>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <span class="inline-flex items-center gap-1.5">
+      <span class="size-2.5 rounded-full bg-primary" aria-hidden="true"></span>
+      Direct
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span
+        class="size-2.5 rounded-full border border-fg-muted bg-surface-muted"
+        aria-hidden="true"
+      ></span>
+      Transitive
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span class="size-2.5 rounded-full bg-severity-critical" aria-hidden="true"></span>
+      Advisory
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span
+        class="size-3 rounded-full border border-dashed border-severity-high"
+        aria-hidden="true"
+      ></span>
+      Pulls in vulnerable
+    </span>
+    @if (hasSearchQuery()) {
+      <span class="inline-flex items-center gap-1.5 font-medium text-fg">
+        <span class="size-3 rounded-full border-2 border-primary" aria-hidden="true"></span>
+        Search match
+      </span>
+    }
+    <span>A → B depends on</span>
+  </div>
+</div>

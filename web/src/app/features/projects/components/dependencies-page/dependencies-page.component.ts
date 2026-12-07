@@ -1,16 +1,22 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
+  linkedSignal,
   numberAttribute,
+  signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { IconComponent } from '../../../../components/icon/icon.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import {
   DependencyFilter,
@@ -43,6 +49,7 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
   imports: [
     DatePipe,
     RouterLink,
+    IconComponent,
     ShortShaPipe,
     DependencyGraphComponent,
     DependencyGridComponent,
@@ -55,6 +62,8 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
 export class DependenciesPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   /** Route parameter. */
   readonly projectId = input.required<string>();
@@ -69,6 +78,10 @@ export class DependenciesPageComponent {
   readonly sort = input('name', { transform: toSort });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
+  private readonly viewPanelRef = viewChild<ElementRef<HTMLDivElement>>('viewPanel');
+  private readonly graphRef = viewChild(DependencyGraphComponent);
+  private readonly treeRef = viewChild(DependencyTreeComponent);
+
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,
@@ -80,12 +93,41 @@ export class DependenciesPageComponent {
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
 
+  protected readonly hiddenBranchCount = computed(() => {
+    const detail = this.project.value();
+    if (!detail) return 0;
+    return Math.max(
+      0,
+      (detail.totalBranchCount ?? detail.branches.length) - detail.branches.length,
+    );
+  });
+
+  protected readonly showOlderToggle = computed(
+    () => this.hiddenBranchCount() > 0 || this.allBranches(),
+  );
+
   protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
   protected readonly dependencies = this.service.dependencies(computed(() => this.analysis()?.id));
 
+  protected readonly searchQuery = linkedSignal(() => this.q() ?? '');
+  protected readonly hasSearchQuery = computed(() => this.searchQuery().trim().length > 0);
+  protected readonly filterToMatches = signal(false);
+  protected readonly includeDependencies = signal(false);
+  protected readonly showAllLabels = signal(false);
+  protected readonly isFullscreen = signal(false);
+  protected readonly graphMatchCount = signal(0);
+  protected readonly graphZoomPercent = signal(100);
+
   protected readonly filter = computed<DependencyFilter>(() => ({
     ecosystem: this.ecosystem(),
-    query: this.q()?.trim() || undefined,
+    query: this.searchQuery().trim() || undefined,
+    lockfile: this.lockfile() || undefined,
+    vulnerableOnly: this.vulnerable(),
+  }));
+
+  /** Structural page filters for the graph (search is handled in-place unless Filter is enabled). */
+  protected readonly graphFilter = computed<DependencyFilter>(() => ({
+    ecosystem: this.ecosystem(),
     lockfile: this.lockfile() || undefined,
     vulnerableOnly: this.vulnerable(),
   }));
@@ -99,7 +141,7 @@ export class DependenciesPageComponent {
     return this.items().filter((d) => matches(d, filter));
   });
 
-  /** The ecosystems found, with how many packages each: the tabs above the list. */
+  /** The ecosystems found, with how many packages each: the tabs in the toolbar. */
   protected readonly ecosystems = computed(() =>
     ECOSYSTEMS.map((ecosystem) => ({
       ecosystem,
@@ -135,8 +177,57 @@ export class DependenciesPageComponent {
 
   private metadataRefreshes = 0;
   private lastAnalysisId: string | undefined;
+  private nativeFullscreenActive = false;
+  private previousBodyOverflow: string | null = null;
 
   constructor() {
+    const onFullscreenChange = () => {
+      const panelEl = this.viewPanelRef()?.nativeElement;
+      if (panelEl && this.document.fullscreenElement === panelEl) {
+        this.nativeFullscreenActive = true;
+        this.isFullscreen.set(true);
+        this.graphRef()?.refitAfterLayoutChange();
+      } else if (this.nativeFullscreenActive) {
+        this.nativeFullscreenActive = false;
+        this.isFullscreen.set(false);
+        this.graphRef()?.refitAfterLayoutChange();
+      }
+    };
+
+    const onDocumentKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.isFullscreen() && !this.nativeFullscreenActive) {
+        void this.exitFullscreen();
+      }
+    };
+
+    this.document.addEventListener('fullscreenchange', onFullscreenChange);
+    this.document.addEventListener('keydown', onDocumentKeydown);
+
+    this.destroyRef.onDestroy(() => {
+      this.document.removeEventListener('fullscreenchange', onFullscreenChange);
+      this.document.removeEventListener('keydown', onDocumentKeydown);
+      this.restoreBodyOverflow();
+      const panelEl = this.viewPanelRef()?.nativeElement;
+      if (
+        panelEl &&
+        this.document.fullscreenElement === panelEl &&
+        typeof this.document.exitFullscreen === 'function'
+      ) {
+        void this.document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    effect(() => {
+      const view = this.view();
+      const loading = this.dependencies.isLoading();
+      const empty = !this.analysis() || this.items().length === 0;
+      untracked(() => {
+        if (this.isFullscreen() && (view !== 'graph' || (!loading && empty))) {
+          void this.exitFullscreen();
+        }
+      });
+    });
+
     effect((onCleanup) => {
       const id = this.analysis()?.id;
       const loading = this.dependencies.isLoading();
@@ -168,12 +259,23 @@ export class DependenciesPageComponent {
   }
 
   protected setView(view: DependencyView): void {
+    if (view !== 'graph' && this.isFullscreen()) {
+      void this.exitFullscreen();
+    }
     this.navigate({ view: view === 'grid' ? null : view });
   }
 
   protected setQuery(query: string): void {
+    this.searchQuery.set(query);
     // Typing should not leave one history entry per key.
     this.navigate({ q: query.trim() ? query : null, page: null }, true);
+  }
+
+  protected onSearchEnter(event: Event): void {
+    event.preventDefault();
+    if (this.view() === 'graph') {
+      this.graphRef()?.focusFirstOrNextMatch();
+    }
   }
 
   protected setLockfile(lockfile: string): void {
@@ -193,7 +295,113 @@ export class DependenciesPageComponent {
   }
 
   protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.filterToMatches.set(false);
     this.navigate({ q: null, lockfile: null, vulnerable: null, page: null });
+  }
+
+  protected collapseTreeAll(): void {
+    this.treeRef()?.collapseAll();
+  }
+
+  protected stepGraphMatch(delta: number): void {
+    this.graphRef()?.stepMatch(delta);
+  }
+
+  protected toggleGraphFilter(): void {
+    this.filterToMatches.update((v) => !v);
+  }
+
+  protected toggleGraphDependencies(): void {
+    this.includeDependencies.update((v) => !v);
+  }
+
+  protected toggleGraphLabels(): void {
+    this.showAllLabels.update((v) => !v);
+  }
+
+  protected zoomGraphIn(): void {
+    this.graphRef()?.zoomIn();
+  }
+
+  protected zoomGraphOut(): void {
+    this.graphRef()?.zoomOut();
+  }
+
+  protected fitGraphToView(): void {
+    this.graphRef()?.fitToView();
+  }
+
+  protected resetGraphLayout(): void {
+    this.graphRef()?.resetLayout();
+  }
+
+  protected toggleFullscreen(): void {
+    if (this.isFullscreen()) {
+      void this.exitFullscreen();
+    } else {
+      void this.enterFullscreen();
+    }
+  }
+
+  private async enterFullscreen(): Promise<void> {
+    const panelEl = this.viewPanelRef()?.nativeElement;
+    if (!panelEl) return;
+
+    if (this.document.fullscreenEnabled && typeof panelEl.requestFullscreen === 'function') {
+      try {
+        await panelEl.requestFullscreen();
+        this.nativeFullscreenActive = true;
+        this.isFullscreen.set(true);
+        this.graphRef()?.refitAfterLayoutChange();
+        return;
+      } catch {
+        // Fall back to viewport-fixed fullscreen if the browser blocks native fullscreen.
+      }
+    }
+
+    this.nativeFullscreenActive = false;
+    this.setFallbackFullscreen(true);
+    this.graphRef()?.refitAfterLayoutChange();
+  }
+
+  private async exitFullscreen(): Promise<void> {
+    const panelEl = this.viewPanelRef()?.nativeElement;
+    if (
+      panelEl &&
+      this.document.fullscreenElement === panelEl &&
+      typeof this.document.exitFullscreen === 'function'
+    ) {
+      try {
+        await this.document.exitFullscreen();
+      } catch {
+        // Ignore and reset local fullscreen state below.
+      }
+    }
+
+    this.nativeFullscreenActive = false;
+    this.setFallbackFullscreen(false);
+    this.graphRef()?.refitAfterLayoutChange();
+  }
+
+  private setFallbackFullscreen(active: boolean): void {
+    if (active) {
+      if (this.previousBodyOverflow === null) {
+        this.previousBodyOverflow = this.document.body.style.overflow;
+        this.document.body.style.overflow = 'hidden';
+      }
+      this.isFullscreen.set(true);
+    } else {
+      this.restoreBodyOverflow();
+      this.isFullscreen.set(false);
+    }
+  }
+
+  private restoreBodyOverflow(): void {
+    if (this.previousBodyOverflow !== null) {
+      this.document.body.style.overflow = this.previousBodyOverflow;
+      this.previousBodyOverflow = null;
+    }
   }
 
   private navigate(
