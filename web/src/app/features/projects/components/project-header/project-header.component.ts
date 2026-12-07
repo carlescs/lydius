@@ -10,11 +10,26 @@ interface ProjectTab {
   /** Path below `/projects/:projectId`; empty for the analyses. */
   readonly path: string;
   readonly icon: IconName;
+  readonly activeOptions: IsActiveMatchOptions;
 }
+
+const EXACT_ACTIVE: IsActiveMatchOptions = {
+  paths: 'exact',
+  queryParams: 'ignored',
+  matrixParams: 'ignored',
+  fragment: 'ignored',
+};
+
+const SUBSET_ACTIVE: IsActiveMatchOptions = {
+  paths: 'subset',
+  queryParams: 'ignored',
+  matrixParams: 'ignored',
+  fragment: 'ignored',
+};
 
 /**
  * The top of a project's pages: breadcrumb, name, branch picker, settings link (admins), and the
- * tabs (analyses, dependencies). The tabs keep the selected branch.
+ * tabs (analyses, merge requests, dependencies). The branch-scoped tabs keep the selected branch.
  */
 @Component({
   selector: 'app-project-header',
@@ -25,22 +40,35 @@ interface ProjectTab {
 export class ProjectHeaderComponent {
   readonly project = input.required<ProjectDetail>();
   readonly selectedBranch = input<BranchSummary | undefined>();
+  readonly showBranchPicker = input(true);
+  readonly includeAllBranches = input(false);
   readonly branchChange = output<string>();
+  readonly includeAllBranchesChange = output<boolean>();
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
 
   protected readonly tabs: readonly ProjectTab[] = [
-    { label: 'Analyses', path: '', icon: 'clock' },
-    { label: 'Dependencies', path: 'dependencies', icon: 'package' },
+    { label: 'Analyses', path: '', icon: 'clock', activeOptions: EXACT_ACTIVE },
+    {
+      label: 'Merge requests',
+      path: 'merge-requests',
+      icon: 'git-pull-request',
+      activeOptions: SUBSET_ACTIVE,
+    },
+    { label: 'Dependencies', path: 'dependencies', icon: 'package', activeOptions: EXACT_ACTIVE },
   ];
 
-  /** A tab is active on its own path, whatever the query string holds. */
-  protected readonly activeOptions: IsActiveMatchOptions = {
-    paths: 'exact',
-    queryParams: 'ignored',
-    matrixParams: 'ignored',
-    fragment: 'ignored',
-  };
+  protected readonly hiddenBranchCount = computed(() => {
+    const detail = this.project();
+    return Math.max(
+      0,
+      (detail.totalBranchCount ?? detail.branches.length) - detail.branches.length,
+    );
+  });
+
+  protected readonly showOlderToggle = computed(
+    () => this.hiddenBranchCount() > 0 || this.includeAllBranches(),
+  );
 
   /** The main branch is the default, so it stays out of the URL. */
   protected readonly branchParams = computed(() => {

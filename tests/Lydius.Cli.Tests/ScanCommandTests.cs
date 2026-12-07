@@ -338,19 +338,48 @@ public sealed class ScanCommandTests
     [Fact]
     public async Task Merge_request_options_win_over_ci_variables()
     {
-        var variables = new Dictionary<string, string> { ["CI_MERGE_REQUEST_IID"] = "12", ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"] = "develop" };
+        var variables = new Dictionary<string, string>
+        {
+            ["CI_MERGE_REQUEST_IID"] = "12",
+            ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"] = "develop",
+            ["CI_MERGE_REQUEST_TITLE"] = "CI title",
+            ["CI_PROJECT_URL"] = "https://gitlab.example/group/app",
+        };
 
         var (exitCode, _, _) = await RunAsync(
-            Scan(NuGetApp, "--branch", "feature/x", "--commit", "abc1234", "--merge-request", "77", "--target-branch", "release"), variables);
+            Scan(NuGetApp, "--branch", "feature/x", "--commit", "abc1234", "--merge-request", "77", "--target-branch", "release",
+                "--merge-request-title", "Explicit title", "--merge-request-url", "https://example.com/pr/77"),
+            variables);
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Equal(new MergeRequestRef("77", "release"), server.Uploads[0].MergeRequest);
+        Assert.Equal(new MergeRequestRef("77", "release", "Explicit title", "https://example.com/pr/77"), server.Uploads[0].MergeRequest);
+    }
+
+    [Fact]
+    public async Task Merge_request_title_and_url_come_from_lydius_environment_variables()
+    {
+        var variables = new Dictionary<string, string>
+        {
+            ["LYDIUS_BRANCH"] = "topic",
+            ["LYDIUS_MERGE_REQUEST"] = "9",
+            ["LYDIUS_TARGET_BRANCH"] = "trunk",
+            ["LYDIUS_MERGE_REQUEST_TITLE"] = "Env PR title",
+            ["LYDIUS_MERGE_REQUEST_URL"] = "https://git.example/org/repo/pull/9",
+            ["CI_COMMIT_SHA"] = "0123456789abcdef0123456789abcdef01234567",
+        };
+
+        var (exitCode, _, _) = await RunAsync(["scan", "--path", NuGetApp, "--server", Server, "--token", "t"], variables);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(new MergeRequestRef("9", "trunk", "Env PR title", "https://git.example/org/repo/pull/9"), server.Uploads[0].MergeRequest);
     }
 
     [Theory]
     [InlineData("--merge-request", "7", "needs both its number")]
     [InlineData("--target-branch", "develop", "needs both its number")]
     [InlineData("--target-branch", "feature/x", "needs both its number")]
+    [InlineData("--merge-request-title", "Some title", "a merge request title or URL needs --merge-request")]
+    [InlineData("--merge-request-url", "https://example.com/pr/7", "a merge request title or URL needs --merge-request")]
     public async Task Half_a_merge_request_is_an_error(string option, string value, string expected)
     {
         var (exitCode, _, error) = await RunAsync(Scan(NuGetApp, "--branch", "feature/x", "--commit", "abc1234", option, value));

@@ -1,0 +1,142 @@
+<section class="flex flex-col gap-4">
+  @if (project.error()) {
+    <p class="message-error" role="alert">Could not load this project.</p>
+  } @else if (project.value(); as detail) {
+    <app-project-header [project]="detail" [showBranchPicker]="false" />
+
+    @if (mergeRequest.error()) {
+      <p class="message-error" role="alert">Could not load this merge request.</p>
+      <p>
+        <a [routerLink]="['/projects', detail.id, 'merge-requests']">Back to merge requests</a>
+      </p>
+    } @else if (mergeRequest.value(); as mr) {
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="breadcrumb">
+            <a [routerLink]="['/projects', detail.id, 'merge-requests']">Merge requests</a>
+          </p>
+          <h2 class="break-words">MR #{{ mr.id }}{{ mr.title ? ': ' + mr.title : '' }}</h2>
+          <p class="mt-1 text-sm text-fg-muted">
+            <a
+              [routerLink]="['/projects', detail.id]"
+              [queryParams]="{ branch: mr.sourceBranch }"
+              >{{ mr.sourceBranch }}</a
+            >
+            →
+            <a
+              [routerLink]="['/projects', detail.id]"
+              [queryParams]="{ branch: mr.targetBranch }"
+              >{{ mr.targetBranch }}</a
+            >
+            · {{ mr.analysisCount }} {{ mr.analysisCount === 1 ? 'run' : 'runs' }}
+          </p>
+        </div>
+        @if (mr.url) {
+          <a class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
+            Open PR/MR
+            <app-icon name="external-link" class="size-4" />
+          </a>
+        }
+      </div>
+
+      @let latest = mr.latestAnalysis;
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div
+          class="col-span-2 flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 lg:col-span-1"
+        >
+          <span class="text-[0.8125rem] text-fg-muted">Quality gate</span>
+          <app-gate-badge [status]="latest.gate" />
+          <span class="text-[0.8125rem] text-fg-muted">{{ latest.gateReason }}</span>
+        </div>
+        @for (panel of issuePanels; track panel.label) {
+          <a
+            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline transition-colors hover:border-primary hover:no-underline"
+            [routerLink]="['/analyses', latest.id]"
+            [queryParams]="panel.queryParams"
+            [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of the latest run'"
+          >
+            <span class="text-[0.8125rem] text-fg-muted">{{ panel.label }}</span>
+            <span class="text-2xl font-semibold tabular-nums">{{ latest[panel.count] }}</span>
+          </a>
+        }
+      </div>
+
+      @if (trend.value(); as points) {
+        @if (points.length > 1) {
+          <div class="card min-w-0" [class.opacity-60]="trend.isLoading()">
+            <h3>Issues over the latest runs</h3>
+            <p class="mb-3 text-[0.8125rem] text-fg-muted">
+              Findings of each of the last {{ points.length }} runs of MR #{{ mr.id }}, by severity.
+              Select a column to open its analysis.
+            </p>
+            <app-column-chart
+              [series]="severitySeries"
+              [data]="trendColumns()"
+              [label]="'Issues of merge request #' + mr.id + ' by severity over its latest runs'"
+              categoryLabel="Run"
+              [height]="180"
+            />
+          </div>
+        }
+      }
+
+      <h3 class="mt-2">Runs of MR #{{ mr.id }}</h3>
+      @if (history.error()) {
+        <p class="message-error" role="alert">Could not load the runs of this merge request.</p>
+      } @else if (history.value(); as result) {
+        <div>
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Analyzed</th>
+                  <th scope="col" class="hidden sm:table-cell">Commit</th>
+                  <th scope="col" class="hidden md:table-cell">Branch</th>
+                  <th scope="col">Quality gate</th>
+                  <th scope="col" class="numeric">New</th>
+                  <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
+                  <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of result.items; track a.id) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
+                    </td>
+                    <td class="hidden sm:table-cell">
+                      <code>{{ a.commitSha | shortSha }}</code>
+                    </td>
+                    <td class="hidden md:table-cell">
+                      <a
+                        [routerLink]="['/projects', detail.id]"
+                        [queryParams]="{ branch: a.branchName }"
+                        >{{ a.branchName }}</a
+                      >
+                    </td>
+                    <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
+                    <td class="numeric">{{ a.newIssues }}</td>
+                    <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                    <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pager
+            [page]="result.page"
+            [pageSize]="result.pageSize"
+            [total]="result.total"
+            (pageChange)="goToPage($event)"
+          />
+        </div>
+      } @else {
+        <p class="message">Loading…</p>
+      }
+    } @else {
+      <p class="message">Loading…</p>
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

@@ -1,0 +1,129 @@
+<section class="flex flex-col gap-4">
+  @if (project.error()) {
+    <p class="message-error" role="alert">Could not load this project.</p>
+  } @else if (project.value(); as detail) {
+    <app-project-header [project]="detail" [showBranchPicker]="false" />
+
+    @if (mergeRequests.error()) {
+      <p class="message-error" role="alert">Could not load the merge requests.</p>
+    } @else if (mergeRequests.value(); as result) {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2>Merge requests</h2>
+          @if (result.effectiveWindowDays > 0 && !all()) {
+            <p class="sub">Analyzed in the last {{ result.effectiveWindowDays }} day(s).</p>
+          }
+        </div>
+        @if (showOlderToggle()) {
+          <label
+            class="checkbox whitespace-nowrap text-fg-muted"
+            [title]="
+              result.effectiveWindowDays > 0
+                ? 'Include merge requests last analyzed more than ' +
+                  result.effectiveWindowDays +
+                  ' day(s) ago'
+                : 'Include older merge requests'
+            "
+          >
+            <input
+              #olderMrs
+              type="checkbox"
+              class="size-4 accent-primary"
+              [checked]="all()"
+              (change)="toggleOlder(olderMrs.checked)"
+            />
+            Show older{{ !all() && hiddenCount() > 0 ? ' (' + hiddenCount() + ')' : '' }}
+          </label>
+        }
+      </div>
+
+      @if (result.items.length === 0) {
+        @if (result.totalCount > 0 && !all()) {
+          <div class="card flex flex-col items-start gap-3">
+            <p class="message">
+              No merge requests analyzed in the last {{ result.effectiveWindowDays }} day(s).
+            </p>
+            <button type="button" class="btn" (click)="toggleOlder(true)">
+              Show {{ result.totalCount }} older merge request(s)
+            </button>
+          </div>
+        } @else {
+          <p class="message">
+            No merge request analyses yet. Run <code>lydius scan</code> in a pull or merge request
+            pipeline.
+          </p>
+        }
+      } @else {
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Merge request</th>
+                <th scope="col" class="hidden sm:table-cell">Branches</th>
+                <th scope="col">Quality gate</th>
+                <th scope="col" class="numeric">New</th>
+                <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
+                <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
+                <th scope="col" class="numeric hidden md:table-cell">Runs</th>
+                <th scope="col" class="hidden md:table-cell">Last analyzed</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (mr of result.items; track mr.id) {
+                <tr>
+                  <td class="max-w-xs">
+                    <div class="flex items-start gap-2">
+                      <a
+                        class="font-medium break-words"
+                        [routerLink]="['/projects', detail.id, 'merge-requests', mr.id]"
+                        >#{{ mr.id }}{{ mr.title ? ': ' + mr.title : '' }}</a
+                      >
+                      @if (mr.url) {
+                        <a
+                          class="mt-0.5 text-fg-muted hover:text-primary"
+                          [href]="mr.url"
+                          rel="noopener noreferrer"
+                          target="_blank"
+                          [attr.aria-label]="'Open merge request #' + mr.id + ' on host'"
+                          title="Open PR/MR on host"
+                        >
+                          <app-icon name="external-link" class="size-4" />
+                        </a>
+                      }
+                    </div>
+                  </td>
+                  <td class="hidden sm:table-cell">
+                    <span class="sub">{{ mr.sourceBranch }} → {{ mr.targetBranch }}</span>
+                  </td>
+                  <td>
+                    <app-gate-badge
+                      [status]="mr.latestAnalysis.gate"
+                      [reason]="mr.latestAnalysis.gateReason"
+                    />
+                  </td>
+                  <td class="numeric">{{ mr.latestAnalysis.newIssues }}</td>
+                  <td class="numeric hidden sm:table-cell">
+                    {{ mr.latestAnalysis.existingIssues }}
+                  </td>
+                  <td class="numeric hidden sm:table-cell">
+                    {{ mr.latestAnalysis.fixedIssues }}
+                  </td>
+                  <td class="numeric hidden md:table-cell">{{ mr.analysisCount }}</td>
+                  <td class="hidden md:table-cell">
+                    <a [routerLink]="['/analyses', mr.latestAnalysis.id]">{{
+                      mr.latestAnalysis.createdAt | date: 'medium'
+                    }}</a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <p class="message">Loading…</p>
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

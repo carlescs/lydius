@@ -52,6 +52,16 @@ internal static class ScanCommand
             Description = $"Target branch of that merge request. Defaults to ${Revision.TargetBranchVariable}, then the CI's merge request variables.",
         };
 
+        var mergeRequestTitleOption = new Option<string?>("--merge-request-title")
+        {
+            Description = $"Title of that merge request. Defaults to ${Revision.MergeRequestTitleVariable}, then the CI's merge request variables.",
+        };
+
+        var mergeRequestUrlOption = new Option<string?>("--merge-request-url")
+        {
+            Description = $"Web URL of that merge request. Defaults to ${Revision.MergeRequestUrlVariable}, then the CI's merge request variables.",
+        };
+
         var excludeOption = new Option<string[]>("--exclude")
         {
             Description = "Glob of paths to skip, relative to --path (repeatable), e.g. \"samples/**\".",
@@ -88,6 +98,7 @@ internal static class ScanCommand
             Options =
             {
                 pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
+                mergeRequestTitleOption, mergeRequestUrlOption,
                 excludeOption, solutionOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
@@ -120,7 +131,12 @@ internal static class ScanCommand
             }
 
             var (mergeRequest, mergeRequestError) = Revision.ResolveMergeRequest(
-                parseResult.GetValue(mergeRequestOption), parseResult.GetValue(targetBranchOption), environment, branch);
+                parseResult.GetValue(mergeRequestOption),
+                parseResult.GetValue(targetBranchOption),
+                parseResult.GetValue(mergeRequestTitleOption),
+                parseResult.GetValue(mergeRequestUrlOption),
+                environment,
+                branch);
             if (mergeRequestError is not null)
             {
                 error.WriteLine($"error: {mergeRequestError}");

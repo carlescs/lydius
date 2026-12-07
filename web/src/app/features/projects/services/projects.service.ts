@@ -6,6 +6,8 @@ import { ApiService } from '../../../services/api.service';
 import { DependencyList } from '../models/dependency.model';
 import {
   CreateProjectRequest,
+  MergeRequestList,
+  MergeRequestSummary,
   ProjectDetail,
   ProjectSettings,
   ProjectSummary,
@@ -32,10 +34,86 @@ export class ProjectsService {
   }
 
   /** One project with its branches. No request while `id` is empty. */
-  project(id: Signal<string | undefined>) {
+  project(
+    id: Signal<string | undefined>,
+    options?: {
+      readonly branch?: Signal<string | undefined>;
+      readonly includeAllBranches?: Signal<boolean>;
+    },
+  ) {
     return httpResource<ProjectDetail>(() => {
       const projectId = id();
-      return projectId ? this.api.url(`/projects/${encodeURIComponent(projectId)}`) : undefined;
+      if (!projectId) return undefined;
+      const url = this.api.url(`/projects/${encodeURIComponent(projectId)}`);
+      const branch = options?.branch?.();
+      const includeAll = options?.includeAllBranches?.();
+      if (!branch && !includeAll) return { url };
+      const params: Record<string, string | boolean> = {};
+      if (branch) params['branch'] = branch;
+      if (includeAll) params['includeAllBranches'] = true;
+      return { url, params };
+    });
+  }
+
+  /** Merge requests of a project, newest first. */
+  mergeRequests(projectId: Signal<string | undefined>, includeAll?: Signal<boolean>) {
+    return httpResource<MergeRequestList>(() => {
+      const id = projectId();
+      if (!id) return undefined;
+      const url = this.api.url(`/projects/${encodeURIComponent(id)}/merge-requests`);
+      return includeAll?.() ? { url, params: { includeAll: true } } : { url };
+    });
+  }
+
+  /** Summary of a single merge request of a project. */
+  mergeRequest(projectId: Signal<string | undefined>, mergeRequestId: Signal<string | undefined>) {
+    return httpResource<MergeRequestSummary>(() => {
+      const id = projectId();
+      const mrId = mergeRequestId();
+      return id && mrId
+        ? this.api.url(
+            `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}`,
+          )
+        : undefined;
+    });
+  }
+
+  /** Analyses of a merge request, newest first. */
+  mergeRequestHistory(
+    projectId: Signal<string | undefined>,
+    mergeRequestId: Signal<string | undefined>,
+    page: Signal<number>,
+  ) {
+    return httpResource<PagedResult<AnalysisSummary>>(() => {
+      const id = projectId();
+      const mrId = mergeRequestId();
+      return id && mrId
+        ? {
+            url: this.api.url(
+              `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}/analyses`,
+            ),
+            params: { page: page(), pageSize: ProjectsService.historyPageSize },
+          }
+        : undefined;
+    });
+  }
+
+  /** The latest analyses of a merge request, oldest first, with findings per severity. */
+  mergeRequestTrend(
+    projectId: Signal<string | undefined>,
+    mergeRequestId: Signal<string | undefined>,
+  ) {
+    return httpResource<TrendPoint[]>(() => {
+      const id = projectId();
+      const mrId = mergeRequestId();
+      return id && mrId
+        ? {
+            url: this.api.url(
+              `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}/trend`,
+            ),
+            params: { limit: ProjectsService.trendLength },
+          }
+        : undefined;
     });
   }
 

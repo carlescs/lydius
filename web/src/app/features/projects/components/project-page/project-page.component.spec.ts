@@ -55,7 +55,9 @@ describe('ProjectPageComponent', () => {
     fixture.componentRef.setInput('branch', branch);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/projects/p1').flush(detail);
+    const projectRequest = http.expectOne((r) => r.url === '/api/projects/p1');
+    expect(projectRequest.request.params.get('branch')).toBe(branch ?? null);
+    projectRequest.flush(detail);
     // The history request follows the project response; let it go out, but leave it to the
     // test to answer (whenStable() would wait for it).
     await new Promise((resolve) => setTimeout(resolve));
@@ -89,13 +91,20 @@ describe('ProjectPageComponent', () => {
     expect(element.textContent).toContain('fedcba9');
   });
 
-  it('marks merge request scans in the history', async () => {
+  it('marks merge request scans in the history and links to the merge request view', async () => {
     const fixture = await render();
 
     http
       .expectOne((r) => r.url === '/api/branches/b-main/analyses')
       .flush({
-        items: [analysisSummary({ id: 'a2', mergeRequestId: '12', targetBranch: 'develop' })],
+        items: [
+          analysisSummary({
+            id: 'a2',
+            mergeRequestId: '12',
+            targetBranch: 'develop',
+            mergeRequestTitle: 'Fix login bug',
+          }),
+        ],
         total: 1,
         page: 1,
         pageSize: 20,
@@ -104,6 +113,9 @@ describe('ProjectPageComponent', () => {
 
     const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr');
     expect(row?.textContent).toContain('MR 12 → develop');
+    const mrLink = row?.querySelector('a[href="/projects/p1/merge-requests/12"]');
+    expect(mrLink).toBeTruthy();
+    expect(mrLink?.getAttribute('title')).toContain('Fix login bug');
   });
 
   it('follows the branch query parameter', async () => {
@@ -148,6 +160,59 @@ describe('ProjectPageComponent', () => {
     });
   });
 
+  it('offers to show older branches when some are outside the active window', async () => {
+    const fixture = TestBed.createComponent(ProjectPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush({
+      ...detail,
+      totalBranchCount: 5,
+      effectiveBranchWindowDays: 30,
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    for (const request of http.match((r) => r.url.endsWith('/trend'))) {
+      request.flush([]);
+    }
+    flushHistory();
+    await fixture.whenStable();
+
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const checkbox = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    )!;
+    expect(checkbox.closest('label')?.textContent).toContain('Show older (3)');
+
+    checkbox.click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { allBranches: true },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('requests all branches when allBranches query input is true', async () => {
+    const fixture = TestBed.createComponent(ProjectPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('allBranches', 'true');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1?includeAllBranches=true').flush(detail);
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    for (const request of http.match((r) => r.url.endsWith('/trend'))) {
+      request.flush([]);
+    }
+    flushHistory();
+    await fixture.whenStable();
+
+    const checkbox = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    )!;
+    expect(checkbox.checked).toBe(true);
+  });
+
   function flushHistory(branchId = 'b-main'): void {
     http
       .expectOne((r) => r.url === `/api/branches/${branchId}/analyses`)
@@ -180,7 +245,7 @@ describe('ProjectPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
 
-  it('has tabs for the analyses and the dependencies, keeping the branch', async () => {
+  it('has tabs for analyses, merge requests, and dependencies, keeping the branch on branch-scoped tabs', async () => {
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
@@ -189,8 +254,16 @@ describe('ProjectPageComponent', () => {
       (a) => a.textContent?.trim() === 'Dependencies',
     );
     expect(link?.getAttribute('href')).toBe('/projects/p1/dependencies?branch=feature%2Fx');
+    const mrTab = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === 'Merge requests',
+    );
+    expect(mrTab?.getAttribute('href')).toBe('/projects/p1/merge-requests');
     const tabs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')];
-    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['Analyses', 'Dependencies']);
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual([
+      'Analyses',
+      'Merge requests',
+      'Dependencies',
+    ]);
   });
 
   it('shows no settings link to other users', async () => {

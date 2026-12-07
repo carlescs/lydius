@@ -1,0 +1,90 @@
+import { DatePipe, formatDate } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+  numberAttribute,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
+import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { IconComponent } from '../../../../components/icon/icon.component';
+import { PagerComponent } from '../../../../components/pager/pager.component';
+import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
+import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
+import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { ProjectsService } from '../../services/projects.service';
+import { ProjectHeaderComponent } from '../project-header/project-header.component';
+
+/**
+ * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
+ * history of a single merge/pull request.
+ */
+@Component({
+  selector: 'app-merge-request-page',
+  imports: [
+    DatePipe,
+    RouterLink,
+    ColumnChartComponent,
+    GateBadgeComponent,
+    IconComponent,
+    PagerComponent,
+    ShortShaPipe,
+    ProjectHeaderComponent,
+  ],
+  templateUrl: './merge-request-page.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MergeRequestPageComponent {
+  private readonly router = inject(Router);
+  private readonly service = inject(ProjectsService);
+  private readonly locale = inject(LOCALE_ID);
+
+  /** Route parameters. */
+  readonly projectId = input.required<string>();
+  readonly mrId = input.required<string>();
+  /** Query parameter: history page, from 1. */
+  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
+
+  protected readonly issuePanels: readonly {
+    readonly label: string;
+    readonly count: keyof Pick<AnalysisSummary, 'newIssues' | 'existingIssues' | 'fixedIssues'>;
+    readonly queryParams: Record<string, string | boolean>;
+  }[] = [
+    { label: 'New issues', count: 'newIssues', queryParams: { newOnly: true } },
+    { label: 'Existing issues', count: 'existingIssues', queryParams: {} },
+    { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
+  ];
+
+  protected readonly project = this.service.project(this.projectId);
+  protected readonly mergeRequest = this.service.mergeRequest(this.projectId, this.mrId);
+  protected readonly history = this.service.mergeRequestHistory(
+    this.projectId,
+    this.mrId,
+    this.page,
+  );
+  protected readonly trend = this.service.mergeRequestTrend(this.projectId, this.mrId);
+
+  protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
+
+  protected readonly trendColumns = computed((): ColumnDatum[] =>
+    (this.trend.value() ?? []).map(({ analysis, severities }) => ({
+      key: analysis.id,
+      label: formatDate(analysis.createdAt, 'MMM d', this.locale),
+      title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
+      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.newIssues} new, ${analysis.fixedIssues} fixed`,
+      values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
+      link: ['/analyses', analysis.id],
+    })),
+  );
+
+  protected goToPage(page: number): void {
+    void this.router.navigate([], {
+      queryParams: { page: page > 1 ? page : null },
+      queryParamsHandling: 'merge',
+    });
+  }
+}

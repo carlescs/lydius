@@ -5,7 +5,9 @@
     <app-project-header
       [project]="detail"
       [selectedBranch]="selectedBranch()"
+      [includeAllBranches]="allBranches()"
       (branchChange)="selectBranch($event)"
+      (includeAllBranchesChange)="toggleAllBranches($event)"
     />
 
     @if (analysis(); as a) {

@@ -25,5 +25,11 @@ public sealed class Project
     /// <summary>The highest cyclomatic complexity a method may have before <c>csharp/cyclomatic-complexity</c> reports it (<see cref="ComplexityLimits"/>).</summary>
     public int MaxCyclomaticComplexity { get; set; } = ComplexityLimits.Default;
 
+    /// <summary>
+    /// Optional per-project override for how many days a branch or merge request stays visible in the default list
+    /// (<c>null</c> inherits the global server setting; <c>0</c> shows all).
+    /// </summary>
+    public int? ActiveBranchWindowDays { get; set; }
+
     public List<Branch> Branches { get; set; } = [];
 }

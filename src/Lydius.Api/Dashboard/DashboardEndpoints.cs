@@ -3,6 +3,7 @@ using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dependencies;
 using Lydius.Api.Issues;
+using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Core.Rules;
@@ -22,40 +23,76 @@ internal static class DashboardEndpoints
 
     internal static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues);
+        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+        a.MergeRequestTitle, a.MergeRequestUrl);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
         var api = routes.MapGroup("").RequireAuthorization(LydiusAuthentication.ReaderPolicy);
 
-        api.MapGet("/projects", async (LydiusDbContext db, CancellationToken ct) =>
-            await db.Projects
+        api.MapGet("/projects", async (LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
+        {
+            var defaultWindowDays = await ServerSettingsStore.ActiveBranchWindowDaysAsync(db, ct);
+            var now = time.GetUtcNow();
+
+            var rows = await db.Projects
                 .AsNoTracking()
                 .OrderBy(p => p.Name)
-                .Select(p => new ProjectSummary(
+                .Select(p => new
+                {
                     p.Id,
                     p.Name,
                     p.RepoUrl,
                     p.MainBranch,
                     p.CreatedAt,
-                    p.Branches.Count,
-                    db.Analyses
+                    p.ActiveBranchWindowDays,
+                    BranchCount = p.Branches.Count,
+                    LatestMain = db.Analyses
                         .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain)
                         .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
                         .Select(ToSummary)
-                        .FirstOrDefault()))
-                .ToListAsync(ct));
+                        .FirstOrDefault(),
+                    BranchActivity = p.Branches.Select(b => new
+                    {
+                        b.IsMain,
+                        LatestAt = db.Analyses
+                            .Where(a => a.BranchId == b.Id)
+                            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                            .Select(a => (DateTimeOffset?)a.CreatedAt)
+                            .FirstOrDefault(),
+                    }).ToList(),
+                })
+                .ToListAsync(ct);
+
+            return rows.Select(p =>
+            {
+                var windowDays = p.ActiveBranchWindowDays ?? defaultWindowDays;
+                var activeCount = windowDays <= 0
+                    ? p.BranchCount
+                    : p.BranchActivity.Count(b => b.IsMain || (b.LatestAt is { } at && at >= now.AddDays(-windowDays)));
+                return new ProjectSummary(p.Id, p.Name, p.RepoUrl, p.MainBranch, p.CreatedAt, p.BranchCount, p.LatestMain, activeCount);
+            }).ToList();
+        });
 
         // The rules a scan can run; projects turn them off one by one (ADR 0020).
         api.MapGet("/rules", () => RuleCatalog.All);
 
-        api.MapGet("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
+        api.MapGet("/projects/{id:guid}", async (
+            Guid id,
+            string? branch,
+            bool? includeAllBranches,
+            LydiusDbContext db,
+            TimeProvider time,
+            CancellationToken ct) =>
         {
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
             if (project is null)
             {
                 return Results.NotFound();
             }
+
+            var defaultWindowDays = await ServerSettingsStore.ActiveBranchWindowDaysAsync(db, ct);
+            var effectiveWindowDays = project.ActiveBranchWindowDays ?? defaultWindowDays;
 
             var branches = await db.Branches
                 .AsNoTracking()
@@ -82,8 +119,141 @@ internal static class DashboardEndpoints
                 .Select(b => new BranchSummary(b.Id, b.Name, b.IsMain, b.Count, b.Latest))
                 .ToList();
 
+            var totalBranchCount = ordered.Count;
+            if (includeAllBranches != true && effectiveWindowDays > 0)
+            {
+                var cutoff = time.GetUtcNow().AddDays(-effectiveWindowDays);
+                ordered =
+                [
+                    .. ordered.Where(b =>
+                        b.IsMain
+                        || (b.LatestAnalysis is not null && b.LatestAnalysis.CreatedAt >= cutoff)
+                        || (!string.IsNullOrEmpty(branch) && string.Equals(b.Name, branch, StringComparison.Ordinal))),
+                ];
+            }
+
             return Results.Ok(new ProjectDetail(
-                project.Id, project.Name, project.RepoUrl, project.MainBranch, project.CreatedAt, ordered, project.DisabledRules, project.MaxCyclomaticComplexity));
+                project.Id,
+                project.Name,
+                project.RepoUrl,
+                project.MainBranch,
+                project.CreatedAt,
+                ordered,
+                project.DisabledRules,
+                project.MaxCyclomaticComplexity,
+                totalBranchCount,
+                project.ActiveBranchWindowDays,
+                effectiveWindowDays,
+                defaultWindowDays));
+        });
+
+        api.MapGet("/projects/{id:guid}/merge-requests", async (
+            Guid id,
+            bool? includeAll,
+            LydiusDbContext db,
+            TimeProvider time,
+            CancellationToken ct) =>
+        {
+            var project = await db.Projects
+                .AsNoTracking()
+                .Where(p => p.Id == id)
+                .Select(p => new { p.Id, p.ActiveBranchWindowDays })
+                .SingleOrDefaultAsync(ct);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            var defaultWindowDays = await ServerSettingsStore.ActiveBranchWindowDaysAsync(db, ct);
+            var effectiveWindowDays = project.ActiveBranchWindowDays ?? defaultWindowDays;
+
+            var runs = await db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Branch!.ProjectId == id && a.MergeRequestId != null)
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Select(ToSummary)
+                .ToListAsync(ct);
+
+            var all = runs
+                .GroupBy(a => a.MergeRequestId!, StringComparer.Ordinal)
+                .Select(g =>
+                {
+                    var latest = g.First();
+                    return new MergeRequestSummary(
+                        g.Key,
+                        latest.BranchName,
+                        latest.TargetBranch ?? string.Empty,
+                        g.Select(x => x.MergeRequestTitle).FirstOrDefault(t => t is not null),
+                        g.Select(x => x.MergeRequestUrl).FirstOrDefault(u => u is not null),
+                        g.Count(),
+                        latest);
+                })
+                .OrderByDescending(mr => mr.LatestAnalysis.CreatedAt)
+                .ThenByDescending(mr => mr.LatestAnalysis.Id)
+                .ToList();
+
+            var totalCount = all.Count;
+            if (includeAll != true && effectiveWindowDays > 0)
+            {
+                var cutoff = time.GetUtcNow().AddDays(-effectiveWindowDays);
+                all = [.. all.Where(mr => mr.LatestAnalysis.CreatedAt >= cutoff)];
+            }
+
+            return Results.Ok(new MergeRequestList(all, totalCount, effectiveWindowDays));
+        });
+
+        api.MapGet("/projects/{id:guid}/merge-requests/{mergeRequestId}", async (
+            Guid id,
+            string mergeRequestId,
+            LydiusDbContext db,
+            CancellationToken ct) =>
+        {
+            var runs = await db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Branch!.ProjectId == id && a.MergeRequestId == mergeRequestId)
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Select(ToSummary)
+                .ToListAsync(ct);
+            if (runs.Count == 0)
+            {
+                return Results.NotFound();
+            }
+
+            var latest = runs[0];
+            return Results.Ok(new MergeRequestSummary(
+                mergeRequestId,
+                latest.BranchName,
+                latest.TargetBranch ?? string.Empty,
+                runs.Select(x => x.MergeRequestTitle).FirstOrDefault(t => t is not null),
+                runs.Select(x => x.MergeRequestUrl).FirstOrDefault(u => u is not null),
+                runs.Count,
+                latest));
+        });
+
+        api.MapGet("/projects/{id:guid}/merge-requests/{mergeRequestId}/analyses", async (
+            Guid id,
+            string mergeRequestId,
+            int? page,
+            int? pageSize,
+            LydiusDbContext db,
+            CancellationToken ct) =>
+        {
+            var query = db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Branch!.ProjectId == id && a.MergeRequestId == mergeRequestId);
+            var total = await query.CountAsync(ct);
+            if (total == 0)
+            {
+                return Results.NotFound();
+            }
+
+            var (pageNumber, size) = Paging(page, pageSize);
+            var items = await query
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Skip((pageNumber - 1) * size).Take(size)
+                .Select(ToSummary)
+                .ToListAsync(ct);
+            return Results.Ok(new PagedResult<AnalysisSummary>(items, total, pageNumber, size));
         });
 
         api.MapGet("/branches/{id:guid}/analyses", async (Guid id, int? page, int? pageSize, LydiusDbContext db, CancellationToken ct) =>
@@ -112,7 +282,8 @@ internal static class DashboardEndpoints
                 {
                     Summary = new AnalysisSummary(
                         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues),
+                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+                        a.MergeRequestTitle, a.MergeRequestUrl),
                     a.Branch.ProjectId,
                     ProjectName = a.Branch.Project!.Name,
                     Baseline = db.Analyses
@@ -240,7 +411,8 @@ internal static class DashboardEndpoints
                         {
                             Summary = new AnalysisSummary(
                                 a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues),
+                                a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+                                a.MergeRequestTitle, a.MergeRequestUrl),
                             a.Branch.ProjectId,
                             ProjectName = a.Branch.Project!.Name,
                         })

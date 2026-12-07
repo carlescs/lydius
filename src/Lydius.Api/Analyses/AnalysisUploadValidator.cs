@@ -46,6 +46,23 @@ internal static partial class AnalysisUploadValidator
             {
                 Add("mergeRequest.targetBranch", "Must differ from the scanned branch.");
             }
+
+            if (mergeRequest.Title is not null && !string.IsNullOrWhiteSpace(mergeRequest.Title)
+                && (mergeRequest.Title.Trim().Length > MergeRequestRef.MaxTitleLength || mergeRequest.Title.Any(char.IsControl)))
+            {
+                Add("mergeRequest.title", $"At most {MergeRequestRef.MaxTitleLength} characters, without control characters.");
+            }
+
+            if (mergeRequest.Url is not null && !string.IsNullOrWhiteSpace(mergeRequest.Url))
+            {
+                var trimmedUrl = mergeRequest.Url.Trim();
+                if (trimmedUrl.Length > MergeRequestRef.MaxUrlLength
+                    || !Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var mrUri)
+                    || mrUri.Scheme is not ("http" or "https"))
+                {
+                    Add("mergeRequest.url", $"Must be an absolute http(s) URL of at most {MergeRequestRef.MaxUrlLength} characters.");
+                }
+            }
         }
 
         var findings = request.Findings ?? [];

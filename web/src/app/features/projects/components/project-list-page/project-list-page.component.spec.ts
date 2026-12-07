@@ -59,6 +59,14 @@ describe('ProjectListPageComponent', () => {
     expect(rows[1].textContent).toContain('Not analyzed');
   });
 
+  it('shows active branch count when provided', async () => {
+    const element = await render([project({ branchCount: 8, activeBranchCount: 3 })]);
+
+    const cell = element.querySelector('tbody tr td:last-child')!;
+    expect(cell.textContent?.trim()).toBe('3');
+    expect(cell.getAttribute('title')).toBe('3 active of 8 total branches');
+  });
+
   it('shows an empty state when there are no projects', async () => {
     const element = await render([]);
 

@@ -1,6 +1,7 @@
 using Lydius.Api.Auth;
 using Lydius.Api.Settings;
 using Lydius.Api.Users;
+using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
@@ -17,19 +18,28 @@ internal static class AdminEndpoints
     /// Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.
     /// <c>DisabledRules</c> replaces the list of rules turned off (catalog ids); an empty list turns every rule on.
     /// <c>MaxCyclomaticComplexity</c> is the highest complexity a method may have before it is reported (<see cref="ComplexityLimits"/>).
+    /// <c>ActiveBranchWindowDays</c> overrides the global window (<c>0</c> shows all); <c>ClearActiveBranchWindowDays</c> resets to the global default.
     /// </summary>
     public sealed record UpdateProjectRequest(
         string? Name,
         string? RepoUrl,
         string? MainBranch,
         IReadOnlyList<string>? DisabledRules = null,
-        int? MaxCyclomaticComplexity = null);
+        int? MaxCyclomaticComplexity = null,
+        int? ActiveBranchWindowDays = null,
+        bool ClearActiveBranchWindowDays = false);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
 
     public sealed record ProjectSettings(
-        Guid Id, string Name, string? RepoUrl, string MainBranch, IReadOnlyList<string> DisabledRules, int MaxCyclomaticComplexity);
+        Guid Id,
+        string Name,
+        string? RepoUrl,
+        string MainBranch,
+        IReadOnlyList<string> DisabledRules,
+        int MaxCyclomaticComplexity,
+        int? ActiveBranchWindowDays);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -98,6 +108,14 @@ internal static class AdminEndpoints
                 });
             }
 
+            if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
+                });
+            }
+
             if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
             {
                 return NameTaken(name);
@@ -125,11 +143,26 @@ internal static class AdminEndpoints
                 project.MaxCyclomaticComplexity = complexity;
             }
 
+            if (request.ClearActiveBranchWindowDays)
+            {
+                project.ActiveBranchWindowDays = null;
+            }
+            else if (request.ActiveBranchWindowDays is { } windowDays)
+            {
+                project.ActiveBranchWindowDays = windowDays;
+            }
+
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
 
             return Results.Ok(new ProjectSettings(
-                project.Id, project.Name, project.RepoUrl, project.MainBranch, project.DisabledRules, project.MaxCyclomaticComplexity));
+                project.Id,
+                project.Name,
+                project.RepoUrl,
+                project.MainBranch,
+                project.DisabledRules,
+                project.MaxCyclomaticComplexity,
+                project.ActiveBranchWindowDays));
         });
 
         admin.MapDelete("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>

@@ -27,6 +27,10 @@ export interface AnalysisSummary {
   readonly mergeRequestId: string | null;
   /** That request's target branch, which the analysis was compared with. */
   readonly targetBranch: string | null;
+  /** The merge (pull) request's title, when provided by the CLI. */
+  readonly mergeRequestTitle: string | null;
+  /** The merge (pull) request's web URL, when provided by the CLI. */
+  readonly mergeRequestUrl: string | null;
 }
 
 /** A page of results: `GET …?page=2&pageSize=50`. Pages start at 1. */

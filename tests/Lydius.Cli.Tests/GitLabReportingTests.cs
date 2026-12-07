@@ -109,6 +109,26 @@ public sealed class GitLabReportingTests
         Assert.Null(GitLabContext.Detect(server.Environment(variables)));
     }
 
+    [Fact]
+    public async Task Merge_request_title_and_url_come_from_gitlab_variables()
+    {
+        var variables = MergeRequestVariables();
+        variables["CI_MERGE_REQUEST_TITLE"] = "Harden auth flow";
+        variables["CI_PROJECT_URL"] = "https://gitlab.example/group/app";
+
+        await RunAsync(variables);
+        Assert.Equal(
+            new MergeRequestRef("12", "develop", "Harden auth flow", "https://gitlab.example/group/app/-/merge_requests/12"),
+            server.Uploads.Single().MergeRequest);
+
+        server.Uploads.Clear();
+        variables["CI_MERGE_REQUEST_PROJECT_URL"] = "https://gitlab.example/fork/app/";
+        await RunAsync(variables);
+        Assert.Equal(
+            new MergeRequestRef("12", "develop", "Harden auth flow", "https://gitlab.example/fork/app/-/merge_requests/12"),
+            server.Uploads.Single().MergeRequest);
+    }
+
     private static Dictionary<string, string> MergeRequestVariables() => new()
     {
         ["GITLAB_CI"] = "true",

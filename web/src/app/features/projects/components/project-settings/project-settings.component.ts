@@ -8,10 +8,21 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
-import { ProjectDetail } from '../../models/project.model';
+import {
+  DEFAULT_BRANCH_WINDOW_DAYS,
+  MAX_BRANCH_WINDOW_DAYS,
+  MIN_BRANCH_WINDOW_DAYS,
+  ProjectDetail,
+  UpdateProjectRequest,
+} from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
 
@@ -33,6 +44,9 @@ export class ProjectSettingsComponent {
   /** The project is gone; the page leaves. */
   readonly deleted = output();
 
+  protected readonly minWindowDays = MIN_BRANCH_WINDOW_DAYS;
+  protected readonly maxWindowDays = MAX_BRANCH_WINDOW_DAYS;
+  protected readonly defaultWindowDays = DEFAULT_BRANCH_WINDOW_DAYS;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -40,13 +54,23 @@ export class ProjectSettingsComponent {
     name: ['', [Validators.required, Validators.maxLength(200)]],
     repoUrl: [''],
     mainBranch: ['', [Validators.required, Validators.maxLength(255)]],
+    activeBranchWindowDays: new FormControl<number | null>(null, [
+      Validators.min(MIN_BRANCH_WINDOW_DAYS),
+      Validators.max(MAX_BRANCH_WINDOW_DAYS),
+      Validators.pattern(/^\d+$/),
+    ]),
   });
 
   constructor() {
     // Follow the project as loaded (again after each save).
     effect(() => {
-      const { name, repoUrl, mainBranch } = this.project();
-      this.form.reset({ name, repoUrl: repoUrl ?? '', mainBranch });
+      const { name, repoUrl, mainBranch, activeBranchWindowDays } = this.project();
+      this.form.reset({
+        name,
+        repoUrl: repoUrl ?? '',
+        mainBranch,
+        activeBranchWindowDays: activeBranchWindowDays ?? null,
+      });
     });
   }
 
@@ -55,13 +79,19 @@ export class ProjectSettingsComponent {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, repoUrl, mainBranch } = this.form.getRawValue();
+    const { name, repoUrl, mainBranch, activeBranchWindowDays } = this.form.getRawValue();
+    const update: UpdateProjectRequest = {
+      name: name.trim(),
+      repoUrl: repoUrl.trim(),
+      mainBranch: mainBranch.trim(),
+      ...(this.form.controls.activeBranchWindowDays.dirty
+        ? activeBranchWindowDays === null
+          ? { clearActiveBranchWindowDays: true }
+          : { activeBranchWindowDays }
+        : {}),
+    };
     await this.run(async () => {
-      await this.projects.update(this.project().id, {
-        name: name.trim(),
-        repoUrl: repoUrl.trim(),
-        mainBranch: mainBranch.trim(),
-      });
+      await this.projects.update(this.project().id, update);
       this.notice.set('Settings saved.');
       this.saved.emit();
     }, 'The settings could not be saved.');

@@ -9,12 +9,15 @@ describe('ServerSettingsPageComponent', () => {
   let fixture: ComponentFixture<ServerSettingsPageComponent>;
   let element: HTMLElement;
 
-  async function render(mcpEnabled: boolean): Promise<HTMLInputElement> {
+  async function render(
+    mcpEnabled: boolean,
+    activeBranchWindowDays = 30,
+  ): Promise<HTMLInputElement> {
     fixture = TestBed.createComponent(ServerSettingsPageComponent);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/admin/settings').flush({ mcpEnabled });
+    http.expectOne('/api/admin/settings').flush({ mcpEnabled, activeBranchWindowDays });
     await fixture.whenStable();
     return element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   }
@@ -43,7 +46,7 @@ describe('ServerSettingsPageComponent', () => {
     await settle();
     const save = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
     expect(save.request.body).toEqual({ mcpEnabled: true });
-    save.flush({ mcpEnabled: true });
+    save.flush({ mcpEnabled: true, activeBranchWindowDays: 30 });
     await settle();
 
     expect(checkbox.checked).toBe(true);
@@ -55,7 +58,9 @@ describe('ServerSettingsPageComponent', () => {
 
     checkbox.click();
     await settle();
-    http.expectOne({ method: 'PATCH', url: '/api/admin/settings' }).flush({ mcpEnabled: false });
+    http
+      .expectOne({ method: 'PATCH', url: '/api/admin/settings' })
+      .flush({ mcpEnabled: false, activeBranchWindowDays: 30 });
     await settle();
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain('stop working');
@@ -73,5 +78,35 @@ describe('ServerSettingsPageComponent', () => {
 
     expect(checkbox.checked).toBe(false);
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Could not save');
+  });
+
+  it('saves and validates the active branch and merge request window', async () => {
+    await render(false, 30);
+    const input = element.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const form = input.closest('form')!;
+    expect(input.value).toBe('30');
+
+    input.value = '-1';
+    input.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    http.expectNone({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'whole number between 0',
+    );
+
+    input.value = '14';
+    input.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit'));
+    await settle();
+
+    const save = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(save.request.body).toEqual({ activeBranchWindowDays: 14 });
+    save.flush({ mcpEnabled: false, activeBranchWindowDays: 14 });
+    await settle();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'last 14 day(s) by default',
+    );
   });
 });

@@ -24,6 +24,12 @@ public sealed class Analysis
     /// <summary>The merge request's target branch, which the analysis was compared with; null for branch scans.</summary>
     public string? TargetBranch { get; set; }
 
+    /// <summary>The merge (pull) request's title on its code host, when provided by the CLI.</summary>
+    public string? MergeRequestTitle { get; set; }
+
+    /// <summary>The merge (pull) request's web URL on its code host, when provided by the CLI.</summary>
+    public string? MergeRequestUrl { get; set; }
+
     public GateStatus GateStatus { get; set; }
 
     public required string GateReason { get; set; }

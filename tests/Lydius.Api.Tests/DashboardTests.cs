@@ -74,6 +74,8 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         foreach (var path in new[]
         {
             $"/api/projects/{missing}", $"/api/branches/{missing}/analyses",
+            $"/api/projects/{missing}/merge-requests", $"/api/projects/{missing}/merge-requests/999",
+            $"/api/projects/{missing}/merge-requests/999/analyses", $"/api/projects/{missing}/merge-requests/999/trend",
             $"/api/analyses/{missing}", $"/api/analyses/{missing}/findings", $"/api/analyses/{missing}/findings/1",
             $"/api/analyses/{missing}/dependencies", $"/api/analyses/{missing}/fixed", $"/api/branches/{missing}/trend",
         })
@@ -81,6 +83,96 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
             var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, path);
         }
+    }
+
+    [Fact]
+    public async Task Project_detail_filters_inactive_branches_keeps_main_and_requested_branch_and_honors_includeAllBranches()
+    {
+        var name = $"window-{Guid.NewGuid():N}";
+        var (id, token) = await server.CreateProjectAsync(name);
+        var mainOld = await UploadAsync(token, "main", "a1a1a1a");
+        var oldBranch = await UploadAsync(token, "feature/old", "b2b2b2b");
+        var olderBranch = await UploadAsync(token, "feature/older", "c3c3c3c");
+        await UploadAsync(token, "feature/recent", "d4d4d4d");
+
+        await server.BackdateAsync(mainOld.AnalysisId, days: 40);
+        await server.BackdateAsync(oldBranch.AnalysisId, days: 40);
+        await server.BackdateAsync(olderBranch.AnalysisId, days: 45);
+
+        using var client = await ReaderAsync();
+        var filtered = (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
+        Assert.Equal(["main", "feature/recent"], filtered.Branches.Select(b => b.Name));
+        Assert.Equal(4, filtered.TotalBranchCount);
+        Assert.Equal(30, filtered.EffectiveBranchWindowDays);
+
+        var summary = Assert.Single((await client.GetFromJsonAsync<List<ProjectSummary>>("/api/projects", Ct))!, p => p.Id == id);
+        Assert.Equal((4, 2), (summary.BranchCount, summary.ActiveBranchCount));
+
+        var deepLinked = (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}?branch=feature/old", Ct))!;
+        Assert.Equal(["main", "feature/recent", "feature/old"], deepLinked.Branches.Select(b => b.Name));
+
+        var allBranches = (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}?includeAllBranches=true", Ct))!;
+        Assert.Equal(4, allBranches.Branches.Count);
+
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = 0 }, Ct);
+
+        var projectOverride = (await client.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
+        Assert.Equal(4, projectOverride.Branches.Count);
+        Assert.Equal(0, projectOverride.EffectiveBranchWindowDays);
+        var overrideSummary = Assert.Single((await client.GetFromJsonAsync<List<ProjectSummary>>("/api/projects", Ct))!, p => p.Id == id);
+        Assert.Equal(4, overrideSummary.ActiveBranchCount);
+    }
+
+    [Fact]
+    public async Task Merge_requests_endpoints_list_filter_and_paginate_runs_and_trend()
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, "main", "a1a1a1a", Finding("A", Severity.Low));
+        await UploadAsync(token, "develop", "d1d1d1d", Finding("A", Severity.Low));
+
+        using var uploader = server.CreateClient(token);
+        var oldMrResponse = await uploader.PostAsJsonAsync(
+            "/api/analyses",
+            new AnalysisUploadRequest("feature/old-mr", "e1e1e1e", [Finding("A", Severity.Low)], [], MergeRequest: new("5", "develop", "Old MR", "https://github.com/acme/app/pull/5")),
+            Ct);
+        Assert.Equal(HttpStatusCode.Created, oldMrResponse.StatusCode);
+        var oldMr = (await oldMrResponse.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!;
+        await server.BackdateAsync(oldMr.AnalysisId, days: 40);
+
+        var mr1 = await uploader.PostAsJsonAsync(
+            "/api/analyses",
+            new AnalysisUploadRequest("feature/auth", "f1f1f1f", [Finding("A", Severity.Low), Finding("B", Severity.High)], [], MergeRequest: new("10", "main", "Add auth", "https://github.com/acme/app/pull/10")),
+            Ct);
+        Assert.Equal(HttpStatusCode.Created, mr1.StatusCode);
+        var mr2 = await uploader.PostAsJsonAsync(
+            "/api/analyses",
+            new AnalysisUploadRequest("feature/auth", "f2f2f2f", [Finding("A", Severity.Low), Finding("B", Severity.High), Finding("C", Severity.Critical)], [], MergeRequest: new("10", "main", "Add auth", "https://github.com/acme/app/pull/10")),
+            Ct);
+        Assert.Equal(HttpStatusCode.Created, mr2.StatusCode);
+
+        using var client = await ReaderAsync();
+        var active = (await client.GetFromJsonAsync<MergeRequestList>($"/api/projects/{id}/merge-requests", Ct))!;
+        Assert.Equal(2, active.TotalCount);
+        Assert.Equal(30, active.EffectiveWindowDays);
+        var mr10 = Assert.Single(active.Items);
+        Assert.Equal(("10", "feature/auth", "main", "Add auth", "https://github.com/acme/app/pull/10", 2), (mr10.Id, mr10.SourceBranch, mr10.TargetBranch, mr10.Title, mr10.Url, mr10.AnalysisCount));
+
+        var all = (await client.GetFromJsonAsync<MergeRequestList>($"/api/projects/{id}/merge-requests?includeAll=true", Ct))!;
+        Assert.Equal(["10", "5"], all.Items.Select(m => m.Id));
+
+        var detail = (await client.GetFromJsonAsync<MergeRequestSummary>($"/api/projects/{id}/merge-requests/10", Ct))!;
+        Assert.Equal("f2f2f2f", detail.LatestAnalysis.CommitSha);
+
+        var runsPage = (await client.GetFromJsonAsync<PagedResult<AnalysisSummary>>($"/api/projects/{id}/merge-requests/10/analyses?page=1&pageSize=1", Ct))!;
+        Assert.Equal(2, runsPage.Total);
+        Assert.Equal("f2f2f2f", Assert.Single(runsPage.Items).CommitSha);
+
+        var trend = (await client.GetFromJsonAsync<List<TrendPoint>>($"/api/projects/{id}/merge-requests/10/trend?limit=10", Ct))!;
+        Assert.Equal(["f1f1f1f", "f2f2f2f"], trend.Select(t => t.Analysis.CommitSha));
+
+        var missing = await client.GetAsync(new Uri($"/api/projects/{id}/merge-requests/999", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
     [Fact]

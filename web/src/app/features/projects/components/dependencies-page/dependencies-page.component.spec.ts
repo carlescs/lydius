@@ -77,7 +77,11 @@ describe('DependenciesPageComponent', () => {
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/projects/p1').flush(detail);
+    const projectRequest = http.expectOne((r) => r.url === '/api/projects/p1');
+    expect(projectRequest.request.params.get('branch')).toBe(
+      (inputs['branch'] as string | undefined) ?? null,
+    );
+    projectRequest.flush(detail);
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
     http.expectOne(`/api/analyses/${analysisId}/dependencies`).flush(response);
@@ -97,7 +101,11 @@ describe('DependenciesPageComponent', () => {
 
     expect(element(fixture).querySelector('h1')?.textContent).toContain('alpha');
     const tabs = [...element(fixture).querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
-    expect(tabs).toEqual(['/projects/p1', '/projects/p1/dependencies']);
+    expect(tabs).toEqual([
+      '/projects/p1',
+      '/projects/p1/merge-requests',
+      '/projects/p1/dependencies',
+    ]);
     expect(gridNames(fixture)).toEqual(['lodash', 'minimist', 'mkdirp', 'Newtonsoft.Json']);
     expect(element(fixture).textContent).toContain('With advisories');
     const advisory = element(fixture).querySelector('tbody a');
@@ -136,6 +144,34 @@ describe('DependenciesPageComponent', () => {
     const fixture = await render({ branch: 'feature/x', q: 'm', sort: 'severity' }, list, 'a-pr');
 
     expect(gridNames(fixture)).toEqual(['minimist', 'mkdirp']);
+  });
+
+  it('toggles older branches in the query string', async () => {
+    const fixture = TestBed.createComponent(DependenciesPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush({
+      ...detail,
+      totalBranchCount: 4,
+      effectiveBranchWindowDays: 30,
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/analyses/a-main/dependencies').flush(list);
+    await fixture.whenStable();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const checkbox = element(fixture).querySelector<HTMLInputElement>(
+      'header input[type="checkbox"]',
+    )!;
+    expect(checkbox.closest('label')?.textContent).toContain('Show older (2)');
+    checkbox.click();
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { allBranches: true },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
   });
 
   it('filters by lockfile and advisories', async () => {

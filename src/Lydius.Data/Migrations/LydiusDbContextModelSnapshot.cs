@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206215832_AddPackageMetadata";
+    public override string LastMigrationId => "20261207073758_AddBranchWindowAndMergeRequestMetadata";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -155,6 +155,14 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
+                b.Property<string>("MergeRequestTitle")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("MergeRequestUrl")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
                 b.Property<int>("NewIssues")
                     .HasColumnType("integer");
 
@@ -165,6 +173,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("BaselineAnalysisId");
+
+                b.HasIndex("MergeRequestId");
 
                 b.HasIndex("BranchId", "CreatedAt");
 
@@ -470,6 +480,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<int?>("ActiveBranchWindowDays")
+                    .HasColumnType("integer");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -561,6 +574,11 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<int>("Id")
                     .HasColumnType("integer");
+
+                b.Property<int>("ActiveBranchWindowDays")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(30);
 
                 b.Property<bool>("McpEnabled")
                     .HasColumnType("boolean");

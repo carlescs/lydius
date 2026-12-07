@@ -124,21 +124,34 @@ describe('AnalysisPageComponent', () => {
     expect(stats.lastElementChild?.textContent).toContain('2');
   });
 
-  it('names the merge request a scan was for', async () => {
+  it('names and links the merge request a scan was for', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush({
       ...detail,
-      analysis: { ...detail.analysis, mergeRequestId: '12', targetBranch: 'develop' },
+      analysis: {
+        ...detail.analysis,
+        mergeRequestId: '12',
+        targetBranch: 'develop',
+        mergeRequestTitle: 'Add feature X',
+        mergeRequestUrl: 'https://github.com/acme/alpha/pull/12',
+      },
       baselineBranch: 'develop',
     });
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
-    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('h1 + p')?.textContent;
+    const header = (fixture.nativeElement as HTMLElement).querySelector('h1 + p')!;
+    const subtitle = header.textContent?.replace(/\s+/g, ' ').trim();
     expect(subtitle).toContain('merge request 12 into develop');
+    expect(subtitle).toContain('Add feature X');
+    expect(header.querySelector('a[href="/projects/p1/merge-requests/12"]')).toBeTruthy();
+    const external = header.querySelector<HTMLAnchorElement>(
+      'a[href="https://github.com/acme/alpha/pull/12"]',
+    );
+    expect(external?.getAttribute('target')).toBe('_blank');
   });
 
   it('hides dismissed findings by default and sends the filter from the query string', async () => {
