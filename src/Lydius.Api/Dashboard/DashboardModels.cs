@@ -31,6 +31,15 @@ public sealed record AnalysisSummary(
     string? MergeRequestTitle = null,
     string? MergeRequestUrl = null);
 
+/// <summary>One recent main-branch analysis of a project, for the projects list's gate strip and sparkline.</summary>
+public sealed record ProjectTrendPoint(
+    Guid AnalysisId,
+    DateTimeOffset CreatedAt,
+    GateStatus Gate,
+    int OpenIssues,
+    int NewIssues,
+    int FixedIssues);
+
 public sealed record ProjectSummary(
     Guid Id,
     string Name,
@@ -39,7 +48,11 @@ public sealed record ProjectSummary(
     DateTimeOffset CreatedAt,
     int BranchCount,
     AnalysisSummary? LatestMainAnalysis,
-    int ActiveBranchCount = 0);
+    int ActiveBranchCount = 0,
+    IReadOnlyList<SeverityCount>? Severities = null,
+    IReadOnlyList<KindCount>? Kinds = null,
+    IReadOnlyList<ProjectTrendPoint>? MainTrend = null,
+    int ActiveMergeRequestCount = 0);
 
 public sealed record BranchSummary(Guid Id, string Name, bool IsMain, int AnalysisCount, AnalysisSummary? LatestAnalysis);
 

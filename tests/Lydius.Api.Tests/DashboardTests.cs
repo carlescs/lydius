@@ -30,6 +30,14 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         Assert.NotNull(project.LatestMainAnalysis);
         Assert.Equal(latest.AnalysisId, project.LatestMainAnalysis.Id);
         Assert.Equal((GateStatus.Failed, 1, 1, 0), (project.LatestMainAnalysis.Gate, project.LatestMainAnalysis.NewIssues, project.LatestMainAnalysis.ExistingIssues, project.LatestMainAnalysis.FixedIssues));
+        Assert.Equal(
+            [(Severity.Critical, 1), (Severity.High, 1)],
+            project.Severities!.Select(s => (s.Severity, s.Count)));
+        Assert.Single(project.Kinds!);
+        Assert.Equal(2, project.Kinds![0].Count);
+        Assert.Equal([1, 2], project.MainTrend!.Select(t => t.OpenIssues));
+        Assert.Equal(latest.AnalysisId, project.MainTrend![1].AnalysisId);
+        Assert.Equal(0, project.ActiveMergeRequestCount);
     }
 
     [Fact]
@@ -44,6 +52,10 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         var project = Assert.Single(projects!, p => p.Name == name);
         Assert.Equal(0, project.BranchCount);
         Assert.Null(project.LatestMainAnalysis);
+        Assert.Empty(project.Severities!);
+        Assert.Empty(project.Kinds!);
+        Assert.Empty(project.MainTrend!);
+        Assert.Equal(0, project.ActiveMergeRequestCount);
     }
 
     [Fact]
