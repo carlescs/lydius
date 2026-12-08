@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Lydius.Analyzers.CSharp;
+using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
@@ -24,6 +25,13 @@ internal static partial class SnippetCollector
 
     /// <summary>Larger files (bundles, generated code) get no snippets.</summary>
     public const int MaxFileBytes = 1024 * 1024;
+
+    /// <summary>
+    /// Rules whose findings are credentials in string literals: the literals on their lines are masked like secrets,
+    /// and the CLI drops their findings where the secrets analyzer reported the same line.
+    /// </summary>
+    public static IReadOnlySet<string> CredentialRuleIds { get; } =
+        new HashSet<string>(StringComparer.Ordinal) { CSharpAnalyzer.HardcodedCredentialRuleId, TypeScriptAnalyzer.HardcodedCredentialRuleId };
 
     /// <param name="secretRules">The rules whose matches are masked: every loaded secret rule, including ones the project turned off.</param>
     /// <returns>A snippet per finding, by reference; findings without a line or a readable file have none.</returns>
@@ -153,7 +161,7 @@ internal static partial class SnippetCollector
                 }
 
                 IReadOnlyList<string> region = lines;
-                if (fixedFinding.RuleId == CSharpAnalyzer.HardcodedCredentialRuleId)
+                if (CredentialRuleIds.Contains(fixedFinding.RuleId))
                 {
                     var masked = lines.ToList();
                     for (var number = start; number <= end; number++)
@@ -181,7 +189,7 @@ internal static partial class SnippetCollector
     /// </summary>
     internal static void MaskCredentialLines(List<string> lines, IEnumerable<Finding> fileFindings)
     {
-        foreach (var finding in fileFindings.Where(f => f.Kind == FindingKind.Secret || f.RuleId == CSharpAnalyzer.HardcodedCredentialRuleId))
+        foreach (var finding in fileFindings.Where(f => f.Kind == FindingKind.Secret || CredentialRuleIds.Contains(f.RuleId)))
         {
             var start = finding.Location.StartLine ?? 0;
             var end = Math.Max(start, finding.Location.EndLine ?? start);

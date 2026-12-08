@@ -4,7 +4,7 @@ ARG VERSION=0.0.0-dev
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG VERSION
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props .editorconfig ./
 COPY src/ src/
 RUN dotnet publish src/Lydius.Worker/Lydius.Worker.csproj -c Release -o /app -p:Version=$VERSION
 

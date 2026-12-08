@@ -17,12 +17,13 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 27.
+- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
 
 **Out of scope for now**
-- Other languages, IaC and container scanning.
+- Languages other than C#, TypeScript and JavaScript; IaC and container scanning.
 - Reachability analysis, autofix pull requests.
 - IDE plugin, SSO, multi-tenant billing. (Local users with an admin role came in M7.)
 
@@ -69,9 +70,11 @@ Key rules:
 │  ├─ Lydius.Analyzers.Sca/      # lockfile parsers + advisory matching
 │  ├─ Lydius.Analyzers.Secrets/  # secrets host: entropy, allow-list, redaction
 │  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
+│  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0042)
 │  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
 │  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
+│  ├─ Lydius.Rules.TypeScript/   # first-party TypeScript/JavaScript rule plugin
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
 │  ├─ Lydius.Api/                # ASP.NET Core API
 │  ├─ Lydius.Worker/             # OSV advisory sync
@@ -80,7 +83,7 @@ Key rules:
 ├─ tests/                        # one test project per src project
 │  └─ fixtures/                  # small sample repos with known issues
 ├─ rules/                        # declarative rule definitions (YAML)
-├─ build/                        # shared MSBuild targets (Plugins.targets ships plugins to plugins/<name>/)
+├─ build/                        # shared MSBuild targets (Plugins.targets ships plugins to plugins/<name>/; TreeSitter.targets keeps the grammars Lydius uses)
 ├─ deploy/                      # docker-compose.yml + Dockerfiles
 ├─ scripts/                     # release (versioning, commit lint) and CI helpers, plain Node
 ├─ lefthook.yml                 # git hooks (commit-msg lint), installed by `npm install` in web/ (ADR 0025)
@@ -189,6 +192,12 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule catalog and rule selection per project: **Settings → Rules** lists every rule; a project's settings get General and Rules tabs to turn rules off; the CLI and the server leave out their findings (ADR 0020)
 - [x] Light, dark and system themes: each user picks one on their account page, saved on the server and applied on every device (ADR 0027)
 - [x] Push notifications on phones and computers (Web Push, through the installed dashboard's service worker) when the quality gate fails on a main branch (on by default) or a merge request (off by default); devices and events on the account page (ADR 0028)
+
+### M8 — TypeScript and JavaScript
+- [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0042)
+- [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0042)
+- [ ] More rules: SQL built by concatenation, path traversal, weak hashing and `Math.random()` for secrets, prototype pollution, regex DoS, disabled TLS validation
+- [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
 
 ## Working agreements
 

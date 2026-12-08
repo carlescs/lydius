@@ -3,6 +3,8 @@ using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
+using Lydius.Analyzers.TypeScript;
+using Lydius.Analyzers.TypeScript.Rules;
 using Lydius.Cli.Git;
 using Lydius.Cli.AzureDevOps;
 using Lydius.Cli.GitHub;
@@ -323,7 +325,14 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, csharp.Problems);
         ScanReport.WriteCSharpScan(output, csharp);
 
-        var findings = Merge(Enabled(sca.Findings, disabled), Enabled(secrets.Findings, disabled), Enabled(csharp.Findings, disabled));
+        var typescript = await new TypeScriptAnalyzer(plugins.CreateRules<ITypeScriptRule>(ParametersOf)).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, typescript.Problems);
+        ScanReport.WriteTypeScriptScan(output, typescript);
+
+        var findings = Merge(
+            Enabled(sca.Findings, disabled),
+            Enabled(secrets.Findings, disabled),
+            Enabled([.. csharp.Findings, .. typescript.Findings], disabled));
         IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
         if (collectSnippets && secretRules.Count == 0)
         {
@@ -379,17 +388,17 @@ internal static class ScanCommand
     }
 
     /// <summary>
-    /// All findings, without C# hardcoded-credential findings on a line where the secrets analyzer
+    /// All findings, without hard-coded credential findings (C#, TypeScript) on a line where the secrets analyzer
     /// already reported a secret: one leaked value is one issue.
     /// </summary>
-    internal static List<Finding> Merge(IEnumerable<Finding> sca, IReadOnlyList<Finding> secrets, IEnumerable<Finding> csharp)
+    internal static List<Finding> Merge(IEnumerable<Finding> sca, IReadOnlyList<Finding> secrets, IEnumerable<Finding> sast)
     {
         var secretLines = secrets.Select(f => (f.Location.FilePath, f.Location.StartLine)).ToHashSet();
         return
         [
             .. sca,
             .. secrets,
-            .. csharp.Where(f => f.RuleId != CSharpAnalyzer.HardcodedCredentialRuleId || !secretLines.Contains((f.Location.FilePath, f.Location.StartLine))),
+            .. sast.Where(f => !SnippetCollector.CredentialRuleIds.Contains(f.RuleId) || !secretLines.Contains((f.Location.FilePath, f.Location.StartLine))),
         ];
     }
 

@@ -12,7 +12,7 @@ RUN npm run build
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG VERSION
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props .editorconfig ./
 COPY build/ build/
 COPY src/ src/
 RUN dotnet publish src/Lydius.Api/Lydius.Api.csproj -c Release -o /app -p:Version=$VERSION

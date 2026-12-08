@@ -115,6 +115,34 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Uploads_typescript_findings_masked_and_reports_a_leaked_secret_once()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        var key = FakeSecrets.Get("stripe-secret-key");
+        var weak = "hunt" + "er2";
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "billing.ts"),
+            $$"""
+            import { exec } from 'child_process';
+            export const stripe = { password: '{{key}}' };
+            export const admin = { password: '{{weak}}' };
+            export function backup(dir: string) { exec('tar -czf backup.tgz ' + dir); }
+            """,
+            TestContext.Current.CancellationToken);
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        var findings = server.Uploads.Single().Findings;
+        Assert.Equal(
+            [("secret/stripe-secret-key", 2), ("typescript/hardcoded-credential", 3), ("typescript/command-injection", 4)],
+            findings.Select(f => (f.RuleId, f.Line ?? 0)));
+        Assert.Contains("Analyzed 1 TypeScript/JavaScript file(s).", output, StringComparison.Ordinal);
+        Assert.All(findings, f => Assert.DoesNotContain(key, f.Snippet!.Text, StringComparison.Ordinal));
+        Assert.All(findings, f => Assert.DoesNotContain(weak, f.Snippet!.Text, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Leaves_out_the_rules_the_project_turned_off()
     {
         using var repo = await GitRepository.CreateAsync("main");
