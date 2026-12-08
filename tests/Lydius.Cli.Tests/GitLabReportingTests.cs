@@ -44,6 +44,25 @@ public sealed class GitLabReportingTests
     }
 
     [Fact]
+    public async Task Discussions_of_fixed_issues_get_a_reply_and_are_resolved()
+    {
+        server.BaselineFingerprints = [];
+        var gone = new string('a', 64);
+        server.GitLab.Threads.Add(new HostThread("d-gone", Mine: true, $"{MergeRequestReporter.FindingMarker}{gone} -->\nold issue", Resolved: false));
+
+        var (_, output, _) = await RunAsync(MergeRequestVariables());
+
+        Assert.Equal(
+            ["POST 12 thread d-gone reply", "PUT 12 thread d-gone resolved=True"],
+            server.GitLab.Calls.Where(c => c.Contains("d-gone", StringComparison.Ordinal)));
+        var (thread, reply) = Assert.Single(server.GitLab.Replies);
+        Assert.Equal("d-gone", thread);
+        Assert.StartsWith("✅ **Fixed** in `feedfac`: Lydius no longer finds this issue.", reply, StringComparison.Ordinal);
+        Assert.True(server.GitLab.Threads.Single().Resolved);
+        Assert.Contains("1 resolved (1 fixed, 0 no longer new)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Branch_pipelines_get_a_commit_status_only()
     {
         var variables = MergeRequestVariables();

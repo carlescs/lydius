@@ -6,8 +6,9 @@ namespace Lydius.Cli.Reporting;
 
 /// <summary>
 /// Comments on a pull or merge request, the same way on every host: one summary comment, posted by the first
-/// scan even when nothing is new and updated by later scans, and a thread on each new issue that sits on a line the request adds. Threads of issues that
-/// are no longer new are resolved, and reopened if they come back. Failures are warnings: the exit code
+/// scan even when nothing is new and updated by later scans, and a thread on each new issue that sits on a line the
+/// request adds. Threads of issues that are no longer new are resolved with a reply that says why (fixed, or still
+/// found but no longer new), and reopened with a reply if they come back. Failures are warnings: the exit code
 /// already carries the gate.
 /// </summary>
 internal static class MergeRequestReporter
@@ -135,6 +136,7 @@ internal static class MergeRequestReporter
                 if (thread.Resolved)
                 {
                     await host.SetThreadResolvedAsync(mergeRequest, thread, resolved: false, ct);
+                    await host.ReplyToThreadAsync(mergeRequest, thread, ReopenedReply(commit, result.AnalysisUrl), ct);
                     reopened++;
                 }
 
@@ -151,19 +153,24 @@ internal static class MergeRequestReporter
             created++;
         }
 
+        var found = findings.Select(f => f.Fingerprint.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int fixedCount = 0;
         foreach (var (fingerprint, thread) in ours)
         {
             if (!isNew.Contains(fingerprint) && !thread.Resolved)
             {
+                var isFixed = !found.Contains(fingerprint);
+                await host.ReplyToThreadAsync(mergeRequest, thread, ResolvedReply(isFixed, commit, result.AnalysisUrl), ct);
                 await host.SetThreadResolvedAsync(mergeRequest, thread, resolved: true, ct);
                 resolved++;
+                fixedCount += isFixed ? 1 : 0;
             }
         }
 
         var summary =
             $"{host.Name}: {created} new comment(s) on the changed lines of {host.Describe(mergeRequest)}"
             + (reopened > 0 ? $", {reopened} reopened" : string.Empty)
-            + (resolved > 0 ? $", {resolved} resolved (no longer new)" : string.Empty)
+            + (resolved > 0 ? $", {resolved} resolved ({fixedCount} fixed, {resolved - fixedCount} no longer new)" : string.Empty)
             + (skipped > 0 ? $"; {skipped} more only in the summary" : string.Empty)
             + ".";
         await output.WriteLineAsync(summary.AsMemory(), ct);
@@ -207,6 +214,21 @@ internal static class MergeRequestReporter
             + $"{Markdown.Escape(Truncate(finding.Message, 1000))}\n"
             + (links.Count > 0 ? "\n" + string.Join(" · ", links) + "\n" : string.Empty);
     }
+
+    /// <summary>The reply on a thread the CLI resolves: the issue is gone, or is still found but no longer new (dismissed, or on the target branch too).</summary>
+    internal static string ResolvedReply(bool isFixed, string commit, Uri? analysisUrl) =>
+        (isFixed
+            ? $"✅ **Fixed** in {Markdown.Code(Short(commit))}: Lydius no longer finds this issue."
+            : $"✅ **Resolved** in {Markdown.Code(Short(commit))}: Lydius still finds this issue, but no longer counts it as new here "
+                + "(it was dismissed, or the target branch has it too).")
+        + AnalysisLink(analysisUrl);
+
+    /// <summary>The reply on a resolved thread the CLI reopens because its issue is new again.</summary>
+    internal static string ReopenedReply(string commit, Uri? analysisUrl) =>
+        $"⚠️ **Reopened** in {Markdown.Code(Short(commit))}: Lydius reports this issue as new again." + AnalysisLink(analysisUrl);
+
+    private static string AnalysisLink(Uri? analysisUrl) =>
+        analysisUrl is null ? string.Empty : "\n\n" + Markdown.Link("Open the analysis in Lydius", analysisUrl);
 
     /// <summary>The fingerprint in a thread the CLI started; null for any other text.</summary>
     internal static string? FingerprintOf(string? body)

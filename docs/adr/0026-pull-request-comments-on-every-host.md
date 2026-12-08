@@ -1,6 +1,6 @@
 # 0026 — Pull request comments on GitHub, GitLab and Azure DevOps
 
-Status: accepted (M6). Extends ADR 0009 and ADR 0025.
+Status: accepted (M6). Extends ADR 0009 and ADR 0025. Resolving and reopening threads: see ADR 0044 (replies, and GitHub threads resolved over GraphQL).
 
 ## Context
 

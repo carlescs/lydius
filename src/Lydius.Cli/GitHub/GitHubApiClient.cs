@@ -8,7 +8,8 @@ namespace Lydius.Cli.GitHub;
 
 /// <summary>
 /// GitHub REST for one repository, authenticated with a token (in Actions, <c>GITHUB_TOKEN</c>): check runs,
-/// the pull request's summary comment, and review comments on its diff.
+/// the pull request's summary comment, and review comments on its diff. Review threads are resolved over
+/// GraphQL, which REST cannot do.
 /// </summary>
 internal sealed class GitHubApiClient(HttpClient http, string repository) : IGitHubClient
 {
@@ -16,8 +17,8 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
     public const string ActionsBot = "github-actions[bot]";
 
     /// <summary>
-    /// GitHub's REST API cannot resolve review threads, so a resolved thread is one whose comment the CLI
-    /// marked as fixed; reopening removes the mark.
+    /// Marks a review comment the CLI resolved, so the thread reads as resolved even where GraphQL is refused
+    /// (and the thread itself stays open); reopening removes the mark.
     /// </summary>
     internal const string ResolvedMarker = "<!-- lydius:resolved -->";
 
@@ -29,10 +30,30 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    /// <summary>GraphQL names fields in camelCase.</summary>
+    private static readonly JsonSerializerOptions GraphQlJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private const string ThreadsQuery =
+        "query($owner: String!, $name: String!, $number: Int!, $after: String) { "
+        + "repository(owner: $owner, name: $name) { pullRequest(number: $number) { "
+        + "reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } "
+        + "nodes { id isResolved comments(first: 1) { nodes { databaseId } } } } } } }";
+
+    private const string ResolveMutation = "mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id } } }";
+
+    private const string UnresolveMutation = "mutation($id: ID!) { unresolveReviewThread(input: { threadId: $id }) { thread { id } } }";
+
     private readonly CodeHostHttp api = new(http, "GitHub", Json);
+    private readonly CodeHostHttp graphQl = new(http, "GitHub", GraphQlJson);
     private readonly string repo = $"repos/{repository}";
     private string? me;
     private bool meKnown;
+
+    /// <summary>Turned off by the first failed GraphQL call (e.g. a token or GitHub Enterprise Server that refuses it).</summary>
+    private bool useGraphQl = true;
 
     public string Name => "GitHub";
 
@@ -84,13 +105,17 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
     {
         var comments = await api.ListAsync<ReviewComment>($"{repo}/pulls/{Number(mergeRequest)}/comments", ct);
         var login = await MeAsync(ct);
+        var threads = await ReviewThreadsAsync(mergeRequest, ct);
         return [.. comments
             .Where(c => c.InReplyToId is null)
             .Select(c =>
             {
                 var body = c.Body ?? string.Empty;
                 var id = c.Id.ToString(CultureInfo.InvariantCulture);
-                return new HostThread(id, IsMine(c.User, login), body, body.Contains(ResolvedMarker, StringComparison.Ordinal), id);
+                var marked = body.Contains(ResolvedMarker, StringComparison.Ordinal);
+                return threads.TryGetValue(c.Id, out var thread)
+                    ? new HostThread(thread.Id, IsMine(c.User, login), body, marked || thread.IsResolved, id)
+                    : new HostThread(id, IsMine(c.User, login), body, marked, id);
             })];
     }
 
@@ -101,8 +126,83 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
             new { body, commit_id = changes.HeadSha, path, line, side = "RIGHT" },
             ct);
 
-    public Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct) =>
-        api.SendAsync(HttpMethod.Patch, $"{repo}/pulls/comments/{thread.CommentId}", new { body = MarkResolved(thread.Body, resolved) }, ct);
+    /// <summary>Marks the comment (<see cref="MarkResolved"/>), then resolves or reopens its review thread over GraphQL.</summary>
+    public async Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct)
+    {
+        await api.SendAsync(HttpMethod.Patch, $"{repo}/pulls/comments/{thread.CommentId}", new { body = MarkResolved(thread.Body, resolved) }, ct);
+        if (useGraphQl && thread.CommentId is not null && thread.Id != thread.CommentId)
+        {
+            try
+            {
+                await GraphQlAsync<JsonElement>(resolved ? ResolveMutation : UnresolveMutation, new { id = thread.Id }, ct);
+            }
+            catch (CodeHostException)
+            {
+                useGraphQl = false; // the mark still says it is resolved
+            }
+        }
+    }
+
+    public Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct) =>
+        api.SendAsync(HttpMethod.Post, $"{repo}/pulls/{Number(mergeRequest)}/comments/{thread.CommentId}/replies", new { body }, ct);
+
+    /// <summary>The pull request's review threads by their first comment's id; empty when GraphQL fails.</summary>
+    private async Task<Dictionary<long, ReviewThread>> ReviewThreadsAsync(string mergeRequest, CancellationToken ct)
+    {
+        var threads = new Dictionary<long, ReviewThread>();
+        if (!useGraphQl
+            || !int.TryParse(mergeRequest, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            || repository.Split('/') is not [var owner, var name])
+        {
+            return threads;
+        }
+
+        try
+        {
+            string? after = null;
+            for (var page = 0; page < CodeHostHttp.MaxPages; page++)
+            {
+                var data = await GraphQlAsync<ThreadsData>(ThreadsQuery, new { owner, name, number, after }, ct);
+                var connection = data.Repository?.PullRequest?.ReviewThreads;
+                foreach (var node in connection?.Nodes ?? [])
+                {
+                    if (node.Comments?.Nodes is [{ DatabaseId: { } first }, ..])
+                    {
+                        threads[first] = node;
+                    }
+                }
+
+                if (connection?.PageInfo is not { HasNextPage: true, EndCursor: { } cursor })
+                {
+                    break;
+                }
+
+                after = cursor;
+            }
+        }
+        catch (CodeHostException)
+        {
+            useGraphQl = false;
+            threads.Clear();
+        }
+
+        return threads;
+    }
+
+    private async Task<T> GraphQlAsync<T>(string query, object variables, CancellationToken ct)
+    {
+        var response = await graphQl.SendAsync<GraphQlResponse<T>>(HttpMethod.Post, GraphQlPath(), new { query, variables }, ct);
+        if (response.Errors is [_, ..] || response.Data is null)
+        {
+            throw new CodeHostException(null, $"GitHub refused a GraphQL request: {response.Errors?.FirstOrDefault()?.Message ?? "no data"}");
+        }
+
+        return response.Data;
+    }
+
+    /// <summary><c>graphql</c> next to github.com's REST root; <c>/api/graphql</c> next to GitHub Enterprise Server's <c>/api/v3</c>.</summary>
+    private string GraphQlPath() =>
+        http.BaseAddress?.AbsolutePath.EndsWith("/api/v3/", StringComparison.OrdinalIgnoreCase) == true ? "../graphql" : "graphql";
 
     /// <summary>Adds the fixed mark after the first line (the finding marker), or takes it out.</summary>
     internal static string MarkResolved(string body, bool resolved)
@@ -165,6 +265,26 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
     private sealed record Pull(PullHead Head);
 
     private sealed record PullHead(string Sha);
+
+    private sealed record GraphQlResponse<T>(T? Data, List<GraphQlError>? Errors);
+
+    private sealed record GraphQlError(string? Message);
+
+    private sealed record ThreadsData(GraphQlRepository? Repository);
+
+    private sealed record GraphQlRepository(GraphQlPull? PullRequest);
+
+    private sealed record GraphQlPull(ThreadConnection? ReviewThreads);
+
+    private sealed record ThreadConnection(PageInfo? PageInfo, List<ReviewThread>? Nodes);
+
+    private sealed record PageInfo(bool HasNextPage, string? EndCursor);
+
+    private sealed record ReviewThread(string Id, bool IsResolved, CommentConnection? Comments);
+
+    private sealed record CommentConnection(List<CommentNode>? Nodes);
+
+    private sealed record CommentNode(long? DatabaseId);
 
     private sealed record PullFile(string Filename, string Status, string? Patch, string? PreviousFilename);
 }

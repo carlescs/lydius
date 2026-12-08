@@ -285,5 +285,7 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
             throw new InvalidOperationException("Lockfile findings have no line.");
 
         public Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct) => Task.CompletedTask;
+
+        public Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct) => Task.CompletedTask;
     }
 }

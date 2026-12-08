@@ -32,6 +32,9 @@ internal interface IMergeRequestHost
     Task CreateLineThreadAsync(string mergeRequest, ChangedLines changes, string path, int line, string body, CancellationToken ct);
 
     Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct);
+
+    /// <summary>Adds a reply to a line thread, e.g. to say why it was resolved or reopened.</summary>
+    Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct);
 }
 
 /// <summary>A code host refused or failed a call.</summary>
@@ -44,6 +47,7 @@ internal sealed class CodeHostException(int? statusCode, string message, Excepti
 /// <param name="ThreadId">The thread the comment opens, on hosts where general comments are threads (Azure DevOps).</param>
 internal sealed record HostComment(string Id, bool Mine, string Body, string? ThreadId = null);
 
+/// <param name="Id">The host's id of the thread (on GitHub, the review thread's GraphQL node id when known, else <paramref name="CommentId"/>).</param>
 /// <param name="Body">The thread's first comment.</param>
 /// <param name="CommentId">That comment's id.</param>
 internal sealed record HostThread(string Id, bool Mine, string Body, bool Resolved, string? CommentId = null);
