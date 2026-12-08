@@ -6,6 +6,7 @@ import {
   inject,
   input,
   LOCALE_ID,
+  signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
@@ -29,10 +30,14 @@ import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
+import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 
 const DEFAULT_DAYS = 30;
 
-/** Projects in the "open issues by project" chart; the rest are left out, fewest issues first. */
+/**
+ * Projects in the "open issues by project" chart; the rest are left out, fewest issues first.
+ * Projects without open issues (or not analyzed yet) are charted too, after the others.
+ */
 const MAX_CHART_PROJECTS = 20;
 
 const KIND_LABELS: Readonly<Record<FindingKind, string>> = {
@@ -76,6 +81,7 @@ function openOf(project: ProjectHealth): number {
     ColumnChartComponent,
     GateBadgeComponent,
     LineChartComponent,
+    ProjectPickerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
   ],
@@ -86,7 +92,8 @@ export class HomePageComponent {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   private readonly serverInfo = inject(ServerInfoService).info;
-  protected readonly isAdmin = inject(AuthService).isAdmin;
+  private readonly auth = inject(AuthService);
+  protected readonly isAdmin = this.auth.isAdmin;
 
   /** Query parameter: the trend's range in days, one of `OVERVIEW_RANGES`. */
   readonly days = input(DEFAULT_DAYS, {
@@ -110,6 +117,16 @@ export class HomePageComponent {
       ? ({ kind: 'online', text: `${info.name} ${info.version}` } as const)
       : ({ kind: 'offline', text: 'Server unreachable' } as const);
   });
+
+  /** The user's pick while it is being saved; then their saved list. */
+  private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);
+  private pendingSaves = 0;
+  private saving: Promise<unknown> = Promise.resolve();
+  /** Projects the user hid from the "open issues by project" chart, saved for them on the server. */
+  protected readonly hiddenProjects = computed(
+    () => this.hiddenDraft() ?? this.auth.user()?.overview.hiddenProjects ?? [],
+  );
+  protected readonly hiddenSaveFailed = signal(false);
 
   /** Branches and merge requests in use across projects; undefined until the projects load. */
   protected readonly footprint = computed(() => {
@@ -173,22 +190,29 @@ export class HomePageComponent {
       return { kind, label: KIND_LABELS[kind], count, share: count / kindMax };
     });
 
-    const withIssues = projects
-      .filter((p) => p.latestMainAnalysis && openOf(p) > 0)
+    const pickable: PickerProject[] = projects
+      .map((p) => ({ id: p.id, name: p.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const hidden = new Set(this.hiddenProjects());
+    const shownProjects = projects
+      .filter((p) => !hidden.has(p.id))
       .sort(
         (a, b) =>
           openOf(b) - openOf(a) ||
           severe(b.severities) - severe(a.severities) ||
+          Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
           a.name.localeCompare(b.name),
       );
-    const chartProjects = withIssues.slice(0, MAX_CHART_PROJECTS);
+    const chartProjects = shownProjects.slice(0, MAX_CHART_PROJECTS);
     const openByProject: ColumnDatum[] = chartProjects.map((p) => {
-      const latest = p.latestMainAnalysis!;
+      const latest = p.latestMainAnalysis;
       return {
         key: p.id,
         label: p.name.length > 14 ? `${p.name.slice(0, 13)}…` : p.name,
         title: p.name,
-        note: `Quality gate ${latest.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${latest.newIssues} new, ${latest.fixedIssues} fixed`,
+        note: latest
+          ? `Quality gate ${latest.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${latest.newIssues} new, ${latest.fixedIssues} fixed`
+          : 'Not analyzed yet',
         values: Object.fromEntries(p.severities.map((s) => [s.severity, s.count])),
         link: ['/projects', p.id],
       };
@@ -227,8 +251,9 @@ export class HomePageComponent {
       scanPassRate: scans > 0 ? (scans - failedScans) / scans : undefined,
       severityParts: severityParts(overview.severities),
       kinds,
+      pickable,
       openByProject,
-      chartTruncated: withIssues.length > chartProjects.length,
+      chartTruncated: shownProjects.length > chartProjects.length,
       openTrend,
       scansPerDay,
     };
@@ -239,6 +264,26 @@ export class HomePageComponent {
       queryParams: { days: days === DEFAULT_DAYS ? null : days },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /**
+   * Shows the user's pick at once and saves it for them. Saves run one after another, so the last
+   * pick is the one kept; when one fails, the chart goes back to what is saved.
+   */
+  protected setHiddenProjects(hidden: readonly string[]): void {
+    this.hiddenDraft.set(hidden);
+    this.hiddenSaveFailed.set(false);
+    if (!this.auth.user()) return;
+    this.pendingSaves++;
+    this.saving = this.saving
+      .then(() => this.auth.setHiddenOverviewProjects(hidden))
+      .then(
+        () => this.hiddenSaveFailed.set(false),
+        () => this.hiddenSaveFailed.set(true),
+      )
+      .finally(() => {
+        if (--this.pendingSaves === 0) this.hiddenDraft.set(undefined);
+      });
   }
 
   /** A severity of the breakdown opens the projects that have issues of that severity. */

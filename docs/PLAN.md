@@ -108,7 +108,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
 | ServerSettings | Id (always 1), McpEnabled, ActiveBranchWindowDays, AnalysisRetentionDays | Server-wide settings changed in Settings → Server: MCP switch (ADR 0031), active branch window, and historical analysis retention days (ADR 0037) |
-| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012) |
+| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed, HiddenOverviewProjectIds | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012); projects hidden from the overview's chart (ADR 0042) |
 | UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
 | SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
 | PushSubscription | Id, UserId, Endpoint (unique), P256dh, Auth, Name, CreatedAt, LastSentAt | A browser that receives the user's push notifications; deleted with the user or when the push service says it is gone (ADR 0028) |
@@ -189,6 +189,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule catalog and rule selection per project: **Settings → Rules** lists every rule; a project's settings get General and Rules tabs to turn rules off; the CLI and the server leave out their findings (ADR 0020)
 - [x] Light, dark and system themes: each user picks one on their account page, saved on the server and applied on every device (ADR 0027)
 - [x] Push notifications on phones and computers (Web Push, through the installed dashboard's service worker) when the quality gate fails on a main branch (on by default) or a merge request (off by default); devices and events on the account page (ADR 0028)
+- [x] The overview's "open issues by project" chart shows projects without open issues too, and each user picks the projects it shows (saved on the server; ADR 0042)
 
 ## Working agreements
 

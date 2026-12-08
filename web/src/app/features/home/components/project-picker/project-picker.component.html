@@ -1,0 +1,66 @@
+<button
+  type="button"
+  class="btn px-2.5 py-1"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="label() + ': ' + shown() + ' of ' + projects().length + ' shown'"
+  (click)="open.set(!open())"
+>
+  <app-icon name="filter" class="size-4" />
+  <span class="tabular-nums">{{ shown() }} of {{ projects().length }}</span>
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="open.set(false)"
+  (detach)="open.set(false)"
+  (overlayKeydown)="$event.key === 'Escape' && open.set(false)"
+>
+  <div
+    class="flex max-h-[min(24rem,calc(100dvh-6rem))] w-64 flex-col rounded-lg border border-line bg-surface text-fg shadow-xl"
+    role="dialog"
+    [attr.aria-label]="label()"
+  >
+    <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-sm">
+      <button
+        type="button"
+        class="cursor-pointer font-medium text-primary hover:underline disabled:cursor-default disabled:text-fg-muted disabled:no-underline"
+        [disabled]="shown() === projects().length"
+        (click)="showAll()"
+      >
+        Show all
+      </button>
+      <button
+        type="button"
+        class="cursor-pointer font-medium text-primary hover:underline disabled:cursor-default disabled:text-fg-muted disabled:no-underline"
+        [disabled]="shown() === 0"
+        (click)="hideAll()"
+      >
+        Hide all
+      </button>
+    </div>
+    <ul class="flex flex-col overflow-y-auto py-1">
+      @for (p of projects(); track p.id) {
+        <li>
+          <label class="checkbox px-3 py-1.5 hover:bg-surface-muted">
+            <input
+              #box
+              type="checkbox"
+              class="size-4 accent-primary"
+              [checked]="!hiddenSet().has(p.id)"
+              (change)="toggle(p.id, box.checked)"
+            />
+            <span class="min-w-0 truncate" [title]="p.name">{{ p.name }}</span>
+          </label>
+        </li>
+      }
+    </ul>
+  </div>
+</ng-template>

@@ -7,10 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Users;
 
 /// <summary>The signed-in user as the dashboard sees it.</summary>
-public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, NotificationPreferences Notifications);
+public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, NotificationPreferences Notifications, OverviewPreferences Overview);
 
 /// <summary>Which events the user's devices are notified of (ADR 0028).</summary>
 public sealed record NotificationPreferences(bool MainGateFailed, bool MergeRequestGateFailed);
+
+/// <summary>How the user set up the overview page: the projects hidden from its "open issues by project" chart.</summary>
+public sealed record OverviewPreferences(IReadOnlyList<Guid> HiddenProjects);
 
 /// <summary>A user in the admin list.</summary>
 public sealed record UserSummary(
@@ -31,7 +34,14 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
 
     public static string Normalize(string userName) => userName.Trim().ToLowerInvariant();
 
-    public static CurrentUser ToCurrentUser(User user) => new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.Theme, new NotificationPreferences(user.NotifyMainGateFailed, user.NotifyMergeRequestGateFailed));
+    public static CurrentUser ToCurrentUser(User user) => new(
+        user.Id,
+        user.UserName,
+        user.DisplayName,
+        user.IsAdmin,
+        user.Theme,
+        new NotificationPreferences(user.NotifyMainGateFailed, user.NotifyMergeRequestGateFailed),
+        new OverviewPreferences(user.HiddenOverviewProjectIds));
 
     public static UserSummary ToSummary(User user) =>
         new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.CreatedAt, user.LastSignInAt);

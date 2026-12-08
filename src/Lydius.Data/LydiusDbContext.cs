@@ -203,6 +203,7 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.SecurityStamp).HasMaxLength(64);
             user.Property(u => u.Theme).HasMaxLength(16).HasDefaultValue(UserThemes.System);
             user.Property(u => u.NotifyMainGateFailed).HasDefaultValue(true);
+            user.Property(u => u.HiddenOverviewProjectIds).HasDefaultValueSql("'{}'::uuid[]");
             user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PushSubscription>().WithOne(s => s.User).HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PersonalAccessToken>().WithOne(t => t.User).HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
