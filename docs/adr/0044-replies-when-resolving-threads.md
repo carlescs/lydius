@@ -1,4 +1,4 @@
-# 0043 — Replies on the threads a scan resolves or reopens
+# 0044 — Replies on the threads a scan resolves or reopens
 
 Status: accepted (M6). Extends ADR 0025 and ADR 0026.
 
