@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
+import { ProjectSummary } from '../../../projects/models/project.model';
 import { Overview } from '../../models/overview.model';
 import { HomePageComponent } from './home-page.component';
 
@@ -23,7 +24,12 @@ describe('HomePageComponent', () => {
       {
         id: 'p-zeta',
         name: 'zeta',
-        latestMainAnalysis: analysisSummary({ id: 'a2', gate: 'Failed' }),
+        latestMainAnalysis: analysisSummary({
+          id: 'a2',
+          gate: 'Failed',
+          gateReason: '1 new critical issue',
+          newIssues: 2,
+        }),
         severities: [
           { severity: 'Critical', count: 1 },
           { severity: 'High', count: 2 },
@@ -55,6 +61,12 @@ describe('HomePageComponent', () => {
     ],
   };
 
+  const projects: Partial<ProjectSummary>[] = [
+    { id: 'p-alpha', branchCount: 4, activeBranchCount: 2, activeMergeRequestCount: 1 },
+    { id: 'p-idle', branchCount: 0, activeBranchCount: 0 },
+    { id: 'p-zeta', branchCount: 3, activeBranchCount: 3, activeMergeRequestCount: 2 },
+  ];
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HomePageComponent],
@@ -77,6 +89,7 @@ describe('HomePageComponent', () => {
     const request = http.expectOne((r) => r.url === '/api/overview');
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
+    http.expectOne('/api/projects').flush(projects);
     await fixture.whenStable();
     return fixture;
   }
@@ -84,43 +97,66 @@ describe('HomePageComponent', () => {
   const text = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim();
   /** Text of each child, joined by spaces: blocks have no space between them in `textContent`. */
-  const parts = (element: Element) => [...element.children].map((child) => text(child)).join(' ');
+  const parts = (element: Element) =>
+    [...element.children]
+      .map((child) => text(child))
+      .filter(Boolean)
+      .join(' ');
 
-  it('sums up the gates, open issues and scans in tiles', async () => {
+  it('sums up the gates, open issues, scans and branches in tiles', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
     expect(tiles).toEqual([
       'Projects passing the gate 1 of 3 ✕ 1 failing · 1 not analyzed',
-      'Open issues 6 on main branches',
-      'Critical and high 3 50% of open issues',
-      'Scans 4 last 30 days · 1 failed the gate',
+      'Open issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
+      'Scans, last 30 days 4 75% passed the gate · 1 failed',
+      'Active branches 5 of 7 3 active merge requests',
     ]);
+    expect(
+      element.querySelector('dl app-segmented-bar [role=img]')?.getAttribute('aria-label'),
+    ).toBe('Projects by quality gate: Passed: 1 (33%), Failed: 1 (33%), Not analyzed: 1 (33%)');
+    expect(element.querySelector('dl a')?.getAttribute('href')).toBe('/projects?status=failed');
     expect(text(element.querySelector('[role=status]'))).toBe('Lydius 1.2.3');
   });
 
-  it('lists failing projects first, then passing ones, then those never analyzed', async () => {
+  it('lists the failing projects with their gate reason', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const rows = [...element.querySelectorAll('table:not(details table) tbody tr')];
-    expect(rows.map((r) => text(r.querySelector('td')))).toEqual(['zeta', 'alpha', 'idle']);
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
-    expect(text(rows[2])).toContain('Not analyzed');
-    expect(rows[0].querySelector('app-segmented-bar [role=img]')?.getAttribute('aria-label')).toBe(
-      'Open issues of zeta by severity: Critical: 1 (25%), High: 2 (50%), Medium: 1 (25%)',
-    );
+    const items = [...element.querySelectorAll('[aria-label="Failing projects"] > li')];
+    expect(items.length).toBe(1);
+    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
+    expect(text(items[0])).toContain('1 new critical issue');
+    expect(text(items[0])).toContain('4 open');
+    expect(items[0].querySelector('a[href="/analyses/a2"]')).toBeTruthy();
   });
 
-  it('charts the trend, the severities and the kinds', async () => {
+  it('says so when every project passes', async () => {
+    const element = (
+      await render({
+        ...overview,
+        projects: overview.projects.filter((p) => p.id !== 'p-zeta'),
+      })
+    ).nativeElement as HTMLElement;
+
+    expect(element.querySelector('[aria-label="Failing projects"]')).toBeNull();
+    expect(element.textContent).toContain('Every analyzed project passes its quality gate.');
+  });
+
+  it('charts open issues by project, severity and kind, and the trends', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
+    const columns = element.querySelectorAll('app-column-chart svg');
+    expect(columns.length).toBe(2);
+    expect(columns[0].getAttribute('aria-label')).toContain(
+      'Open issues by project and severity: 2 columns',
+    );
     expect(element.querySelector('app-line-chart svg')?.getAttribute('aria-label')).toContain(
       '6 open issues on Fri, Dec 4, 2026',
     );
-    expect(element.querySelectorAll('app-column-chart tbody tr').length).toBe(3);
-    const severities = [...element.querySelectorAll('.card app-segmented-bar [role=img]')].map(
-      (p) => p.getAttribute('aria-label'),
-    );
+    const severities = [
+      ...element.querySelectorAll('[aria-label="Open issues by severity"] button'),
+    ].map((p) => p.getAttribute('aria-label'));
     expect(severities).toEqual([
       'Critical: 1 (17%)',
       'High: 2 (33%)',
@@ -131,10 +167,21 @@ describe('HomePageComponent', () => {
     expect(kinds).toEqual(['Code (SAST) 0', 'Dependencies 4', 'Secrets 2']);
   });
 
+  it('opens the projects with issues of a selected severity', async () => {
+    const fixture = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[aria-label="Open issues by severity"] button')!
+      .click();
+
+    expect(navigate).toHaveBeenCalledWith(['/projects'], { queryParams: { severity: 'Critical' } });
+  });
+
   it('links the recent analyses', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const item = element.querySelector('ul.divide-y li')!;
+    const item = element.querySelector('[aria-label="Recent analyses"] li')!;
     expect(item.querySelector('a')?.getAttribute('href')).toBe('/analyses/a2');
     expect(text(item)).toContain('3 new');
   });

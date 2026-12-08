@@ -24,7 +24,7 @@
   @if (overview.error()) {
     <p class="message-error" role="alert">Could not load the overview.</p>
   } @else if (view(); as v) {
-    @if (v.projects.length === 0) {
+    @if (v.projectCount === 0) {
       <div class="card flex flex-col items-start gap-3">
         <h2>No projects yet</h2>
         <p class="max-w-[60ch] text-fg-muted">
@@ -38,179 +38,260 @@
         }
       </div>
     } @else {
-      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Trend range">
-        <span class="text-sm text-fg-muted">Trend over</span>
-        <div class="inline-flex rounded-md border border-line p-0.5">
-          @for (d of ranges; track d) {
-            <button
-              type="button"
-              class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
-              [class]="d === days() ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'"
-              [attr.aria-pressed]="d === days()"
-              (click)="selectRange(d)"
-            >
-              {{ d }} days
-            </button>
-          }
-        </div>
-      </div>
-
+      <!-- Headline numbers: the state now, plus the scans of the chosen range. -->
       <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4" [class.opacity-60]="overview.isLoading()">
-        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
+        <div class="flex flex-col gap-1.5 rounded-lg border border-line bg-surface-muted px-4 py-3">
           <dt class="text-[0.8125rem] text-fg-muted">Projects passing the gate</dt>
-          <dd class="text-2xl font-semibold">
+          <dd class="text-2xl font-semibold tabular-nums">
             {{ v.passing
-            }}<span class="text-base font-normal text-fg-muted"> of {{ v.projects.length }}</span>
+            }}<span class="text-base font-normal text-fg-muted"> of {{ v.projectCount }}</span>
+          </dd>
+          <dd>
+            <app-segmented-bar
+              variant="thin"
+              [parts]="v.gateParts"
+              label="Projects by quality gate"
+            />
           </dd>
           <dd class="text-[0.8125rem] text-fg-muted">
             @if (v.failing > 0) {
-              <span class="font-semibold text-danger">✕ {{ v.failing }} failing</span>
+              <a
+                class="font-semibold text-danger hover:underline"
+                routerLink="/projects"
+                [queryParams]="{ status: 'failed' }"
+                >✕ {{ v.failing }} failing</a
+              >
             } @else if (v.analyzed > 0) {
               <span class="font-semibold text-success">✓ none failing</span>
             }
-            @if (v.projects.length > v.analyzed) {
-              · {{ v.projects.length - v.analyzed }} not analyzed
+            @if (v.unanalyzed > 0) {
+              @if (v.analyzed > 0) {
+                ·
+              }
+              {{ v.unanalyzed }} not analyzed
             }
           </dd>
         </div>
         <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
           <dt class="text-[0.8125rem] text-fg-muted">Open issues</dt>
-          <dd class="text-2xl font-semibold">{{ format(v.open) }}</dd>
-          <dd class="text-[0.8125rem] text-fg-muted">on main branches</dd>
-        </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Critical and high</dt>
-          <dd class="text-2xl font-semibold">{{ format(v.severe) }}</dd>
+          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.open) }}</dd>
           <dd class="text-[0.8125rem] text-fg-muted">
-            @if (v.open > 0) {
-              {{ v.severe / v.open | percent }} of open issues
+            @if (v.severe > 0) {
+              <span class="font-semibold text-danger"
+                >{{ format(v.severe) }} critical &amp; high ({{
+                  v.severe / v.open | percent
+                }})</span
+              >
+            } @else if (v.open > 0) {
+              no critical or high
             } @else {
               nothing open
             }
           </dd>
+          @if (v.newIssues > 0 || v.fixedIssues > 0) {
+            <dd class="text-[0.8125rem] text-fg-muted">
+              +{{ v.newIssues }} new / −{{ v.fixedIssues }} fixed in the latest scans
+            </dd>
+          }
         </div>
         <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Scans</dt>
-          <dd class="text-2xl font-semibold">{{ format(v.scans) }}</dd>
+          <dt class="text-[0.8125rem] text-fg-muted">Scans, last {{ v.overview.days }} days</dt>
+          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.scans) }}</dd>
           <dd class="text-[0.8125rem] text-fg-muted">
-            last {{ v.overview.days }} days
-            @if (v.failedScans > 0) {
-              · {{ v.failedScans }} failed the gate
+            @if (v.scanPassRate !== undefined) {
+              {{ v.scanPassRate | percent }} passed the gate
+              @if (v.failedScans > 0) {
+                · {{ v.failedScans }} failed
+              }
+            } @else {
+              none in this range
             }
           </dd>
         </div>
+        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
+          <dt class="text-[0.8125rem] text-fg-muted">Active branches</dt>
+          @if (footprint(); as f) {
+            <dd class="text-2xl font-semibold tabular-nums">
+              {{ format(f.active)
+              }}<span class="text-base font-normal text-fg-muted"> of {{ format(f.total) }}</span>
+            </dd>
+            <dd class="text-[0.8125rem] text-fg-muted">
+              @if (f.mergeRequests > 0) {
+                {{ format(f.mergeRequests) }} active merge requests
+              } @else {
+                no active merge requests
+              }
+            </dd>
+          } @else {
+            <dd class="text-2xl font-semibold text-fg-muted">–</dd>
+          }
+        </div>
       </dl>
 
-      <div class="grid gap-4 lg:grid-cols-3" [class.opacity-60]="overview.isLoading()">
-        <div class="card min-w-0 lg:col-span-2">
-          <h2>Open issues over time</h2>
-          <p class="mb-3 text-[0.8125rem] text-fg-muted">
-            Findings of each project's latest main-branch analysis, day by day (UTC).
-          </p>
-          <app-line-chart
-            [data]="v.openTrend"
-            label="Open issues on main branches over time"
-            valueLabel="open issues"
-            categoryLabel="Day"
-          />
-        </div>
+      <!-- Where the open issues are. -->
+      @if (v.open > 0) {
+        <div class="grid gap-4 lg:grid-cols-3" [class.opacity-60]="overview.isLoading()">
+          <div class="card min-w-0 lg:col-span-2">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2>Open issues by project</h2>
+              @if (v.chartTruncated) {
+                <span class="sub">Top 20 by open issues</span>
+              }
+            </div>
+            <p class="mb-3 text-[0.8125rem] text-fg-muted">
+              Latest main-branch findings per project, stacked by severity. Select a column to open
+              the project.
+            </p>
+            <app-column-chart
+              [series]="severitySeries"
+              [data]="v.openByProject"
+              label="Open issues by project and severity"
+              categoryLabel="Project"
+              [height]="180"
+            />
+          </div>
 
-        <div class="card flex min-w-0 flex-col gap-5">
-          <div>
-            <h2 class="mb-3">Open issues by severity</h2>
-            @if (v.open > 0) {
-              <app-segmented-bar [parts]="v.severityParts" label="Open issues by severity" />
-            } @else {
-              <p class="message">No open issues.</p>
+          <div class="card flex min-w-0 flex-col gap-5">
+            <div>
+              <h2 class="mb-3">By severity</h2>
+              <app-segmented-bar
+                [parts]="v.severityParts"
+                [selectable]="true"
+                (partSelect)="openSeverity($event)"
+                label="Open issues by severity"
+              />
+              <p class="mt-2 text-xs text-fg-muted">
+                Select a severity to see the projects with such issues.
+              </p>
+            </div>
+            <div>
+              <h2 class="mb-3">By kind</h2>
+              <ul class="flex flex-col gap-2.5">
+                @for (k of v.kinds; track k.kind) {
+                  <li class="grid grid-cols-[7rem_1fr] items-center gap-3 text-sm">
+                    <span class="text-fg-muted">{{ k.label }}</span>
+                    <span class="flex items-center gap-2">
+                      @if (k.count > 0) {
+                        <span
+                          class="h-3 rounded-r bg-primary"
+                          [style.width.%]="k.share * 85"
+                          aria-hidden="true"
+                        ></span>
+                      }
+                      <span class="font-semibold tabular-nums">{{ format(k.count) }}</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- How things evolve over the chosen range. -->
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2>Trends</h2>
+          <div
+            class="inline-flex rounded-md border border-line p-0.5"
+            role="group"
+            aria-label="Trend range"
+          >
+            @for (d of ranges; track d) {
+              <button
+                type="button"
+                class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
+                [class]="d === days() ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'"
+                [attr.aria-pressed]="d === days()"
+                (click)="selectRange(d)"
+              >
+                {{ d }} days
+              </button>
             }
           </div>
-          <div>
-            <h2 class="mb-3">By kind</h2>
-            <ul class="flex flex-col gap-2.5">
-              @for (k of v.kinds; track k.kind) {
-                <li class="grid grid-cols-[7rem_1fr] items-center gap-3 text-sm">
-                  <span class="text-fg-muted">{{ k.label }}</span>
-                  <span class="flex items-center gap-2">
-                    @if (k.count > 0) {
-                      <span
-                        class="h-3 rounded-r bg-primary"
-                        [style.width.%]="k.share * 85"
-                        aria-hidden="true"
-                      ></span>
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2" [class.opacity-60]="overview.isLoading()">
+          <div class="card min-w-0">
+            <h3 class="font-semibold">Open issues over time</h3>
+            <p class="mb-3 text-[0.8125rem] text-fg-muted">
+              Findings of each project's latest main-branch analysis, day by day (UTC).
+            </p>
+            <app-line-chart
+              [data]="v.openTrend"
+              label="Open issues on main branches over time"
+              valueLabel="open issues"
+              categoryLabel="Day"
+            />
+          </div>
+          <div class="card min-w-0">
+            <h3 class="font-semibold">Scans per day</h3>
+            <p class="mb-3 text-[0.8125rem] text-fg-muted">
+              Analyses of every branch and merge request, by quality gate (UTC days).
+            </p>
+            <app-column-chart
+              [series]="gateSeries"
+              [data]="v.scansPerDay"
+              label="Scans per day by quality gate"
+              categoryLabel="Day"
+              [height]="180"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- What needs attention now. -->
+      <div class="grid gap-4 xl:grid-cols-2">
+        <div class="min-w-0">
+          <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2>Failing quality gates</h2>
+            <a class="text-sm" routerLink="/projects">All projects →</a>
+          </div>
+          @if (v.failingProjects.length === 0) {
+            <p class="message">
+              @if (v.analyzed > 0) {
+                Every analyzed project passes its quality gate.
+              } @else {
+                No project has been analyzed yet.
+              }
+            </p>
+          } @else {
+            <ul
+              class="flex flex-col divide-y divide-line border-y border-line"
+              aria-label="Failing projects"
+            >
+              @for (row of v.failingProjects; track row.project.id) {
+                <li class="flex items-start justify-between gap-3 py-2.5">
+                  <div class="min-w-0">
+                    <a
+                      class="font-medium break-words"
+                      [routerLink]="['/projects', row.project.id]"
+                      >{{ row.project.name }}</a
+                    >
+                    @if (row.analysis.gateReason) {
+                      <p class="sub break-words">{{ row.analysis.gateReason }}</p>
                     }
-                    <span class="font-semibold tabular-nums">{{ k.count }}</span>
-                  </span>
+                    <p class="sub">
+                      <a [routerLink]="['/analyses', row.analysis.id]">{{
+                        row.analysis.createdAt | date: 'short'
+                      }}</a>
+                      · <code>{{ row.analysis.commitSha | shortSha }}</code>
+                    </p>
+                  </div>
+                  <div class="flex w-28 shrink-0 flex-col items-end gap-1">
+                    <span class="text-sm font-semibold tabular-nums">{{ row.open }} open</span>
+                    @if (row.open > 0) {
+                      <app-segmented-bar
+                        class="w-full"
+                        variant="thin"
+                        [parts]="row.parts"
+                        [label]="'Open issues of ' + row.project.name + ' by severity'"
+                      />
+                    }
+                  </div>
                 </li>
               }
             </ul>
-          </div>
-        </div>
-      </div>
-
-      <div class="card min-w-0" [class.opacity-60]="overview.isLoading()">
-        <h2>Scans per day</h2>
-        <p class="mb-3 text-[0.8125rem] text-fg-muted">
-          Analyses of every branch and merge request, by quality gate (UTC days).
-        </p>
-        <app-column-chart
-          [series]="gateSeries"
-          [data]="v.scansPerDay"
-          label="Scans per day by quality gate"
-          categoryLabel="Day"
-          [height]="160"
-        />
-      </div>
-
-      <div class="grid gap-4 xl:grid-cols-3">
-        <div class="min-w-0 xl:col-span-2">
-          <h2 class="mb-2">Projects</h2>
-          <div class="table-scroll">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th scope="col">Project</th>
-                  <th scope="col">Quality gate</th>
-                  <th scope="col" class="numeric">Open</th>
-                  <th scope="col" class="hidden w-40 sm:table-cell">Severity</th>
-                  <th scope="col" class="hidden md:table-cell">Last analysis</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of v.projects; track row.project.id) {
-                  @let latest = row.project.latestMainAnalysis;
-                  <tr>
-                    <td class="break-words">
-                      <a [routerLink]="['/projects', row.project.id]">{{ row.project.name }}</a>
-                    </td>
-                    <td>
-                      @if (latest) {
-                        <app-gate-badge [status]="latest.gate" [reason]="latest.gateReason" />
-                      } @else {
-                        <span class="text-[0.8125rem] text-fg-muted">Not analyzed</span>
-                      }
-                    </td>
-                    <td class="numeric">{{ latest ? row.open : '–' }}</td>
-                    <td class="hidden align-middle sm:table-cell">
-                      @if (latest) {
-                        <app-segmented-bar
-                          variant="thin"
-                          [parts]="row.parts"
-                          [label]="'Open issues of ' + row.project.name + ' by severity'"
-                        />
-                      }
-                    </td>
-                    <td class="hidden whitespace-nowrap md:table-cell">
-                      @if (latest) {
-                        <a [routerLink]="['/analyses', latest.id]">{{
-                          latest.createdAt | date: 'medium'
-                        }}</a>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          }
         </div>
 
         <div class="min-w-0">
@@ -218,7 +299,10 @@
           @if (v.overview.recentAnalyses.length === 0) {
             <p class="message">No analyses yet.</p>
           } @else {
-            <ul class="flex flex-col divide-y divide-line border-y border-line">
+            <ul
+              class="flex flex-col divide-y divide-line border-y border-line"
+              aria-label="Recent analyses"
+            >
               @for (r of v.overview.recentAnalyses; track r.analysis.id) {
                 <li class="flex items-start justify-between gap-3 py-2.5">
                   <div class="min-w-0">
