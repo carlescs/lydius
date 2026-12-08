@@ -1,79 +1,140 @@
-<section class="flex max-w-lg flex-col gap-4">
-  <h1>Account</h1>
+<section class="flex max-w-5xl flex-col gap-8">
+  <header class="flex flex-col gap-1">
+    <h1>Account</h1>
+    <p class="message">Your profile, your preferences and the ways you sign in.</p>
+  </header>
+
   @if (user(); as current) {
-    <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-      <dt class="text-fg-muted">User name</dt>
-      <dd class="break-all">{{ current.userName }}</dd>
-      <dt class="text-fg-muted">Display name</dt>
-      <dd>{{ current.displayName || '—' }}</dd>
-      <dt class="text-fg-muted">Role</dt>
-      <dd>{{ current.isAdmin ? 'Admin' : 'User' }}</dd>
-    </dl>
+    <section
+      class="grid gap-x-8 gap-y-3 lg:grid-cols-[14rem_minmax(0,1fr)]"
+      aria-labelledby="profile-title"
+    >
+      <div class="flex flex-col gap-1">
+        <h2 id="profile-title" class="text-base">Profile</h2>
+        <p class="message text-sm">Who you are in Lydius.</p>
+      </div>
+      <div class="card flex flex-wrap items-center gap-4">
+        <span
+          class="grid size-14 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
+          aria-hidden="true"
+        >
+          {{ initials() }}
+        </span>
+        <div class="min-w-0 flex-1">
+          <div class="text-lg font-semibold break-words">
+            {{ current.displayName || current.userName }}
+          </div>
+          <dl class="sub flex flex-wrap gap-x-4">
+            <div class="flex gap-1">
+              <dt>User name</dt>
+              <dd class="break-all text-fg">{{ current.userName }}</dd>
+            </div>
+            <div class="flex gap-1">
+              <dt>Role</dt>
+              <dd class="text-fg">{{ current.isAdmin ? 'Admin' : 'User' }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
   }
 
-  <app-appearance-card />
-
-  <app-notifications-card />
-
-  <form
-    class="card flex flex-col gap-4"
-    [formGroup]="form"
-    (ngSubmit)="changePassword()"
-    novalidate
+  <section
+    class="grid gap-x-8 gap-y-3 lg:grid-cols-[14rem_minmax(0,1fr)]"
+    aria-labelledby="preferences-title"
   >
-    <h2>Change password</h2>
-    <label class="field">
-      <span class="field-label">Current password</span>
-      <input
-        class="input"
-        type="password"
-        formControlName="currentPassword"
-        autocomplete="current-password"
-        required
-      />
-    </label>
-    <label class="field">
-      <span class="field-label">New password</span>
-      <input
-        class="input"
-        type="password"
-        formControlName="newPassword"
-        autocomplete="new-password"
-        required
-      />
-      @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
-        <span class="field-error">At least {{ minPasswordLength }} characters.</span>
-      }
-    </label>
-    <label class="field">
-      <span class="field-label">Confirm new password</span>
-      <input
-        class="input"
-        type="password"
-        formControlName="confirmPassword"
-        autocomplete="new-password"
-        required
-      />
-      @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
-        <span class="field-error">The passwords do not match.</span>
-      }
-    </label>
-
-    @if (error(); as message) {
-      <p class="message-error" role="alert">{{ message }}</p>
-    }
-    @if (saved()) {
-      <p class="message" role="status">Password changed. Other sessions were signed out.</p>
-    }
-
-    <div class="actions">
-      <button type="submit" class="btn btn-primary w-full sm:w-auto" [disabled]="submitting()">
-        Change password
-      </button>
+    <div class="flex flex-col gap-1">
+      <h2 id="preferences-title" class="text-base">Preferences</h2>
+      <p class="message text-sm">
+        How Lydius looks and when it tells you about failed quality gates.
+      </p>
     </div>
-  </form>
+    <div class="flex min-w-0 flex-col gap-4">
+      <app-appearance-card />
+      <app-notifications-card />
+    </div>
+  </section>
 
-  <app-passkeys-card />
+  <section
+    class="grid gap-x-8 gap-y-3 lg:grid-cols-[14rem_minmax(0,1fr)]"
+    aria-labelledby="security-title"
+  >
+    <div class="flex flex-col gap-1">
+      <h2 id="security-title" class="text-base">Sign-in and access</h2>
+      <p class="message text-sm">
+        Your password, your passkeys and the tokens assistants use to reach Lydius.
+      </p>
+    </div>
+    <div class="flex min-w-0 flex-col gap-4">
+      <form
+        class="card flex flex-col gap-4"
+        [formGroup]="form"
+        (ngSubmit)="changePassword()"
+        aria-labelledby="password-title"
+        novalidate
+      >
+        <div class="flex flex-col gap-1">
+          <h3 id="password-title" class="text-lg">Password</h3>
+          <p class="message text-sm">
+            At least {{ minPasswordLength }} characters. Changing it signs out your other sessions.
+          </p>
+        </div>
+        <label class="field sm:max-w-[calc(50%-0.5rem)]">
+          <span class="field-label">Current password</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="currentPassword"
+            autocomplete="current-password"
+            required
+          />
+        </label>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="field">
+            <span class="field-label">New password</span>
+            <input
+              class="input"
+              type="password"
+              formControlName="newPassword"
+              autocomplete="new-password"
+              required
+            />
+            @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
+              <span class="field-error">At least {{ minPasswordLength }} characters.</span>
+            }
+          </label>
+          <label class="field">
+            <span class="field-label">Confirm new password</span>
+            <input
+              class="input"
+              type="password"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+              required
+            />
+            @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
+              <span class="field-error">The passwords do not match.</span>
+            }
+          </label>
+        </div>
 
-  <app-access-tokens-card />
+        @if (error(); as message) {
+          <p class="message-error" role="alert">{{ message }}</p>
+        }
+        @if (saved()) {
+          <p class="message" role="status">Password changed. Other sessions were signed out.</p>
+        }
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary w-full sm:w-auto" [disabled]="submitting()">
+            Change password
+          </button>
+        </div>
+      </form>
+
+      <app-passkeys-card />
+
+      <app-access-tokens-card />
+    </div>
+  </section>
 </section>

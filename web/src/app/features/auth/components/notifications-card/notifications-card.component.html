@@ -1,6 +1,6 @@
 <section class="card flex flex-col gap-4" aria-labelledby="notifications-title">
   <div class="flex flex-col gap-1">
-    <h2 id="notifications-title">Notifications</h2>
+    <h3 id="notifications-title" class="text-lg">Notifications</h3>
     <p class="message text-sm">
       Get a notification on your phone or computer when a quality gate fails, even while Lydius is
       closed. Tapping it opens the analysis.
@@ -79,11 +79,13 @@
     <p class="message" role="status">{{ message }}</p>
   }
 
-  <div class="flex flex-col gap-2 sm:flex-row">
+  @if (!thisDevice() && unavailableReason(); as reason) {
+    <p class="message text-sm" role="note">{{ reason }}</p>
+  }
+
+  <div class="flex flex-col gap-2 empty:hidden sm:flex-row">
     @if (!thisDevice()) {
-      @if (unavailableReason(); as reason) {
-        <p class="message flex-1 text-sm" role="note">{{ reason }}</p>
-      } @else {
+      @if (!unavailableReason()) {
         <button type="button" class="btn btn-primary" (click)="enable()" [disabled]="busy()">
           <app-icon name="bell" class="size-4" />
           Turn on for this device
