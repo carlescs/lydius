@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideFakeMonaco } from '../../testing/monaco';
 import {
   CodeAnnotation,
+  CodeGutterBadge,
   CodeLineBadge,
   CodeViewerComponent,
   LineRange,
@@ -16,6 +17,7 @@ describe('CodeViewerComponent', () => {
       highlight?: LineRange | null;
       annotations?: readonly CodeAnnotation[];
       lineBadges?: readonly CodeLineBadge[];
+      gutterBadges?: readonly CodeGutterBadge[];
       focusLine?: { readonly line: number; readonly nonce: number } | null;
     },
     options: { fail?: boolean } = {},
@@ -123,6 +125,54 @@ describe('CodeViewerComponent', () => {
     expect((badges[1].options['after'] as { inlineClassName: string }).inlineClassName).toBe(
       'code-viewer-point-badge-over',
     );
+  });
+
+  it('renders gutterBadges in the glyph margin and updates them when inputs change', async () => {
+    const { fixture, editors } = await render({
+      code: 'void M(bool b)\n{\n  if (b) { }\n}',
+      fileName: 'a.cs',
+      firstLine: 10,
+      gutterBadges: [
+        { line: 9, text: '+9', tooltip: 'out of range' },
+        { line: 11, text: '+1', tooltip: '+1 (if)' },
+        { line: 12, text: '+2', tooltip: '+2 (if, &&)', overLimit: true },
+      ],
+    });
+
+    expect(editors[0].options['glyphMargin']).toBe(true);
+    expect(editors[0].options['lineNumbersMinChars']).toBe(4);
+    expect(editors[0].glyphWidgets.length).toBe(2);
+
+    const pills = editors[0].glyphWidgets.map((w) =>
+      w.domNode.querySelector('.code-viewer-gutter-badge'),
+    );
+    expect(pills.map((p) => p?.textContent)).toEqual(['+1', '+2']);
+    expect(pills[0]?.getAttribute('title')).toBe('+1 (if)');
+    expect(pills[0]?.classList.contains('code-viewer-gutter-badge-over')).toBe(false);
+    expect(pills[1]?.classList.contains('code-viewer-gutter-badge-over')).toBe(true);
+    expect(editors[0].glyphWidgets[0].position.range).toEqual(
+      expect.objectContaining({ startLineNumber: 2, endLineNumber: 2 }),
+    );
+    expect(editors[0].glyphWidgets[1].position.range).toEqual(
+      expect.objectContaining({ startLineNumber: 3, endLineNumber: 3 }),
+    );
+
+    fixture.componentRef.setInput('gutterBadges', [
+      { line: 12, text: '+2', tooltip: '+2 (if, &&)', active: true },
+    ]);
+    fixture.detectChanges();
+
+    expect(editors[0].glyphWidgets.length).toBe(1);
+    const updatedPill = editors[0].glyphWidgets[0].domNode.querySelector(
+      '.code-viewer-gutter-badge',
+    );
+    expect(updatedPill?.classList.contains('code-viewer-gutter-badge-active')).toBe(true);
+
+    fixture.componentRef.setInput('gutterBadges', []);
+    fixture.detectChanges();
+
+    expect(editors[0].options['glyphMargin']).toBe(false);
+    expect(editors[0].glyphWidgets).toEqual([]);
   });
 
   it('updates the same editor when the code changes and disposes it when destroyed', async () => {

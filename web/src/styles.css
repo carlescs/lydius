@@ -266,4 +266,46 @@
     font-style: italic;
     font-weight: 600;
   }
+
+  .code-viewer-gutter-slot {
+    overflow: visible;
+    pointer-events: auto;
+  }
+
+  .code-viewer-gutter-inner {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    height: 100%;
+    padding-left: 4px;
+  }
+
+  .code-viewer-gutter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-primary);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+
+  .code-viewer-gutter-badge-over {
+    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  .code-viewer-gutter-badge-active {
+    border-color: var(--color-severity-high);
+    background: color-mix(in srgb, var(--color-severity-medium) 34%, transparent);
+    color: var(--color-fg);
+  }
 }

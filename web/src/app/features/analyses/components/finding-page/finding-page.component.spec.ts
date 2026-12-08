@@ -153,6 +153,20 @@ describe('FindingPageComponent', () => {
       'code-viewer-point-badge-over',
     );
 
+    expect(editors[0].options['glyphMargin']).toBe(true);
+    expect(editors[0].glyphWidgets.map((w) => w.position.range.startLineNumber)).toEqual([3, 7]);
+    const gutterPills = editors[0].glyphWidgets.map((w) =>
+      w.domNode.querySelector('.code-viewer-gutter-badge'),
+    );
+    expect(gutterPills.map((p) => p?.textContent)).toEqual(['+2', '+1']);
+    expect(gutterPills.map((p) => p?.getAttribute('title'))).toEqual([
+      '+2 (if, &&) · sum 3',
+      '+1 (if) · sum 4',
+    ]);
+    expect(gutterPills.every((p) => p?.classList.contains('code-viewer-gutter-badge-over'))).toBe(
+      true,
+    );
+
     element
       .querySelector('[data-testid="complexity-line-16"]')!
       .dispatchEvent(new MouseEvent('click'));
@@ -163,6 +177,11 @@ describe('FindingPageComponent', () => {
       editors[0].decorations.some(
         (d) => d.options['inlineClassName'] === 'code-viewer-point-active',
       ),
+    ).toBe(true);
+    expect(
+      editors[0].glyphWidgets[1].domNode
+        .querySelector('.code-viewer-gutter-badge')
+        ?.classList.contains('code-viewer-gutter-badge-active'),
     ).toBe(true);
   });
 
