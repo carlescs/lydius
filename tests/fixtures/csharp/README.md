@@ -9,6 +9,7 @@ Expected findings (`csharp/jwt-validation-disabled` needs a NuGet package, so on
 
 | File | Rule |
 | --- | --- |
+| `Async/Jobs.cs` | `csharp/undisposed-field` (an `HttpClient` field of a class that is not `IDisposable`), `csharp/async-void` (Medium), `csharp/sync-over-async` (`.Result` in an async method, Medium), `csharp/unobserved-task`, `csharp/undisposed-local` (a `StreamReader` without `using`) |
 | `Data/Expressions.cs` | `csharp/code-injection` (`DataTable.Compute` with interpolated expression/filter) |
 | `Data/OrderRepository.cs` | `csharp/sql-injection` ×2 (concatenation, interpolation through a local) |
 | `Files/TempFiles.cs` | `csharp/insecure-temp-file` (`Path.GetTempFileName()`; `Path.GetRandomFileName()` is safe) |

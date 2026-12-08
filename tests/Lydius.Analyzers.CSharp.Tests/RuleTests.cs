@@ -180,6 +180,38 @@ public sealed class RuleTests
         { "csharp/nested-ternary", """class C { int M(bool a, bool b) => a ? 1 : b ? 2 : 3; }""" },
         { "csharp/nested-ternary", """class C { int M(bool a, bool b, bool c) => (a ? b : c) ? 1 : 2; }""" },
         { "csharp/nested-ternary", """class C { int M(bool a, bool b) => a ? F(b ? 1 : 2) : 3; int F(int x) => x; }""" },
+
+        // Blocking on async code
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { int M(Task<int> t) => t.Result; }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { void M(Task t) { t.Wait(); } }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { string M(System.Net.Http.HttpClient c) => c.GetStringAsync("https://example.org").GetAwaiter().GetResult(); }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { void M(Task a, Task b) { Task.WaitAll(a, b); } }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { async Task<int> M(Task<int> t) { await Task.Yield(); return t.ConfigureAwait(false).GetAwaiter().GetResult(); } }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { async Task M() { System.Threading.Thread.Sleep(100); await Task.Yield(); } }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { int M(ValueTask<int> t) => t.Result; }""" },
+
+        // Unobserved tasks
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; void M() { SaveAsync(); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { void M() { Task.Run(() => System.Console.WriteLine("x")); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { void M(System.IO.Stream s, byte[] b) { s.WriteAsync(b); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { void M(System.Threading.SemaphoreSlim s) { s.WaitAsync().ConfigureAwait(false); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { void M(System.IO.Stream? s) { s?.FlushAsync(); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; void Start() => SaveAsync(); }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; System.Action M() => () => SaveAsync(); }""" },
+
+        // Undisposed objects
+        { "csharp/undisposed-local", """class C { string M(string p) { var reader = new System.IO.StreamReader(p); return reader.ReadToEnd(); } }""" },
+        { "csharp/undisposed-local", """class C { string M(string p) => new System.IO.StreamReader(p).ReadToEnd(); }""" },
+        { "csharp/undisposed-local", """class C { long M(string p) { var s = System.IO.File.OpenRead(p); return s.Length; } }""" },
+        { "csharp/undisposed-local", """class C { void M() { new System.Threading.Timer(_ => { }, null, 0, 1000); } }""" },
+        { "csharp/undisposed-local", """class C { async System.Threading.Tasks.Task<string> M() { var client = new System.Net.Http.HttpClient(); return await client.GetStringAsync("https://example.org"); } }""" },
+        { "csharp/undisposed-local", """class C { System.Threading.CancellationToken M() => new System.Threading.CancellationTokenSource(1000).Token; }""" },
+
+        // Undisposed fields
+        { "csharp/undisposed-field", """class C { private readonly System.Net.Http.HttpClient client = new(); string Get() => client.GetStringAsync("https://example.org").Result; }""" },
+        { "csharp/undisposed-field", """class C : System.IDisposable { private readonly System.Threading.Timer timer; private readonly System.IO.Stream log; C(string p) { timer = new System.Threading.Timer(_ => { }); log = System.IO.File.OpenWrite(p); } public void Dispose() => timer.Dispose(); }""" },
+        { "csharp/undisposed-field", """class C { System.Threading.ReaderWriterLockSlim Lock { get; } = new(); }""" },
+        { "csharp/undisposed-field", """class C : System.IAsyncDisposable { private System.IO.FileStream? s; void Open(string p) { this.s = new System.IO.FileStream(p, System.IO.FileMode.Open); } public System.Threading.Tasks.ValueTask DisposeAsync() => default; }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -338,6 +370,44 @@ public sealed class RuleTests
         { "csharp/nested-ternary", """using System.Linq; class C { object M(bool a, int[] xs) => a ? (from x in xs select x > 0 ? 1 : 0) : xs; }""" },
         { "csharp/nested-ternary", """class C { int M(int? a, int? b) => (a ?? b) is int v ? v : 0; }""" },
         { "csharp/nested-ternary", """class C { string M(int a) => a switch { 1 => "one", 2 => "two", _ => "other" }; }""" },
+        // Tasks, event handlers, lambdas given to Func<Task>, bodies that catch everything.
+
+        // Awaited, finished, guarded by IsCompleted, ContinueWith callbacks, Result of something that is not a task.
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { async Task<int> M(Task<int> t) => await t; }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { async Task<int> M(Task<int> a, Task<int> b) { await Task.WhenAll(a, b); return a.Result + b.Result; } }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { int M(Task<int> t) => t.IsCompletedSuccessfully ? t.Result : -1; }""" },
+        { "csharp/sync-over-async", """using System.Threading.Tasks; class C { Task<int> M(Task<int> t) => t.ContinueWith(x => x.Result + 1); }""" },
+        { "csharp/sync-over-async", """class C { int M(Outcome o) => o.Result; } class Outcome { public int Result { get; set; } }""" },
+        { "csharp/sync-over-async", """class C { void M() { System.Threading.Thread.Sleep(100); } }""" },
+
+        // Awaited, kept, discarded on purpose, observed with ContinueWith, not a task.
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; async Task M() { await SaveAsync(); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; void M() { _ = SaveAsync(); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; Task M() { var t = SaveAsync(); return t; } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; void M() { SaveAsync().ContinueWith(t => System.Console.WriteLine(t.Exception), TaskContinuationOptions.OnlyOnFaulted); } }""" },
+        { "csharp/unobserved-task", """class C { void Save() { } void M() { Save(); } }""" },
+        { "csharp/unobserved-task", """using System.Threading.Tasks; class C { Task SaveAsync() => Task.CompletedTask; Task Start() => SaveAsync(); System.Func<Task> M() => () => SaveAsync(); }""" },
+
+        // using, disposed in finally, returned, passed on, stored, nothing to release.
+        { "csharp/undisposed-local", """class C { string M(string p) { using var reader = new System.IO.StreamReader(p); return reader.ReadToEnd(); } }""" },
+        { "csharp/undisposed-local", """class C { string M(string p) { using (var reader = new System.IO.StreamReader(p)) { return reader.ReadToEnd(); } } }""" },
+        { "csharp/undisposed-local", """class C { string M(string p) { var reader = new System.IO.StreamReader(p); try { return reader.ReadToEnd(); } finally { reader.Dispose(); } } }""" },
+        { "csharp/undisposed-local", """class C { System.IO.Stream M(string p) { var s = System.IO.File.OpenRead(p); s.Position = 10; return s; } }""" },
+        { "csharp/undisposed-local", """class C { System.IO.StreamReader M(string p) { var s = System.IO.File.OpenRead(p); return new System.IO.StreamReader(s); } }""" },
+        { "csharp/undisposed-local", """class C { byte[] M() { var m = new System.IO.MemoryStream(); m.WriteByte(1); return m.ToArray(); } }""" },
+        { "csharp/undisposed-local", """class C { System.Threading.CancellationToken M() { var cts = new System.Threading.CancellationTokenSource(); cts.Cancel(); return cts.Token; } }""" },
+        { "csharp/undisposed-local", """class C { System.Collections.Generic.List<System.IDisposable> all = new(); void M() { var t = new System.Threading.Timer(_ => { }); all.Add(t); } }""" },
+        { "csharp/undisposed-local", """class C { System.IO.Stream M(string p) { var reader = new System.IO.StreamReader(p); return reader.BaseStream; } }""" },
+        { "csharp/undisposed-local", """class B : System.IDisposable { public B With(int x) => this; public void Dispose() { } } class C { B M() { var b = new B().With(1); return b; } }""" },
+
+        // Disposed in Dispose, injected, static, passed on.
+        { "csharp/undisposed-field", """class C : System.IDisposable { private readonly System.Net.Http.HttpClient client = new(); public void Dispose() => client.Dispose(); }""" },
+        { "csharp/undisposed-field", """class C : System.IDisposable { private System.Threading.Timer? timer = new(_ => { }); protected virtual void Dispose(bool disposing) { if (disposing) timer?.Dispose(); } public void Dispose() => Dispose(true); }""" },
+        { "csharp/undisposed-field", """class C(System.Net.Http.HttpClient client) { private readonly System.Net.Http.HttpClient http = client; }""" },
+        { "csharp/undisposed-field", """class C { private static readonly System.Net.Http.HttpClient Shared = new(); }""" },
+        { "csharp/undisposed-field", """class C { private readonly System.Net.Http.HttpClientHandler handler = new(); System.Net.Http.HttpClient Create() => new(handler); }""" },
+        { "csharp/undisposed-field", """class C { private readonly System.IO.MemoryStream buffer = new(); }""" },
+        { "csharp/undisposed-field", """class C { private readonly System.Threading.SemaphoreSlim gate = new(1, 1); }""" },
     };
 
     [Theory]
@@ -380,6 +450,8 @@ public sealed class RuleTests
     [InlineData("""using Microsoft.AspNetCore.Cors.Infrastructure; class C { void M(CorsPolicyBuilder p) => p.AllowAnyOrigin(); }""", Severity.Medium)]
     [InlineData("""using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class PController : ControllerBase { [HttpGet] public Task<string> Go(HttpClient h, string url) => h.GetStringAsync(url); }""", Severity.High)]
     [InlineData("""using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class PController : ControllerBase { [HttpGet] public Task<string> Go(HttpClient h, string id) => h.GetStringAsync($"https://api.internal/v1/{id}"); }""", Severity.Medium)]
+    [InlineData("""using System.Threading.Tasks; class C { async Task<int> M(Task<int> t) { await Task.Yield(); return t.Result; } }""", Severity.Medium)]
+    [InlineData("""using System.Threading.Tasks; class C { int M(Task<int> t) => t.Result; }""", Severity.Low)]
     public void Severities_follow_the_risk(string code, Severity severity) =>
         Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
 
@@ -427,6 +499,17 @@ public sealed class RuleTests
         var finding = Assert.Single(findings);
         Assert.Equal(("csharp/null-dereference", Severity.Low), (finding.RuleId, finding.Severity));
         Assert.Contains("'s' may be null", finding.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""using System.Threading.Tasks; class C { int M(Task<int> t) { if (!t.Wait(1000) || t.Result < 0) return -1; return 0; } }""")]
+    [InlineData("""using System.Threading.Tasks; class C { int M(Task<int> t) { if (!t.Wait(1000)) return -1; return t.Result; } }""")]
+    public void Result_after_a_wait_with_a_timeout_is_not_reported_again(string code)
+    {
+        var finding = Assert.Single(Analyze(code));
+
+        Assert.Equal(("csharp/sync-over-async", Severity.Low), (finding.RuleId, finding.Severity));
+        Assert.StartsWith(".Wait()", finding.Message, StringComparison.Ordinal);
     }
 
     [Fact]

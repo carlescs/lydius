@@ -155,6 +155,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Eleven CWE Top 25 rules: XSS, disabled CSRF validation, path traversal, code injection, unrestricted file upload, unbounded `stackalloc`, disabled input validation, permissive CORS, sensitive data exposure, SSRF and disabled request size limits (ADR 0035)
 - [x] Rule: `Path.GetTempFileName()` is insecure (use `Path.GetRandomFileName()`), and a cyclomatic complexity rule (`CyclomaticComplexity` calculation) whose maximum each project sets on its Rules tab, 15 by default (ADR 0036)
 - [x] Rule: nested ternary (`?:`) expressions, including chained ternaries (ADR 0038)
+- [x] Rules: blocking on tasks, unobserved tasks, and undisposed locals and fields (ADR 0039)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
