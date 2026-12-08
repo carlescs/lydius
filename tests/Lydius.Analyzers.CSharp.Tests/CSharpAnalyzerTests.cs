@@ -120,7 +120,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
             Path.Combine(root, "other", "Moved.slnx"),
             "<Solution><Project Path=\"../VulnerableApp.csproj\" /></Solution>", TestContext.Current.CancellationToken);
 
-        var result = await new CSharpAnalyzer("other/Moved.slnx").ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+        var result = await new CSharpAnalyzer(TestRules.All, "other/Moved.slnx").ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal((LoadMode.MSBuild, 1), (result.Mode, result.ProjectCount));
         Assert.Equal(Expected.Length, result.Findings.Count);
@@ -189,7 +189,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
     }
 
     private Task<CSharpResult> ScanAsync() =>
-        new CSharpAnalyzer().ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+        new CSharpAnalyzer(TestRules.All).ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
     private void CopyFixture(string target = "")
     {

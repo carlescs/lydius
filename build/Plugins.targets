@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    Ships the first-party rule plugins (ADR 0040) with a host: each plugin assembly lands in
+    $(OutDir)plugins/<AssemblyName>/ on build, and in the publish output (CLI tool package, API image) on publish.
+    The host does not reference the plugins' code; it loads them from that folder at run time.
+  -->
+  <ItemGroup>
+    <LydiusPlugin Include="$(MSBuildThisFileDirectory)..\src\Lydius.Rules.CSharp\Lydius.Rules.CSharp.csproj" />
+    <LydiusPlugin Include="$(MSBuildThisFileDirectory)..\src\Lydius.Rules.Secrets\Lydius.Rules.Secrets.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="@(LydiusPlugin)" ReferenceOutputAssembly="false" OutputItemType="LydiusPluginAssembly" Private="false" />
+  </ItemGroup>
+
+  <Target Name="AddLydiusPlugins" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <Content Include="@(LydiusPluginAssembly)" Link="plugins\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

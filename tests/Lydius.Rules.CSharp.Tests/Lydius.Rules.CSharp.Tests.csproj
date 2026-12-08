@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Rules.CSharp\Lydius.Rules.CSharp.csproj" />
+    <ProjectReference Include="..\..\src\Lydius.Analyzers.CSharp\Lydius.Analyzers.CSharp.csproj" />
+  </ItemGroup>
+</Project>

@@ -113,7 +113,7 @@ public sealed class SecretsAnalyzerTests : IDisposable
     {
         Write("samples/a.txt", FakeSecrets.Get("github-token"));
 
-        var result = await new SecretsAnalyzer().ScanAsync(
+        var result = await new SecretsAnalyzer(TestRules.All).ScanAsync(
             new Workspace(root), new AnalyzerOptions { Exclude = ["samples/**"] }, TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Findings);
@@ -134,7 +134,7 @@ public sealed class SecretsAnalyzerTests : IDisposable
     public void Dispose() => Directory.Delete(root, recursive: true);
 
     private Task<SecretsResult> ScanAsync() =>
-        new SecretsAnalyzer().ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+        new SecretsAnalyzer(TestRules.All).ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
     private void CopyFixture()
     {

@@ -6,18 +6,6 @@ namespace Lydius.Core.Tests.Rules;
 public sealed class RuleCatalogTests
 {
     [Fact]
-    public void Ids_are_unique_and_every_rule_is_described()
-    {
-        Assert.Equal(RuleCatalog.All.Count, RuleCatalog.All.Select(r => r.Id).Distinct(StringComparer.Ordinal).Count());
-        Assert.All(RuleCatalog.All, r =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(r.Name));
-            Assert.False(string.IsNullOrWhiteSpace(r.Description));
-        });
-        Assert.Single(RuleCatalog.All, r => r.Kind == FindingKind.Sca);
-    }
-
-    [Fact]
     public void Advisories_are_turned_off_together()
     {
         Assert.Equal(RuleCatalog.VulnerableDependencyId, RuleCatalog.CatalogIdFor(FindingKind.Sca, "GHSA-aaaa-bbbb-cccc"));

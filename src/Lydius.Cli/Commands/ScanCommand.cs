@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Lydius.Analyzers.CSharp;
+using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Git;
@@ -13,6 +14,7 @@ using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Core.Rules;
+using Lydius.Plugins;
 
 namespace Lydius.Cli.Commands;
 
@@ -93,13 +95,18 @@ internal static class ScanCommand
             Description = "Don't upload the lines of code around each finding (secrets in them are always masked). The dashboard then shows no code.",
         };
 
+        var pluginsOption = new Option<DirectoryInfo?>("--plugins")
+        {
+            Description = $"Folder of rule plugins, one subfolder per plugin. Defaults to ${PluginCatalog.PathVariable}, then the plugins that come with the CLI.",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
             Options =
             {
                 pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
                 mergeRequestTitleOption, mergeRequestUrlOption,
-                excludeOption, solutionOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
+                excludeOption, solutionOption, pluginsOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
 
@@ -158,23 +165,21 @@ internal static class ScanCommand
                     output.WriteLine($"Rules turned off for this project: {string.Join(", ", disabled.Order(StringComparer.Ordinal))}");
                 }
 
-                var sca = await new ScaAnalyzer(lydius).ScanAsync(workspace, options, ct);
-                ScanReport.WriteProblems(error, sca.Problems);
-                ScanReport.WriteDependencies(output, sca);
+                var catalog = PluginCatalog.Read(
+                    parseResult.GetValue(pluginsOption)?.FullName ?? environment.Get(PluginCatalog.PathVariable) ?? PluginCatalog.DefaultPath);
+                ScanReport.WritePlugins(output, error, catalog);
 
-                var secrets = await new SecretsAnalyzer().ScanAsync(workspace, options, ct);
-                ScanReport.WriteProblems(error, secrets.Problems);
-                ScanReport.WriteSecretsScan(output, secrets);
-
-                var csharp = await new CSharpAnalyzer(parseResult.GetValue(solutionOption), maxCyclomaticComplexity: projectRules.MaxCyclomaticComplexity)
-                    .ScanAsync(workspace, options, ct);
-                ScanReport.WriteProblems(error, csharp.Problems);
-                ScanReport.WriteCSharpScan(output, csharp);
-
-                var findings = Merge(Enabled(sca.Findings, disabled), Enabled(secrets.Findings, disabled), Enabled(csharp.Findings, disabled));
-                var snippets = parseResult.GetValue(noSnippetsOption)
-                    ? new Dictionary<Finding, CodeSnippet>()
-                    : await SnippetCollector.CollectAsync(workspace.RootPath, findings, ct);
+                var (sca, findings, snippets) = await AnalyzeAsync(
+                    workspace,
+                    options,
+                    catalog,
+                    projectRules,
+                    lydius,
+                    parseResult.GetValue(solutionOption),
+                    collectSnippets: !parseResult.GetValue(noSnippetsOption),
+                    output,
+                    error,
+                    ct);
 
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(
@@ -243,6 +248,54 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    /// <summary>
+    /// Loads the plugins, runs every analyzer and collects the snippets, then unloads the plugins: nothing of theirs
+    /// outlives this method, so the runtime can free them before the upload.
+    /// </summary>
+    private static async Task<(ScaResult Sca, List<Finding> Findings, IReadOnlyDictionary<Finding, CodeSnippet> Snippets)> AnalyzeAsync(
+        Workspace workspace,
+        AnalyzerOptions options,
+        PluginCatalog catalog,
+        ProjectRulesResponse projectRules,
+        ILydiusServer lydius,
+        string? solution,
+        bool collectSnippets,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        var disabled = projectRules.DisabledRules.ToHashSet(StringComparer.Ordinal);
+        using var plugins = LoadedPlugins.Load(catalog);
+        RuleParameters ParametersOf(RuleDefinition rule) => new(rule.Parameters, projectRules.RuleSettings?.For(rule.Id));
+
+        var sca = await new ScaAnalyzer(lydius).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, sca.Problems);
+        ScanReport.WriteDependencies(output, sca);
+
+        // Every secret rule runs, even ones the project turned off: they also mask secrets in snippets.
+        var secretRules = plugins.CreateRules<ISecretRule>(ParametersOf);
+        var secrets = await new SecretsAnalyzer(secretRules).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, secrets.Problems);
+        ScanReport.WriteSecretsScan(output, secrets);
+
+        var csharp = await new CSharpAnalyzer(plugins.CreateRules<ICSharpRule>(ParametersOf), solution).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, csharp.Problems);
+        ScanReport.WriteCSharpScan(output, csharp);
+
+        var findings = Merge(Enabled(sca.Findings, disabled), Enabled(secrets.Findings, disabled), Enabled(csharp.Findings, disabled));
+        IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
+        if (collectSnippets && secretRules.Count == 0)
+        {
+            error.WriteLine("warning: no secret rules are loaded, so code snippets could not be masked and are not uploaded.");
+        }
+        else if (collectSnippets)
+        {
+            snippets = await SnippetCollector.CollectAsync(workspace.RootPath, findings, secretRules, ct);
+        }
+
+        return (sca, findings, snippets);
     }
 
     /// <summary>

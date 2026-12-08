@@ -3,6 +3,7 @@ using Lydius.Core.Rules;
 using Lydius.Data.Entities;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Lydius.Data;
 
@@ -60,7 +61,16 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             project.Property(p => p.TokenHash).HasMaxLength(64);
             project.HasIndex(p => p.TokenHash).IsUnique();
             project.Property(p => p.DisabledRules).HasColumnType("text[]");
-            project.Property(p => p.MaxCyclomaticComplexity).HasDefaultValue(ComplexityLimits.Default);
+            project.Property(p => p.RuleSettings)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasConversion(
+                    settings => RuleSettingsJson.Serialize(settings),
+                    json => RuleSettingsJson.Deserialize(json),
+                    new ValueComparer<RuleSettings>(
+                        (a, b) => RuleSettingsJson.Serialize(a) == RuleSettingsJson.Serialize(b),
+                        settings => RuleSettingsJson.Serialize(settings).GetHashCode(StringComparison.Ordinal),
+                        settings => RuleSettingsJson.Deserialize(RuleSettingsJson.Serialize(settings))));
             project.HasMany(p => p.Branches).WithOne(b => b.Project).HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 

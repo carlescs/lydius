@@ -14,9 +14,11 @@
     <ProjectReference Include="..\Lydius.Analyzers.Sca\Lydius.Analyzers.Sca.csproj" />
     <ProjectReference Include="..\Lydius.Analyzers.Secrets\Lydius.Analyzers.Secrets.csproj" />
     <ProjectReference Include="..\Lydius.Analyzers.CSharp\Lydius.Analyzers.CSharp.csproj" />
+    <ProjectReference Include="..\Lydius.Plugins\Lydius.Plugins.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Lydius.Cli.Tests" />
     <InternalsVisibleTo Include="Lydius.EndToEnd.Tests" />
   </ItemGroup>
+  <Import Project="..\..\build\Plugins.targets" />
 </Project>

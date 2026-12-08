@@ -1,18 +1,24 @@
 using Lydius.Core.Findings;
+using Lydius.Plugins;
 using Microsoft.CodeAnalysis;
 
 namespace Lydius.Analyzers.CSharp.Rules;
 
-/// <summary>One C# check. Rules see one syntax tree at a time, with its semantic model.</summary>
+/// <summary>
+/// One C# check, shipped in a plugin (ADR 0040). Rules see one syntax tree at a time, with its semantic model. A rule class
+/// carries a <see cref="LydiusRuleAttribute"/> with kind <see cref="FindingKind.Sast"/>, which gives its id, severity and help
+/// link; it has a parameterless constructor, or one taking <see cref="RuleParameters"/> when it declares
+/// <see cref="RuleParameterAttribute"/>s.
+/// </summary>
 public interface ICSharpRule
 {
     /// <summary>Stable id, part of the fingerprint: never rename one.</summary>
-    string Id { get; }
+    string Id => RuleMetadata.Of(GetType()).Id;
 
-    Severity Severity { get; }
+    Severity Severity => RuleMetadata.Of(GetType()).Severity ?? Severity.Medium;
 
     /// <summary>Usually the CWE entry.</summary>
-    Uri HelpUri { get; }
+    Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
 
     IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct);
 }
