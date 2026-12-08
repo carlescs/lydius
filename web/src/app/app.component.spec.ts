@@ -39,14 +39,16 @@ describe('AppComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('app-brand')).toBeNull();
+    expect(element.querySelector('app-header')).toBeNull();
     expect(element.querySelector('app-sidebar')).toBeNull();
     expect(element.querySelector('router-outlet')).toBeNull();
   });
 
-  it('gives signed-in users the sidebar and a router outlet', async () => {
+  it('gives signed-in users the header, sidebar and a router outlet', async () => {
     await loadSession(http, currentUser());
     const element = await render();
 
+    expect(element.querySelector('app-header')).toBeTruthy();
     expect(element.querySelector('app-sidebar')).toBeTruthy();
     expect(element.querySelector('router-outlet')).toBeTruthy();
   });
@@ -55,6 +57,7 @@ describe('AppComponent', () => {
     await loadSession(http, null);
     const element = await render();
 
+    expect(element.querySelector('app-header')).toBeNull();
     expect(element.querySelector('app-sidebar')).toBeNull();
     expect(element.querySelector('app-brand')).toBeTruthy();
     expect(element.querySelector('router-outlet')).toBeTruthy();

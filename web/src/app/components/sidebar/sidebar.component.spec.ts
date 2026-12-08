@@ -5,6 +5,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { SidebarService } from '../../services/sidebar.service';
 import { currentUser } from '../../testing/fixtures';
 import { loadSession } from '../../testing/session';
 import { SidebarComponent } from './sidebar.component';
@@ -40,8 +41,6 @@ describe('SidebarComponent', () => {
   }
 
   const aside = () => element.querySelector('aside')!;
-  const menuButton = () =>
-    element.querySelector<HTMLButtonElement>('[aria-label="Open navigation"]')!;
   const button = (text: string) =>
     [...element.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
   const linkTexts = () =>
@@ -50,28 +49,19 @@ describe('SidebarComponent', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => http.verify());
 
-  it('lists the pages for the user', async () => {
+  it('lists the main pages for non-admin users without settings', async () => {
     await render(true, false);
     expect(linkTexts()).toEqual(['Overview', 'Projects']);
-    expect(element.textContent).toContain('Ada');
-    expect(button('Sign out')).toBeTruthy();
+    expect(element.querySelector('a[href="/settings"]')).toBeNull();
   });
 
-  it('shows admins the settings', async () => {
+  it('shows admins the main settings at the bottom of the sidebar', async () => {
     await render(true);
-    expect(linkTexts()).toEqual(['Overview', 'Projects', 'Settings']);
-    expect(element.querySelector('a[href="/settings"]')).toBeTruthy();
-  });
-
-  it('ends on the sign-in page after signing out', async () => {
-    await render(true);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
-    button('Sign out').click();
-    http.expectOne('/api/auth/sign-out').flush(null);
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(navigate).toHaveBeenCalledWith('/sign-in');
+    expect(linkTexts()).toEqual(['Overview', 'Projects']);
+    const settingsLink = element.querySelector<HTMLAnchorElement>('a[href="/settings"]')!;
+    expect(settingsLink).toBeTruthy();
+    expect(settingsLink.closest('nav[aria-label="Main"]')).toBeNull();
+    expect(settingsLink.closest('div.border-t')).toBeTruthy();
   });
 
   describe('on mobile', () => {
@@ -80,17 +70,16 @@ describe('SidebarComponent', () => {
     it('keeps the closed drawer out of reach', () => {
       expect(aside().hasAttribute('inert')).toBe(true);
       expect(aside().hasAttribute('data-open')).toBe(false);
-      expect(menuButton().getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('opens the drawer from the menu button and closes it with Escape', async () => {
-      menuButton().click();
+    it('opens the drawer and closes it with Escape', async () => {
+      const sidebar = TestBed.inject(SidebarService);
+      sidebar.toggleOpen();
       await fixture.whenStable();
 
       expect(aside().hasAttribute('data-open')).toBe(true);
       expect(aside().hasAttribute('inert')).toBe(false);
       expect(aside().getAttribute('role')).toBe('dialog');
-      expect(menuButton().getAttribute('aria-expanded')).toBe('true');
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await fixture.whenStable();
@@ -98,13 +87,14 @@ describe('SidebarComponent', () => {
     });
 
     it('closes the drawer from the backdrop and after navigating', async () => {
-      menuButton().click();
+      const sidebar = TestBed.inject(SidebarService);
+      sidebar.toggleOpen();
       await fixture.whenStable();
       element.querySelector<HTMLElement>('[aria-hidden="true"].fixed')!.click();
       await fixture.whenStable();
       expect(aside().hasAttribute('data-open')).toBe(false);
 
-      menuButton().click();
+      sidebar.toggleOpen();
       await fixture.whenStable();
       await TestBed.inject(Router).navigateByUrl('/projects');
       await fixture.whenStable();

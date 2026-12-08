@@ -1,0 +1,124 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { SidebarService } from '../../services/sidebar.service';
+import { currentUser } from '../../testing/fixtures';
+import { loadSession } from '../../testing/session';
+import { HeaderComponent } from './header.component';
+
+@Component({ template: '' })
+class BlankPage {}
+
+describe('HeaderComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<HeaderComponent>;
+  let element: HTMLElement;
+
+  async function render(desktop: boolean, displayName: string | null = 'Ada'): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [HeaderComponent],
+      providers: [
+        provideRouter([{ path: '**', component: BlankPage }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            observe: () => of<BreakpointState>({ matches: desktop, breakpoints: {} }),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    await loadSession(http, currentUser({ displayName }));
+    fixture = TestBed.createComponent(HeaderComponent);
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+  }
+
+  const button = (text: string) =>
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
+  const menuButton = () =>
+    element.querySelector<HTMLButtonElement>('[aria-label="Open navigation"]')!;
+  const userMenuTrigger = () =>
+    element.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+  const userMenu = () => document.querySelector<HTMLElement>('[role="menu"]');
+
+  afterEach(() => {
+    fixture?.destroy();
+    http.verify();
+  });
+
+  it('shows the signed-in user menu trigger and sign-out button', async () => {
+    await render(true);
+    expect(userMenuTrigger().textContent).toContain('Ada');
+    expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('false');
+    expect(button('Sign out')).toBeTruthy();
+    expect(userMenu()).toBeNull();
+  });
+
+  it('opens a user menu with a settings entry pointing to account settings', async () => {
+    await render(true);
+
+    userMenuTrigger().click();
+    fixture.detectChanges();
+
+    const menu = userMenu()!;
+    expect(menu).toBeTruthy();
+    expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('true');
+    const settingsItem = menu.querySelector<HTMLAnchorElement>('a[role="menuitem"]')!;
+    expect(settingsItem.textContent?.trim()).toBe('Settings');
+    expect(settingsItem.getAttribute('href')).toBe('/account');
+
+    settingsItem.click();
+    fixture.detectChanges();
+    expect(userMenu()).toBeNull();
+  });
+
+  it('closes the user menu on Escape and on navigation', async () => {
+    await render(true);
+
+    userMenuTrigger().click();
+    fixture.detectChanges();
+    expect(userMenu()).toBeTruthy();
+
+    userMenu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(userMenu()).toBeNull();
+
+    userMenuTrigger().click();
+    fixture.detectChanges();
+    expect(userMenu()).toBeTruthy();
+
+    await TestBed.inject(Router).navigateByUrl('/projects');
+    fixture.detectChanges();
+    expect(userMenu()).toBeNull();
+  });
+
+  it('ends on the sign-in page after signing out', async () => {
+    await render(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    button('Sign out').click();
+    http.expectOne('/api/auth/sign-out').flush(null);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(navigate).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('toggles the mobile navigation drawer from the menu button', async () => {
+    await render(false);
+    const sidebar = TestBed.inject(SidebarService);
+
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    menuButton().click();
+    await fixture.whenStable();
+
+    expect(sidebar.drawerOpen()).toBe(true);
+    expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+  });
+});

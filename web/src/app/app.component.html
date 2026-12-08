@@ -46,10 +46,11 @@
 } @else {
   <app-sidebar />
   <div
-    class="transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-60 lg:data-[compact]:pl-16"
+    class="flex min-h-dvh flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-60 lg:data-[compact]:pl-16"
     [attr.data-compact]="compact() || null"
   >
-    <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <app-header />
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <router-outlet />
     </main>
   </div>

@@ -1,0 +1,92 @@
+<header
+  class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 bg-surface-inverse px-2 text-fg-inverse shadow-sm sm:px-4 lg:border-b lg:border-line lg:bg-surface lg:px-8 lg:text-fg lg:shadow-none"
+>
+  <button
+    #menuButton
+    type="button"
+    class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 lg:hidden"
+    aria-controls="sidebar"
+    [attr.aria-expanded]="drawerOpen()"
+    aria-label="Open navigation"
+    (click)="sidebar.toggleOpen()"
+  >
+    <app-icon name="menu" />
+  </button>
+  <app-brand class="lg:hidden" />
+
+  @if (user(); as current) {
+    <div class="ml-auto flex items-center gap-1 sm:gap-2">
+      <button
+        #menuTrigger
+        type="button"
+        class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors"
+        [class]="
+          menuOpen()
+            ? 'bg-white/10 text-fg-inverse lg:bg-surface-muted lg:text-fg'
+            : 'text-fg-inverse/80 hover:bg-white/10 hover:text-fg-inverse lg:text-fg lg:hover:bg-surface-muted'
+        "
+        cdkOverlayOrigin
+        #origin="cdkOverlayOrigin"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-controls]="menuOpen() ? 'user-menu' : null"
+        (click)="toggleMenu()"
+      >
+        <app-icon name="user" class="size-4" />
+        <span class="max-w-28 truncate sm:max-w-48">{{
+          current.displayName || current.userName
+        }}</span>
+        <app-icon
+          name="chevron-down"
+          class="size-4 opacity-70 transition-transform"
+          [class.rotate-180]="menuOpen()"
+        />
+      </button>
+
+      <button
+        type="button"
+        class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 text-sm font-medium text-fg-inverse/80 transition-colors hover:bg-white/10 hover:text-fg-inverse lg:text-fg-muted lg:hover:bg-surface-muted lg:hover:text-fg"
+        title="Sign out"
+        (click)="signOut()"
+      >
+        <app-icon name="sign-out" class="size-4" />
+        <span class="sr-only sm:not-sr-only">Sign out</span>
+      </button>
+    </div>
+
+    <ng-template
+      cdkConnectedOverlay
+      [cdkConnectedOverlayOrigin]="origin"
+      [cdkConnectedOverlayOpen]="menuOpen()"
+      [cdkConnectedOverlayPositions]="positions"
+      [cdkConnectedOverlayHasBackdrop]="true"
+      cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+      (backdropClick)="closeMenu()"
+      (detach)="closeMenu()"
+      (overlayKeydown)="$event.key === 'Escape' && closeMenu(true)"
+    >
+      <div
+        id="user-menu"
+        class="flex min-w-52 flex-col rounded-lg border border-line bg-surface py-1 text-fg shadow-xl"
+        role="menu"
+        aria-label="User menu"
+      >
+        <div class="border-b border-line px-3 py-2">
+          <p class="truncate text-sm font-medium">{{ current.displayName || current.userName }}</p>
+          @if (current.displayName) {
+            <p class="truncate text-xs text-fg-muted">@{{ current.userName }}</p>
+          }
+        </div>
+        <a
+          class="flex items-center gap-2.5 px-3 py-2 text-sm text-fg no-underline transition-colors hover:bg-surface-muted hover:no-underline"
+          role="menuitem"
+          routerLink="/account"
+          (click)="closeMenu()"
+        >
+          <app-icon name="settings" class="size-4 text-fg-muted" />
+          <span>Settings</span>
+        </a>
+      </div>
+    </ng-template>
+  }
+</header>
