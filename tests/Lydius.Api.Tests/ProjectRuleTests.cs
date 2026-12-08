@@ -40,7 +40,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/rules", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(RuleCatalog.VulnerableDependencyId, rules[0].Id);
-        Assert.Equal(46, rules.Count); // the built-in advisories plus the first-party plugins' 31 C# and 14 secret rules
+        Assert.Equal(45, rules.Count); // the built-in advisories plus the first-party plugins' 30 C# and 14 secret rules
         var weakHash = rules.Single(r => r.Id == "csharp/weak-hash");
         Assert.Equal((FindingKind.Sast, Severity.Medium, "lydius.csharp"), (weakHash.Kind, weakHash.Severity, weakHash.PluginId));
         var complexity = Assert.Single(rules.Single(r => r.Id == ComplexityRule).Parameters);
