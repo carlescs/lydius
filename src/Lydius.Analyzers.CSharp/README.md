@@ -4,7 +4,8 @@ Roslyn-based checks for C#. `ProjectLoader` opens the repository's solution (or 
 MSBuild for full type information, and falls back to compiling the files against the .NET framework
 when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/0023-more-csharp-rules.md`,
 `docs/adr/0024-regex-dos-and-null-dereference.md`, `docs/adr/0034-async-void.md`,
-`docs/adr/0035-cwe-top-25-rules.md`, `docs/adr/0036-temp-file-and-cyclomatic-complexity-rules.md` and `docs/adr/0038-nested-ternary-rule.md`.
+`docs/adr/0035-cwe-top-25-rules.md`, `docs/adr/0036-temp-file-and-cyclomatic-complexity-rules.md`, `docs/adr/0038-nested-ternary-rule.md` and
+`docs/adr/0039-async-and-disposable-rules.md`.
 
 | Rule | Severity | Finds |
 | --- | --- | --- |
@@ -35,3 +36,7 @@ when MSBuild cannot load them. See `docs/adr/0008-csharp-sast.md`, `docs/adr/002
 | `csharp/insecure-temp-file` | Medium | `Path.GetTempFileName()`: predictable names in a shared folder; use `Path.GetRandomFileName()` in a private directory |
 | `csharp/cyclomatic-complexity` | Low | Methods, constructors and operators with a cyclomatic complexity above the project's maximum (15 unless the project sets another; `CyclomaticComplexity.Of` counts the decision points) |
 | `csharp/nested-ternary` | Low | Conditional (`?:`) expressions nested inside another conditional expression, including chained ternaries |
+| `csharp/sync-over-async` | Medium (Low outside async functions) | `.Result`, `.Wait()`, `.GetAwaiter().GetResult()`, `Task.WaitAll/WaitAny` on unfinished tasks, and `Thread.Sleep` in async functions |
+| `csharp/unobserved-task` | Low | Calls returning a `Task`/`ValueTask` that are neither awaited nor kept (`_ = …` marks fire-and-forget on purpose) |
+| `csharp/undisposed-local` | Low | Disposable objects created without `using` and never disposed, returned or passed on, and objects used once and dropped |
+| `csharp/undisposed-field` | Low | Disposable fields a class creates itself, when the class is not `IDisposable` or its `Dispose` leaves them out |
