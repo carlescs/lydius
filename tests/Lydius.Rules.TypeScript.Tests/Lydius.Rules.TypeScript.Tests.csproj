@@ -3,4 +3,7 @@
     <ProjectReference Include="..\..\src\Lydius.Rules.TypeScript\Lydius.Rules.TypeScript.csproj" />
     <ProjectReference Include="..\..\src\Lydius.Analyzers.TypeScript\Lydius.Analyzers.TypeScript.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\PluginContractTests.cs" Link="Shared\PluginContractTests.cs" />
+  </ItemGroup>
 </Project>
