@@ -133,76 +133,61 @@
               </div>
             }
 
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <div class="relative flex items-center">
-                  <app-icon
-                    name="search"
-                    class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
-                  />
-                  <input
-                    #search
-                    type="search"
-                    class="input h-8 w-48 pr-7 pl-8 text-sm sm:w-56"
-                    placeholder="Search packages…"
-                    aria-label="Search packages"
-                    [value]="searchQuery()"
-                    (input)="setQuery(search.value)"
-                    (keydown.enter)="onSearchEnter($event)"
-                  />
-                  @if (hasSearchQuery()) {
-                    <button
-                      type="button"
-                      class="absolute right-1.5 flex size-5 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg"
-                      aria-label="Clear search"
-                      title="Clear search"
-                      (click)="setQuery('')"
-                    >
-                      <app-icon name="close" class="size-3.5" />
-                    </button>
-                  }
+                <div
+                  class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
+                  role="group"
+                  aria-label="View"
+                >
+                  <button
+                    type="button"
+                    class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      view() === 'grid'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="view() === 'grid'"
+                    (click)="setView('grid')"
+                  >
+                    Grid
+                  </button>
+                  <button
+                    type="button"
+                    class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      view() === 'tree'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="view() === 'tree'"
+                    (click)="setView('tree')"
+                  >
+                    Tree
+                  </button>
+                  <button
+                    type="button"
+                    class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    [class]="
+                      view() === 'graph'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                    "
+                    [attr.aria-pressed]="view() === 'graph'"
+                    (click)="setView('graph')"
+                  >
+                    Graph
+                  </button>
                 </div>
 
                 @if (view() === 'graph') {
-                  @if (hasSearchQuery()) {
-                    <div class="flex items-center gap-1">
-                      <span class="px-1 text-xs font-medium text-fg-muted tabular-nums">
-                        {{ graphMatchCount() }}
-                        {{ graphMatchCount() === 1 ? 'match' : 'matches' }}
-                      </span>
-                      @if (graphMatchCount() > 0) {
-                        <div
-                          class="inline-flex items-center rounded-md border border-line bg-surface"
-                        >
-                          <button
-                            type="button"
-                            class="flex size-7 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-                            aria-label="Previous match"
-                            title="Previous match"
-                            (click)="stepGraphMatch(-1)"
-                          >
-                            <app-icon name="chevron-left" class="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            class="flex size-7 cursor-pointer items-center justify-center rounded-r-md border-l border-line text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-                            aria-label="Next match"
-                            title="Next match"
-                            (click)="stepGraphMatch(1)"
-                          >
-                            <app-icon name="chevron-right" class="size-3.5" />
-                          </button>
-                        </div>
-                      }
-                    </div>
-                  }
-
                   <div
-                    class="inline-flex items-center rounded-md border border-line bg-surface p-0.5"
+                    class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
                   >
                     <button
                       type="button"
-                      class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
+                      class="inline-flex h-full cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
                       [class]="
                         filterToMatches()
                           ? 'bg-primary text-on-primary'
@@ -217,7 +202,7 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
+                      class="inline-flex h-full items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors"
                       [class]="
                         !filterToMatches()
                           ? 'cursor-default text-fg-muted opacity-45'
@@ -238,79 +223,6 @@
                       Dependencies
                     </button>
                   </div>
-                }
-
-                @if (ecosystems().length > 1) {
-                  <div
-                    class="inline-flex flex-wrap items-center gap-1"
-                    role="group"
-                    aria-label="Ecosystem"
-                  >
-                    <button
-                      type="button"
-                      class="h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors"
-                      [class]="
-                        !ecosystem()
-                          ? 'border-primary bg-primary text-on-primary'
-                          : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
-                      "
-                      [attr.aria-pressed]="!ecosystem()"
-                      (click)="setEcosystem(undefined)"
-                    >
-                      All <span class="tabular-nums opacity-80">{{ items().length }}</span>
-                    </button>
-                    @for (e of ecosystems(); track e.ecosystem) {
-                      <button
-                        type="button"
-                        class="h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors"
-                        [class]="
-                          ecosystem() === e.ecosystem
-                            ? 'border-primary bg-primary text-on-primary'
-                            : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
-                        "
-                        [attr.aria-pressed]="ecosystem() === e.ecosystem"
-                        (click)="setEcosystem(e.ecosystem)"
-                      >
-                        {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
-                      </button>
-                    }
-                  </div>
-                }
-
-                @if (lockfiles().length > 1) {
-                  <label class="flex items-center gap-2 text-xs font-medium text-fg-muted">
-                    <span>Manifest</span>
-                    <select
-                      class="input h-8 w-auto max-w-64 text-sm sm:max-w-80"
-                      aria-label="Manifest"
-                      #lock
-                      (change)="setLockfile(lock.value)"
-                    >
-                      <option value="" [selected]="!lockfile()">All</option>
-                      @for (path of lockfiles(); track path) {
-                        <option [value]="path" [selected]="path === lockfile()">{{ path }}</option>
-                      }
-                    </select>
-                  </label>
-                }
-
-                <label
-                  class="checkbox h-8 px-1 text-xs font-medium whitespace-nowrap text-fg-muted"
-                >
-                  <input
-                    #vulnerableOnly
-                    type="checkbox"
-                    class="size-4 accent-primary"
-                    [checked]="vulnerable()"
-                    (change)="setVulnerableOnly(vulnerableOnly.checked)"
-                  />
-                  With advisories only
-                </label>
-
-                @if (hasFilter()) {
-                  <button type="button" class="btn h-8 px-2.5 text-xs" (click)="clearFilters()">
-                    Clear filters
-                  </button>
                 }
               </div>
 
@@ -339,13 +251,13 @@
                   </button>
 
                   <div
-                    class="inline-flex items-center rounded-md border border-line bg-surface"
+                    class="inline-flex h-8 items-center rounded-md border border-line bg-surface"
                     role="group"
                     aria-label="Zoom controls"
                   >
                     <button
                       type="button"
-                      class="flex size-8 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                      class="flex h-full w-8 cursor-pointer items-center justify-center rounded-l-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
                       aria-label="Zoom out"
                       title="Zoom out"
                       (click)="zoomGraphOut()"
@@ -360,7 +272,7 @@
                     </span>
                     <button
                       type="button"
-                      class="flex size-8 cursor-pointer items-center justify-center text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                      class="flex h-full w-8 cursor-pointer items-center justify-center text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
                       aria-label="Zoom in"
                       title="Zoom in"
                       (click)="zoomGraphIn()"
@@ -369,13 +281,13 @@
                     </button>
                     <button
                       type="button"
-                      class="flex h-8 cursor-pointer items-center gap-1 rounded-r-md border-l border-line px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                      class="flex h-full cursor-pointer items-center gap-1 rounded-r-md border-l border-line px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
                       aria-label="Fit to view"
                       title="Fit graph to view"
                       (click)="fitGraphToView()"
                     >
                       <app-icon name="fit" class="size-3.5" />
-                      <span class="hidden sm:inline">Fit</span>
+                      <span class="hidden lg:inline">Fit</span>
                     </button>
                   </div>
 
@@ -387,7 +299,7 @@
                     (click)="resetGraphLayout()"
                   >
                     <app-icon name="refresh" class="size-3.5" />
-                    <span class="hidden sm:inline">Reset</span>
+                    <span class="hidden lg:inline">Reset</span>
                   </button>
 
                   <button
@@ -407,58 +319,150 @@
                     (click)="toggleFullscreen()"
                   >
                     <app-icon [name]="isFullscreen() ? 'minimize' : 'maximize'" class="size-3.5" />
-                    <span class="hidden sm:inline">{{
+                    <span class="hidden lg:inline">{{
                       isFullscreen() ? 'Restore' : 'Full screen'
                     }}</span>
                   </button>
                 }
+              </div>
+            </div>
 
+            <div class="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+              <div class="relative flex items-center">
+                <app-icon
+                  name="search"
+                  class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
+                />
+                <input
+                  #search
+                  type="search"
+                  class="input h-8 w-56 pl-8 text-sm sm:w-64"
+                  [class]="view() === 'graph' && hasSearchQuery() ? 'pr-36' : 'pr-7'"
+                  placeholder="Search packages…"
+                  aria-label="Search packages"
+                  [value]="searchQuery()"
+                  (input)="setQuery(search.value)"
+                  (keydown.enter)="onSearchEnter($event)"
+                />
+                @if (hasSearchQuery()) {
+                  <div class="absolute right-1.5 flex items-center gap-0.5">
+                    @if (view() === 'graph') {
+                      <span
+                        class="px-1 text-xs font-medium whitespace-nowrap text-fg-muted tabular-nums"
+                        role="status"
+                      >
+                        {{ graphMatchCount() }}
+                        {{ graphMatchCount() === 1 ? 'match' : 'matches' }}
+                      </span>
+                      <button
+                        type="button"
+                        class="flex size-5 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+                        aria-label="Previous match"
+                        title="Previous match"
+                        [disabled]="graphMatchCount() === 0"
+                        (click)="stepGraphMatch(-1)"
+                      >
+                        <app-icon name="chevron-left" class="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="flex size-5 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+                        aria-label="Next match"
+                        title="Next match (Enter)"
+                        [disabled]="graphMatchCount() === 0"
+                        (click)="stepGraphMatch(1)"
+                      >
+                        <app-icon name="chevron-right" class="size-3.5" />
+                      </button>
+                      <span class="mx-0.5 h-4 w-px bg-line" aria-hidden="true"></span>
+                    }
+                    <button
+                      type="button"
+                      class="flex size-5 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-muted hover:text-fg"
+                      aria-label="Clear search"
+                      title="Clear search"
+                      (click)="setQuery('')"
+                    >
+                      <app-icon name="close" class="size-3.5" />
+                    </button>
+                  </div>
+                }
+              </div>
+
+              @if (ecosystems().length > 1) {
                 <div
-                  class="inline-flex items-center rounded-md border border-line bg-surface p-0.5"
+                  class="inline-flex flex-wrap items-center gap-1"
                   role="group"
-                  aria-label="View"
+                  aria-label="Ecosystem"
                 >
                   <button
                     type="button"
-                    class="h-7 cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+                    class="h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors"
                     [class]="
-                      view() === 'grid'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                      !ecosystem()
+                        ? 'border-primary bg-primary text-on-primary'
+                        : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
                     "
-                    [attr.aria-pressed]="view() === 'grid'"
-                    (click)="setView('grid')"
+                    [attr.aria-pressed]="!ecosystem()"
+                    (click)="setEcosystem(undefined)"
                   >
-                    Grid
+                    All <span class="tabular-nums opacity-80">{{ items().length }}</span>
                   </button>
-                  <button
-                    type="button"
-                    class="h-7 cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
-                    [class]="
-                      view() === 'tree'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
-                    "
-                    [attr.aria-pressed]="view() === 'tree'"
-                    (click)="setView('tree')"
-                  >
-                    Tree
-                  </button>
-                  <button
-                    type="button"
-                    class="h-7 cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
-                    [class]="
-                      view() === 'graph'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
-                    "
-                    [attr.aria-pressed]="view() === 'graph'"
-                    (click)="setView('graph')"
-                  >
-                    Graph
-                  </button>
+                  @for (e of ecosystems(); track e.ecosystem) {
+                    <button
+                      type="button"
+                      class="h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors"
+                      [class]="
+                        ecosystem() === e.ecosystem
+                          ? 'border-primary bg-primary text-on-primary'
+                          : 'border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg'
+                      "
+                      [attr.aria-pressed]="ecosystem() === e.ecosystem"
+                      (click)="setEcosystem(e.ecosystem)"
+                    >
+                      {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
+                    </button>
+                  }
                 </div>
-              </div>
+              }
+
+              @if (lockfiles().length > 1) {
+                <select
+                  class="input h-8 w-48 truncate text-sm"
+                  aria-label="Manifest"
+                  [title]="lockfile() || 'All manifests'"
+                  #lock
+                  (change)="setLockfile(lock.value)"
+                >
+                  <option value="" [selected]="!lockfile()">All manifests</option>
+                  @for (path of lockfiles(); track path) {
+                    <option [value]="path" [selected]="path === lockfile()">{{ path }}</option>
+                  }
+                </select>
+              }
+
+              <label class="checkbox h-8 px-1 text-xs font-medium whitespace-nowrap text-fg-muted">
+                <input
+                  #vulnerableOnly
+                  type="checkbox"
+                  class="size-4 accent-primary"
+                  [checked]="vulnerable()"
+                  (change)="setVulnerableOnly(vulnerableOnly.checked)"
+                />
+                With advisories only
+              </label>
+
+              <!-- Always laid out, so showing it never reflows the row. -->
+              <button
+                type="button"
+                class="btn h-8 px-2.5 text-xs"
+                [class.invisible]="!hasFilter()"
+                [attr.aria-hidden]="!hasFilter() || null"
+                [tabindex]="hasFilter() ? 0 : -1"
+                (click)="clearFilters()"
+              >
+                Clear filters
+              </button>
             </div>
           </div>
 
