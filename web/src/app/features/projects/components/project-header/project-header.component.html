@@ -1,78 +1,84 @@
 @let detail = project();
 <header class="flex flex-col gap-4">
-  <div>
-    <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
-    <div class="page-header">
-      <div class="min-w-0">
-        <h1 class="break-words">{{ detail.name }}</h1>
-        @if (detail.repoUrl) {
-          <a
-            class="block truncate text-sm"
-            [href]="detail.repoUrl"
-            rel="noopener noreferrer"
-            target="_blank"
-            >{{ detail.repoUrl }}</a
-          >
-        }
-      </div>
-      <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-        @if (showBranchPicker() && detail.branches.length > 0) {
-          <label class="flex w-full items-center gap-2 text-sm text-fg-muted sm:w-auto">
-            Branch
-            <select
-              class="input sm:w-auto sm:max-w-64"
-              #picker
-              (change)="branchChange.emit(picker.value)"
-            >
-              @for (b of detail.branches; track b.id) {
-                <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                  {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
-                </option>
-              }
-            </select>
-          </label>
-          @if (showOlderToggle()) {
-            <label
-              class="checkbox whitespace-nowrap text-fg-muted"
-              [title]="
-                detail.effectiveBranchWindowDays
-                  ? 'Include branches last analyzed more than ' +
-                    detail.effectiveBranchWindowDays +
-                    ' day(s) ago'
-                  : 'Include older branches'
-              "
-            >
-              <input
-                #olderBranches
-                type="checkbox"
-                class="size-4 accent-primary"
-                [checked]="includeAllBranches()"
-                (change)="includeAllBranchesChange.emit(olderBranches.checked)"
-              />
-              Show older{{
-                !includeAllBranches() && hiddenBranchCount() > 0
-                  ? ' (' + hiddenBranchCount() + ')'
-                  : ''
-              }}
-            </label>
-          }
-        }
-        @if (isAdmin()) {
-          <a class="btn" [routerLink]="['/settings/projects', detail.id]">Settings</a>
-        }
-      </div>
+  <div class="page-header items-start">
+    <div class="min-w-0">
+      <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
+      <h1 class="break-words">{{ detail.name }}</h1>
+      @if (detail.repoUrl) {
+        <a
+          class="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg"
+          [href]="detail.repoUrl"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <span class="truncate">{{ detail.repoUrl }}</span>
+          <app-icon name="external-link" class="size-3.5" />
+        </a>
+      }
     </div>
+    @if (isAdmin()) {
+      <a class="btn" [routerLink]="['/settings/projects', detail.id]">
+        <app-icon name="settings" class="size-4" />
+        Settings
+      </a>
+    }
   </div>
-  <nav class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Project">
-    <!-- The border is on the list, so the links' -mb-px overlaps it without overflowing the nav. -->
-    <ul class="flex w-max min-w-full gap-1 border-b border-line">
+
+  <ng-template #branchControls>
+    <label class="relative flex min-w-0 items-center">
+      <span class="sr-only">Branch</span>
+      <app-icon
+        name="git-branch"
+        class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
+        aria-hidden="true"
+      />
+      <select
+        class="input pl-8 sm:w-auto sm:max-w-64"
+        #picker
+        (change)="branchChange.emit(picker.value)"
+      >
+        @for (b of detail.branches; track b.id) {
+          <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
+            {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+          </option>
+        }
+      </select>
+    </label>
+    @if (showOlderToggle()) {
+      <label
+        class="checkbox text-[0.8125rem] whitespace-nowrap text-fg-muted"
+        [title]="
+          detail.effectiveBranchWindowDays
+            ? 'Include branches last analyzed more than ' +
+              detail.effectiveBranchWindowDays +
+              ' day(s) ago'
+            : 'Include older branches'
+        "
+      >
+        <input
+          #olderBranches
+          type="checkbox"
+          class="size-4 accent-primary"
+          [checked]="includeAllBranches()"
+          (change)="includeAllBranchesChange.emit(olderBranches.checked)"
+        />
+        Show older{{
+          !includeAllBranches() && hiddenBranchCount() > 0 ? ' (' + hiddenBranchCount() + ')' : ''
+        }}
+      </label>
+    }
+  </ng-template>
+
+  @let hasBranchPicker = showBranchPicker() && detail.branches.length > 0;
+  <nav class="tabs-scroll" aria-label="Project">
+    <ul class="tabs items-center">
       @for (tab of tabs; track tab.path) {
         <li>
           <a
-            class="-mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors hover:text-fg hover:no-underline"
+            class="tab"
             [routerLink]="tab.path ? ['/projects', detail.id, tab.path] : ['/projects', detail.id]"
             [queryParams]="tab.path === 'merge-requests' ? null : branchParams()"
-            routerLinkActive="!border-primary !text-fg"
+            routerLinkActive="tab-active"
             [routerLinkActiveOptions]="tab.activeOptions"
             ariaCurrentWhenActive="page"
           >
@@ -81,6 +87,17 @@
           </a>
         </li>
       }
+      @if (hasBranchPicker) {
+        <!-- Wide screens: the branch scopes the tabs, so it sits at the end of their row. -->
+        <li class="ml-auto hidden items-center gap-3 pb-1.5 pl-4 md:flex">
+          <ng-container [ngTemplateOutlet]="branchControls" />
+        </li>
+      }
     </ul>
   </nav>
+  @if (hasBranchPicker) {
+    <div class="flex items-center gap-3 md:hidden">
+      <ng-container [ngTemplateOutlet]="branchControls" />
+    </div>
+  }
 </header>

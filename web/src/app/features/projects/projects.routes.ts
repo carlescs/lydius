@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { DependenciesPageComponent } from './components/dependencies-page/dependencies-page.component';
+import { IssuesPageComponent } from './components/issues-page/issues-page.component';
 import { ManageProjectsPageComponent } from './components/manage-projects-page/manage-projects-page.component';
 import { MergeRequestPageComponent } from './components/merge-request-page/merge-request-page.component';
 import { MergeRequestsPageComponent } from './components/merge-requests-page/merge-requests-page.component';
@@ -10,6 +11,7 @@ import { ProjectSettingsPageComponent } from './components/project-settings-page
 export const PROJECTS_ROUTES: Routes = [
   { path: '', component: ProjectListPageComponent, title: 'Projects · Lydius' },
   { path: ':projectId', component: ProjectPageComponent, title: 'Project · Lydius' },
+  { path: ':projectId/issues', component: IssuesPageComponent, title: 'Issues · Lydius' },
   {
     path: ':projectId/merge-requests',
     component: MergeRequestsPageComponent,

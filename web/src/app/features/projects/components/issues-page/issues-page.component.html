@@ -1,0 +1,88 @@
+<section class="flex flex-col gap-4">
+  @if (project.error()) {
+    <p class="message-error" role="alert">Could not load this project.</p>
+  } @else if (project.value(); as detail) {
+    <app-project-header
+      [project]="detail"
+      [selectedBranch]="selectedBranch()"
+      [includeAllBranches]="allBranches()"
+      (branchChange)="selectBranch($event)"
+      (includeAllBranchesChange)="toggleAllBranches($event)"
+    />
+
+    @if (analysis(); as a) {
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 class="mb-0 break-words">Open issues of {{ a.branchName }}</h2>
+        <p class="text-[0.8125rem] text-fg-muted">
+          From the
+          <a [routerLink]="['/analyses', a.id]"
+            >analysis of <code>{{ a.commitSha | shortSha }}</code></a
+          >, {{ a.createdAt | date: 'MMM d, y, HH:mm' }}
+        </p>
+      </div>
+
+      @if (findings.error()) {
+        <p class="message-error" role="alert">Could not load the issues.</p>
+      } @else if (findings.value(); as result) {
+        @if (result.facets.total === 0) {
+          <p class="message">No issues on {{ a.branchName }}. Nothing to fix here.</p>
+        } @else {
+          <div class="flex flex-col gap-4" [class.opacity-60]="findings.isLoading()">
+            @if (result.facets.severities.length > 0) {
+              <div>
+                <h3 class="sr-only">Open issues by severity</h3>
+                <app-segmented-bar
+                  [parts]="severityParts()"
+                  label="Open issues by severity; select one to show only those"
+                  [selectable]="true"
+                  (partSelect)="applyFilter({ severity: $any($event) })"
+                />
+              </div>
+            }
+            <app-findings-filters
+              [facets]="result.facets"
+              [filter]="filter()"
+              (filterChange)="applyFilter($event)"
+            />
+            @if (result.items.length === 0) {
+              <p class="message">
+                {{
+                  result.facets.total === result.facets.dismissedCount && !isFiltered()
+                    ? 'All issues are dismissed.'
+                    : 'No issues match these filters.'
+                }}
+                @if (isFiltered()) {
+                  <button
+                    type="button"
+                    class="ml-1 cursor-pointer text-primary hover:underline"
+                    (click)="clearFilter()"
+                  >
+                    Clear the filters
+                  </button>
+                }
+              </p>
+            } @else {
+              <div>
+                <app-findings-table [analysisId]="a.id" [findings]="result.items" />
+                <app-pager
+                  [page]="result.page"
+                  [pageSize]="result.pageSize"
+                  [total]="result.total"
+                  (pageChange)="goToPage($event)"
+                />
+              </div>
+            }
+          </div>
+        }
+      } @else {
+        <p class="message">Loading…</p>
+      }
+    } @else {
+      <p class="message">
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+      </p>
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

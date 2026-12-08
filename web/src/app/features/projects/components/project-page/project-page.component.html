@@ -17,26 +17,108 @@
     } @else {
       @let current = selectedBranch();
       @if (current?.latestAnalysis; as latest) {
-        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div
-            class="col-span-2 flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 lg:col-span-1"
-          >
-            <span class="text-[0.8125rem] text-fg-muted">Quality gate</span>
-            <app-gate-badge [status]="latest.gate" />
-            <span class="text-[0.8125rem] text-fg-muted">{{ latest.gateReason }}</span>
-          </div>
-          @for (panel of issuePanels; track panel.label) {
-            <a
-              class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline transition-colors hover:border-primary hover:no-underline"
-              [routerLink]="['/analyses', latest.id]"
-              [queryParams]="panel.queryParams"
-              [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of this analysis'"
+        @let passed = latest.gate === 'Passed';
+        <section
+          class="overflow-hidden rounded-lg border border-line bg-surface"
+          aria-labelledby="latest-analysis-heading"
+        >
+          <div class="flex flex-col lg:flex-row">
+            <!-- The quality gate: the headline of the latest analysis. -->
+            <div
+              class="flex flex-col gap-2 border-l-4 px-5 py-4 max-lg:border-b max-lg:border-b-line lg:w-80 lg:shrink-0 lg:border-r lg:border-r-line"
+              [class]="
+                passed ? 'border-success bg-success-soft/60' : 'border-danger bg-danger-soft/60'
+              "
             >
-              <span class="text-[0.8125rem] text-fg-muted">{{ panel.label }}</span>
-              <span class="text-2xl font-semibold tabular-nums">{{ latest[panel.count] }}</span>
-            </a>
-          }
-        </div>
+              <h2 id="latest-analysis-heading" class="text-[0.8125rem] font-normal text-fg-muted">
+                Latest analysis of {{ current?.name }}
+              </h2>
+              <p
+                class="flex items-center gap-2 text-2xl font-semibold"
+                [class]="passed ? 'text-success' : 'text-danger'"
+              >
+                <app-icon [name]="passed ? 'check-circle' : 'warning'" class="size-6" />
+                Gate {{ passed ? 'passed' : 'failed' }}
+              </p>
+              <p class="text-sm">{{ latest.gateReason }}</p>
+              <p
+                class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-[0.8125rem] text-fg-muted"
+              >
+                <code>{{ latest.commitSha | shortSha }}</code>
+                <span aria-hidden="true">·</span>
+                <time [attr.datetime]="latest.createdAt">{{
+                  latest.createdAt | date: 'MMM d, HH:mm'
+                }}</time>
+                <a
+                  class="ml-auto inline-flex items-center gap-0.5 font-medium"
+                  [routerLink]="['/analyses', latest.id]"
+                  >Open analysis <app-icon name="chevron-right" class="size-4"
+                /></a>
+              </p>
+            </div>
+
+            <div class="flex min-w-0 flex-1 flex-col gap-5 px-5 py-4">
+              <dl class="grid grid-cols-3 divide-x divide-line">
+                @for (panel of issuePanels; track panel.label) {
+                  <div class="flex flex-col px-3 first:pl-0 sm:px-4">
+                    <dt class="text-[0.8125rem] text-fg-muted">
+                      {{ panel.short }}<span class="max-sm:sr-only"> issues</span>
+                    </dt>
+                    <dd>
+                      <a
+                        class="text-3xl font-semibold tabular-nums no-underline hover:underline"
+                        [class]="
+                          panel.count === 'newIssues' && latest.newIssues > 0
+                            ? 'text-danger'
+                            : 'text-fg'
+                        "
+                        [routerLink]="
+                          panel.target === 'issues'
+                            ? ['/projects', detail.id, 'issues']
+                            : ['/analyses', latest.id]
+                        "
+                        [queryParams]="
+                          panel.target === 'issues'
+                            ? {
+                                branch: branchParam(),
+                                newOnly: panel.queryParams['newOnly'] || null,
+                              }
+                            : panel.queryParams
+                        "
+                        [attr.aria-label]="
+                          latest[panel.count] + ' ' + panel.label.toLowerCase() + ': show them'
+                        "
+                        >{{ latest[panel.count] }}</a
+                      >
+                    </dd>
+                  </div>
+                }
+              </dl>
+              @if (latestSeverities(); as parts) {
+                <div>
+                  <div class="mb-2 flex items-baseline justify-between gap-3">
+                    <h3 class="text-[0.8125rem] font-normal text-fg-muted">
+                      Open issues by severity
+                    </h3>
+                    <a
+                      class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+                      [routerLink]="['/projects', detail.id, 'issues']"
+                      [queryParams]="{ branch: branchParam() }"
+                      >All {{ latest.newIssues + latest.existingIssues }} open issues
+                      <app-icon name="chevron-right" class="size-4"
+                    /></a>
+                  </div>
+                  <app-segmented-bar
+                    [parts]="parts"
+                    label="Open issues of the latest analysis by severity"
+                    [selectable]="true"
+                    (partSelect)="openSeverity($event)"
+                  />
+                </div>
+              }
+            </div>
+          </div>
+        </section>
       }
 
       @if (trend.value(); as points) {
@@ -58,70 +140,86 @@
         }
       }
 
-      <h2 class="mt-2 break-words">History of {{ current?.name }}</h2>
-      @if (history.error()) {
-        <p class="message-error" role="alert">Could not load the analysis history.</p>
-      } @else if (history.value(); as result) {
-        <div>
-          <div class="table-scroll">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th scope="col">Analyzed</th>
-                  <th scope="col" class="hidden sm:table-cell">Commit</th>
-                  <th scope="col">Quality gate</th>
-                  <th scope="col" class="numeric">New</th>
-                  <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
-                  <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (a of result.items; track a.id) {
-                  <tr>
-                    <td>
-                      <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
-                    </td>
-                    <td class="hidden sm:table-cell">
-                      <code>{{ a.commitSha | shortSha }}</code>
-                      @if (a.mergeRequestId) {
-                        <a
-                          class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted no-underline hover:border-primary hover:text-fg hover:no-underline"
-                          [routerLink]="[
-                            '/projects',
-                            detail.id,
-                            'merge-requests',
-                            a.mergeRequestId,
-                          ]"
-                          [title]="
-                            (a.mergeRequestTitle ? a.mergeRequestTitle + ' · ' : '') +
-                            'Merge request ' +
-                            a.mergeRequestId +
-                            ' into ' +
-                            a.targetBranch
-                          "
-                          >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</a
-                        >
-                      }
-                    </td>
-                    <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                    <td class="numeric">{{ a.newIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <app-pager
-            [page]="result.page"
-            [pageSize]="result.pageSize"
-            [total]="result.total"
-            (pageChange)="goToPage($event)"
-          />
+      <section class="rounded-lg border border-line bg-surface" aria-labelledby="history-heading">
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 pb-2 sm:px-6 sm:pt-5"
+        >
+          <h2 id="history-heading" class="mb-0 break-words">History of {{ current?.name }}</h2>
+          @if (history.value(); as result) {
+            <span class="sub"
+              >{{ result.total }} {{ result.total === 1 ? 'analysis' : 'analyses' }}</span
+            >
+          }
         </div>
-      } @else {
-        <p class="message">Loading…</p>
-      }
+        @if (history.error()) {
+          <p class="message-error" role="alert">Could not load the analysis history.</p>
+        } @else if (history.value(); as result) {
+          <div>
+            <div class="overflow-x-auto">
+              <table
+                class="table [&_tbody_tr:last-child>td]:border-b-0 [&_tr>*:first-child]:pl-4 sm:[&_tr>*:first-child]:pl-6 [&_tr>*:last-child]:pr-4 sm:[&_tr>*:last-child]:pr-6"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">Analyzed</th>
+                    <th scope="col" class="hidden sm:table-cell">Commit</th>
+                    <th scope="col">Quality gate</th>
+                    <th scope="col" class="numeric">New</th>
+                    <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
+                    <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of result.items; track a.id) {
+                    <tr>
+                      <td>
+                        <a [routerLink]="['/analyses', a.id]">{{
+                          a.createdAt | date: 'MMM d, y, HH:mm'
+                        }}</a>
+                      </td>
+                      <td class="hidden sm:table-cell">
+                        <code>{{ a.commitSha | shortSha }}</code>
+                        @if (a.mergeRequestId) {
+                          <a
+                            class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted no-underline hover:border-primary hover:text-fg hover:no-underline"
+                            [routerLink]="[
+                              '/projects',
+                              detail.id,
+                              'merge-requests',
+                              a.mergeRequestId,
+                            ]"
+                            [title]="
+                              (a.mergeRequestTitle ? a.mergeRequestTitle + ' · ' : '') +
+                              'Merge request ' +
+                              a.mergeRequestId +
+                              ' into ' +
+                              a.targetBranch
+                            "
+                            >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</a
+                          >
+                        }
+                      </td>
+                      <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
+                      <td class="numeric">{{ a.newIssues }}</td>
+                      <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                      <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-pager
+              class="block px-4 pb-4 empty:hidden sm:px-6"
+              [page]="result.page"
+              [pageSize]="result.pageSize"
+              [total]="result.total"
+              (pageChange)="goToPage($event)"
+            />
+          </div>
+        } @else {
+          <p class="message px-4 pb-4 sm:px-6">Loading…</p>
+        }
+      </section>
     }
   } @else {
     <p class="message">Loading…</p>

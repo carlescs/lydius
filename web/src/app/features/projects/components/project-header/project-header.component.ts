@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { IconComponent, IconName } from '../../../../components/icon/icon.component';
@@ -29,11 +30,11 @@ const SUBSET_ACTIVE: IsActiveMatchOptions = {
 
 /**
  * The top of a project's pages: breadcrumb, name, branch picker, settings link (admins), and the
- * tabs (analyses, merge requests, dependencies). The branch-scoped tabs keep the selected branch.
+ * tabs (analyses, issues, merge requests, dependencies). The branch-scoped tabs keep the selected branch.
  */
 @Component({
   selector: 'app-project-header',
-  imports: [RouterLink, RouterLinkActive, IconComponent],
+  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, IconComponent],
   templateUrl: './project-header.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -49,6 +50,7 @@ export class ProjectHeaderComponent {
 
   protected readonly tabs: readonly ProjectTab[] = [
     { label: 'Analyses', path: '', icon: 'clock', activeOptions: EXACT_ACTIVE },
+    { label: 'Issues', path: 'issues', icon: 'warning', activeOptions: EXACT_ACTIVE },
     {
       label: 'Merge requests',
       path: 'merge-requests',

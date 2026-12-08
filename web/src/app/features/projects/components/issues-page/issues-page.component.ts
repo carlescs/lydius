@@ -1,0 +1,144 @@
+import { DatePipe } from '@angular/common';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  numberAttribute,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
+import { PagerComponent } from '../../../../components/pager/pager.component';
+import { SEVERITIES, Severity } from '../../../../models/analysis.model';
+import { severityParts } from '../../../../models/chart.model';
+import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { FindingsFiltersComponent } from '../../../analyses/components/findings-filters/findings-filters.component';
+import { FindingsTableComponent } from '../../../analyses/components/findings-table/findings-table.component';
+import { DismissedFilter, FindingFilter } from '../../../analyses/models/finding.model';
+import { AnalysesService } from '../../../analyses/services/analyses.service';
+import { ProjectsService } from '../../services/projects.service';
+import { ProjectHeaderComponent } from '../project-header/project-header.component';
+
+const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
+const toDismissed = (value: unknown): DismissedFilter | undefined =>
+  value === 'show' || value === 'only' ? value : undefined;
+
+/**
+ * `/projects/:projectId/issues?branch=…&severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: the
+ * issues tab of a project: the findings of the latest analysis of a branch (the main branch by default),
+ * filtered as on the analysis page. All page state lives in the query string.
+ */
+@Component({
+  selector: 'app-issues-page',
+  imports: [
+    DatePipe,
+    RouterLink,
+    PagerComponent,
+    SegmentedBarComponent,
+    ShortShaPipe,
+    FindingsFiltersComponent,
+    FindingsTableComponent,
+    ProjectHeaderComponent,
+  ],
+  templateUrl: './issues-page.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class IssuesPageComponent {
+  private readonly router = inject(Router);
+  private readonly projects = inject(ProjectsService);
+  private readonly analyses = inject(AnalysesService);
+
+  /** Route parameter. */
+  readonly projectId = input.required<string>();
+  /** Query parameters. */
+  readonly branch = input<string | undefined>();
+  readonly allBranches = input(false, { transform: booleanAttribute });
+  readonly severity = input(undefined, { transform: toSeverity });
+  readonly ruleId = input<string | undefined>();
+  readonly newOnly = input(false, { transform: booleanAttribute });
+  /** `show` or `only`; dismissed findings are hidden when missing. */
+  readonly dismissed = input(undefined, { transform: toDismissed });
+  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
+
+  protected readonly project = this.projects.project(this.projectId, {
+    branch: this.branch,
+    includeAllBranches: this.allBranches,
+  });
+
+  protected readonly selectedBranch = computed(() => {
+    const branches = this.project.value()?.branches ?? [];
+    const wanted = this.branch();
+    return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
+  });
+
+  protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
+
+  protected readonly filter = computed<FindingFilter>(() => ({
+    severity: this.severity(),
+    ruleId: this.ruleId() || undefined,
+    newOnly: this.newOnly(),
+    dismissed: this.dismissed(),
+    page: this.page(),
+  }));
+
+  protected readonly isFiltered = computed(() => {
+    const f = this.filter();
+    return !!(f.severity || f.ruleId || f.newOnly || f.dismissed);
+  });
+
+  protected readonly findings = this.analyses.findings(
+    computed(() => this.analysis()?.id),
+    this.filter,
+  );
+
+  /** The analysis's open issues by severity, whatever the filter (from the facets). */
+  protected readonly severityParts = computed(() =>
+    this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
+  );
+
+  protected applyFilter(change: Partial<FindingFilter>): void {
+    const next = { ...this.filter(), ...change };
+    void this.router.navigate([], {
+      queryParams: {
+        severity: next.severity ?? null,
+        ruleId: next.ruleId ?? null,
+        newOnly: next.newOnly ? true : null,
+        dismissed: next.dismissed ?? null,
+        page: null,
+      },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected clearFilter(): void {
+    this.applyFilter({
+      severity: undefined,
+      ruleId: undefined,
+      newOnly: false,
+      dismissed: undefined,
+    });
+  }
+
+  /** A branch has its own issues, so its filter does not carry over. */
+  protected selectBranch(name: string): void {
+    void this.router.navigate([], {
+      queryParams: { branch: name, allBranches: this.allBranches() ? true : null },
+    });
+  }
+
+  protected toggleAllBranches(includeAll: boolean): void {
+    void this.router.navigate([], {
+      queryParams: { allBranches: includeAll ? true : null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected goToPage(page: number): void {
+    void this.router.navigate([], {
+      queryParams: { page: page > 1 ? page : null },
+      queryParamsHandling: 'merge',
+    });
+  }
+}
