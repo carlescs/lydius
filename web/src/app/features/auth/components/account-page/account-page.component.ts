@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -19,7 +19,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   return newPassword === confirmPassword ? null : { mismatch: true };
 }
 
-/** The signed-in user's details, their theme, notifications, a form to change their password, their passkeys and, with MCP on, their access tokens. */
+/** The signed-in user's profile, their theme, notifications, a form to change their password, their passkeys and, with MCP on, their access tokens. */
 @Component({
   selector: 'app-account-page',
   imports: [
@@ -36,6 +36,15 @@ export class AccountPageComponent {
   private readonly auth = inject(AuthService);
 
   protected readonly user = this.auth.user;
+  /** Up to two letters for the avatar: the display name's first words, else the user name's start. */
+  protected readonly initials = computed(() => {
+    const user = this.user();
+    if (!user) return '';
+    const words = (user.displayName ?? '').trim().split(/\s+/).filter(Boolean);
+    const letters =
+      words.length > 0 ? words.slice(0, 2).map((w) => [...w][0]) : [...user.userName].slice(0, 2);
+    return letters.join('').toUpperCase();
+  });
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
