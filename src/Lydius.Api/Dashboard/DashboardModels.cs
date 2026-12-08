@@ -83,7 +83,10 @@ public sealed record ProjectDetail(
     int TotalBranchCount = 0,
     int? ActiveBranchWindowDays = null,
     int EffectiveBranchWindowDays = BranchWindowLimits.DefaultDays,
-    int DefaultBranchWindowDays = BranchWindowLimits.DefaultDays);
+    int DefaultBranchWindowDays = BranchWindowLimits.DefaultDays,
+    QualityGatePolicy? QualityGate = null,
+    QualityGatePolicy? EffectiveQualityGate = null,
+    QualityGatePolicy? DefaultQualityGate = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

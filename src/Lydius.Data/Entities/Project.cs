@@ -1,3 +1,4 @@
+using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
 
 namespace Lydius.Data.Entities;
@@ -30,6 +31,11 @@ public sealed class Project
     /// (<c>null</c> inherits the global server setting; <c>0</c> shows all).
     /// </summary>
     public int? ActiveBranchWindowDays { get; set; }
+
+    /// <summary>
+    /// Optional per-project quality gate policy override (<c>null</c> inherits the global server setting).
+    /// </summary>
+    public QualityGatePolicy? QualityGate { get; set; }
 
     public List<Branch> Branches { get; set; } = [];
 }
