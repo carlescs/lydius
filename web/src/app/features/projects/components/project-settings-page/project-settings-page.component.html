@@ -31,6 +31,9 @@
       @case ('rules') {
         <app-project-rules [project]="detail" (saved)="project.reload()" />
       }
+      @case ('quality-gate') {
+        <app-project-quality-gate [project]="detail" (saved)="project.reload()" />
+      }
       @default {
         <app-project-settings
           [project]="detail"

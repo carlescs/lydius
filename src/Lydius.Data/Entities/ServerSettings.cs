@@ -26,4 +26,9 @@ public sealed class ServerSettings
     /// (<c>0</c> means keep forever). The latest analysis of every branch is always kept.
     /// </summary>
     public int AnalysisRetentionDays { get; set; } = RetentionLimits.DefaultDays;
+
+    /// <summary>
+    /// Default quality gate policy for all projects. Projects may override this individually.
+    /// </summary>
+    public QualityGatePolicy QualityGate { get; set; } = QualityGatePolicy.Default;
 }

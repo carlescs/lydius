@@ -64,16 +64,18 @@ describe('ProjectSettingsPageComponent', () => {
     expect(element.querySelector('app-project-settings')).toBeTruthy();
   });
 
-  it('opens the General tab by default and links to the Rules tab', async () => {
+  it('opens the General tab by default and links to Rules and Quality gate tabs', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
     const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
-    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['General', 'Rules']);
-    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['General', 'Rules', 'Quality gate']);
+    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
     expect(tabs[1].getAttribute('href')).toBe('/?tab=rules');
+    expect(tabs[2].getAttribute('href')).toBe('/?tab=quality-gate');
     expect(element.querySelector('app-project-settings')).toBeTruthy();
     expect(element.querySelector('app-project-rules')).toBeNull();
+    expect(element.querySelector('app-project-quality-gate')).toBeNull();
   });
 
   it('shows the project rules on the Rules tab', async () => {
@@ -81,9 +83,19 @@ describe('ProjectSettingsPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
-    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
+    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
     expect(element.querySelector('app-project-settings')).toBeNull();
     expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(5);
+  });
+
+  it('shows the project quality gate on the Quality gate tab', async () => {
+    const fixture = await render('quality-gate');
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
+    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, null, 'page']);
+    expect(element.querySelector('app-project-settings')).toBeNull();
+    expect(element.querySelector('app-project-quality-gate')).toBeTruthy();
   });
 
   it('reloads the project after saving', async () => {

@@ -22,6 +22,7 @@ internal static class AdminEndpoints
     /// <c>RuleSettings</c> replaces the values of rule parameters (rule id → parameter → value), checked against the plugins'
     /// parameter definitions; values equal to a default are not stored (ADR 0040).
     /// <c>ActiveBranchWindowDays</c> overrides the global window (<c>0</c> shows all); <c>ClearActiveBranchWindowDays</c> resets to the global default.
+    /// <c>QualityGate</c> overrides the global quality gate policy; <c>ClearQualityGate</c> resets to the global default.
     /// </summary>
     public sealed record UpdateProjectRequest(
         string? Name,
@@ -30,7 +31,9 @@ internal static class AdminEndpoints
         IReadOnlyList<string>? DisabledRules = null,
         RuleSettings? RuleSettings = null,
         int? ActiveBranchWindowDays = null,
-        bool ClearActiveBranchWindowDays = false);
+        bool ClearActiveBranchWindowDays = false,
+        QualityGatePolicy? QualityGate = null,
+        bool ClearQualityGate = false);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
@@ -42,7 +45,8 @@ internal static class AdminEndpoints
         string MainBranch,
         IReadOnlyList<string> DisabledRules,
         RuleSettings RuleSettings,
-        int? ActiveBranchWindowDays);
+        int? ActiveBranchWindowDays,
+        QualityGatePolicy? QualityGate = null);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -143,7 +147,8 @@ internal static class AdminEndpoints
             project.MainBranch,
             project.DisabledRules,
             project.RuleSettings,
-            project.ActiveBranchWindowDays));
+            project.ActiveBranchWindowDays,
+            project.QualityGate));
     }
 
     private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, CancellationToken ct)
@@ -168,7 +173,7 @@ internal static class AdminEndpoints
     }
 
     /// <summary>
-    /// Checks the rule changes of <paramref name="request"/>: turned-off rules, rule settings and the active branch window.
+    /// Checks the rule changes of <paramref name="request"/>: turned-off rules, rule settings, active branch window, and quality gate.
     /// Returns the merged rule settings (null when the request leaves them as they are) or the errors.
     /// </summary>
     private static (RuleSettings? Settings, Dictionary<string, string[]>? Errors) ValidateRules(
@@ -198,10 +203,16 @@ internal static class AdminEndpoints
             });
         }
 
+        if (!request.ClearQualityGate && request.QualityGate is not null
+            && QualityGatePolicyValidator.Validate(request.QualityGate) is { } gateErrors)
+        {
+            return (null, gateErrors);
+        }
+
         return (ruleSettings, null);
     }
 
-    /// <summary>Applies the validated rule changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
+    /// <summary>Applies the validated rule and quality gate changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
     private static void ApplyRules(Project project, UpdateProjectRequest request, RuleSettings? ruleSettings)
     {
         if (request.DisabledRules is not null)
@@ -221,6 +232,15 @@ internal static class AdminEndpoints
         else if (request.ActiveBranchWindowDays is { } windowDays)
         {
             project.ActiveBranchWindowDays = windowDays;
+        }
+
+        if (request.ClearQualityGate)
+        {
+            project.QualityGate = null;
+        }
+        else if (request.QualityGate is { } qualityGate)
+        {
+            project.QualityGate = QualityGatePolicyValidator.Normalize(qualityGate);
         }
     }
 

@@ -185,8 +185,11 @@ internal static class DashboardEndpoints
             return Results.NotFound();
         }
 
-        var defaultWindowDays = await ServerSettingsStore.ActiveBranchWindowDaysAsync(db, ct);
+        var serverSettings = await ServerSettingsStore.GetAsync(db, ct);
+        var defaultWindowDays = serverSettings.ActiveBranchWindowDays;
         var effectiveWindowDays = project.ActiveBranchWindowDays ?? defaultWindowDays;
+        var defaultQualityGate = serverSettings.QualityGate;
+        var effectiveQualityGate = project.QualityGate ?? defaultQualityGate;
 
         var branches = await db.Branches
             .AsNoTracking()
@@ -238,7 +241,10 @@ internal static class DashboardEndpoints
             totalBranchCount,
             project.ActiveBranchWindowDays,
             effectiveWindowDays,
-            defaultWindowDays));
+            defaultWindowDays,
+            project.QualityGate,
+            effectiveQualityGate,
+            defaultQualityGate));
     }
 
     private static async Task<IResult> ListMergeRequestsAsync(

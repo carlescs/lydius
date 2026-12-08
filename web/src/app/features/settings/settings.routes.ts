@@ -1,9 +1,10 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from '../../guards/auth.guard';
+import { QualityGateSettingsPageComponent } from './components/quality-gate-settings-page/quality-gate-settings-page.component';
 import { ServerSettingsPageComponent } from './components/server-settings-page/server-settings-page.component';
 import { SettingsLayoutComponent } from './components/settings-layout/settings-layout.component';
 
-/** `/settings`: project, user and rule management and server settings, for admins only. */
+/** `/settings`: project, user, rule and quality gate management and server settings, for admins only. */
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
@@ -23,6 +24,11 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'rules',
         loadChildren: () => import('../rules/rules.routes').then((m) => m.RULES_ROUTES),
+      },
+      {
+        path: 'quality-gate',
+        component: QualityGateSettingsPageComponent,
+        title: 'Quality gate · Settings · Lydius',
       },
       {
         path: 'server',

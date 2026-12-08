@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
+using Lydius.Core.Findings;
 using Lydius.Data.Entities;
 using Lydius.Testing;
 using Microsoft.AspNetCore.Hosting;
@@ -118,6 +119,10 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { repoUrl = "not a url" }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = -1 }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { activeBranchWindowDays = BranchWindowLimits.MaximumDays + 1 }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new
+        {
+            qualityGate = new QualityGatePolicy([new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, -1)]),
+        }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PatchAsJsonAsync($"/api/admin/projects/{Guid.NewGuid()}", new { name = "x" }, ct)).StatusCode);
     }
 
@@ -138,6 +143,40 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
         Assert.Equal(14, set!.ActiveBranchWindowDays);
         Assert.Equal(0, unlimited!.ActiveBranchWindowDays);
         Assert.Null(cleared!.ActiveBranchWindowDays);
+    }
+
+    [Fact]
+    public async Task Sets_and_clears_a_projects_quality_gate()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, _) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var (_, user) = await server.CreateSignedInUserAsync(isAdmin: false);
+        var custom = new QualityGatePolicy(
+        [
+            new(QualityGateScope.Open, Severity.Critical, QualityGateSeverityMatch.Exact, 0),
+            new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.AtOrAbove, 3),
+        ]);
+
+        var initialDetail = await user.GetFromJsonAsync<ProjectGateDetail>($"/api/projects/{id}", ct);
+        Assert.Null(initialDetail!.QualityGate);
+        Assert.Equal(QualityGatePolicy.Default.Conditions, initialDetail.DefaultQualityGate!.Conditions);
+        Assert.Equal(QualityGatePolicy.Default.Conditions, initialDetail.EffectiveQualityGate!.Conditions);
+
+        var set = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { qualityGate = custom }, ct))
+            .Content.ReadFromJsonAsync<GateSettings>(ct);
+        var overrideDetail = await user.GetFromJsonAsync<ProjectGateDetail>($"/api/projects/{id}", ct);
+        var cleared = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { clearQualityGate = true }, ct))
+            .Content.ReadFromJsonAsync<GateSettings>(ct);
+        var clearedDetail = await user.GetFromJsonAsync<ProjectGateDetail>($"/api/projects/{id}", ct);
+
+        Assert.Equal(custom.Conditions, set!.QualityGate!.Conditions);
+        Assert.Equal(custom.Conditions, overrideDetail!.QualityGate!.Conditions);
+        Assert.Equal(custom.Conditions, overrideDetail.EffectiveQualityGate!.Conditions);
+        Assert.Null(cleared!.QualityGate);
+        Assert.Null(clearedDetail!.QualityGate);
+        Assert.Equal(QualityGatePolicy.Default.Conditions, clearedDetail.EffectiveQualityGate!.Conditions);
+        user.Dispose();
     }
 
     [Fact]
@@ -232,4 +271,12 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
     private sealed record Settings(Guid Id, string Name, string? RepoUrl, string MainBranch);
 
     private sealed record WindowSettings(Guid Id, int? ActiveBranchWindowDays);
+
+    private sealed record GateSettings(Guid Id, QualityGatePolicy? QualityGate);
+
+    private sealed record ProjectGateDetail(
+        Guid Id,
+        QualityGatePolicy? QualityGate,
+        QualityGatePolicy? EffectiveQualityGate,
+        QualityGatePolicy? DefaultQualityGate);
 }

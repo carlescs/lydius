@@ -1,0 +1,52 @@
+<div class="flex max-w-3xl flex-col gap-4">
+  <section class="card flex flex-col gap-4" aria-labelledby="global-gate-title">
+    <div class="flex flex-col gap-1">
+      <h2 id="global-gate-title">Default quality gate</h2>
+      <p class="message text-sm">
+        Analyses pass when every condition holds. Projects inherit these conditions unless they
+        define their own override. Changes apply to future scans and dismissal recounts.
+      </p>
+    </div>
+
+    @if (settings.error()) {
+      <p class="message-error" role="alert">Could not load the quality gate settings.</p>
+    } @else if (settings.value()) {
+      <app-quality-gate-editor
+        [policy]="edited()"
+        [disabled]="saving()"
+        (policyChange)="onPolicyChange($event)"
+      />
+
+      <div class="actions">
+        <button
+          type="button"
+          class="btn"
+          [disabled]="saving() || isDefault()"
+          (click)="restoreDefault()"
+        >
+          Restore default
+        </button>
+        <button type="button" class="btn" [disabled]="saving() || !dirty()" (click)="discard()">
+          Discard changes
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary w-full sm:w-auto"
+          [disabled]="saving() || !dirty() || !valid()"
+          (click)="save()"
+        >
+          Save quality gate
+        </button>
+      </div>
+    } @else {
+      <p class="message">Loading…</p>
+    }
+
+    @if (error(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+    @if (notice(); as message) {
+      <p class="message" role="status">{{ message }}</p>
+    }
+  </section>
+</div>

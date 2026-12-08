@@ -1,0 +1,82 @@
+<div class="flex max-w-3xl flex-col gap-4">
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+
+  <section class="card flex flex-col gap-4" aria-labelledby="project-gate-title">
+    <div class="flex flex-col gap-1">
+      <h3 id="project-gate-title">Quality gate</h3>
+      <p class="message text-sm">
+        Choose whether this project inherits the global quality gate or uses its own conditions.
+        Changes apply to future scans and dismissal recounts.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-2" role="radiogroup" aria-label="Quality gate mode">
+      <label class="checkbox">
+        <input
+          type="radio"
+          name="qualityGateMode"
+          class="size-4 accent-primary"
+          [checked]="!overriding()"
+          [disabled]="busy()"
+          (change)="setMode(false)"
+        />
+        <span>Use global quality gate</span>
+      </label>
+      <label class="checkbox">
+        <input
+          type="radio"
+          name="qualityGateMode"
+          class="size-4 accent-primary"
+          [checked]="overriding()"
+          [disabled]="busy()"
+          (change)="setMode(true)"
+        />
+        <span>Override for this project</span>
+      </label>
+    </div>
+
+    @if (!overriding()) {
+      <div class="rounded-md border border-line bg-surface-muted/40 p-3">
+        <p class="mb-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+          Inherited global conditions
+        </p>
+        @if (globalDescriptions().length === 0) {
+          <p class="text-sm text-fg-muted">
+            No conditions configured — analyses will always pass the quality gate.
+          </p>
+        } @else {
+          <ul class="flex list-disc flex-col gap-1 pl-5 text-sm">
+            @for (description of globalDescriptions(); track description) {
+              <li>{{ description }}</li>
+            }
+          </ul>
+        }
+      </div>
+    } @else {
+      <app-quality-gate-editor
+        [policy]="edited()"
+        [disabled]="busy()"
+        (policyChange)="onPolicyChange($event)"
+      />
+    }
+
+    <div class="actions">
+      <button type="button" class="btn" [disabled]="busy() || !dirty()" (click)="discard()">
+        Discard changes
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary w-full sm:w-auto"
+        [disabled]="busy() || !dirty() || !valid()"
+        (click)="save()"
+      >
+        Save quality gate
+      </button>
+    </div>
+  </section>
+</div>
