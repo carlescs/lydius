@@ -186,6 +186,36 @@ public sealed class UserTests(LydiusTestServer server) : IClassFixture<LydiusTes
     }
 
     [Fact]
+    public async Task Users_choose_the_projects_the_overview_chart_hides()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = $"overview-{Guid.NewGuid():N}";
+        await server.CreateUserAsync(name, Password);
+        var (first, _) = await server.CreateProjectAsync();
+        var (second, _) = await server.CreateProjectAsync();
+        using var client = await server.SignInAsync(name, Password);
+        using var otherDevice = await server.SignInAsync(name, Password);
+
+        Assert.Empty((await client.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!.Overview.HiddenProjects);
+
+        // Unknown projects and repeats are dropped; the theme stays.
+        var changed = await client.PutAsJsonAsync(
+            "/api/auth/preferences", new { overview = new { hiddenProjects = new[] { first, Guid.NewGuid(), second, first } } }, ct);
+
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var user = (await changed.Content.ReadFromJsonAsync<SessionUser>(ct))!;
+        Assert.Equal([first, second], user.Overview.HiddenProjects);
+        Assert.Equal("system", user.Theme);
+        Assert.Equal([first, second], (await otherDevice.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!.Overview.HiddenProjects);
+
+        // Other preferences leave the list alone; an empty list shows every project again.
+        await client.PutAsJsonAsync("/api/auth/preferences", new { theme = "dark" }, ct);
+        Assert.Equal([first, second], (await client.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!.Overview.HiddenProjects);
+        var cleared = await client.PutAsJsonAsync("/api/auth/preferences", new { overview = new { hiddenProjects = Array.Empty<Guid>() } }, ct);
+        Assert.Empty((await cleared.Content.ReadFromJsonAsync<SessionUser>(ct))!.Overview.HiddenProjects);
+    }
+
+    [Fact]
     public async Task Sign_in_attempts_are_rate_limited()
     {
         using var limited = server.WithWebHostBuilder(b => b.UseSetting("Lydius:SignInAttemptsPerMinute", "2"));
@@ -203,7 +233,9 @@ public sealed class UserTests(LydiusTestServer server) : IClassFixture<LydiusTes
 
     private sealed record Session(SessionUser? User, bool SetupRequired);
 
-    private sealed record SessionUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme);
+    private sealed record SessionUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, OverviewPreferences Overview);
+
+    private sealed record OverviewPreferences(IReadOnlyList<Guid> HiddenProjects);
 
     private sealed record UserSummary(Guid Id, string UserName, string? DisplayName, bool IsAdmin);
 }

@@ -10,6 +10,14 @@ export interface CurrentUser {
   readonly theme: Theme;
   /** Which events their devices are notified of (ADR 0028). */
   readonly notifications: NotificationPreferences;
+  /** How they set up the overview page, on every device they sign in on. */
+  readonly overview: OverviewPreferences;
+}
+
+/** The user's overview page (`OverviewPreferences` in the API). */
+export interface OverviewPreferences {
+  /** Ids of the projects hidden from the "open issues by project" chart; new projects show. */
+  readonly hiddenProjects: readonly string[];
 }
 
 /** Push notifications the user wants (`NotificationPreferences` in the API). */

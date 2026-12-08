@@ -19,9 +19,12 @@ internal static class AuthEndpoints
     public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
     /// <summary>Only the fields given change.</summary>
-    public sealed record PreferencesRequest(string? Theme, NotificationPreferencesRequest? Notifications);
+    public sealed record PreferencesRequest(string? Theme, NotificationPreferencesRequest? Notifications, OverviewPreferencesRequest? Overview);
 
     public sealed record NotificationPreferencesRequest(bool? MainGateFailed, bool? MergeRequestGateFailed);
+
+    /// <summary>The projects to hide from the overview's chart: the whole list, replacing the saved one.</summary>
+    public sealed record OverviewPreferencesRequest(IReadOnlyList<Guid>? HiddenProjects);
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
@@ -39,7 +42,8 @@ internal static class AuthEndpoints
 
         auth.MapPost("/password", ChangePasswordAsync).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
 
-        // The signed-in user's own dashboard preferences: theme (ADR 0027) and notifications (ADR 0028).
+        // The signed-in user's own dashboard preferences: theme (ADR 0027), notifications (ADR 0028) and the projects
+        // hidden from the overview's chart (ADR 0042).
         auth.MapPut("/preferences", SetPreferencesAsync).RequireAuthorization(LydiusAuthentication.UserPolicy);
 
         return api;
@@ -111,7 +115,9 @@ internal static class AuthEndpoints
         }
 
         var notifications = request.Notifications;
-        var nothing = request.Theme is null && notifications?.MainGateFailed is null && notifications?.MergeRequestGateFailed is null;
+        var hiddenProjects = request.Overview?.HiddenProjects;
+        var nothing = request.Theme is null && notifications?.MainGateFailed is null && notifications?.MergeRequestGateFailed is null
+            && hiddenProjects is null;
         if (nothing || (request.Theme is not null && !UserThemes.All.Contains(request.Theme)))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -123,6 +129,14 @@ internal static class AuthEndpoints
         user.Theme = request.Theme ?? user.Theme;
         user.NotifyMainGateFailed = notifications?.MainGateFailed ?? user.NotifyMainGateFailed;
         user.NotifyMergeRequestGateFailed = notifications?.MergeRequestGateFailed ?? user.NotifyMergeRequestGateFailed;
+        if (hiddenProjects is not null)
+        {
+            // Only projects that exist, once each, so the list cannot grow past the number of projects.
+            var requested = hiddenProjects.Distinct().ToList();
+            var existing = await db.Projects.Where(p => requested.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
+            user.HiddenOverviewProjectIds = requested.Where(existing.Contains).ToList();
+        }
+
         await db.SaveChangesAsync(ct);
         return Results.Ok(UserAccounts.ToCurrentUser(user));
     }

@@ -110,6 +110,11 @@ export class AuthService {
     return this.savePreferences({ notifications });
   }
 
+  /** Saves the projects the signed-in user hides from the overview's chart (the whole list). */
+  setHiddenOverviewProjects(hiddenProjects: readonly string[]): Promise<CurrentUser> {
+    return this.savePreferences({ overview: { hiddenProjects } });
+  }
+
   private async savePreferences(body: object): Promise<CurrentUser> {
     const user = await firstValueFrom(this.api.put<CurrentUser>('/auth/preferences', body));
     this.state.update((session) => ({ setupRequired: false, ...session, user }));

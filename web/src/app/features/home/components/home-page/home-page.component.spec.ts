@@ -149,7 +149,7 @@ describe('HomePageComponent', () => {
     const columns = element.querySelectorAll('app-column-chart svg');
     expect(columns.length).toBe(2);
     expect(columns[0].getAttribute('aria-label')).toContain(
-      'Open issues by project and severity: 2 columns',
+      'Open issues by project and severity: 3 columns, from zeta to idle',
     );
     expect(element.querySelector('app-line-chart svg')?.getAttribute('aria-label')).toContain(
       '6 open issues on Fri, Dec 4, 2026',
@@ -165,6 +165,61 @@ describe('HomePageComponent', () => {
     ]);
     const kinds = [...element.querySelectorAll('.card ul.flex-col > li')].map((li) => parts(li));
     expect(kinds).toEqual(['Code (SAST) 0', 'Dependencies 4', 'Secrets 2']);
+  });
+
+  it('charts projects without open issues too, after the others', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    const chart = element.querySelector('app-column-chart')!;
+    const rows = [...chart.querySelectorAll('tbody tr')].map((row) =>
+      text(row.querySelector('th')),
+    );
+    expect(rows).toEqual(['zeta', 'alpha', 'idle']);
+  });
+
+  it("hides the projects the user hid, and saves the user's pick", async () => {
+    await loadSession(http, currentUser({ overview: { hiddenProjects: ['p-zeta'] } }));
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const chartLabel = () =>
+      element.querySelector('app-column-chart svg')?.getAttribute('aria-label');
+
+    expect(chartLabel()).toContain('2 columns, from alpha to idle');
+    const picker = element.querySelector<HTMLButtonElement>('app-project-picker button')!;
+    expect(picker.getAttribute('aria-label')).toBe('Projects in the chart: 2 of 3 shown');
+
+    picker.click();
+    fixture.detectChanges();
+    const boxes = [
+      ...document.querySelectorAll<HTMLInputElement>('[role=dialog] input[type=checkbox]'),
+    ];
+    expect(boxes.map((b) => [b.nextElementSibling?.textContent?.trim(), b.checked])).toEqual([
+      ['alpha', true],
+      ['idle', true],
+      ['zeta', false],
+    ]);
+    boxes[1].click(); // hide idle
+    fixture.detectChanges();
+
+    expect(chartLabel()).toContain('1 columns'); // shown at once
+    await Promise.resolve();
+    const save = http.expectOne('/api/auth/preferences');
+    expect(save.request.method).toBe('PUT');
+    expect(save.request.body).toEqual({ overview: { hiddenProjects: ['p-zeta', 'p-idle'] } });
+    save.flush(currentUser({ overview: { hiddenProjects: ['p-zeta', 'p-idle'] } }));
+    await fixture.whenStable();
+    expect(chartLabel()).toContain('1 columns');
+  });
+
+  it('says so when every project is hidden', async () => {
+    await loadSession(
+      http,
+      currentUser({ overview: { hiddenProjects: ['p-alpha', 'p-idle', 'p-zeta'] } }),
+    );
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Every project is hidden.');
+    expect(element.querySelectorAll('app-column-chart').length).toBe(1); // only scans per day
   });
 
   it('opens the projects with issues of a selected severity', async () => {

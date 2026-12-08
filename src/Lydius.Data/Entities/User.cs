@@ -33,6 +33,12 @@ public sealed class User
 
     /// <summary>Push a notification when the quality gate fails on a merge request.</summary>
     public bool NotifyMergeRequestGateFailed { get; set; }
+
+    /// <summary>
+    /// Projects this user hid from the overview's "open issues by project" chart. A list of hidden ones, so projects
+    /// added later show until the user hides them.
+    /// </summary>
+    public List<Guid> HiddenOverviewProjectIds { get; set; } = [];
 }
 
 /// <summary>The values of <see cref="User.Theme"/>.</summary>
