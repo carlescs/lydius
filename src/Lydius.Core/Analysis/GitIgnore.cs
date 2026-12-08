@@ -131,33 +131,11 @@ public sealed class GitIgnore
             for (var i = 0; i < glob.Length; i++)
             {
                 var c = glob[i];
-                if (c == '*' && i + 1 < glob.Length && glob[i + 1] == '*')
-                {
-                    var atStart = i == 0 || glob[i - 1] == '/';
-                    var atEnd = i + 2 == glob.Length;
-                    var slashAfter = i + 2 < glob.Length && glob[i + 2] == '/';
-                    if (atStart && slashAfter)
-                    {
-                        regex.Append("(?:.*/)?"); // "**/": zero or more directories
-                        i += 2;
-                        continue;
-                    }
-
-                    if (atStart && atEnd)
-                    {
-                        regex.Append(".*"); // trailing "/**": everything inside
-                        i += 1;
-                        continue;
-                    }
-
-                    // "**" elsewhere behaves like "*".
-                    regex.Append("[^/]*");
-                    i += 1;
-                    continue;
-                }
-
                 switch (c)
                 {
+                    case '*' when i + 1 < glob.Length && glob[i + 1] == '*':
+                        i = AppendDoubleStar(regex, glob, i);
+                        break;
                     case '*':
                         regex.Append("[^/]*");
                         break;
@@ -168,21 +146,7 @@ public sealed class GitIgnore
                         regex.Append(Regex.Escape(glob[++i].ToString()));
                         break;
                     case '[':
-                        var close = glob.IndexOf(']', i + 2);
-                        if (close < 0)
-                        {
-                            regex.Append("\\[");
-                            break;
-                        }
-
-                        var set = glob[(i + 1)..close];
-                        if (set.StartsWith('!'))
-                        {
-                            set = "^" + set[1..];
-                        }
-
-                        regex.Append('[').Append(set.Replace("\\", "\\\\", StringComparison.Ordinal)).Append(']');
-                        i = close;
+                        i = AppendCharacterClass(regex, glob, i);
                         break;
                     default:
                         regex.Append(Regex.Escape(c.ToString()));
@@ -191,6 +155,43 @@ public sealed class GitIgnore
             }
 
             return regex.Append('$').ToString();
+        }
+
+        /// <summary>Appends the <c>**</c> at <paramref name="i"/>; returns the index of the last character it used.</summary>
+        private static int AppendDoubleStar(StringBuilder regex, string glob, int i)
+        {
+            var atStart = i == 0 || glob[i - 1] == '/';
+            var atEnd = i + 2 == glob.Length;
+            var slashAfter = i + 2 < glob.Length && glob[i + 2] == '/';
+            if (atStart && slashAfter)
+            {
+                regex.Append("(?:.*/)?"); // "**/": zero or more directories
+                return i + 2;
+            }
+
+            // A trailing "/**" matches everything inside; "**" elsewhere behaves like "*".
+            regex.Append(atStart && atEnd ? ".*" : "[^/]*");
+            return i + 1;
+        }
+
+        /// <summary>Appends the <c>[...]</c> set that opens at <paramref name="i"/>; returns the index of its last character.</summary>
+        private static int AppendCharacterClass(StringBuilder regex, string glob, int i)
+        {
+            var close = glob.IndexOf(']', i + 2);
+            if (close < 0)
+            {
+                regex.Append("\\[");
+                return i;
+            }
+
+            var set = glob[(i + 1)..close];
+            if (set.StartsWith('!'))
+            {
+                set = "^" + set[1..];
+            }
+
+            regex.Append('[').Append(set.Replace("\\", "\\\\", StringComparison.Ordinal)).Append(']');
+            return close;
         }
     }
 }

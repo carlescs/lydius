@@ -51,40 +51,8 @@ public sealed class DependencyGraph
             return [];
         }
 
-        var parents = new List<int>[nodes.Count];
-        for (var i = 0; i < nodes.Count; i++)
-        {
-            foreach (var child in nodes[i].Children)
-            {
-                (parents[child] ??= []).Add(i);
-            }
-        }
-
-        // Breadth-first from the vulnerable installs towards the roots: next[i] is the step from node i
-        // towards the closest vulnerable install, so following it from a root gives its shortest path.
-        var next = new int[nodes.Count];
-        var distance = new int[nodes.Count];
-        Array.Fill(distance, -1);
-        var queue = new Queue<int>();
-        foreach (var target in targets)
-        {
-            distance[target] = 0;
-            next[target] = -1;
-            queue.Enqueue(target);
-        }
-
-        while (queue.TryDequeue(out var current))
-        {
-            foreach (var parent in parents[current] ?? [])
-            {
-                if (distance[parent] < 0)
-                {
-                    distance[parent] = distance[current] + 1;
-                    next[parent] = current;
-                    queue.Enqueue(parent);
-                }
-            }
-        }
+        var parents = Parents();
+        var (next, distance) = TowardsTargets(targets, parents);
 
         var hasRoots = nodes.Any(n => n.IsRoot);
         var starts = Enumerable.Range(0, nodes.Count)
@@ -119,6 +87,54 @@ public sealed class DependencyGraph
         }
 
         return paths;
+    }
+
+    /// <summary>The nodes that depend on each node; null for nodes nothing depends on.</summary>
+    private List<int>?[] Parents()
+    {
+        var parents = new List<int>?[nodes.Count];
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            foreach (var child in nodes[i].Children)
+            {
+                (parents[child] ??= []).Add(i);
+            }
+        }
+
+        return parents;
+    }
+
+    /// <summary>
+    /// Breadth-first from the vulnerable installs towards the roots: <c>next[i]</c> is the step from node i towards the
+    /// closest target, so following it from a root gives its shortest path; <c>distance[i]</c> is -1 where none leads.
+    /// </summary>
+    private (int[] Next, int[] Distance) TowardsTargets(List<int> targets, List<int>?[] parents)
+    {
+        var next = new int[nodes.Count];
+        var distance = new int[nodes.Count];
+        Array.Fill(distance, -1);
+        var queue = new Queue<int>();
+        foreach (var target in targets)
+        {
+            distance[target] = 0;
+            next[target] = -1;
+            queue.Enqueue(target);
+        }
+
+        while (queue.TryDequeue(out var current))
+        {
+            foreach (var parent in parents[current] ?? [])
+            {
+                if (distance[parent] < 0)
+                {
+                    distance[parent] = distance[current] + 1;
+                    next[parent] = current;
+                    queue.Enqueue(parent);
+                }
+            }
+        }
+
+        return (next, distance);
     }
 
     /// <summary>

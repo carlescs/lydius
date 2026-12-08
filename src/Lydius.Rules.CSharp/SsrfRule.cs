@@ -153,32 +153,10 @@ public sealed class SsrfRule : ICSharpRule
             return UrlRisk.None;
         }
 
-        while (expression is ParenthesizedExpressionSyntax or CastExpressionSyntax)
+        expression = Unwrap(expression);
+        if (UriCreation(expression, model, ct) is { } uriCreation)
         {
-            expression = expression is ParenthesizedExpressionSyntax p ? p.Expression : ((CastExpressionSyntax)expression).Expression;
-        }
-
-        // new Uri(inner) or new Uri(inner, UriKind.Relative)
-        if (expression is BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [var firstArg, ..] } uriCreation
-            && (TypeRef.From(model.GetTypeInfo(uriCreation, ct).Type) ?? (uriCreation is ObjectCreationExpressionSyntax oc ? TypeRef.FromSyntax(oc.Type) : null)) is { } ut
-            && ut.Is("System.Uri"))
-        {
-            var isRelative = uriCreation.ArgumentList.Arguments.Skip(1).Any(a => a.Expression.ToString().EndsWith("Relative", StringComparison.Ordinal));
-            if (isRelative)
-            {
-                return ContainsUnescapedUntrusted(firstArg.Expression, model, ct, depth + 1) ? UrlRisk.UnescapedPathOrQuery : UrlRisk.None;
-            }
-
-            // new Uri(baseUri, relative) with a non-untrusted baseUri fixes the host.
-            if (uriCreation.ArgumentList.Arguments.Count >= 2
-                && !WebEndpoint.ContainsUntrustedInput(firstArg.Expression, model, ct)
-                && uriCreation.ArgumentList.Arguments[1] is var secondArg
-                && !secondArg.Expression.ToString().Contains("UriKind", StringComparison.Ordinal))
-            {
-                return ContainsUnescapedUntrusted(secondArg.Expression, model, ct, depth + 1) ? UrlRisk.UnescapedPathOrQuery : UrlRisk.None;
-            }
-
-            return ClassifyUrl(firstArg.Expression, model, ct, depth + 1);
+            return ClassifyUriCreation(uriCreation, model, depth, ct);
         }
 
         if (expression is IdentifierNameSyntax id && model.GetSymbolInfo(id, ct).Symbol is ILocalSymbol local)
@@ -200,6 +178,59 @@ public sealed class SsrfRule : ICSharpRule
         return StartsWithFixedHostOrRelativePath(expression, model, ct)
             ? UrlRisk.UnescapedPathOrQuery
             : UrlRisk.ControlledHost;
+    }
+
+    /// <summary>The expression inside parentheses and casts.</summary>
+    private static ExpressionSyntax Unwrap(ExpressionSyntax expression)
+    {
+        while (true)
+        {
+            switch (expression)
+            {
+                case ParenthesizedExpressionSyntax p:
+                    expression = p.Expression;
+                    break;
+                case CastExpressionSyntax c:
+                    expression = c.Expression;
+                    break;
+                default:
+                    return expression;
+            }
+        }
+    }
+
+    /// <summary><c>new Uri(…)</c> with at least one argument.</summary>
+    private static BaseObjectCreationExpressionSyntax? UriCreation(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)
+    {
+        if (expression is not BaseObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: > 0 } creation)
+        {
+            return null;
+        }
+
+        var type = TypeRef.From(model.GetTypeInfo(creation, ct).Type) ?? (creation is ObjectCreationExpressionSyntax oc ? TypeRef.FromSyntax(oc.Type) : null);
+        return type is { } t && t.Is("System.Uri") ? creation : null;
+    }
+
+    /// <summary><c>new Uri(inner)</c>, <c>new Uri(inner, UriKind.Relative)</c> or <c>new Uri(baseUri, relative)</c>.</summary>
+    private static UrlRisk ClassifyUriCreation(BaseObjectCreationExpressionSyntax creation, SemanticModel model, int depth, CancellationToken ct)
+    {
+        var arguments = creation.ArgumentList!.Arguments;
+        var first = arguments[0].Expression;
+        var isRelative = arguments.Skip(1).Any(a => a.Expression.ToString().EndsWith("Relative", StringComparison.Ordinal));
+        if (isRelative)
+        {
+            return ContainsUnescapedUntrusted(first, model, ct, depth + 1) ? UrlRisk.UnescapedPathOrQuery : UrlRisk.None;
+        }
+
+        // new Uri(baseUri, relative) with a non-untrusted baseUri fixes the host.
+        if (arguments.Count >= 2
+            && !WebEndpoint.ContainsUntrustedInput(first, model, ct)
+            && !arguments[1].Expression.ToString().Contains("UriKind", StringComparison.Ordinal))
+        {
+            return ContainsUnescapedUntrusted(arguments[1].Expression, model, ct, depth + 1) ? UrlRisk.UnescapedPathOrQuery : UrlRisk.None;
+        }
+
+        return ClassifyUrl(first, model, ct, depth + 1);
     }
 
     private static bool StartsWithFixedHostOrRelativePath(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)
@@ -261,10 +292,7 @@ public sealed class SsrfRule : ICSharpRule
                 return interpolated.Contents.OfType<InterpolationSyntax>()
                     .Any(i => ContainsUnescapedUntrusted(i.Expression, model, ct, depth + 1));
 
-            case InvocationExpressionSyntax invocation when CallTarget.Of(invocation, model, ct) is { } call
-                && call.ContainingType is { } st && st.Is("System.String")
-                && call.Name is "Format" or "Concat" or "Join":
-                var args = call.Name == "Format" ? invocation.ArgumentList.Arguments.Skip(1) : invocation.ArgumentList.Arguments;
+            case InvocationExpressionSyntax invocation when CallTarget.Of(invocation, model, ct) is { } call && StringParts(call, invocation) is { } args:
                 return args.Any(a => ContainsUnescapedUntrusted(a.Expression, model, ct, depth + 1));
 
             case IdentifierNameSyntax id when model.GetSymbolInfo(id, ct).Symbol is ILocalSymbol local:
@@ -274,6 +302,18 @@ public sealed class SsrfRule : ICSharpRule
             default:
                 return WebEndpoint.IsUntrustedInput(expression, model, ct, depth);
         }
+    }
+
+    /// <summary>The arguments <c>string.Concat</c>, <c>string.Join</c> and <c>string.Format</c> (after the format) put in their result; null for other calls.</summary>
+    private static IEnumerable<ArgumentSyntax>? StringParts(CallTarget call, InvocationExpressionSyntax invocation)
+    {
+        if (call.ContainingType is not { } type || !type.Is("System.String") || call.Name is not ("Format" or "Concat" or "Join"))
+        {
+            return null;
+        }
+
+        var arguments = invocation.ArgumentList.Arguments;
+        return call.Name == "Format" ? arguments.Skip(1) : arguments;
     }
 
     private static bool IsUrlEncoded(ExpressionSyntax expression, SemanticModel model, CancellationToken ct) =>

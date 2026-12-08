@@ -87,43 +87,7 @@ public static class NpmLockfileParser
                 continue;
             }
 
-            var version = value.TryGetProperty("version", out var v) && v.GetString() is { Length: > 0 } s ? s : null;
-            var name = value.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } realName ? realName : null;
-            var index = entry.Name.LastIndexOf(NodeModules, StringComparison.Ordinal);
-            if (index >= 0)
-            {
-                if (version is not null)
-                {
-                    nodes[entry.Name] = graph.AddNode(Ecosystem.Npm, name ?? entry.Name[(index + NodeModules.Length)..], version, isRoot: false);
-                }
-            }
-            else
-            {
-                // A workspace member: local code, part of the project itself.
-                nodes[entry.Name] = graph.AddNode(Ecosystem.Npm, name ?? entry.Name, version, isRoot: true);
-            }
-        }
-
-        int? Resolve(string from, string name)
-        {
-            for (var dir = from; ; dir = ParentFolder(dir))
-            {
-                var candidate = dir.Length == 0 ? NodeModules + name : $"{dir}/{NodeModules}{name}";
-                if (links.TryGetValue(candidate, out var target))
-                {
-                    candidate = target;
-                }
-
-                if (nodes.TryGetValue(candidate, out var node))
-                {
-                    return node;
-                }
-
-                if (dir.Length == 0)
-                {
-                    return null;
-                }
-            }
+            AddInstall(entry.Name, value, graph, nodes);
         }
 
         foreach (var entry in packages.EnumerateObject())
@@ -137,7 +101,7 @@ public static class NpmLockfileParser
             var isLocal = !entry.Name.Contains(NodeModules, StringComparison.Ordinal);
             foreach (var dependency in DependencyNames(entry.Value, includeDev: isLocal))
             {
-                if (Resolve(entry.Name, dependency) is not { } child)
+                if (Resolve(nodes, links, entry.Name, dependency) is not { } child)
                 {
                     continue;
                 }
@@ -150,6 +114,52 @@ public static class NpmLockfileParser
                 {
                     graph.AddEdge(nodes[entry.Name], child);
                 }
+            }
+        }
+    }
+
+    /// <summary>Adds the node of the <c>packages</c> entry at <paramref name="path"/>: an install, or a workspace member.</summary>
+    private static void AddInstall(string path, JsonElement value, DependencyGraph graph, Dictionary<string, int> nodes)
+    {
+        var version = NonEmptyString(value, "version");
+        var name = NonEmptyString(value, "name");
+        var index = path.LastIndexOf(NodeModules, StringComparison.Ordinal);
+        if (index < 0)
+        {
+            // A workspace member: local code, part of the project itself.
+            nodes[path] = graph.AddNode(Ecosystem.Npm, name ?? path, version, isRoot: true);
+        }
+        else if (version is not null)
+        {
+            nodes[path] = graph.AddNode(Ecosystem.Npm, name ?? path[(index + NodeModules.Length)..], version, isRoot: false);
+        }
+    }
+
+    private static string? NonEmptyString(JsonElement value, string property) =>
+        value.TryGetProperty(property, out var element) && element.GetString() is { Length: > 0 } text ? text : null;
+
+    /// <summary>
+    /// The install that <paramref name="name"/> means for the package at <paramref name="from"/>: Node's lookup, in its own
+    /// <c>node_modules</c>, then each enclosing one, following workspace links.
+    /// </summary>
+    private static int? Resolve(Dictionary<string, int> nodes, Dictionary<string, string> links, string from, string name)
+    {
+        for (var dir = from; ; dir = ParentFolder(dir))
+        {
+            var candidate = dir.Length == 0 ? NodeModules + name : $"{dir}/{NodeModules}{name}";
+            if (links.TryGetValue(candidate, out var target))
+            {
+                candidate = target;
+            }
+
+            if (nodes.TryGetValue(candidate, out var node))
+            {
+                return node;
+            }
+
+            if (dir.Length == 0)
+            {
+                return null;
             }
         }
     }
@@ -172,19 +182,7 @@ public static class NpmLockfileParser
     private static Dictionary<string, int> BuildTreeGraph(
         JsonElement tree, HashSet<string> direct, List<Dictionary<string, int>> enclosing, DependencyGraph graph)
     {
-        var isTopLevel = enclosing.Count == 0;
-        var level = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var entry in tree.EnumerateObject())
-        {
-            if (entry.Value.ValueKind == JsonValueKind.Object
-                && entry.Value.TryGetProperty("version", out var versionElement) && versionElement.GetString() is { Length: > 0 } version
-                && !version.StartsWith("file:", StringComparison.Ordinal))
-            {
-                var (name, resolvedVersion) = ParseAlias(entry.Name, version);
-                level[entry.Name] = graph.AddNode(Ecosystem.Npm, name, resolvedVersion, isTopLevel && direct.Contains(entry.Name));
-            }
-        }
-
+        var level = AddTreeLevel(tree, enclosing.Count == 0 ? direct : [], graph);
         List<Dictionary<string, int>> scopes = [level, .. enclosing];
         foreach (var entry in tree.EnumerateObject())
         {
@@ -197,26 +195,44 @@ public static class NpmLockfileParser
                 ? BuildTreeGraph(nested, direct, scopes, graph)
                 : [];
 
-            if (!level.TryGetValue(entry.Name, out var parent)
-                || !entry.Value.TryGetProperty("requires", out var requires) || requires.ValueKind != JsonValueKind.Object)
+            if (level.TryGetValue(entry.Name, out var parent)
+                && entry.Value.TryGetProperty("requires", out var requires) && requires.ValueKind == JsonValueKind.Object)
             {
-                continue;
-            }
-
-            foreach (var required in requires.EnumerateObject())
-            {
-                foreach (var scope in (IEnumerable<Dictionary<string, int>>)[own, .. scopes])
-                {
-                    if (scope.TryGetValue(required.Name, out var child))
-                    {
-                        graph.AddEdge(parent, child);
-                        break;
-                    }
-                }
+                AddRequired(parent, requires, [own, .. scopes], graph);
             }
         }
 
         return level;
+    }
+
+    /// <summary>Adds a node for each installed entry of one level of the tree; <paramref name="direct"/> are its roots.</summary>
+    private static Dictionary<string, int> AddTreeLevel(JsonElement tree, HashSet<string> direct, DependencyGraph graph)
+    {
+        var level = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var entry in tree.EnumerateObject())
+        {
+            if (entry.Value.ValueKind == JsonValueKind.Object
+                && entry.Value.TryGetProperty("version", out var versionElement) && versionElement.GetString() is { Length: > 0 } version
+                && !version.StartsWith("file:", StringComparison.Ordinal))
+            {
+                var (name, resolvedVersion) = ParseAlias(entry.Name, version);
+                level[entry.Name] = graph.AddNode(Ecosystem.Npm, name, resolvedVersion, direct.Contains(entry.Name));
+            }
+        }
+
+        return level;
+    }
+
+    /// <summary>Links <paramref name="parent"/> to each package it requires, in the first scope that has it.</summary>
+    private static void AddRequired(int parent, JsonElement requires, List<Dictionary<string, int>> scopes, DependencyGraph graph)
+    {
+        foreach (var required in requires.EnumerateObject())
+        {
+            if (scopes.FirstOrDefault(scope => scope.ContainsKey(required.Name)) is { } scope)
+            {
+                graph.AddEdge(parent, scope[required.Name]);
+            }
+        }
     }
 
     private static IEnumerable<string> DependencyNames(JsonElement package, bool includeDev)

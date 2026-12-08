@@ -33,11 +33,17 @@ public sealed class GitHubApiClientTests
     [Fact]
     public async Task Comments_are_read_page_by_page_and_the_actions_bots_are_mine_when_user_is_forbidden()
     {
-        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/user", StringComparison.Ordinal)
-            ? new HttpResponseMessage(HttpStatusCode.Forbidden)
-            : request.RequestUri.Query.EndsWith("&page=1", StringComparison.Ordinal)
+        var handler = new RecordingHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/user", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            }
+
+            return request.RequestUri.Query.EndsWith("&page=1", StringComparison.Ordinal)
                 ? Json("[" + string.Join(",", Enumerable.Range(1, 100).Select(i => "{\"id\":" + i + ",\"body\":\"b\",\"user\":{\"login\":\"u\"}}")) + "]")
-                : Json("""[{"id":101,"body":"last","user":{"login":"github-actions[bot]"}}]"""));
+                : Json("""[{"id":101,"body":"last","user":{"login":"github-actions[bot]"}}]""");
+        });
         using var http = handler.ClientLike(GitHubApiClient.CreateHttpClient(new Uri("https://ghe.example/api/v3"), "ghs_test"));
 
         var comments = await new GitHubApiClient(http, "owner/repo").ListCommentsAsync("7", TestContext.Current.CancellationToken);

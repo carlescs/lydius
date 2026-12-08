@@ -13,18 +13,26 @@ internal sealed partial class OsvClient(HttpClient http, ILogger<OsvClient> logg
     /// <summary>Every advisory of an ecosystem, from <c>{ecosystem}/all.zip</c>.</summary>
     public async IAsyncEnumerable<OsvAdvisory> GetAllAsync(Ecosystem ecosystem, [EnumeratorCancellation] CancellationToken ct)
     {
-        // ZipArchive needs a seekable stream, and the npm archive is a few hundred MB: spool to disk.
-        var path = Path.GetTempFileName();
+        // ZipArchive needs a seekable stream, and the npm archive is a few hundred MB: spool to disk, in a directory only
+        // this process can read (CreateTempSubdirectory makes it private on Unix). The file goes away when it is closed.
+        var directory = Directory.CreateTempSubdirectory("lydius-osv-");
         try
         {
+            await using var spool = new FileStream(
+                Path.Combine(directory.FullName, "all.zip"),
+                FileMode.CreateNew,
+                FileAccess.ReadWrite,
+                FileShare.None,
+                bufferSize: 81920,
+                FileOptions.Asynchronous | FileOptions.DeleteOnClose);
             using (var response = await http.GetAsync(Url(ecosystem, "all.zip"), HttpCompletionOption.ResponseHeadersRead, ct))
             {
                 response.EnsureSuccessStatusCode();
-                await using var file = File.Create(path);
-                await response.Content.CopyToAsync(file, ct);
+                await response.Content.CopyToAsync(spool, ct);
             }
 
-            await using var zip = await ZipArchive.CreateAsync(File.OpenRead(path), ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: null, ct);
+            spool.Position = 0;
+            await using var zip = await ZipArchive.CreateAsync(spool, ZipArchiveMode.Read, leaveOpen: true, entryNameEncoding: null, ct);
             foreach (var entry in zip.Entries)
             {
                 if (!entry.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
@@ -49,7 +57,7 @@ internal sealed partial class OsvClient(HttpClient http, ILogger<OsvClient> logg
         }
         finally
         {
-            File.Delete(path);
+            directory.Delete(recursive: true);
         }
     }
 

@@ -90,15 +90,10 @@ public sealed class UnboundedStackallocRule : ICSharpRule
 
     private static bool IsBoundedLength(ExpressionSyntax sizeExpr, SyntaxNode stackallocNode, SemanticModel model, CancellationToken ct)
     {
-        while (sizeExpr is ParenthesizedExpressionSyntax or CastExpressionSyntax)
-        {
-            sizeExpr = sizeExpr is ParenthesizedExpressionSyntax p ? p.Expression : ((CastExpressionSyntax)sizeExpr).Expression;
-        }
+        sizeExpr = Unwrap(sizeExpr);
 
         // Math.Min(n, 256) / int.Min(n, 256)
-        if (sizeExpr is InvocationExpressionSyntax minCall
-            && CallTarget.Of(minCall, model, ct) is { Name: "Min" }
-            && minCall.ArgumentList.Arguments.Any(a => IsSmallPositiveConstant(a.Expression, model, ct)))
+        if (IsClampedByMin(sizeExpr, model, ct))
         {
             return true;
         }
@@ -107,80 +102,89 @@ public sealed class UnboundedStackallocRule : ICSharpRule
         if (sizeExpr is IdentifierNameSyntax id && model.GetSymbolInfo(id, ct).Symbol is ILocalSymbol local)
         {
             var assignments = StringFlow.Assignments(local, id, model, ct).ToList();
-            if (assignments.Count > 0 && assignments.All(a =>
-                IsSmallPositiveConstant(a, model, ct)
-                || (a is InvocationExpressionSyntax inv && CallTarget.Of(inv, model, ct) is { Name: "Min" }
-                    && inv.ArgumentList.Arguments.Any(arg => IsSmallPositiveConstant(arg.Expression, model, ct)))))
+            if (assignments.Count > 0 && assignments.All(a => IsSmallPositiveConstant(a, model, ct) || IsClampedByMin(a, model, ct)))
             {
                 return true;
             }
         }
 
-        var targetName = UnwrapIdentifierName(sizeExpr);
-        if (targetName is null)
+        if (UnwrapIdentifierName(sizeExpr) is not { } targetName)
         {
             return false;
         }
 
         for (var current = stackallocNode; current is not null and not MemberDeclarationSyntax; current = current.Parent)
         {
-            // len <= 256 ? stackalloc byte[len] : new byte[len]
-            if (current.Parent is ConditionalExpressionSyntax ternary)
+            if (IsInBoundedBranch(current, stackallocNode, targetName, model, ct)
+                || (current is BlockSyntax block && IsGuardedEarlier(block, stackallocNode, targetName, model, ct)))
             {
-                if (ternary.WhenTrue.Span.Contains(stackallocNode.Span) && BoundsUpper(ternary.Condition, targetName, model, ct))
-                {
-                    return true;
-                }
-
-                if (ternary.WhenFalse.Span.Contains(stackallocNode.Span) && RejectsAboveBound(ternary.Condition, targetName, model, ct))
-                {
-                    return true;
-                }
-            }
-
-            // if (len <= 256) { ... stackalloc byte[len] ... }
-            if (current.Parent is IfStatementSyntax ifStmt)
-            {
-                if (ifStmt.Statement.Span.Contains(stackallocNode.Span) && BoundsUpper(ifStmt.Condition, targetName, model, ct))
-                {
-                    return true;
-                }
-
-                if (ifStmt.Else?.Span.Contains(stackallocNode.Span) == true && RejectsAboveBound(ifStmt.Condition, targetName, model, ct))
-                {
-                    return true;
-                }
-            }
-
-            // if (len > 256) throw/return; ... stackalloc byte[len];
-            // or ArgumentOutOfRangeException.ThrowIfGreaterThan(len, 256);
-            if (current is BlockSyntax block)
-            {
-                foreach (var statement in block.Statements)
-                {
-                    if (statement.SpanStart >= stackallocNode.SpanStart)
-                    {
-                        break;
-                    }
-
-                    if (statement is IfStatementSyntax guard
-                        && RejectsAboveBound(guard.Condition, targetName, model, ct)
-                        && ExitsBlock(guard.Statement))
-                    {
-                        return true;
-                    }
-
-                    if (statement is ExpressionStatementSyntax { Expression: InvocationExpressionSyntax throwHelper }
-                        && IsThrowIfGreaterCall(throwHelper, targetName, model, ct))
-                    {
-                        return true;
-                    }
-                }
+                return true;
             }
         }
 
         return false;
     }
+
+    /// <summary>The expression inside parentheses and casts.</summary>
+    private static ExpressionSyntax Unwrap(ExpressionSyntax expression)
+    {
+        while (true)
+        {
+            switch (expression)
+            {
+                case ParenthesizedExpressionSyntax p:
+                    expression = p.Expression;
+                    break;
+                case CastExpressionSyntax c:
+                    expression = c.Expression;
+                    break;
+                default:
+                    return expression;
+            }
+        }
+    }
+
+    /// <summary><c>Math.Min(n, 256)</c> or <c>int.Min(n, 256)</c>: a <c>Min</c> call with a small positive constant.</summary>
+    private static bool IsClampedByMin(ExpressionSyntax expression, SemanticModel model, CancellationToken ct) =>
+        expression is InvocationExpressionSyntax call
+        && CallTarget.Of(call, model, ct) is { Name: "Min" }
+        && call.ArgumentList.Arguments.Any(a => IsSmallPositiveConstant(a.Expression, model, ct));
+
+    /// <summary>
+    /// Whether <paramref name="current"/> is the branch of a conditional that only runs with the length bounded:
+    /// <c>len &lt;= 256 ? stackalloc byte[len] : new byte[len]</c> or <c>if (len &lt;= 256) { … stackalloc byte[len] … }</c>.
+    /// </summary>
+    private static bool IsInBoundedBranch(SyntaxNode current, SyntaxNode stackallocNode, string targetName, SemanticModel model, CancellationToken ct)
+    {
+        var span = stackallocNode.Span;
+        switch (current.Parent)
+        {
+            case ConditionalExpressionSyntax ternary:
+                return (ternary.WhenTrue.Span.Contains(span) && BoundsUpper(ternary.Condition, targetName, model, ct))
+                    || (ternary.WhenFalse.Span.Contains(span) && RejectsAboveBound(ternary.Condition, targetName, model, ct));
+
+            case IfStatementSyntax ifStmt:
+                return (ifStmt.Statement.Span.Contains(span) && BoundsUpper(ifStmt.Condition, targetName, model, ct))
+                    || (ifStmt.Else?.Span.Contains(span) == true && RejectsAboveBound(ifStmt.Condition, targetName, model, ct));
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// <c>if (len &gt; 256) throw/return; … stackalloc byte[len];</c> or <c>ArgumentOutOfRangeException.ThrowIfGreaterThan(len, 256);</c>
+    /// earlier in <paramref name="block"/>.
+    /// </summary>
+    private static bool IsGuardedEarlier(BlockSyntax block, SyntaxNode stackallocNode, string targetName, SemanticModel model, CancellationToken ct) =>
+        block.Statements
+            .TakeWhile(statement => statement.SpanStart < stackallocNode.SpanStart)
+            .Any(statement => statement switch
+            {
+                IfStatementSyntax guard => RejectsAboveBound(guard.Condition, targetName, model, ct) && ExitsBlock(guard.Statement),
+                ExpressionStatementSyntax { Expression: InvocationExpressionSyntax throwHelper } => IsThrowIfGreaterCall(throwHelper, targetName, model, ct),
+                _ => false,
+            });
 
     private static bool BoundsUpper(ExpressionSyntax condition, string variableName, SemanticModel model, CancellationToken ct)
     {

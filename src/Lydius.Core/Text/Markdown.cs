@@ -16,34 +16,38 @@ public static class Markdown
         var sb = new StringBuilder(text.Length + 16);
         foreach (var c in text)
         {
-            switch (c)
+            if (c is '\r' or '\n' or '\t')
             {
-                case '\r' or '\n' or '\t':
-                    sb.Append(' ');
-                    break;
-                case '<':
-                    sb.Append("&lt;");
-                    break;
-                case '>':
-                    sb.Append("&gt;");
-                    break;
-                case '&':
-                    sb.Append("&amp;");
-                    break;
-                case '@':
-                    sb.Append("@​"); // breaks @-mentions and team mentions
-                    break;
-                case '\\' or '`' or '*' or '_' or '[' or ']' or '!' or '|' or '#' or '~':
-                    sb.Append('\\').Append(c);
-                    break;
-                default:
-                    sb.Append(c);
-                    break;
+                sb.Append(' ');
+            }
+            else if (Escaped.Contains(c, StringComparison.Ordinal))
+            {
+                sb.Append('\\').Append(c);
+            }
+            else if (Entity(c) is { } entity)
+            {
+                sb.Append(entity);
+            }
+            else
+            {
+                sb.Append(c);
             }
         }
 
         return sb.ToString();
     }
+
+    /// <summary>Characters that Markdown reads as formatting, escaped with a backslash.</summary>
+    private const string Escaped = "\\`*_[]!|#~";
+
+    private static string? Entity(char c) => c switch
+    {
+        '<' => "&lt;",
+        '>' => "&gt;",
+        '&' => "&amp;",
+        '@' => "@​", // breaks @-mentions and team mentions
+        _ => null,
+    };
 
     /// <summary>A code span for identifiers and paths: backticks and line breaks can't end it early.</summary>
     public static string Code(string text)

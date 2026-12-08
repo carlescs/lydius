@@ -15,7 +15,10 @@ public sealed class GitHubReportingTests : IDisposable
     private static readonly string NuGetApp = TestPaths.Fixture("sca", "nuget-app");
 
     private readonly FakeLydiusServer server = new();
-    private readonly string eventFile = Path.GetTempFileName();
+    private readonly DirectoryInfo eventDirectory = Directory.CreateTempSubdirectory("lydius-github-");
+    private readonly string eventFile;
+
+    public GitHubReportingTests() => eventFile = Path.Combine(eventDirectory.FullName, "event.json");
 
     [Fact]
     public async Task Pull_requests_get_a_check_run_on_the_head_commit_and_a_summary_comment()
@@ -233,11 +236,11 @@ public sealed class GitHubReportingTests : IDisposable
             server.Uploads.Single().MergeRequest);
     }
 
-    public void Dispose() => File.Delete(eventFile);
+    public void Dispose() => eventDirectory.Delete(recursive: true);
 
     private Dictionary<string, string> PullRequestVariables()
     {
-        if (new FileInfo(eventFile).Length == 0)
+        if (!File.Exists(eventFile))
         {
             File.WriteAllText(eventFile, JsonSerializer.Serialize(new { pull_request = new { number = 7, head = new { sha = HeadSha } } }));
         }

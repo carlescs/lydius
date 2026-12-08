@@ -71,33 +71,38 @@ internal static class StringFlow
         if (call.Name == "ToString"
             && invocation.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax receiver }
             && model.GetSymbolInfo(receiver, ct).Symbol is ILocalSymbol builder
-            && TypeRef.From(builder.Type) is { } builderType && builderType.Is("System.Text.StringBuilder"))
+            && TypeRef.From(builder.Type) is { } builderType && builderType.Is("System.Text.StringBuilder")
+            && BuildsRuntimeValue(builder, receiver, model, depth, ct))
         {
-            var body = Body(receiver);
-            var appends = body?.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i =>
-                i.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax target, Name.Identifier.ValueText: var name }
-                && name.StartsWith("Append", StringComparison.Ordinal) || i.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Insert" })
-                ?? [];
-            foreach (var append in appends)
-            {
-                if (append.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax target }
-                    && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(target, ct).Symbol, builder)
-                    && append.ArgumentList.Arguments.Any(a => IsRuntimeValue(a.Expression, model, depth, ct)))
-                {
-                    return "a StringBuilder";
-                }
-            }
-
-            // Constructor argument: new StringBuilder(value)
-            if (Assignments(builder, receiver, model, ct).OfType<BaseObjectCreationExpressionSyntax>()
-                .Any(c => c.ArgumentList?.Arguments.Any(a => IsRuntimeValue(a.Expression, model, depth, ct)) == true))
-            {
-                return "a StringBuilder";
-            }
+            return "a StringBuilder";
         }
 
         return null;
     }
+
+    /// <summary>Whether the local StringBuilder <paramref name="builder"/> is given a run-time value: appended, inserted or passed to its constructor.</summary>
+    private static bool BuildsRuntimeValue(ILocalSymbol builder, IdentifierNameSyntax receiver, SemanticModel model, int depth, CancellationToken ct)
+    {
+        var appends = Body(receiver)?.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(IsAppendOrInsert) ?? [];
+        foreach (var append in appends)
+        {
+            if (append.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax target }
+                && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(target, ct).Symbol, builder)
+                && append.ArgumentList.Arguments.Any(a => IsRuntimeValue(a.Expression, model, depth, ct)))
+            {
+                return true;
+            }
+        }
+
+        // Constructor argument: new StringBuilder(value)
+        return Assignments(builder, receiver, model, ct).OfType<BaseObjectCreationExpressionSyntax>()
+            .Any(c => c.ArgumentList?.Arguments.Any(a => IsRuntimeValue(a.Expression, model, depth, ct)) == true);
+    }
+
+    private static bool IsAppendOrInsert(InvocationExpressionSyntax invocation) =>
+        invocation.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax, Name.Identifier.ValueText: var name }
+        && name.StartsWith("Append", StringComparison.Ordinal)
+        || invocation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Insert" };
 
     /// <summary>A value that is not a compile-time constant and not a local that only ever holds constants.</summary>
     private static bool IsRuntimeValue(ExpressionSyntax expression, SemanticModel model, int depth, CancellationToken ct)

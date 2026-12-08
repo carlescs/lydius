@@ -85,17 +85,8 @@ public sealed class SyncOverAsyncRule : ICSharpRule
                 return ($"Task.{method.Name}", null);
 
             // task.GetAwaiter().GetResult(), task.ConfigureAwait(false).GetAwaiter().GetResult()
-            case "GetResult" when method.ContainingType is { Name: "TaskAwaiter" or "ValueTaskAwaiter" or "ConfiguredTaskAwaiter" or "ConfiguredValueTaskAwaiter" } awaiter
-                && awaiter.ContainingNamespace?.ToDisplayString() == "System.Runtime.CompilerServices":
-                var task = receiver is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "GetAwaiter" } getAwaiter }
-                    ? getAwaiter.Expression
-                    : null;
-                if (task is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ConfigureAwait" } configure })
-                {
-                    task = configure.Expression;
-                }
-
-                return (".GetAwaiter().GetResult()", task);
+            case "GetResult" when IsTaskAwaiter(method.ContainingType):
+                return (".GetAwaiter().GetResult()", AwaitedTask(receiver));
 
             case "Sleep" when method.IsStatic && TypeRef.From(method.ContainingType) is { } type && type.Is("System.Threading.Thread"):
                 return ("Thread.Sleep", null);
@@ -105,10 +96,31 @@ public sealed class SyncOverAsyncRule : ICSharpRule
         }
     }
 
+    private static bool IsTaskAwaiter(INamedTypeSymbol? type) =>
+        type is { Name: "TaskAwaiter" or "ValueTaskAwaiter" or "ConfiguredTaskAwaiter" or "ConfiguredValueTaskAwaiter" }
+        && type.ContainingNamespace?.ToDisplayString() == "System.Runtime.CompilerServices";
+
+    /// <summary>The task of <c>task.GetAwaiter()</c> or <c>task.ConfigureAwait(…).GetAwaiter()</c>.</summary>
+    private static ExpressionSyntax? AwaitedTask(ExpressionSyntax? getAwaiterCall)
+    {
+        var task = getAwaiterCall is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "GetAwaiter" } getAwaiter }
+            ? getAwaiter.Expression
+            : null;
+        return task is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ConfigureAwait" } configure }
+            ? configure.Expression
+            : task;
+    }
+
     /// <summary><c>task.IsCompleted…</c>, or <c>task.Wait(timeout)</c>, whose result says whether the task finished.</summary>
     private static bool IsCompletionCheck(MemberAccessExpressionSyntax access) =>
         access.Name.Identifier.ValueText.StartsWith("IsCompleted", StringComparison.Ordinal)
         || access.Name.Identifier.ValueText == "Wait" && access.Parent is InvocationExpressionSyntax { ArgumentList.Arguments.Count: > 0 };
+
+    /// <summary>The parameter of a <c>ContinueWith</c> callback: <c>t =&gt; t.Result</c>.</summary>
+    private static bool IsContinuationParameter(ISymbol symbol, SyntaxNode blocking) =>
+        symbol is IParameterSymbol { ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.AnonymousFunction } }
+        && blocking.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault() is { Parent: ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax continuation } }
+        && continuation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ContinueWith" };
 
     /// <summary>Whether the task is known to have finished where it is blocked on.</summary>
     private static bool IsFinished(ExpressionSyntax task, SyntaxNode blocking, SemanticModel model, CancellationToken ct)
@@ -123,10 +135,7 @@ public sealed class SyncOverAsyncRule : ICSharpRule
             return false;
         }
 
-        // The parameter of a ContinueWith callback: t => t.Result.
-        if (symbol is IParameterSymbol { ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.AnonymousFunction } }
-            && blocking.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault() is { Parent: ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax continuation } }
-            && continuation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ContinueWith" })
+        if (IsContinuationParameter(symbol, blocking))
         {
             return true;
         }

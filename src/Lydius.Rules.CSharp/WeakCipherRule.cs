@@ -90,8 +90,7 @@ public sealed class WeakCipherRule : ICSharpRule
         }
 
         // aes.EncryptEcb(…), aes.DecryptEcb(…)
-        if (call.Name is "EncryptEcb" or "DecryptEcb" or "TryEncryptEcb" or "TryDecryptEcb"
-            && (call.ContainingType is { } owner && owner.Is(Crypto + "SymmetricAlgorithm") || call.ReceiverTypes.Any(t => t.Is(Crypto + "SymmetricAlgorithm"))))
+        if (IsEcbCall(call))
         {
             return "ECB";
         }
@@ -108,10 +107,21 @@ public sealed class WeakCipherRule : ICSharpRule
         }
 
         // SymmetricAlgorithm.Create("DES"), CryptoConfig.CreateFromName("RC2")
-        return (type.Is(Crypto + "SymmetricAlgorithm") || type.Is(Crypto + "CryptoConfig") || Algorithms.Keys.Any(type.Is))
-            && invocation.ArgumentList.Arguments.FirstOrDefault() is { } argument
-            && model.GetConstantValue(argument.Expression, ct) is { HasValue: true, Value: string name }
-                ? AlgorithmNames.GetValueOrDefault(name)
-                : null;
+        return IsFactory(type) && ConstantName(invocation, model, ct) is { } name ? AlgorithmNames.GetValueOrDefault(name) : null;
     }
+
+    /// <summary><c>aes.EncryptEcb(…)</c>, <c>aes.DecryptEcb(…)</c> and their <c>Try</c> forms.</summary>
+    private static bool IsEcbCall(CallTarget call) =>
+        call.Name is "EncryptEcb" or "DecryptEcb" or "TryEncryptEcb" or "TryDecryptEcb"
+        && (call.ContainingType is { } owner && owner.Is(Crypto + "SymmetricAlgorithm") || call.ReceiverTypes.Any(t => t.Is(Crypto + "SymmetricAlgorithm")));
+
+    private static bool IsFactory(TypeRef type) =>
+        type.Is(Crypto + "SymmetricAlgorithm") || type.Is(Crypto + "CryptoConfig") || Algorithms.Keys.Any(type.Is);
+
+    /// <summary>The algorithm name passed as the first argument, when it is a constant.</summary>
+    private static string? ConstantName(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken ct) =>
+        invocation.ArgumentList.Arguments.FirstOrDefault() is { } argument
+        && model.GetConstantValue(argument.Expression, ct) is { HasValue: true, Value: string name }
+            ? name
+            : null;
 }

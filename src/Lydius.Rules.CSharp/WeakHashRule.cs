@@ -74,16 +74,20 @@ public sealed class WeakHashRule : ICSharpRule
         }
 
         // HashAlgorithm.Create("MD5"), CryptoConfig.CreateFromName("SHA1"), MD5.Create("MD5")
-        if (call.Name is "Create" or "CreateFromName"
-            && (type.Is(Crypto + "HashAlgorithm") || type.Is(Crypto + "CryptoConfig") || Algorithms.Keys.Any(type.Is))
-            && invocation.ArgumentList.Arguments.FirstOrDefault() is { } argument
-            && model.GetConstantValue(argument.Expression, ct) is { HasValue: true, Value: string name })
-        {
-            return AlgorithmNames.GetValueOrDefault(name);
-        }
-
-        return null;
+        return call.Name is "Create" or "CreateFromName" && IsFactory(type) && ConstantName(invocation, model, ct) is { } name
+            ? AlgorithmNames.GetValueOrDefault(name)
+            : null;
     }
+
+    private static bool IsFactory(TypeRef type) =>
+        type.Is(Crypto + "HashAlgorithm") || type.Is(Crypto + "CryptoConfig") || Algorithms.Keys.Any(type.Is);
+
+    /// <summary>The algorithm name passed as the first argument, when it is a constant.</summary>
+    private static string? ConstantName(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken ct) =>
+        invocation.ArgumentList.Arguments.FirstOrDefault() is { } argument
+        && model.GetConstantValue(argument.Expression, ct) is { HasValue: true, Value: string name }
+            ? name
+            : null;
 
     private static string? FromType(ITypeSymbol? type) =>
         TypeRef.From(type) is { } created ? Algorithms.FirstOrDefault(a => created.Is(a.Key)).Value : null;

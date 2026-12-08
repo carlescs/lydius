@@ -61,48 +61,55 @@ public sealed class CodeInjectionRule : ICSharpRule
     private static IEnumerable<(string Sink, ExpressionSyntax Expression)> Sinks(
         CallTarget call, InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken ct)
     {
-        if (call.Name is "EvaluateAsync" or "RunAsync" or "Create" && IsCSharpScript(call, invocation)
-            && call.Argument(invocation.ArgumentList, "code", 0) is { } code
-            && IsStringExpression(code.Expression, model, ct))
+        if (ScriptSink(call, invocation, model, ct) is { } script)
         {
-            yield return ($"CSharpScript.{call.Name}", code.Expression);
-            yield break;
+            return [script];
         }
 
-        if (call.Name == "CompileAssemblyFromSource"
-            && (call.ContainingType is { IsResolved: true } cdp && cdp.Is(CodeDomProvider)
-                || call.ReceiverTypes.Any(t => t.Is(CodeDomProvider))))
+        var arguments = invocation.ArgumentList.Arguments;
+        if (IsCodeDomCompile(call))
         {
-            foreach (var arg in invocation.ArgumentList.Arguments.Skip(1))
-            {
-                yield return ("CodeDomProvider.CompileAssemblyFromSource", arg.Expression);
-            }
-
-            yield break;
+            return arguments.Skip(1).Select(arg => ("CodeDomProvider.CompileAssemblyFromSource", arg.Expression));
         }
 
-        if (call.Name == "Compute" && IsDataTable(call)
-            && invocation.ArgumentList.Arguments.Count >= 1)
+        if (call.Name == "Compute" && IsDataTable(call) && arguments.Count >= 1)
         {
-            if (call.Argument(invocation.ArgumentList, "expression", 0) is { } expression)
-            {
-                yield return ("DataTable.Compute", expression.Expression);
-            }
-
-            if (call.Argument(invocation.ArgumentList, "filter", 1) is { } filter)
-            {
-                yield return ("DataTable.Compute", filter.Expression);
-            }
-
-            yield break;
+            return ComputeSinks(call, invocation);
         }
 
         if (call.Name == "ParseLambda" && IsDynamicParser(call, invocation))
         {
-            foreach (var arg in invocation.ArgumentList.Arguments.Where(arg => IsStringExpression(arg.Expression, model, ct)))
-            {
-                yield return ("DynamicExpressionParser.ParseLambda", arg.Expression);
-            }
+            return arguments.Where(arg => IsStringExpression(arg.Expression, model, ct)).Select(arg => ("DynamicExpressionParser.ParseLambda", arg.Expression));
+        }
+
+        return [];
+    }
+
+    /// <summary><c>CSharpScript.EvaluateAsync(code)</c>, <c>RunAsync</c> or <c>Create</c> with a string.</summary>
+    private static (string Sink, ExpressionSyntax Expression)? ScriptSink(
+        CallTarget call, InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken ct) =>
+        call.Name is "EvaluateAsync" or "RunAsync" or "Create" && IsCSharpScript(call, invocation)
+        && call.Argument(invocation.ArgumentList, "code", 0) is { } code
+        && IsStringExpression(code.Expression, model, ct)
+            ? ($"CSharpScript.{call.Name}", code.Expression)
+            : null;
+
+    private static bool IsCodeDomCompile(CallTarget call) =>
+        call.Name == "CompileAssemblyFromSource"
+        && (call.ContainingType is { IsResolved: true } cdp && cdp.Is(CodeDomProvider)
+            || call.ReceiverTypes.Any(t => t.Is(CodeDomProvider)));
+
+    /// <summary><c>DataTable.Compute(expression, filter)</c>: both are evaluated.</summary>
+    private static IEnumerable<(string Sink, ExpressionSyntax Expression)> ComputeSinks(CallTarget call, InvocationExpressionSyntax invocation)
+    {
+        if (call.Argument(invocation.ArgumentList, "expression", 0) is { } expression)
+        {
+            yield return ("DataTable.Compute", expression.Expression);
+        }
+
+        if (call.Argument(invocation.ArgumentList, "filter", 1) is { } filter)
+        {
+            yield return ("DataTable.Compute", filter.Expression);
         }
     }
 

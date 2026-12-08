@@ -27,33 +27,9 @@ internal static class AuthEndpoints
     {
         var auth = api.MapGroup("/auth");
 
-        auth.MapGet("/session", async (HttpContext context, UserAccounts accounts, SetupTokens setupTokens, LydiusDbContext db, CancellationToken ct) =>
-        {
-            var id = UserAccounts.GetUserId(context.User);
-            var user = id is null ? null : await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
-            var setupRequired = user is null && !await accounts.AnyAsync(ct);
-            if (setupRequired)
-            {
-                // The assistant is about to ask for the token: make sure there is one in the log.
-                await setupTokens.EnsureAsync(always: false, ct);
-            }
+        auth.MapGet("/session", GetSessionAsync);
 
-            return new SessionResponse(user is null ? null : UserAccounts.ToCurrentUser(user), setupRequired);
-        });
-
-        auth.MapPost("/sign-in", async (SignInRequest request, HttpContext context, UserAccounts accounts, LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
-        {
-            var user = await accounts.VerifyAsync(request.UserName, request.Password, ct);
-            if (user is null)
-            {
-                return Results.Problem("Wrong user name or password.", statusCode: StatusCodes.Status401Unauthorized);
-            }
-
-            user.LastSignInAt = time.GetUtcNow();
-            await db.SaveChangesAsync(ct);
-            await SessionValidator.SignInAsync(context, user);
-            return Results.Ok(UserAccounts.ToCurrentUser(user));
-        }).RequireRateLimiting(SignInRateLimit);
+        auth.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SignInRateLimit);
 
         auth.MapPost("/sign-out", async (HttpContext context) =>
         {
@@ -61,61 +37,93 @@ internal static class AuthEndpoints
             return Results.NoContent();
         });
 
-        auth.MapPost("/password", async (ChangePasswordRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
-        {
-            var id = UserAccounts.GetUserId(context.User);
-            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
-            if (user is null)
-            {
-                return Results.Unauthorized();
-            }
-
-            var errors = new Dictionary<string, string[]>();
-            if (!UserAccounts.CheckPassword(user, request.CurrentPassword))
-            {
-                errors["currentPassword"] = ["The current password is wrong."];
-            }
-
-            UserAccounts.ValidatePassword(request.NewPassword, errors, "newPassword");
-            if (errors.Count > 0)
-            {
-                return Results.ValidationProblem(errors);
-            }
-
-            // A new stamp signs out every other session; this one gets a fresh cookie.
-            UserAccounts.SetPassword(user, request.NewPassword!);
-            await db.SaveChangesAsync(ct);
-            await SessionValidator.SignInAsync(context, user);
-            return Results.NoContent();
-        }).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
+        auth.MapPost("/password", ChangePasswordAsync).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
 
         // The signed-in user's own dashboard preferences: theme (ADR 0027) and notifications (ADR 0028).
-        auth.MapPut("/preferences", async (PreferencesRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
-        {
-            var id = UserAccounts.GetUserId(context.User);
-            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
-            if (user is null)
-            {
-                return Results.Unauthorized();
-            }
-
-            var notifications = request.Notifications;
-            var nothing = request.Theme is null && notifications?.MainGateFailed is null && notifications?.MergeRequestGateFailed is null;
-            if (nothing || (request.Theme is not null && !UserThemes.All.Contains(request.Theme)))
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["theme"] = [$"One of {string.Join(", ", UserThemes.All)} is required."],
-                });
-            }
-
-            user.Theme = request.Theme ?? user.Theme;
-            user.NotifyMainGateFailed = notifications?.MainGateFailed ?? user.NotifyMainGateFailed;
-            user.NotifyMergeRequestGateFailed = notifications?.MergeRequestGateFailed ?? user.NotifyMergeRequestGateFailed;
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(UserAccounts.ToCurrentUser(user));
-        }).RequireAuthorization(LydiusAuthentication.UserPolicy);
+        auth.MapPut("/preferences", SetPreferencesAsync).RequireAuthorization(LydiusAuthentication.UserPolicy);
 
         return api;
+    }
+
+    private static async Task<SessionResponse> GetSessionAsync(HttpContext context, UserAccounts accounts, SetupTokens setupTokens, LydiusDbContext db, CancellationToken ct)
+    {
+        var id = UserAccounts.GetUserId(context.User);
+        var user = id is null ? null : await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
+        var setupRequired = user is null && !await accounts.AnyAsync(ct);
+        if (setupRequired)
+        {
+            // The assistant is about to ask for the token: make sure there is one in the log.
+            await setupTokens.EnsureAsync(always: false, ct);
+        }
+
+        return new SessionResponse(user is null ? null : UserAccounts.ToCurrentUser(user), setupRequired);
+    }
+
+    private static async Task<IResult> SignInAsync(SignInRequest request, HttpContext context, UserAccounts accounts, LydiusDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        var user = await accounts.VerifyAsync(request.UserName, request.Password, ct);
+        if (user is null)
+        {
+            return Results.Problem("Wrong user name or password.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        user.LastSignInAt = time.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        await SessionValidator.SignInAsync(context, user);
+        return Results.Ok(UserAccounts.ToCurrentUser(user));
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(ChangePasswordRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct)
+    {
+        var id = UserAccounts.GetUserId(context.User);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        if (!UserAccounts.CheckPassword(user, request.CurrentPassword))
+        {
+            errors["currentPassword"] = ["The current password is wrong."];
+        }
+
+        UserAccounts.ValidatePassword(request.NewPassword, errors, "newPassword");
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        // A new stamp signs out every other session; this one gets a fresh cookie.
+        UserAccounts.SetPassword(user, request.NewPassword!);
+        await db.SaveChangesAsync(ct);
+        await SessionValidator.SignInAsync(context, user);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> SetPreferencesAsync(PreferencesRequest request, HttpContext context, LydiusDbContext db, CancellationToken ct)
+    {
+        var id = UserAccounts.GetUserId(context.User);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var notifications = request.Notifications;
+        var nothing = request.Theme is null && notifications?.MainGateFailed is null && notifications?.MergeRequestGateFailed is null;
+        if (nothing || (request.Theme is not null && !UserThemes.All.Contains(request.Theme)))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["theme"] = [$"One of {string.Join(", ", UserThemes.All)} is required."],
+            });
+        }
+
+        user.Theme = request.Theme ?? user.Theme;
+        user.NotifyMainGateFailed = notifications?.MainGateFailed ?? user.NotifyMainGateFailed;
+        user.NotifyMergeRequestGateFailed = notifications?.MergeRequestGateFailed ?? user.NotifyMergeRequestGateFailed;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(UserAccounts.ToCurrentUser(user));
     }
 }

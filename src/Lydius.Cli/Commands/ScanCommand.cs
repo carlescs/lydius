@@ -153,8 +153,7 @@ internal static class ScanCommand
             var workspace = new Workspace(directory.FullName);
             var options = new AnalyzerOptions { Exclude = parseResult.GetValue(excludeOption) ?? [] };
             var lydius = environment.CreateServer(server, token);
-            output.WriteLine($"Scanning {workspace.RootPath} ({branch} @ {(commit.Length > 7 ? commit[..7] : commit)})"
-                + (mergeRequest is null ? string.Empty : $" for merge request {mergeRequest.Id} into {mergeRequest.TargetBranch}"));
+            output.WriteLine(Headline(workspace, branch, commit, mergeRequest));
 
             try
             {
@@ -165,8 +164,7 @@ internal static class ScanCommand
                     output.WriteLine($"Rules turned off for this project: {string.Join(", ", disabled.Order(StringComparer.Ordinal))}");
                 }
 
-                var catalog = PluginCatalog.Read(
-                    parseResult.GetValue(pluginsOption)?.FullName ?? environment.Get(PluginCatalog.PathVariable) ?? PluginCatalog.DefaultPath);
+                var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(pluginsOption), environment));
                 ScanReport.WritePlugins(output, error, catalog);
 
                 var (sca, findings, snippets) = await AnalyzeAsync(
@@ -198,50 +196,11 @@ internal static class ScanCommand
                 ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
                 ScanReport.WriteResult(output, result);
 
-                if (!parseResult.GetValue(noGitHubOption) && GitHubContext.Detect(environment) is { } github)
-                {
-                    if (github.Token is null)
-                    {
-                        output.WriteLine(
-                            "GitHub Actions: set GITHUB_TOKEN on this step (env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}) "
-                            + "to report the gate as a check run and a pull request comment.");
-                    }
-                    else
-                    {
-                        await GitHubReporter.ReportAsync(
-                            github, environment.CreateGitHub(github), workspace.RootPath, commit, findings, result, output, error, ct);
-                    }
-                }
-
-                if (!parseResult.GetValue(noGitLabOption) && GitLabContext.Detect(environment) is { } gitlab)
-                {
-                    if (gitlab.Token is null)
-                    {
-                        output.WriteLine(
-                            $"GitLab CI: set ${GitLabContext.TokenVariable} (a project access token with the api scope, as a masked CI/CD variable) "
-                            + "to report the gate as a commit status and comment on merge requests.");
-                    }
-                    else
-                    {
-                        await GitLabReporter.ReportAsync(
-                            gitlab, environment.CreateGitLab(gitlab), workspace.RootPath, commit, findings, result, output, error, ct);
-                    }
-                }
-
-                if (!parseResult.GetValue(noAzureDevOpsOption) && AzureDevOpsContext.Detect(environment) is { } azure)
-                {
-                    if (azure.Token is null)
-                    {
-                        output.WriteLine(
-                            "Azure Pipelines: map the build token into this step (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) "
-                            + "to report the gate as a status and comment on pull requests.");
-                    }
-                    else
-                    {
-                        await AzureDevOpsReporter.ReportAsync(
-                            azure, environment.CreateAzureDevOps(azure), workspace.RootPath, commit, findings, result, output, error, ct);
-                    }
-                }
+                var reportTo = new CiReporting(
+                    GitHub: !parseResult.GetValue(noGitHubOption),
+                    GitLab: !parseResult.GetValue(noGitLabOption),
+                    AzureDevOps: !parseResult.GetValue(noAzureDevOpsOption));
+                await ReportToCiAsync(reportTo, environment, workspace.RootPath, commit, findings, result, output, error, ct);
 
                 return result.Gate == GateStatus.Passed ? ExitCodes.Success : ExitCodes.GateFailed;
             }
@@ -253,6 +212,81 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    private static string Headline(Workspace workspace, string branch, string commit, MergeRequestRef? mergeRequest)
+    {
+        var shortCommit = commit.Length > 7 ? commit[..7] : commit;
+        var target = mergeRequest is null ? string.Empty : $" for merge request {mergeRequest.Id} into {mergeRequest.TargetBranch}";
+        return $"Scanning {workspace.RootPath} ({branch} @ {shortCommit}){target}";
+    }
+
+    /// <summary>The plugins folder: <c>--plugins</c>, then <c>$LYDIUS_PLUGINS</c>, then the plugins that come with the CLI.</summary>
+    private static string PluginsPath(DirectoryInfo? option, CliEnvironment environment) =>
+        option?.FullName ?? environment.Get(PluginCatalog.PathVariable) ?? PluginCatalog.DefaultPath;
+
+    /// <summary>Which CI the gate is reported to, when the scan runs in it (each has a <c>--no-…</c> option).</summary>
+    private sealed record CiReporting(bool GitHub, bool GitLab, bool AzureDevOps);
+
+    /// <summary>Reports the gate to the CI the scan runs in: a check run, commit status or pull request status, and comments.</summary>
+    private static async Task ReportToCiAsync(
+        CiReporting reportTo,
+        CliEnvironment environment,
+        string rootPath,
+        string commit,
+        IReadOnlyList<Finding> findings,
+        AnalysisUploadResponse result,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        if (reportTo.GitHub && GitHubContext.Detect(environment) is { } github)
+        {
+            if (github.Token is null)
+            {
+                await output.WriteLineAsync(
+                    ("GitHub Actions: set GITHUB_TOKEN on this step (env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}) "
+                    + "to report the gate as a check run and a pull request comment.").AsMemory(),
+                    ct);
+            }
+            else
+            {
+                await GitHubReporter.ReportAsync(
+                    github, environment.CreateGitHub(github), rootPath, commit, findings, result, output, error, ct);
+            }
+        }
+
+        if (reportTo.GitLab && GitLabContext.Detect(environment) is { } gitlab)
+        {
+            if (gitlab.Token is null)
+            {
+                await output.WriteLineAsync(
+                    ($"GitLab CI: set ${GitLabContext.TokenVariable} (a project access token with the api scope, as a masked CI/CD variable) "
+                    + "to report the gate as a commit status and comment on merge requests.").AsMemory(),
+                    ct);
+            }
+            else
+            {
+                await GitLabReporter.ReportAsync(
+                    gitlab, environment.CreateGitLab(gitlab), rootPath, commit, findings, result, output, error, ct);
+            }
+        }
+
+        if (reportTo.AzureDevOps && AzureDevOpsContext.Detect(environment) is { } azure)
+        {
+            if (azure.Token is null)
+            {
+                await output.WriteLineAsync(
+                    ("Azure Pipelines: map the build token into this step (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) "
+                    + "to report the gate as a status and comment on pull requests.").AsMemory(),
+                    ct);
+            }
+            else
+            {
+                await AzureDevOpsReporter.ReportAsync(
+                    azure, environment.CreateAzureDevOps(azure), rootPath, commit, findings, result, output, error, ct);
+            }
+        }
     }
 
     /// <summary>

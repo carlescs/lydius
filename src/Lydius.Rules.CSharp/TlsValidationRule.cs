@@ -91,28 +91,35 @@ public sealed class TlsValidationRule : ICSharpRule
             case ObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 1 } creation:
                 return AcceptsAll(creation.ArgumentList.Arguments[0].Expression, model, ct, depth + 1);
             case IdentifierNameSyntax or MemberAccessExpressionSyntax:
-                var symbol = model.GetSymbolInfo(expression, ct);
-                var method = symbol.Symbol as IMethodSymbol ?? symbol.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
-                foreach (var reference in method?.DeclaringSyntaxReferences ?? [])
-                {
-                    var declaration = reference.GetSyntax(ct);
-                    var declarationModel = declaration.SyntaxTree == model.SyntaxTree ? model : model.Compilation.GetSemanticModel(declaration.SyntaxTree);
-                    if (declaration is MethodDeclarationSyntax m)
-                    {
-                        return m.ExpressionBody is { } e ? IsTrue(e.Expression, declarationModel, ct) : OnlyReturnsTrue(m.Body, declarationModel, ct);
-                    }
-
-                    if (declaration is LocalFunctionStatementSyntax f)
-                    {
-                        return f.ExpressionBody is { } e ? IsTrue(e.Expression, declarationModel, ct) : OnlyReturnsTrue(f.Body, declarationModel, ct);
-                    }
-                }
-
-                return false;
+                return MethodAcceptsAll(expression, model, ct);
             default:
                 return false;
         }
     }
+
+    /// <summary>A method group (or local function) passed as the callback: whether its body returns true on every path.</summary>
+    private static bool MethodAcceptsAll(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)
+    {
+        var symbol = model.GetSymbolInfo(expression, ct);
+        var method = symbol.Symbol as IMethodSymbol ?? symbol.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
+        foreach (var reference in method?.DeclaringSyntaxReferences ?? [])
+        {
+            var declaration = reference.GetSyntax(ct);
+            var declarationModel = declaration.SyntaxTree == model.SyntaxTree ? model : model.Compilation.GetSemanticModel(declaration.SyntaxTree);
+            switch (declaration)
+            {
+                case MethodDeclarationSyntax m:
+                    return ReturnsTrue(m.ExpressionBody, m.Body, declarationModel, ct);
+                case LocalFunctionStatementSyntax f:
+                    return ReturnsTrue(f.ExpressionBody, f.Body, declarationModel, ct);
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ReturnsTrue(ArrowExpressionClauseSyntax? expressionBody, BlockSyntax? body, SemanticModel model, CancellationToken ct) =>
+        expressionBody is { } e ? IsTrue(e.Expression, model, ct) : OnlyReturnsTrue(body, model, ct);
 
     private static bool OnlyReturnsTrue(BlockSyntax? block, SemanticModel model, CancellationToken ct)
     {

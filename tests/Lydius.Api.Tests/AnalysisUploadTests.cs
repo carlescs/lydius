@@ -402,46 +402,49 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
     public async Task Invalid_lines_snippets_and_dependency_paths_are_rejected(string problem)
     {
         var (_, token) = await server.CreateProjectAsync();
-        var finding = problem switch
-        {
-            "endLine-before-line" => CriticalA with { Line = 5, EndLine = 4 },
-            "endLine-without-line" => CriticalA with { Line = null, EndLine = 4 },
-            "snippet-line" => CriticalA with { Line = 1, Snippet = new CodeSnippet(0, "x") },
-            "paths-empty" => CriticalA with { DependencyPaths = [[]] },
-            "paths-too-many" => CriticalA with
-            {
-                DependencyPaths = [.. Enumerable.Repeat<IReadOnlyList<PackageRef>>([new PackageRef("a", "1.0.0")], PackageRef.MaxPathsPerFinding + 1)],
-            },
-            "paths-no-name" => CriticalA with { DependencyPaths = [[new PackageRef(" ", "1.0.0")]] },
-            "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
-            "complexity-low" => CriticalA with { Complexity = new ComplexityBreakdown(0, 15, []) },
-            "complexity-max" => CriticalA with { Complexity = new ComplexityBreakdown(2, -1, [new("if", 1)]) },
-            "complexity-kind" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new(" ", 1)]) },
-            "complexity-line" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 0)]) },
-            "complexity-column" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 0)]) },
-            "complexity-too-many" => CriticalA with
-            {
-                Complexity = new ComplexityBreakdown(
-                    ComplexityBreakdown.MaxPoints + 2,
-                    15,
-                    [.. Enumerable.Repeat(new ComplexityPoint("if", 1, 1), ComplexityBreakdown.MaxPoints + 1)]),
-            },
-            _ => throw new ArgumentOutOfRangeException(nameof(problem)),
-        };
         using var client = server.CreateClient(token);
 
-        var response = await client.PostAsJsonAsync("/api/analyses", Upload("main", "a1a1a1a", finding), TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync("/api/analyses", Upload("main", "a1a1a1a", InvalidFinding(problem)), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var field = problem.Split('-')[0] switch
-        {
-            "snippet" => "findings[0].snippet",
-            "paths" => "findings[0].dependencyPaths",
-            "complexity" => "findings[0].complexity",
-            _ => "findings[0].endLine",
-        };
-        Assert.Contains(field, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains(InvalidField(problem), await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
+
+    private static UploadedFinding InvalidFinding(string problem) => problem switch
+    {
+        "endLine-before-line" => CriticalA with { Line = 5, EndLine = 4 },
+        "endLine-without-line" => CriticalA with { Line = null, EndLine = 4 },
+        "snippet-line" => CriticalA with { Line = 1, Snippet = new CodeSnippet(0, "x") },
+        "paths-empty" => CriticalA with { DependencyPaths = [[]] },
+        "paths-too-many" => CriticalA with
+        {
+            DependencyPaths = [.. Enumerable.Repeat<IReadOnlyList<PackageRef>>([new PackageRef("a", "1.0.0")], PackageRef.MaxPathsPerFinding + 1)],
+        },
+        "paths-no-name" => CriticalA with { DependencyPaths = [[new PackageRef(" ", "1.0.0")]] },
+        "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
+        "complexity-low" => CriticalA with { Complexity = new ComplexityBreakdown(0, 15, []) },
+        "complexity-max" => CriticalA with { Complexity = new ComplexityBreakdown(2, -1, [new("if", 1)]) },
+        "complexity-kind" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new(" ", 1)]) },
+        "complexity-line" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 0)]) },
+        "complexity-column" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 0)]) },
+        "complexity-too-many" => CriticalA with
+        {
+            Complexity = new ComplexityBreakdown(
+                ComplexityBreakdown.MaxPoints + 2,
+                15,
+                [.. Enumerable.Repeat(new ComplexityPoint("if", 1, 1), ComplexityBreakdown.MaxPoints + 1)]),
+        },
+        _ => throw new ArgumentOutOfRangeException(nameof(problem)),
+    };
+
+    /// <summary>The field the upload's errors name for an <see cref="InvalidCode"/> problem.</summary>
+    private static string InvalidField(string problem) => problem.Split('-')[0] switch
+    {
+        "snippet" => "findings[0].snippet",
+        "paths" => "findings[0].dependencyPaths",
+        "complexity" => "findings[0].complexity",
+        _ => "findings[0].endLine",
+    };
 
     [Fact]
     public async Task Concurrent_uploads_to_a_new_branch_all_succeed()

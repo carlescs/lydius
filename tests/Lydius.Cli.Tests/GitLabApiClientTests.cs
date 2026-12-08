@@ -12,11 +12,17 @@ public sealed class GitLabApiClientTests
     [Fact]
     public async Task Diff_discussions_are_posted_with_the_merge_requests_diff_refs()
     {
-        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/diffs", StringComparison.Ordinal)
-            ? Json("""[{"old_path":"old.cs","new_path":"new.cs","diff":"@@ -0,0 +1 @@\n+x\n","deleted_file":false}]""")
-            : request.Method == HttpMethod.Get
+        var handler = new RecordingHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/diffs", StringComparison.Ordinal))
+            {
+                return Json("""[{"old_path":"old.cs","new_path":"new.cs","diff":"@@ -0,0 +1 @@\n+x\n","deleted_file":false}]""");
+            }
+
+            return request.Method == HttpMethod.Get
                 ? Json("""{"iid":12,"diff_refs":{"base_sha":"b","head_sha":"h1234567","start_sha":"s"}}""")
-                : Json("{}"));
+                : Json("{}");
+        });
         using var http = handler.ClientLike(GitLabApiClient.CreateHttpClient(ApiUrl, "gitlab-test-token"));
         var client = new GitLabApiClient(http, "group/repo");
 

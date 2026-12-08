@@ -48,152 +48,183 @@ internal static class AdminEndpoints
     {
         var admin = api.MapGroup("/admin").RequireAuthorization(LydiusAuthentication.AdminPolicy);
 
-        admin.MapPost("/projects", async (CreateProjectRequest request, LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
-        {
-            var name = request.Name?.Trim() ?? "";
-            var mainBranch = string.IsNullOrWhiteSpace(request.MainBranch) ? "main" : request.MainBranch.Trim();
-            var repoUrl = string.IsNullOrWhiteSpace(request.RepoUrl) ? null : request.RepoUrl.Trim();
-            if (Validate(name, repoUrl, mainBranch) is { } errors)
-            {
-                return Results.ValidationProblem(errors);
-            }
+        admin.MapPost("/projects", CreateProjectAsync);
 
-            if (await db.Projects.AnyAsync(p => p.Name == name, ct))
-            {
-                return NameTaken(name);
-            }
+        admin.MapPatch("/projects/{id:guid}", UpdateProjectAsync);
 
-            var token = ProjectTokens.Generate();
-            var project = new Project
-            {
-                Id = Guid.CreateVersion7(time.GetUtcNow()),
-                Name = name,
-                RepoUrl = repoUrl,
-                MainBranch = mainBranch,
-                TokenHash = ProjectTokens.Hash(token),
-                CreatedAt = time.GetUtcNow(),
-            };
-            db.Projects.Add(project);
-            await db.SaveChangesAsync(ct);
+        admin.MapDelete("/projects/{id:guid}", DeleteProjectAsync);
 
-            return Results.Created($"/api/projects/{project.Id}", new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
-        });
-
-        admin.MapPatch("/projects/{id:guid}", async (Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
-        {
-            var project = await db.Projects.FindAsync([id], ct);
-            if (project is null)
-            {
-                return Results.NotFound();
-            }
-
-            var name = request.Name?.Trim() ?? project.Name;
-            var mainBranch = request.MainBranch?.Trim() ?? project.MainBranch;
-            var repoUrl = request.RepoUrl is null ? project.RepoUrl : string.IsNullOrWhiteSpace(request.RepoUrl) ? null : request.RepoUrl.Trim();
-            if (Validate(name, repoUrl, mainBranch) is { } errors)
-            {
-                return Results.ValidationProblem(errors);
-            }
-
-            if (request.DisabledRules is not null
-                && RuleSettingsValidator.ValidateDisabledRules(rules, request.DisabledRules!, project.DisabledRules) is { } ruleErrors)
-            {
-                return Results.ValidationProblem(ruleErrors);
-            }
-
-            RuleSettings? ruleSettings = null;
-            if (request.RuleSettings is not null)
-            {
-                (ruleSettings, var settingErrors) = RuleSettingsValidator.ValidateSettings(rules, request.RuleSettings, project.RuleSettings);
-                if (settingErrors is not null)
-                {
-                    return Results.ValidationProblem(settingErrors);
-                }
-            }
-
-            if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
-                });
-            }
-
-            if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
-            {
-                return NameTaken(name);
-            }
-
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            if (mainBranch != project.MainBranch)
-            {
-                // The main branch is the baseline for new branches and the one the overview shows.
-                await db.Branches
-                    .Where(b => b.ProjectId == id)
-                    .ExecuteUpdateAsync(set => set.SetProperty(b => b.IsMain, b => b.Name == mainBranch), ct);
-            }
-
-            project.Name = name;
-            project.RepoUrl = repoUrl;
-            project.MainBranch = mainBranch;
-            if (request.DisabledRules is not null)
-            {
-                project.DisabledRules = [.. request.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-            }
-
-            if (ruleSettings is not null)
-            {
-                project.RuleSettings = ruleSettings;
-            }
-
-            if (request.ClearActiveBranchWindowDays)
-            {
-                project.ActiveBranchWindowDays = null;
-            }
-            else if (request.ActiveBranchWindowDays is { } windowDays)
-            {
-                project.ActiveBranchWindowDays = windowDays;
-            }
-
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-
-            return Results.Ok(new ProjectSettings(
-                project.Id,
-                project.Name,
-                project.RepoUrl,
-                project.MainBranch,
-                project.DisabledRules,
-                project.RuleSettings,
-                project.ActiveBranchWindowDays));
-        });
-
-        admin.MapDelete("/projects/{id:guid}", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
-        {
-            // Branches, analyses, findings and issues go with it (cascading foreign keys).
-            var deleted = await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
-            return deleted == 0 ? Results.NotFound() : Results.NoContent();
-        });
-
-        admin.MapPost("/projects/{id:guid}/token", async (Guid id, LydiusDbContext db, CancellationToken ct) =>
-        {
-            var project = await db.Projects.FindAsync([id], ct);
-            if (project is null)
-            {
-                return Results.NotFound();
-            }
-
-            var token = ProjectTokens.Generate();
-            project.TokenHash = ProjectTokens.Hash(token);
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
-        });
+        admin.MapPost("/projects/{id:guid}/token", RegenerateTokenAsync);
 
         admin.MapUserEndpoints();
         admin.MapServerSettingsEndpoints();
 
         return api;
     }
+
+    private static async Task<IResult> CreateProjectAsync(CreateProjectRequest request, LydiusDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        var name = request.Name?.Trim() ?? "";
+        var mainBranch = string.IsNullOrWhiteSpace(request.MainBranch) ? "main" : request.MainBranch.Trim();
+        var repoUrl = NullIfBlank(request.RepoUrl);
+        if (Validate(name, repoUrl, mainBranch) is { } errors)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        if (await db.Projects.AnyAsync(p => p.Name == name, ct))
+        {
+            return NameTaken(name);
+        }
+
+        var token = ProjectTokens.Generate();
+        var project = new Project
+        {
+            Id = Guid.CreateVersion7(time.GetUtcNow()),
+            Name = name,
+            RepoUrl = repoUrl,
+            MainBranch = mainBranch,
+            TokenHash = ProjectTokens.Hash(token),
+            CreatedAt = time.GetUtcNow(),
+        };
+        db.Projects.Add(project);
+        await db.SaveChangesAsync(ct);
+
+        return Results.Created($"/api/projects/{project.Id}", new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
+    }
+
+    private static async Task<IResult> UpdateProjectAsync(Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
+    {
+        var project = await db.Projects.FindAsync([id], ct);
+        if (project is null)
+        {
+            return Results.NotFound();
+        }
+
+        var name = request.Name?.Trim() ?? project.Name;
+        var mainBranch = request.MainBranch?.Trim() ?? project.MainBranch;
+        var repoUrl = request.RepoUrl is null ? project.RepoUrl : NullIfBlank(request.RepoUrl);
+        if (Validate(name, repoUrl, mainBranch) is { } errors)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var (ruleSettings, ruleErrors) = ValidateRules(request, project, rules);
+        if (ruleErrors is not null)
+        {
+            return Results.ValidationProblem(ruleErrors);
+        }
+
+        if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
+        {
+            return NameTaken(name);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (mainBranch != project.MainBranch)
+        {
+            // The main branch is the baseline for new branches and the one the overview shows.
+            await db.Branches
+                .Where(b => b.ProjectId == id)
+                .ExecuteUpdateAsync(set => set.SetProperty(b => b.IsMain, b => b.Name == mainBranch), ct);
+        }
+
+        project.Name = name;
+        project.RepoUrl = repoUrl;
+        project.MainBranch = mainBranch;
+        ApplyRules(project, request, ruleSettings);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return Results.Ok(new ProjectSettings(
+            project.Id,
+            project.Name,
+            project.RepoUrl,
+            project.MainBranch,
+            project.DisabledRules,
+            project.RuleSettings,
+            project.ActiveBranchWindowDays));
+    }
+
+    private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, CancellationToken ct)
+    {
+        // Branches, analyses, findings and issues go with it (cascading foreign keys).
+        var deleted = await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
+        return deleted == 0 ? Results.NotFound() : Results.NoContent();
+    }
+
+    private static async Task<IResult> RegenerateTokenAsync(Guid id, LydiusDbContext db, CancellationToken ct)
+    {
+        var project = await db.Projects.FindAsync([id], ct);
+        if (project is null)
+        {
+            return Results.NotFound();
+        }
+
+        var token = ProjectTokens.Generate();
+        project.TokenHash = ProjectTokens.Hash(token);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
+    }
+
+    /// <summary>
+    /// Checks the rule changes of <paramref name="request"/>: turned-off rules, rule settings and the active branch window.
+    /// Returns the merged rule settings (null when the request leaves them as they are) or the errors.
+    /// </summary>
+    private static (RuleSettings? Settings, Dictionary<string, string[]>? Errors) ValidateRules(
+        UpdateProjectRequest request, Project project, IRuleRegistry rules)
+    {
+        if (request.DisabledRules is not null
+            && RuleSettingsValidator.ValidateDisabledRules(rules, request.DisabledRules!, project.DisabledRules) is { } disabledErrors)
+        {
+            return (null, disabledErrors);
+        }
+
+        RuleSettings? ruleSettings = null;
+        if (request.RuleSettings is not null)
+        {
+            (ruleSettings, var settingErrors) = RuleSettingsValidator.ValidateSettings(rules, request.RuleSettings, project.RuleSettings);
+            if (settingErrors is not null)
+            {
+                return (null, settingErrors);
+            }
+        }
+
+        if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
+        {
+            return (null, new Dictionary<string, string[]>
+            {
+                ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
+            });
+        }
+
+        return (ruleSettings, null);
+    }
+
+    /// <summary>Applies the validated rule changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
+    private static void ApplyRules(Project project, UpdateProjectRequest request, RuleSettings? ruleSettings)
+    {
+        if (request.DisabledRules is not null)
+        {
+            project.DisabledRules = [.. request.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        }
+
+        if (ruleSettings is not null)
+        {
+            project.RuleSettings = ruleSettings;
+        }
+
+        if (request.ClearActiveBranchWindowDays)
+        {
+            project.ActiveBranchWindowDays = null;
+        }
+        else if (request.ActiveBranchWindowDays is { } windowDays)
+        {
+            project.ActiveBranchWindowDays = windowDays;
+        }
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static Dictionary<string, string[]>? Validate(string name, string? repoUrl, string mainBranch)
     {

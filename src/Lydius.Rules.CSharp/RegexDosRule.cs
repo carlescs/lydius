@@ -187,102 +187,133 @@ internal static class RegexPattern
             }
 
             var start = i;
-            bool innerUnbounded = false, innerSeparated = false, isGroup = false, zeroWidth = false;
-            switch (p[i])
+            if (ReadAtom(p, ref i, ref found) is not { } atom)
             {
-                case '(':
-                    isGroup = true;
-                    i++;
-                    if (i < p.Length && p[i] == '?')
-                    {
-                        // (?:…), (?<name>…), (?'name'…), lookarounds (?=…) (?!…) (?<=…) (?<!…), inline options (?i) and (?i:…).
-                        zeroWidth = i + 1 < p.Length && (p[i + 1] is '=' or '!' || (p[i + 1] == '<' && i + 2 < p.Length && p[i + 2] is '=' or '!'));
-                        if (i + 1 < p.Length && p[i + 1] is '<' or '\'' && !zeroWidth)
-                        {
-                            var close = p[i + 1] == '<' ? '>' : '\'';
-                            i = p.IndexOf(close, i + 2);
-                            if (i < 0)
-                            {
-                                throw new FormatException();
-                            }
-                        }
-
-                        while (i < p.Length && p[i] is not (':' or ')' or '=' or '!' or '>' or '\''))
-                        {
-                            i++;
-                        }
-
-                        if (i < p.Length && p[i] == ')')
-                        {
-                            i++;
-                            continue; // inline options, no body
-                        }
-
-                        i++;
-                    }
-
-                    found ??= Sequence(p, ref i, out innerUnbounded, out innerSeparated);
-                    if (i >= p.Length)
-                    {
-                        throw new FormatException();
-                    }
-
-                    i++; // ')'
-                    break;
-                case '[':
-                    i = ClassEnd(p, i);
-                    break;
-                case '\\':
-                    if (i + 1 >= p.Length)
-                    {
-                        throw new FormatException();
-                    }
-
-                    zeroWidth = p[i + 1] is 'b' or 'B' or 'A' or 'z' or 'Z' or 'G';
-                    if (p[i + 1] is 'p' or 'P' && i + 2 < p.Length && p[i + 2] == '{')
-                    {
-                        // \p{L}: a category
-                        i = p.IndexOf('}', i) is var close and >= 0 ? close + 1 : throw new FormatException();
-                    }
-                    else
-                    {
-                        i += 2;
-                    }
-
-                    break;
-                case '^' or '$':
-                    zeroWidth = true;
-                    i++;
-                    break;
-                default:
-                    i++;
-                    break;
+                continue; // inline options, no body
             }
 
             var group = p[start..i];
             var (min, max) = Quantifier(p, ref i);
-            var repeatsUnbounded = max is null;
-
-            if (isGroup && !zeroWidth && repeatsUnbounded && innerUnbounded && !innerSeparated)
-            {
-                found ??= group;
-            }
-
-            if (zeroWidth)
+            found ??= NestedQuantifier(atom, max, group);
+            if (atom.ZeroWidth)
             {
                 continue;
             }
 
-            unbounded |= repeatsUnbounded || innerUnbounded;
-            if (min >= 1 && (!isGroup ? max == min && max >= 1 : innerSeparated))
-            {
-                // A plain atom that must appear a fixed number of times, or a required group that is itself separated.
-                alternativeSeparated = true;
-            }
+            unbounded |= max is null || atom.InnerUnbounded;
+            alternativeSeparated |= IsRequired(atom, min, max);
         }
 
         separated &= alternativeSeparated;
         return found;
+    }
+
+    /// <summary>An atom of a pattern: a group (with what its body says), a class, an escape, an anchor or a character.</summary>
+    private readonly record struct Atom(bool IsGroup = false, bool ZeroWidth = false, bool InnerUnbounded = false, bool InnerSeparated = false);
+
+    /// <summary>A group repeated without bound around a body that repeats without bound and is not separated: <c>(a+)+</c>.</summary>
+    private static string? NestedQuantifier(Atom atom, int? max, string group) =>
+        atom.IsGroup && !atom.ZeroWidth && max is null && atom.InnerUnbounded && !atom.InnerSeparated ? group : null;
+
+    /// <summary>A plain atom that must appear a fixed number of times, or a required group that is itself separated.</summary>
+    private static bool IsRequired(Atom atom, int min, int? max) =>
+        min >= 1 && (atom.IsGroup ? atom.InnerSeparated : max == min && max >= 1);
+
+    /// <summary>Reads the atom at <paramref name="i"/>; null for inline options such as <c>(?i)</c>, which match nothing.</summary>
+    private static Atom? ReadAtom(string p, ref int i, ref string? found)
+    {
+        switch (p[i])
+        {
+            case '(':
+                return ReadGroup(p, ref i, ref found);
+            case '[':
+                i = ClassEnd(p, i);
+                return new Atom();
+            case '\\':
+                return new Atom(ZeroWidth: ReadEscape(p, ref i));
+            case '^' or '$':
+                i++;
+                return new Atom(ZeroWidth: true);
+            default:
+                i++;
+                return new Atom();
+        }
+    }
+
+    private static Atom? ReadGroup(string p, ref int i, ref string? found)
+    {
+        i++;
+        var zeroWidth = false;
+        if (i < p.Length && p[i] == '?' && !SkipGroupPrefix(p, ref i, out zeroWidth))
+        {
+            return null;
+        }
+
+        var innerUnbounded = false;
+        var innerSeparated = false;
+        found ??= Sequence(p, ref i, out innerUnbounded, out innerSeparated);
+        if (i >= p.Length)
+        {
+            throw new FormatException();
+        }
+
+        i++; // ')'
+        return new Atom(IsGroup: true, zeroWidth, innerUnbounded, innerSeparated);
+    }
+
+    /// <summary>
+    /// Skips the <c>?…</c> after a group's parenthesis: (?:…), (?&lt;name&gt;…), (?'name'…), lookarounds (?=…) (?!…)
+    /// (?&lt;=…) (?&lt;!…), inline options (?i) and (?i:…). Returns false for inline options without a body.
+    /// </summary>
+    private static bool SkipGroupPrefix(string p, ref int i, out bool zeroWidth)
+    {
+        zeroWidth = IsLookaround(p, i);
+        if (i + 1 < p.Length && p[i + 1] is '<' or '\'' && !zeroWidth)
+        {
+            var close = p[i + 1] == '<' ? '>' : '\'';
+            i = p.IndexOf(close, i + 2);
+            if (i < 0)
+            {
+                throw new FormatException();
+            }
+        }
+
+        while (i < p.Length && !EndsGroupPrefix(p[i]))
+        {
+            i++;
+        }
+
+        var hasBody = i >= p.Length || p[i] != ')';
+        i++;
+        return hasBody;
+    }
+
+    /// <summary>Whether the <c>?</c> at <paramref name="i"/> starts a lookahead or lookbehind.</summary>
+    private static bool IsLookaround(string p, int i) =>
+        i + 1 < p.Length && (p[i + 1] is '=' or '!' || (p[i + 1] == '<' && i + 2 < p.Length && p[i + 2] is '=' or '!'));
+
+    private static bool EndsGroupPrefix(char c) => c is ':' or ')' or '=' or '!' or '>' or '\'';
+
+    /// <summary>Reads the escape at <paramref name="i"/>; returns whether it is an anchor (zero width).</summary>
+    private static bool ReadEscape(string p, ref int i)
+    {
+        if (i + 1 >= p.Length)
+        {
+            throw new FormatException();
+        }
+
+        var zeroWidth = p[i + 1] is 'b' or 'B' or 'A' or 'z' or 'Z' or 'G';
+        if (p[i + 1] is 'p' or 'P' && i + 2 < p.Length && p[i + 2] == '{')
+        {
+            // \p{L}: a category
+            i = p.IndexOf('}', i) is var close and >= 0 ? close + 1 : throw new FormatException();
+        }
+        else
+        {
+            i += 2;
+        }
+
+        return zeroWidth;
     }
 
     /// <summary>Reads a quantifier after an atom: (min, max), max null for unbounded. (1, 1) when there is none.</summary>

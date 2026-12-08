@@ -13,6 +13,34 @@ public static class Cvss3
             return false;
         }
 
+        var metrics = ParseMetrics(vector);
+        if (!metrics.TryGetValue("S", out var scope) || scope is not ("U" or "C"))
+        {
+            return false;
+        }
+
+        var changed = scope == "C";
+        if (Exploitability(metrics, changed) is not { } exploitability
+            || Cia(Get(metrics, "C")) is not { } c
+            || Cia(Get(metrics, "I")) is not { } i
+            || Cia(Get(metrics, "A")) is not { } a)
+        {
+            return false;
+        }
+
+        var iss = 1 - ((1 - c) * (1 - i) * (1 - a));
+        var impact = changed
+            ? (7.52 * (iss - 0.029)) - (3.25 * Math.Pow(iss - 0.02, 15))
+            : 6.42 * iss;
+
+        var combined = changed ? 1.08 * (impact + exploitability) : impact + exploitability;
+        score = impact <= 0 ? 0 : RoundUp(Math.Min(combined, 10));
+        return true;
+    }
+
+    /// <summary>The <c>metric:value</c> pairs after the version prefix.</summary>
+    private static Dictionary<string, string> ParseMetrics(string vector)
+    {
         var metrics = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var part in vector.Split('/').Skip(1))
         {
@@ -23,36 +51,26 @@ public static class Cvss3
             }
         }
 
-        if (!metrics.TryGetValue("S", out var scope) || scope is not ("U" or "C"))
-        {
-            return false;
-        }
+        return metrics;
+    }
 
-        var changed = scope == "C";
+    /// <summary>The exploitability sub-score; null when one of its metrics is missing or unknown.</summary>
+    private static double? Exploitability(Dictionary<string, string> metrics, bool changed)
+    {
         double? av = Get(metrics, "AV") switch { "N" => 0.85, "A" => 0.62, "L" => 0.55, "P" => 0.2, _ => null };
         double? ac = Get(metrics, "AC") switch { "L" => 0.77, "H" => 0.44, _ => null };
-        double? pr = Get(metrics, "PR") switch { "N" => 0.85, "L" => changed ? 0.68 : 0.62, "H" => changed ? 0.5 : 0.27, _ => null };
+        double? pr = PrivilegesRequired(Get(metrics, "PR"), changed);
         double? ui = Get(metrics, "UI") switch { "N" => 0.85, "R" => 0.62, _ => null };
-        double? c = Cia(Get(metrics, "C"));
-        double? i = Cia(Get(metrics, "I"));
-        double? a = Cia(Get(metrics, "A"));
-
-        if (av is null || ac is null || pr is null || ui is null || c is null || i is null || a is null)
-        {
-            return false;
-        }
-
-        var iss = 1 - ((1 - c.Value) * (1 - i.Value) * (1 - a.Value));
-        var impact = changed
-            ? (7.52 * (iss - 0.029)) - (3.25 * Math.Pow(iss - 0.02, 15))
-            : 6.42 * iss;
-        var exploitability = 8.22 * av.Value * ac.Value * pr.Value * ui.Value;
-
-        score = impact <= 0
-            ? 0
-            : RoundUp(Math.Min(changed ? 1.08 * (impact + exploitability) : impact + exploitability, 10));
-        return true;
+        return 8.22 * av * ac * pr * ui;
     }
+
+    private static double? PrivilegesRequired(string? value, bool changed) => value switch
+    {
+        "N" => 0.85,
+        "L" => changed ? 0.68 : 0.62,
+        "H" => changed ? 0.5 : 0.27,
+        _ => null,
+    };
 
     private static string? Get(Dictionary<string, string> metrics, string key) =>
         metrics.TryGetValue(key, out var value) ? value : null;
