@@ -53,7 +53,6 @@ describe('ProjectListPageComponent', () => {
 
   const text = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim();
-  const parts = (element: Element) => [...element.children].map((child) => text(child)).join(' ');
 
   it('lists projects with the gate and open issues of main', async () => {
     const element = await render([
@@ -78,69 +77,35 @@ describe('ProjectListPageComponent', () => {
     expect(cell.getAttribute('title')).toBe('3 active of 8 total branches');
   });
 
-  it('shows KPI indicator tiles, column chart, severity and kind breakdowns', async () => {
-    const element = await render([
-      project({
-        id: 'p1',
-        name: 'alpha',
-        branchCount: 5,
-        activeBranchCount: 3,
-        activeMergeRequestCount: 2,
-        latestMainAnalysis: analysisSummary({
-          id: 'a1',
-          gate: 'Failed',
-          newIssues: 1,
-          existingIssues: 3,
-          fixedIssues: 2,
-        }),
-        severities: [
-          { severity: 'Critical', count: 1 },
-          { severity: 'High', count: 2 },
-          { severity: 'Low', count: 1 },
-        ],
-        kinds: [
-          { kind: 'Sast', count: 2 },
-          { kind: 'Sca', count: 2 },
-        ],
-      }),
-      project({
-        id: 'p2',
-        name: 'beta',
-        branchCount: 2,
-        activeBranchCount: 1,
-        latestMainAnalysis: analysisSummary({
-          id: 'a2',
-          gate: 'Passed',
-          newIssues: 0,
-          existingIssues: 0,
-          fixedIssues: 1,
-        }),
-        severities: [],
-        kinds: [],
-      }),
-      project({ id: 'p3', name: 'gamma', branchCount: 1, latestMainAnalysis: null }),
-    ]);
+  it('leaves the charts across projects to the overview', async () => {
+    const element = await render([project()]);
 
-    const tiles = [...element.querySelectorAll('dl > div')].map((d) => text(d));
-    expect(tiles[0]).toContain('1 of 3');
-    expect(tiles[0]).toContain('1 failing');
-    expect(tiles[0]).toContain('1 not analyzed');
-    expect(tiles[1]).toContain('4');
-    expect(tiles[1]).toContain('3 critical & high');
-    expect(tiles[2]).toContain('50%');
-    expect(tiles[2]).toContain('1 of 2 clean');
-    expect(tiles[3]).toContain('5 branches');
-    expect(tiles[3]).toContain('2 active MRs');
+    expect(element.querySelector('dl')).toBeNull();
+    expect(element.querySelector('app-column-chart')).toBeNull();
+  });
 
-    expect(element.querySelector('app-column-chart svg')?.getAttribute('aria-label')).toContain(
-      'Open issues by project and severity: 2 columns',
+  it('filters by severity from the query string and the severity menu', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const element = await render(
+      [
+        project({ id: 'p1', name: 'alpha', severities: [{ severity: 'Critical', count: 1 }] }),
+        project({ id: 'p2', name: 'beta', severities: [{ severity: 'Low', count: 4 }] }),
+      ],
+      200,
+      { severity: 'Critical' },
     );
-    expect(
-      element.querySelector('app-segmented-bar [role="group"]')?.getAttribute('aria-label'),
-    ).toBe('Open issues across projects by severity');
 
-    const kinds = [...element.querySelectorAll('.card ul.flex-col > li')].map((li) => parts(li));
-    expect(kinds).toEqual(['Code (SAST) 2', 'Dependencies 2', 'Secrets 0']);
+    const rows = [...element.querySelectorAll('tbody tr')];
+    expect(rows.map((r) => text(r.querySelector('a')))).toEqual(['alpha']);
+    const select = element.querySelector<HTMLSelectElement>('[aria-label="Filter by severity"]')!;
+    expect(select.value).toBe('Critical');
+
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { severity: null },
+      queryParamsHandling: 'merge',
+    });
   });
 
   it('renders gate history strips, sparklines, trend deltas and row indicators', async () => {

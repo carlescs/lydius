@@ -1,4 +1,4 @@
-import { DatePipe, formatDate, PercentPipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,22 +8,14 @@ import {
   LOCALE_ID,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { compactNumber } from '../../../../components/charts/chart-scale';
-import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { SparklineComponent } from '../../../../components/charts/sparkline/sparkline.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
-import {
-  BarPart,
-  ColumnDatum,
-  SEVERITY_SERIES,
-  severityParts,
-} from '../../../../models/chart.model';
+import { BarPart, severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
-import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectSummary, ProjectTrendPoint } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 
@@ -32,14 +24,6 @@ export type ProjectSort = 'status' | 'issues' | 'severe' | 'recent' | 'name';
 
 const VALID_STATUSES: readonly ProjectStatusFilter[] = ['all', 'failed', 'passed', 'unanalyzed'];
 const VALID_SORTS: readonly ProjectSort[] = ['status', 'issues', 'severe', 'recent', 'name'];
-
-const KIND_LABELS: Readonly<Record<FindingKind, string>> = {
-  Sast: 'Code (SAST)',
-  Sca: 'Dependencies',
-  Secret: 'Secrets',
-};
-
-const MAX_CHART_PROJECTS = 20;
 
 interface ProjectRow {
   readonly project: ProjectSummary;
@@ -69,17 +53,15 @@ function statusRank(status: ProjectRow['status']): number {
 }
 
 /**
- * `/projects`: every project with gate indicators, severity and kind distributions,
- * per-project main-branch trends, and filtering/sorting. Admins manage projects under
- * `/settings/projects`.
+ * `/projects`: every project with its gate, open issues and main-branch trend, filtered and sorted
+ * from the query string. The charts across projects are on the overview (`/`); admins manage
+ * projects under `/settings/projects`.
  */
 @Component({
   selector: 'app-project-list-page',
   imports: [
     DatePipe,
-    PercentPipe,
     RouterLink,
-    ColumnChartComponent,
     GateBadgeComponent,
     IconComponent,
     SegmentedBarComponent,
@@ -95,8 +77,7 @@ export class ProjectListPageComponent {
 
   protected readonly projects = inject(ProjectsService).projects();
   protected readonly isAdmin = inject(AuthService).isAdmin;
-  protected readonly format = compactNumber;
-  protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
+  protected readonly severities = SEVERITIES;
 
   /** Query parameters bound from the router (ADR 0006). */
   readonly status = input<ProjectStatusFilter, unknown>('all', {
@@ -149,80 +130,7 @@ export class ProjectListPageComponent {
       };
     });
 
-    const total = rows.length;
-    const passing = rows.filter((r) => r.status === 'passed').length;
-    const failing = rows.filter((r) => r.status === 'failed').length;
-    const unanalyzed = rows.filter((r) => r.status === 'unanalyzed').length;
-    const analyzed = passing + failing;
-    const clean = rows.filter((r) => r.status !== 'unanalyzed' && r.open === 0).length;
-    const passRate = analyzed > 0 ? passing / analyzed : undefined;
-
-    const gateParts: BarPart[] = [
-      { key: 'passed', label: 'Passed', value: passing, fill: 'bg-success', ink: 'text-white' },
-      { key: 'failed', label: 'Failed', value: failing, fill: 'bg-danger', ink: 'text-white' },
-      {
-        key: 'unanalyzed',
-        label: 'Not analyzed',
-        value: unanalyzed,
-        fill: 'bg-fg-muted/35',
-        ink: 'text-fg',
-      },
-    ];
-
-    const totalOpen = rows.reduce((sum, r) => sum + r.open, 0);
-    const totalNew = rows.reduce(
-      (sum, r) => sum + (r.project.latestMainAnalysis?.newIssues ?? 0),
-      0,
-    );
-    const totalFixed = rows.reduce(
-      (sum, r) => sum + (r.project.latestMainAnalysis?.fixedIssues ?? 0),
-      0,
-    );
-
-    const totalSeverities = SEVERITIES.map((sev) => ({
-      severity: sev,
-      count: rows.reduce((sum, r) => sum + countOf(r.severities, sev), 0),
-    })).filter((s) => s.count > 0);
-    const totalCritical = countOf(totalSeverities, 'Critical');
-    const totalHigh = countOf(totalSeverities, 'High');
-    const totalSevere = totalCritical + totalHigh;
-    const hasSeverityBreakdown = totalSeverities.length > 0;
-
-    const kindTotals = (Object.keys(KIND_LABELS) as FindingKind[]).map((kind) => ({
-      kind,
-      label: KIND_LABELS[kind],
-      count: rows.reduce(
-        (sum, r) => sum + (r.project.kinds?.find((k) => k.kind === kind)?.count ?? 0),
-        0,
-      ),
-    }));
-    const kindMax = Math.max(1, ...kindTotals.map((k) => k.count));
-    const kinds = kindTotals.map((k) => ({ ...k, share: k.count / kindMax }));
-    const hasKindBreakdown = kindTotals.some((k) => k.count > 0);
-
-    const activeBranches = rows.reduce((sum, r) => sum + r.activeBranches, 0);
-    const totalBranches = rows.reduce((sum, r) => sum + r.project.branchCount, 0);
-    const activeMrs = rows.reduce((sum, r) => sum + r.activeMrs, 0);
-
-    const analyzedWithIssues = rows
-      .filter((r) => r.status !== 'unanalyzed')
-      .sort(
-        (a, b) =>
-          b.open - a.open || b.severe - a.severe || a.project.name.localeCompare(b.project.name),
-      );
-    const chartRows = analyzedWithIssues.slice(0, MAX_CHART_PROJECTS);
-    const chartTruncatedCount = Math.max(0, analyzedWithIssues.length - chartRows.length);
-    const openByProjectColumns: ColumnDatum[] = chartRows.map((r) => {
-      const latest = r.project.latestMainAnalysis!;
-      return {
-        key: r.project.id,
-        label: r.project.name.length > 14 ? `${r.project.name.slice(0, 13)}…` : r.project.name,
-        title: r.project.name,
-        note: `Quality gate ${latest.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${latest.newIssues} new, ${latest.fixedIssues} fixed`,
-        values: Object.fromEntries(r.severities.map((s) => [s.severity, s.count])),
-        link: ['/projects', r.project.id],
-      };
-    });
+    const count = (status: ProjectRow['status']) => rows.filter((r) => r.status === status).length;
 
     const activeStatus = this.status();
     const activeSeverity = this.severity();
@@ -270,31 +178,11 @@ export class ProjectListPageComponent {
     const hasFilters = activeStatus !== 'all' || !!activeSeverity || search.length > 0;
 
     return {
-      rows,
       filtered,
-      total,
-      passing,
-      failing,
-      unanalyzed,
-      analyzed,
-      clean,
-      passRate,
-      gateParts,
-      totalOpen,
-      totalNew,
-      totalFixed,
-      totalCritical,
-      totalHigh,
-      totalSevere,
-      allSeverityParts: severityParts(totalSeverities),
-      hasSeverityBreakdown,
-      kinds,
-      hasKindBreakdown,
-      activeBranches,
-      totalBranches,
-      activeMrs,
-      openByProjectColumns,
-      chartTruncatedCount,
+      total: rows.length,
+      passing: count('passed'),
+      failing: count('failed'),
+      unanalyzed: count('unanalyzed'),
       hasFilters,
     };
   });
@@ -310,10 +198,9 @@ export class ProjectListPageComponent {
     });
   }
 
-  protected toggleSeverity(key: string): void {
-    const next = this.severity() === key ? null : key;
+  protected setSeverity(severity: string): void {
     void this.router.navigate([], {
-      queryParams: { severity: next },
+      queryParams: { severity: severity || null },
       queryParamsHandling: 'merge',
     });
   }
