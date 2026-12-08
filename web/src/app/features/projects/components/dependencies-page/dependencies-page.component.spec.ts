@@ -323,6 +323,26 @@ describe('DependenciesPageComponent', () => {
     }
   });
 
+  it('keeps the view switcher first and the filter row unchanged in every view', async () => {
+    const fixture = await render();
+    const toolbar = () => element(fixture).querySelector('[role="toolbar"]')!;
+    const filterRow = () =>
+      [...toolbar().querySelector('input[type="search"]')!.closest('.border-t')!.children]
+        .map((e) => e.getAttribute('aria-label') ?? e.textContent?.replace(/\s+/g, ' ').trim())
+        .join(' | ');
+    const firstControl = () => toolbar().querySelector('button, input, select');
+    const gridRow = filterRow();
+
+    for (const view of ['tree', 'graph', 'grid']) {
+      fixture.componentRef.setInput('view', view);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(firstControl()?.closest('[aria-label="View"]')).not.toBeNull();
+      expect(filterRow()).toBe(gridRow);
+    }
+  });
+
   it('uses a single unified toolbar in graph view with search, filter, and labels controls', async () => {
     const fixture = await render({ view: 'graph' });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
