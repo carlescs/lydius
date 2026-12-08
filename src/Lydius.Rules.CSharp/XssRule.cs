@@ -176,17 +176,7 @@ public sealed partial class XssRule : ICSharpRule
 
         if (call.ContainingType is { IsResolved: true } resolved)
         {
-            if (resolved.Is("Microsoft.AspNetCore.Http.Results") || resolved.Is("Microsoft.AspNetCore.Http.TypedResults"))
-            {
-                return ($"{resolved.Name}.Content", content.Expression);
-            }
-
-            if (resolved.Is("Microsoft.AspNetCore.Mvc.ControllerBase") || resolved.Is("System.Web.Mvc.Controller"))
-            {
-                return ("Content", content.Expression);
-            }
-
-            return null;
+            return ContentSink(resolved) is { } sink ? (sink, content.Expression) : null;
         }
 
         if (invocation.Expression is MemberAccessExpressionSyntax { Expression: var receiver }
@@ -203,6 +193,17 @@ public sealed partial class XssRule : ICSharpRule
         }
 
         return null;
+    }
+
+    /// <summary>The sink a resolved <c>Content(…)</c> call is: <c>Results.Content</c>, <c>TypedResults.Content</c> or a controller's <c>Content</c>.</summary>
+    private static string? ContentSink(TypeRef type)
+    {
+        if (type.Is("Microsoft.AspNetCore.Http.Results") || type.Is("Microsoft.AspNetCore.Http.TypedResults"))
+        {
+            return $"{type.Name}.Content";
+        }
+
+        return type.Is("Microsoft.AspNetCore.Mvc.ControllerBase") || type.Is("System.Web.Mvc.Controller") ? "Content" : null;
     }
 
     private static ExpressionSyntax? ResponseWriteArgument(CallTarget call, InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken ct)
@@ -306,14 +307,7 @@ public sealed partial class XssRule : ICSharpRule
                     : null;
 
             case InvocationExpressionSyntax invocation when CallTarget.Of(invocation, model, ct) is { } call:
-                if (call.ContainingType is { } t && t.Is("System.String") && call.Name is "Format" or "Concat" or "Join")
-                {
-                    var values = call.Name == "Format" ? invocation.ArgumentList.Arguments.Skip(1) : invocation.ArgumentList.Arguments;
-                    return values.Any(a => IsUnencodedRuntimePart(a.Expression, model, depth, ct)) ? $"string.{call.Name}" : null;
-                }
-
-                // Fall back to StringFlow for StringBuilder.ToString().
-                return StringFlow.HowBuilt(invocation, model, ct, depth);
+                return UnencodedCallHowBuilt(call, invocation, model, depth, ct);
 
             case IdentifierNameSyntax id when model.GetSymbolInfo(id, ct).Symbol is ILocalSymbol local:
                 return StringFlow.Assignments(local, id, model, ct)
@@ -323,6 +317,19 @@ public sealed partial class XssRule : ICSharpRule
             default:
                 return null;
         }
+    }
+
+    /// <summary><c>string.Format</c>, <c>Concat</c> or <c>Join</c> with an unencoded run-time part; other calls as <see cref="StringFlow.HowBuilt"/> says.</summary>
+    private static string? UnencodedCallHowBuilt(CallTarget call, InvocationExpressionSyntax invocation, SemanticModel model, int depth, CancellationToken ct)
+    {
+        if (call.ContainingType is { } t && t.Is("System.String") && call.Name is "Format" or "Concat" or "Join")
+        {
+            var values = call.Name == "Format" ? invocation.ArgumentList.Arguments.Skip(1) : invocation.ArgumentList.Arguments;
+            return values.Any(a => IsUnencodedRuntimePart(a.Expression, model, depth, ct)) ? $"string.{call.Name}" : null;
+        }
+
+        // Fall back to StringFlow for StringBuilder.ToString().
+        return StringFlow.HowBuilt(invocation, model, ct, depth);
     }
 
     private static bool IsUnencodedRuntimePart(ExpressionSyntax expression, SemanticModel model, int depth, CancellationToken ct)
@@ -366,21 +373,9 @@ public sealed partial class XssRule : ICSharpRule
             return true;
         }
 
-        if (expression is InvocationExpressionSyntax invocation && CallTarget.Of(invocation, model, ct) is { } call)
+        if (expression is InvocationExpressionSyntax invocation && CallTarget.Of(invocation, model, ct) is { } call && IsEncodingCall(call, invocation))
         {
-            if (call.Name is "HtmlEncode" or "JavaScriptStringEncode"
-                && (call.ContainingType is not { IsResolved: true } owner || owner.IsAny(Encoders)))
-            {
-                return true;
-            }
-
-            if (call.Name == "Encode"
-                && (call.ContainingType is { IsResolved: true } enc && enc.IsAny(Encoders)
-                    || invocation.Expression is MemberAccessExpressionSyntax { Expression: var target }
-                        && target.ToString().Contains("HtmlEncoder", StringComparison.Ordinal)))
-            {
-                return true;
-            }
+            return true;
         }
 
         if (depth < 4 && expression is IdentifierNameSyntax id && model.GetSymbolInfo(id, ct).Symbol is ILocalSymbol local)
@@ -390,6 +385,20 @@ public sealed partial class XssRule : ICSharpRule
         }
 
         return false;
+    }
+
+    /// <summary><c>HttpUtility.HtmlEncode</c>, <c>JavaScriptStringEncode</c> or <c>HtmlEncoder.Encode</c>.</summary>
+    private static bool IsEncodingCall(CallTarget call, InvocationExpressionSyntax invocation)
+    {
+        if (call.Name is "HtmlEncode" or "JavaScriptStringEncode")
+        {
+            return call.ContainingType is not { IsResolved: true } owner || owner.IsAny(Encoders);
+        }
+
+        return call.Name == "Encode"
+            && (call.ContainingType is { IsResolved: true } enc && enc.IsAny(Encoders)
+                || invocation.Expression is MemberAccessExpressionSyntax { Expression: var target }
+                    && target.ToString().Contains("HtmlEncoder", StringComparison.Ordinal));
     }
 
     private static bool IsMarkupSafePrimitive(ITypeSymbol type)

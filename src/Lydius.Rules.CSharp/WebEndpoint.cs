@@ -114,46 +114,52 @@ internal static class WebEndpoint
                 return IsUntrustedInput(s.Operand, model, ct, depth);
 
             case IdentifierNameSyntax id:
-                var symbol = model.GetSymbolInfo(id, ct).Symbol;
-                if (symbol is IParameterSymbol parameter)
-                {
-                    return IsUntrustedParameter(parameter, id, model, ct);
-                }
-
-                if (symbol is ILocalSymbol local)
-                {
-                    return StringFlow.Assignments(local, id, model, ct)
-                        .Any(v => IsUntrustedInput(v, model, ct, depth + 1) || ContainsUntrustedInput(v, model, ct, depth + 1));
-                }
-
-                return false;
+                return IsUntrustedIdentifier(id, model, depth, ct);
 
             case ElementAccessExpressionSyntax element:
                 return IsUntrustedInput(element.Expression, model, ct, depth + 1)
                     || IsHttpRequestMember(element.Expression, model, ct);
 
             case MemberAccessExpressionSyntax access:
-                if (IsHttpRequestMember(access, model, ct) || IsFormFileName(access, model, ct))
-                {
-                    return true;
-                }
-
-                // A string/Uri property on an endpoint parameter DTO (e.g. request.CallbackUrl), or .ToString() on query values.
-                return access.Name.Identifier.ValueText is not ("Length" or "Count" or "HasValue")
-                    && IsUntrustedInput(access.Expression, model, ct, depth + 1);
+                return IsUntrustedMember(access, model, depth, ct);
 
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToString", Expression: var receiver } }:
                 return IsUntrustedInput(receiver, model, ct, depth + 1);
 
-            case BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [var first, ..] } creation
-                when TypeRef.From(model.GetTypeInfo(creation, ct).Type) is { } t && t.Is("System.Uri"):
-                return IsUntrustedInput(first.Expression, model, ct, depth + 1)
-                    || ContainsUntrustedInput(first.Expression, model, ct, depth + 1);
+            case BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [var first, ..] } creation when IsUri(creation, model, ct):
+                return HoldsUntrustedInput(first.Expression, model, depth + 1, ct);
 
             default:
                 return false;
         }
     }
+
+    private static bool IsUntrustedIdentifier(IdentifierNameSyntax id, SemanticModel model, int depth, CancellationToken ct) =>
+        model.GetSymbolInfo(id, ct).Symbol switch
+        {
+            IParameterSymbol parameter => IsUntrustedParameter(parameter, id, model, ct),
+            ILocalSymbol local => StringFlow.Assignments(local, id, model, ct).Any(v => HoldsUntrustedInput(v, model, depth + 1, ct)),
+            _ => false,
+        };
+
+    private static bool IsUntrustedMember(MemberAccessExpressionSyntax access, SemanticModel model, int depth, CancellationToken ct)
+    {
+        if (IsHttpRequestMember(access, model, ct) || IsFormFileName(access, model, ct))
+        {
+            return true;
+        }
+
+        // A string/Uri property on an endpoint parameter DTO (e.g. request.CallbackUrl), or .ToString() on query values.
+        return access.Name.Identifier.ValueText is not ("Length" or "Count" or "HasValue")
+            && IsUntrustedInput(access.Expression, model, ct, depth + 1);
+    }
+
+    private static bool IsUri(BaseObjectCreationExpressionSyntax creation, SemanticModel model, CancellationToken ct) =>
+        TypeRef.From(model.GetTypeInfo(creation, ct).Type) is { } type && type.Is("System.Uri");
+
+    /// <summary>Whether <paramref name="expression"/> is, or contains, untrusted request input.</summary>
+    private static bool HoldsUntrustedInput(ExpressionSyntax expression, SemanticModel model, int depth, CancellationToken ct) =>
+        IsUntrustedInput(expression, model, ct, depth) || ContainsUntrustedInput(expression, model, ct, depth);
 
     /// <summary>True when any sub-expression of <paramref name="expression"/> is untrusted request input.</summary>
     public static bool ContainsUntrustedInput(ExpressionSyntax expression, SemanticModel model, CancellationToken ct, int depth = 0)
@@ -370,48 +376,30 @@ internal static class WebEndpoint
         return false;
     }
 
+    private static readonly HashSet<SpecialType> SafeSpecialTypes =
+    [
+        SpecialType.System_Boolean,
+        SpecialType.System_Byte, SpecialType.System_SByte,
+        SpecialType.System_Int16, SpecialType.System_UInt16,
+        SpecialType.System_Int32, SpecialType.System_UInt32,
+        SpecialType.System_Int64, SpecialType.System_UInt64,
+        SpecialType.System_Decimal, SpecialType.System_Double, SpecialType.System_Single,
+        SpecialType.System_DateTime,
+    ];
+
+    private static readonly string[] SafeValueTypes = ["System.Guid", "System.DateTimeOffset", "System.DateOnly", "System.TimeOnly"];
+
     private static bool IsSafePrimitiveOrService(ITypeSymbol? type)
     {
-        if (type is null)
-        {
-            return false;
-        }
-
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [var inner] })
         {
             type = inner;
         }
 
-        if (type.TypeKind == TypeKind.Enum)
-        {
-            return true;
-        }
-
-        if (type.SpecialType is SpecialType.System_Boolean
-            or SpecialType.System_Byte or SpecialType.System_SByte
-            or SpecialType.System_Int16 or SpecialType.System_UInt16
-            or SpecialType.System_Int32 or SpecialType.System_UInt32
-            or SpecialType.System_Int64 or SpecialType.System_UInt64
-            or SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single
-            or SpecialType.System_DateTime)
-        {
-            return true;
-        }
-
-        if (TypeRef.From(type) is { } typeRef)
-        {
-            if (typeRef.Is("System.Guid") || typeRef.Is("System.DateTimeOffset") || typeRef.Is("System.DateOnly") || typeRef.Is("System.TimeOnly"))
-            {
-                return true;
-            }
-
-            if (IsServiceName(typeRef.Name))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return type is not null
+            && (type.TypeKind == TypeKind.Enum
+                || SafeSpecialTypes.Contains(type.SpecialType)
+                || TypeRef.From(type) is { } typeRef && (typeRef.IsAny(SafeValueTypes) || IsServiceName(typeRef.Name)));
     }
 
     private static bool IsServiceName(string name) =>

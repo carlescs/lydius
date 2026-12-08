@@ -48,37 +48,7 @@ public sealed class UndisposedFieldRule : ICSharpRule
             var disposable = Disposables.IsDisposable(type);
             foreach (var (node, symbol, initializer) in members)
             {
-                var created = Disposables.OwnedCreation(initializer, model, ct);
-                var disposed = false;
-                var escapes = false;
-                foreach (var part in parts)
-                {
-                    var partModel = part.SyntaxTree == root.SyntaxTree ? model : model.Compilation.GetSemanticModel(part.SyntaxTree);
-                    foreach (var reference in part.DescendantNodes().OfType<IdentifierNameSyntax>())
-                    {
-                        if (reference.Identifier.ValueText != symbol.Name
-                            || !SymbolEqualityComparer.Default.Equals(partModel.GetSymbolInfo(reference, ct).Symbol, symbol))
-                        {
-                            continue;
-                        }
-
-                        switch (Disposables.UseAt(reference))
-                        {
-                            case Disposables.Use.Assigned:
-                                var assignment = (AssignmentExpressionSyntax)(reference.Parent is AssignmentExpressionSyntax a ? a : reference.Parent!.Parent!);
-                                created ??= Disposables.OwnedCreation(assignment.Right, partModel, ct);
-                                break;
-                            case Disposables.Use.Disposed:
-                                disposed |= InDisposeMethod(reference);
-                                break;
-                            case Disposables.Use.Escapes:
-                                escapes = true;
-                                break;
-                        }
-                    }
-                }
-
-                if (created is null || disposed || escapes)
+                if (UndisposedCreation(symbol, initializer, parts, root, model, ct) is not { } created)
                 {
                     continue;
                 }
@@ -89,6 +59,41 @@ public sealed class UndisposedFieldRule : ICSharpRule
                     : new RuleMatch(node, $"{what} is created by {type.Name}, which does not implement IDisposable, so nothing can release what it holds (CWE-404). Implement IDisposable and dispose it there.");
             }
         }
+    }
+
+    /// <summary>
+    /// What the class creates and stores in <paramref name="symbol"/> (in its initializer or an assignment in any part of
+    /// the class), when no Dispose method disposes it and it never escapes; null otherwise.
+    /// </summary>
+    private static ITypeSymbol? UndisposedCreation(
+        ISymbol symbol, ExpressionSyntax? initializer, List<TypeDeclarationSyntax> parts, SyntaxNode root, SemanticModel model, CancellationToken ct)
+    {
+        var created = Disposables.OwnedCreation(initializer, model, ct);
+        foreach (var part in parts)
+        {
+            var partModel = part.SyntaxTree == root.SyntaxTree ? model : model.Compilation.GetSemanticModel(part.SyntaxTree);
+            foreach (var reference in part.DescendantNodes().OfType<IdentifierNameSyntax>())
+            {
+                if (reference.Identifier.ValueText != symbol.Name
+                    || !SymbolEqualityComparer.Default.Equals(partModel.GetSymbolInfo(reference, ct).Symbol, symbol))
+                {
+                    continue;
+                }
+
+                switch (Disposables.UseAt(reference))
+                {
+                    case Disposables.Use.Assigned:
+                        var assignment = (AssignmentExpressionSyntax)(reference.Parent is AssignmentExpressionSyntax a ? a : reference.Parent!.Parent!);
+                        created ??= Disposables.OwnedCreation(assignment.Right, partModel, ct);
+                        break;
+                    case Disposables.Use.Disposed when InDisposeMethod(reference):
+                    case Disposables.Use.Escapes:
+                        return null;
+                }
+            }
+        }
+
+        return created;
     }
 
     /// <summary>Instance fields and auto-properties declared in this part, with their initializers.</summary>
