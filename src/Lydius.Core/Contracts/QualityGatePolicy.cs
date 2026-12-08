@@ -71,47 +71,73 @@ public static class QualityGatePolicyValidator
         var seen = new HashSet<(QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)>();
         for (var i = 0; i < policy.Conditions.Count; i++)
         {
-            var condition = policy.Conditions[i];
-            if (condition is null)
-            {
-                errors[$"{prefix}.conditions[{i}]"] = ["Condition cannot be null."];
-                continue;
-            }
-
-            if (!Enum.IsDefined(condition.Scope))
-            {
-                errors[$"{prefix}.conditions[{i}].scope"] = ["Invalid scope."];
-            }
-
-            if (!Enum.IsDefined(condition.Severity))
-            {
-                errors[$"{prefix}.conditions[{i}].severity"] = ["Invalid severity."];
-            }
-
-            if (!Enum.IsDefined(condition.Match))
-            {
-                errors[$"{prefix}.conditions[{i}].match"] = ["Invalid severity match."];
-            }
-
-            if (condition.MaxIssues is < QualityGatePolicy.MinMaxIssues or > QualityGatePolicy.MaxMaxIssues)
-            {
-                errors[$"{prefix}.conditions[{i}].maxIssues"] =
-                    [$"Must be between {QualityGatePolicy.MinMaxIssues} and {QualityGatePolicy.MaxMaxIssues}."];
-            }
-
-            if (Enum.IsDefined(condition.Scope) && Enum.IsDefined(condition.Severity) && Enum.IsDefined(condition.Match))
-            {
-                var effectiveMatch = condition.Severity == Severity.Critical
-                    ? QualityGateSeverityMatch.AtOrAbove
-                    : condition.Match;
-                if (!seen.Add((condition.Scope, condition.Severity, effectiveMatch)))
-                {
-                    errors[$"{prefix}.conditions[{i}]"] = ["Duplicate condition for the same scope and severity."];
-                }
-            }
+            ValidateCondition(policy.Conditions[i], $"{prefix}.conditions[{i}]", errors, seen);
         }
 
         return errors.Count > 0 ? errors : null;
+    }
+
+    private static void ValidateCondition(
+        QualityGateCondition? condition,
+        string key,
+        Dictionary<string, string[]> errors,
+        HashSet<(QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)> seen)
+    {
+        if (condition is null)
+        {
+            errors[key] = ["Condition cannot be null."];
+            return;
+        }
+
+        var enumsValid = ValidateConditionEnums(condition, key, errors);
+
+        if (condition.MaxIssues is < QualityGatePolicy.MinMaxIssues or > QualityGatePolicy.MaxMaxIssues)
+        {
+            errors[$"{key}.maxIssues"] =
+                [$"Must be between {QualityGatePolicy.MinMaxIssues} and {QualityGatePolicy.MaxMaxIssues}."];
+        }
+
+        if (enumsValid && !seen.Add(GetDeduplicationKey(condition)))
+        {
+            errors[key] = ["Duplicate condition for the same scope and severity."];
+        }
+    }
+
+    private static bool ValidateConditionEnums(
+        QualityGateCondition condition,
+        string key,
+        Dictionary<string, string[]> errors)
+    {
+        var valid = true;
+
+        if (!Enum.IsDefined(condition.Scope))
+        {
+            errors[$"{key}.scope"] = ["Invalid scope."];
+            valid = false;
+        }
+
+        if (!Enum.IsDefined(condition.Severity))
+        {
+            errors[$"{key}.severity"] = ["Invalid severity."];
+            valid = false;
+        }
+
+        if (!Enum.IsDefined(condition.Match))
+        {
+            errors[$"{key}.match"] = ["Invalid severity match."];
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    private static (QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)
+        GetDeduplicationKey(QualityGateCondition condition)
+    {
+        var effectiveMatch = condition.Severity == Severity.Critical
+            ? QualityGateSeverityMatch.AtOrAbove
+            : condition.Match;
+        return (condition.Scope, condition.Severity, effectiveMatch);
     }
 
     public static QualityGatePolicy Normalize(QualityGatePolicy policy)
