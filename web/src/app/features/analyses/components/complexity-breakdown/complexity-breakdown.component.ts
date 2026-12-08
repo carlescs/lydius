@@ -37,6 +37,7 @@ const PALETTE: readonly PaletteEntry[] = [
 export interface ConstructGroup {
   readonly kind: string;
   readonly count: number;
+  readonly weight: number;
   readonly fill: string;
   readonly swatch: string;
   readonly stroke: string;
@@ -54,6 +55,7 @@ interface BarSegment {
 interface ComplexityStep {
   readonly index: number;
   readonly point: ComplexityPoint;
+  readonly weight: number;
   readonly running: number;
   readonly overLimit: boolean;
 }
@@ -81,8 +83,8 @@ const BAR_GAP = 2;
 let nextClipId = 0;
 
 /**
- * Graphical explanation of how a method's cyclomatic complexity was calculated:
- * 1) a stacked formula bar comparing `1 base + decision points` against the project maximum, and
+ * Graphical explanation of how a method's complexity (cyclomatic or cognitive) was calculated:
+ * 1) a stacked formula bar comparing `base + construct weights` against the project maximum, and
  * 2) a cumulative step chart showing complexity rising across lines against the maximum.
  */
 @Component({
@@ -106,16 +108,26 @@ export class ComplexityBreakdownComponent {
   protected readonly activeStopIndex = signal<number | undefined>(undefined);
   protected readonly format = compactNumber;
 
+  protected readonly base = computed(() => this.breakdown().base ?? 1);
+
   protected readonly groups = computed<readonly ConstructGroup[]>(() => {
-    const counts = new Map<string, number>();
+    const totals = new Map<string, { count: number; weight: number }>();
     for (const p of this.breakdown().points) {
-      counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1);
+      const weight = p.weight ?? 1;
+      const entry = totals.get(p.kind);
+      if (entry) {
+        entry.count += 1;
+        entry.weight += weight;
+      } else {
+        totals.set(p.kind, { count: 1, weight });
+      }
     }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([kind, count], i) => ({
+    return [...totals.entries()]
+      .sort((a, b) => b[1].weight - a[1].weight || a[0].localeCompare(b[0]))
+      .map(([kind, info], i) => ({
         kind,
-        count,
+        count: info.count,
+        weight: info.weight,
         ...PALETTE[i % PALETTE.length],
       }));
   });
@@ -126,12 +138,15 @@ export class ComplexityBreakdownComponent {
 
   protected readonly barLayout = computed(() => {
     const b = this.breakdown();
+    const base = this.base();
     const groups = this.groups();
     const totalWidth = Math.max(240, this.width() - 32);
     const scaleMax = Math.max(b.complexity, b.maximum, 1);
     const items: { key: string; label: string; count: number; fill: string }[] = [
-      { key: 'base', label: 'Base path', count: 1, fill: 'fill-fg-muted/45' },
-      ...groups.map((g) => ({ key: g.kind, label: g.kind, count: g.count, fill: g.fill })),
+      ...(base > 0
+        ? [{ key: 'base', label: 'Base path', count: base, fill: 'fill-fg-muted/45' }]
+        : []),
+      ...groups.map((g) => ({ key: g.kind, label: g.kind, count: g.weight, fill: g.fill })),
     ];
     const usable = Math.max(1, totalWidth - BAR_GAP * Math.max(0, items.length - 1));
     let cursor = 0;
@@ -158,11 +173,14 @@ export class ComplexityBreakdownComponent {
 
   protected readonly steps = computed<readonly ComplexityStep[]>(() => {
     const b = this.breakdown();
+    let running = this.base();
     return b.points.map((point, index) => {
-      const running = index + 2;
+      const weight = point.weight ?? 1;
+      running += weight;
       return {
         index: index + 1,
         point,
+        weight,
         running,
         overLimit: b.maximum > 0 && running > b.maximum,
       };
@@ -171,6 +189,7 @@ export class ComplexityBreakdownComponent {
 
   protected readonly chartLayout = computed(() => {
     const b = this.breakdown();
+    const base = this.base();
     const active = this.activeKind();
     const selected = this.selectedLine();
     const chartWidth = Math.max(280, this.width() - 32);
@@ -183,17 +202,20 @@ export class ComplexityBreakdownComponent {
     const plotHeight = bottom - CHART_MARGIN.top;
     const y = (value: number) => bottom - (value / top) * plotHeight;
 
-    const byLine = new Map<number, { kinds: string[]; running: number }>();
-    b.points.forEach((point, index) => {
-      const running = index + 2;
+    const byLine = new Map<number, { kinds: string[]; added: number; running: number }>();
+    let running = base;
+    for (const point of b.points) {
+      const weight = point.weight ?? 1;
+      running += weight;
       const entry = byLine.get(point.line);
       if (entry) {
         entry.kinds.push(point.kind);
+        entry.added += weight;
         entry.running = running;
       } else {
-        byLine.set(point.line, { kinds: [point.kind], running });
+        byLine.set(point.line, { kinds: [point.kind], added: weight, running });
       }
-    });
+    }
 
     const rawStops: {
       key: string;
@@ -204,21 +226,31 @@ export class ComplexityBreakdownComponent {
       kinds: readonly string[];
       running: number;
     }[] = [
-      {
-        key: 'base',
-        line: null,
-        label: 'Base',
-        title: 'Method entry (base path)',
-        added: 1,
-        kinds: [],
-        running: 1,
-      },
+      base > 0
+        ? {
+            key: 'base',
+            line: null,
+            label: 'Base',
+            title: 'Method entry (base path)',
+            added: base,
+            kinds: [],
+            running: base,
+          }
+        : {
+            key: 'base',
+            line: null,
+            label: 'Start',
+            title: 'Method entry',
+            added: 0,
+            kinds: [],
+            running: 0,
+          },
       ...[...byLine.entries()].map(([line, info]) => ({
         key: `line-${line}`,
         line,
         label: `L${line}`,
         title: `Line ${line}`,
-        added: info.kinds.length,
+        added: info.added,
         kinds: info.kinds,
         running: info.running,
       })),
@@ -280,12 +312,20 @@ export class ComplexityBreakdownComponent {
 
   protected readonly summary = computed(() => {
     const b = this.breakdown();
+    const base = this.base();
+    const kindLabel =
+      b.calculation === 'Cognitive' ? 'Cognitive complexity' : 'Cyclomatic complexity';
     const parts = this.groups()
-      .map((g) => `${g.count} ${g.kind}`)
+      .map((g) => `${g.weight} ${g.kind}`)
       .join(', ');
+    if (base > 0) {
+      return parts
+        ? `${kindLabel} ${b.complexity} (maximum ${b.maximum}): ${base} base path plus ${parts}.`
+        : `${kindLabel} ${b.complexity} (maximum ${b.maximum}): ${base} base path.`;
+    }
     return parts
-      ? `Cyclomatic complexity ${b.complexity} (maximum ${b.maximum}): 1 base path plus ${parts}.`
-      : `Cyclomatic complexity ${b.complexity} (maximum ${b.maximum}): 1 base path.`;
+      ? `${kindLabel} ${b.complexity} (maximum ${b.maximum}): ${parts}.`
+      : `${kindLabel} ${b.complexity} (maximum ${b.maximum}).`;
   });
 
   protected toggleKind(kind: string): void {

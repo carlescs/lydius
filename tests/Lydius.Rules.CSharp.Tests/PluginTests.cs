@@ -15,7 +15,7 @@ public sealed class PluginTests : PluginContractTests
     protected override IReadOnlyList<string> KnownIds { get; } =
     [
         "csharp/async-void", "csharp/binary-formatter", "csharp/code-injection", "csharp/command-injection",
-        "csharp/csrf-disabled", "csharp/cyclomatic-complexity", "csharp/hardcoded-credential", "csharp/input-validation-disabled",
+        "csharp/complexity", "csharp/csrf-disabled", "csharp/hardcoded-credential", "csharp/input-validation-disabled",
         "csharp/insecure-random", "csharp/jwt-validation-disabled", "csharp/nested-ternary",
         "csharp/null-dereference", "csharp/path-traversal", "csharp/permissive-cors", "csharp/regex-dos",
         "csharp/request-size-limit-disabled", "csharp/sensitive-data-exposure", "csharp/sql-injection", "csharp/ssrf",
@@ -27,11 +27,19 @@ public sealed class PluginTests : PluginContractTests
     protected override IEnumerable<object> CreatedRules => TestRules.All;
 
     [Fact]
-    public void The_complexity_maximum_is_a_parameter()
+    public void The_complexity_calculation_and_maximum_are_parameters()
     {
-        var parameter = Assert.Single(RuleMetadata.Of(typeof(CyclomaticComplexityRule)).Parameters);
+        var parameters = RuleMetadata.Of(typeof(ComplexityRule)).Parameters;
 
-        Assert.Equal((CyclomaticComplexityRule.MaximumParameter, RuleParameterType.Integer, 1d, 1000d), (parameter.Name, parameter.Type, parameter.Minimum, parameter.Maximum));
-        Assert.Equal(CyclomaticComplexityRule.DefaultMaximum, parameter.Default!.Value.GetInt32());
+        Assert.Equal(2, parameters.Count);
+
+        var calculation = Assert.Single(parameters, p => p.Name == ComplexityRule.CalculationParameter);
+        Assert.Equal(RuleParameterType.Choice, calculation.Type);
+        Assert.Equal(ComplexityRule.CyclomaticCalculation, calculation.Default!.Value.GetString());
+        Assert.Equal([ComplexityRule.CyclomaticCalculation, ComplexityRule.CognitiveCalculation], calculation.Options);
+
+        var maximum = Assert.Single(parameters, p => p.Name == ComplexityRule.MaximumParameter);
+        Assert.Equal((ComplexityRule.MaximumParameter, RuleParameterType.Integer, 1d, 1000d), (maximum.Name, maximum.Type, maximum.Minimum, maximum.Maximum));
+        Assert.Equal(ComplexityRule.DefaultMaximum, maximum.Default!.Value.GetInt32());
     }
 }

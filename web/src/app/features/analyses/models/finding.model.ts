@@ -87,18 +87,21 @@ export interface PackageRef {
   readonly version: string | null;
 }
 
-/** One decision point that adds 1 to a member's cyclomatic complexity. */
+/** One construct that adds to a member's complexity. */
 export interface ComplexityPoint {
   readonly kind: string;
   readonly line: number;
   readonly column: number | null;
+  readonly weight?: number;
 }
 
-/** How a member's cyclomatic complexity was calculated: 1 + each decision point, vs maximum. */
+/** How a member's complexity was calculated: base + each contributing point, vs maximum. */
 export interface ComplexityBreakdown {
   readonly complexity: number;
   readonly maximum: number;
   readonly points: readonly ComplexityPoint[];
+  readonly base?: number;
+  readonly calculation?: string | null;
 }
 
 /** `GET /api/analyses/{id}/findings/{findingId}`: one finding with the code it points at. */
@@ -117,7 +120,7 @@ export interface FindingDetail {
   readonly analysis: AnalysisSummary;
   readonly projectId: string;
   readonly projectName: string;
-  /** For cyclomatic complexity findings, how the score was calculated. */
+  /** For complexity findings, how the score was calculated. */
   readonly complexity?: ComplexityBreakdown | null;
 }
 

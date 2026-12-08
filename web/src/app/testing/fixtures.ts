@@ -90,13 +90,23 @@ export function ruleDefinitions(): RuleDefinition[] {
     },
     {
       ...csharp,
-      id: 'csharp/cyclomatic-complexity',
+      id: 'csharp/complexity',
       kind: 'Sast',
-      name: 'Cyclomatic complexity',
-      description: 'Methods with too many paths.',
+      name: 'Complexity',
+      description: 'Methods with too many paths or hard-to-read control flow.',
       severity: 'Low',
       helpUri: null,
       parameters: [
+        {
+          name: 'calculation',
+          type: 'Choice',
+          label: 'Calculation',
+          description: 'How complexity is calculated.',
+          default: 'Cyclomatic',
+          minimum: null,
+          maximum: null,
+          options: ['Cyclomatic', 'Cognitive'],
+        },
         {
           name: 'max',
           type: 'Integer',

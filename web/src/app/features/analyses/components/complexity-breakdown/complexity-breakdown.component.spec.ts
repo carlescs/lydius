@@ -116,4 +116,53 @@ describe('ComplexityBreakdownComponent', () => {
     expect(tooltip.textContent).toContain('Sum: 3');
     expect(tooltip.textContent).toContain('+1 over max');
   });
+
+  it('renders cognitive complexity with zero base, weighted increments, and occurrence counts', () => {
+    const { fixture, element } = render({
+      complexity: 7,
+      maximum: 5,
+      base: 0,
+      calculation: 'Cognitive',
+      points: [
+        { kind: 'if', line: 10, column: 3, weight: 1 },
+        { kind: 'for', line: 12, column: 5, weight: 2 },
+        { kind: 'if', line: 14, column: 7, weight: 3 },
+        { kind: '&&', line: 14, column: 16, weight: 1 },
+      ],
+    });
+
+    expect(element.querySelector('#complexity-heading')?.textContent?.trim()).toBe(
+      'Cognitive complexity calculation',
+    );
+    expect(element.textContent).toContain('4 increments (with nesting) = 7');
+
+    const legend = element.querySelector('[data-testid="complexity-legend"]')!;
+    expect(legend.textContent).not.toContain('base');
+    const buttons = [...legend.querySelectorAll('button')];
+    expect(
+      buttons.map(
+        (b) =>
+          `${b.children[1].textContent?.trim()} ${b.querySelector('code')?.textContent?.trim()}`,
+      ),
+    ).toEqual(['+4 if', '+2 for', '+1 &&']);
+    expect(buttons[0].textContent).toContain('(2×)');
+    expect(buttons[1].textContent).toContain('(1×)');
+    expect(buttons[2].textContent).not.toContain('(');
+
+    const chart = element.querySelector('[data-testid="complexity-chart"]')!;
+    expect(chart.textContent).toContain('Start');
+    expect(chart.textContent).not.toContain('Base');
+
+    chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    fixture.detectChanges();
+    const tooltip = element.querySelector('.shadow-lg')!;
+    expect(tooltip.textContent).toContain('0 base (method entry)');
+    expect(tooltip.textContent).toContain('Sum: 0');
+
+    const rows = [...element.querySelectorAll('details table tbody tr')];
+    expect(rows.length).toBe(4);
+    expect(rows[0].textContent).not.toContain('Base path');
+    expect(rows[2].textContent).toContain('+3');
+    expect(rows[2].textContent).toContain('6');
+  });
 });

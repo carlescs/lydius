@@ -7,27 +7,38 @@ namespace Lydius.Api.Tests;
 public sealed class ComplexityUploadValidationTests
 {
     [Fact]
-    public void ComplexityJson_round_trips_and_handles_null()
+    public void ComplexityJson_round_trips_and_handles_null_and_legacy_payloads()
     {
-        var breakdown = new ComplexityBreakdown(4, 2, [new("if", 10, 5), new("&&", 10, 12), new("switch arm", 12, null)]);
+        var breakdown = new ComplexityBreakdown(
+            5,
+            2,
+            [new("if", 10, 5, 1), new("for", 12, 7, 2), new("switch arm", 14, null, 2)],
+            Base: 0,
+            Calculation: "Cognitive");
 
         var json = ComplexityJson.Serialize(breakdown);
         var restored = ComplexityJson.Deserialize(json);
 
         Assert.NotNull(json);
-        Assert.Equal(breakdown.Complexity, restored!.Complexity);
-        Assert.Equal(breakdown.Maximum, restored.Maximum);
-        Assert.Equal(breakdown.Points, restored.Points);
+        Assert.Equal(breakdown, restored);
         Assert.Null(ComplexityJson.Serialize(null));
         Assert.Null(ComplexityJson.Deserialize(null));
+
+        // Legacy blobs written before base, calculation, and weight existed still deserialize cleanly.
+        var legacy = ComplexityJson.Deserialize("""{"complexity":3,"maximum":2,"points":[{"kind":"if","line":10,"column":5},{"kind":"&&","line":10,"column":12}]}""");
+        Assert.NotNull(legacy);
+        Assert.Equal(1, legacy.Base);
+        Assert.Null(legacy.Calculation);
+        Assert.Equal([new("if", 10, 5, 1), new("&&", 10, 12, 1)], legacy.Points);
     }
 
     [Fact]
-    public void Accepts_a_valid_complexity_breakdown()
+    public void Accepts_valid_cyclomatic_and_cognitive_breakdowns()
     {
-        var finding = Finding(new ComplexityBreakdown(3, 15, [new("if", 5, 9), new("||", 5, 16)]));
+        var cyclomatic = Finding(new ComplexityBreakdown(3, 15, [new("if", 5, 9), new("||", 5, 16)], Base: 1, Calculation: "Cyclomatic"));
+        var cognitive = Finding(new ComplexityBreakdown(4, 3, [new("if", 5, 9, 1), new("for", 7, 13, 2), new("recursion", 9, 17, 1)], Base: 0, Calculation: "Cognitive"));
 
-        var errors = AnalysisUploadValidator.Validate(new AnalysisUploadRequest("main", "a1a1a1a", [finding], []));
+        var errors = AnalysisUploadValidator.Validate(new AnalysisUploadRequest("main", "a1a1a1a", [cyclomatic, cognitive], []));
 
         Assert.Empty(errors);
     }
@@ -45,9 +56,12 @@ public sealed class ComplexityUploadValidationTests
         {
             "complexity-low" => new ComplexityBreakdown(0, 15, []),
             "complexity-max" => new ComplexityBreakdown(2, -1, [new("if", 1)]),
+            "complexity-base" => new ComplexityBreakdown(2, 1, [new("if", 1)], Base: 2),
+            "complexity-calculation" => new ComplexityBreakdown(2, 1, [new("if", 1)], Calculation: " "),
             "complexity-kind" => new ComplexityBreakdown(2, 1, [new(" ", 1)]),
             "complexity-line" => new ComplexityBreakdown(2, 1, [new("if", 0)]),
             "complexity-column" => new ComplexityBreakdown(2, 1, [new("if", 1, 0)]),
+            "complexity-weight" => new ComplexityBreakdown(2, 1, [new("if", 1, 1, 0)]),
             "complexity-too-many" => new ComplexityBreakdown(
                 ComplexityBreakdown.MaxPoints + 2,
                 15,
@@ -61,13 +75,13 @@ public sealed class ComplexityUploadValidationTests
     }
 
     private static UploadedFinding Finding(ComplexityBreakdown complexity) => new(
-        "csharp/cyclomatic-complexity",
+        "csharp/complexity",
         FindingKind.Sast,
         Severity.Low,
         "'M' has a cyclomatic complexity of 3.",
         "src/C.cs",
         Line: 4,
-        Fingerprint.Compute("csharp/cyclomatic-complexity", "src/C.cs", "C.M", "(int a)").Value,
+        Fingerprint.Compute("csharp/complexity", "src/C.cs", "C.M", "(int a)").Value,
         HelpUri: null,
         Complexity: complexity);
 }

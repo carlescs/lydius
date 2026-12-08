@@ -26,7 +26,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         ("Memory/Buffers.cs", "csharp/unbounded-stackalloc", Severity.Medium),
         ("Net/Clients.cs", "csharp/tls-validation-disabled", Severity.High),
         ("Net/Clients.cs", "csharp/tls-validation-disabled", Severity.High),
-        ("Quality/Router.cs", "csharp/cyclomatic-complexity", Severity.Low),
+        ("Quality/Router.cs", "csharp/complexity", Severity.Low),
         ("Quality/Router.cs", "csharp/nested-ternary", Severity.Low),
         ("Security/Ciphers.cs", "csharp/weak-cipher", Severity.High),
         ("Security/Ciphers.cs", "csharp/weak-cipher", Severity.Medium),

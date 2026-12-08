@@ -116,7 +116,7 @@ public sealed class IssuesCommandTests
     public async Task Shows_complexity_calculation_when_present()
     {
         server.IssueDetails[10] = new ProjectIssueDetail(
-            Issue(10, Severity.Low, "csharp/cyclomatic-complexity", "src/Router.cs", 5, endLine: 6),
+            Issue(10, Severity.Low, "csharp/complexity", "src/Router.cs", 5, endLine: 6),
             new CodeSnippet(5, "void Route(int a)\n{\n  if (a > 0) { }\n  if (a > 1) { }\n}"),
             [],
             server.IssueAnalysis,
@@ -127,6 +127,28 @@ public sealed class IssuesCommandTests
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("Complexity: 4 (max 2) = 1 base + 2 if + 1 &&", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Shows_cognitive_complexity_calculation_with_weights()
+    {
+        server.IssueDetails[11] = new ProjectIssueDetail(
+            Issue(11, Severity.Low, "csharp/complexity", "src/Router.cs", 5, endLine: 6),
+            new CodeSnippet(5, "void Route(int a, bool b)\n{\n  if (a > 0) { if (b) { } }\n}"),
+            [],
+            server.IssueAnalysis,
+            new Uri("https://lydius.test/analyses/01938000-0000-7000-8000-000000000001/findings/11"),
+            Complexity: new ComplexityBreakdown(
+                4,
+                2,
+                [new("if", 7, 3, 1), new("if", 7, 16, 2), new("&&", 7, 22, 1)],
+                Base: 0,
+                Calculation: "Cognitive"));
+
+        var (exitCode, output, _) = await RunAsync(["issues", "show", "11"]);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Cognitive complexity: 4 (max 2) = 2 if (+3) + 1 && (+1)", output, StringComparison.Ordinal);
     }
 
     [Fact]

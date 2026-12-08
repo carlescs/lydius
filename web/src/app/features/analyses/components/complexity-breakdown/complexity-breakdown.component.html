@@ -9,11 +9,21 @@
 >
   <header class="flex flex-wrap items-baseline justify-between gap-3">
     <div>
-      <h2 id="complexity-heading">Complexity calculation</h2>
-      <p class="sub mt-0.5">
-        1 base path + {{ b.points.length }} decision
-        {{ b.points.length === 1 ? 'point' : 'points' }} = {{ b.complexity }}
-      </p>
+      <h2 id="complexity-heading">
+        {{ b.calculation ? b.calculation + ' complexity calculation' : 'Complexity calculation' }}
+      </h2>
+      @if (base() > 0) {
+        <p class="sub mt-0.5">
+          {{ base() }} base path + {{ b.points.length }} decision
+          {{ b.points.length === 1 ? 'point' : 'points' }} = {{ b.complexity }}
+        </p>
+      } @else {
+        <p class="sub mt-0.5">
+          {{ b.points.length }}
+          {{ b.points.length === 1 ? 'increment' : 'increments' }} (with nesting) =
+          {{ b.complexity }}
+        </p>
+      }
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-sm text-fg-muted">
@@ -82,12 +92,14 @@
       class="mt-2 flex flex-wrap items-center gap-2 text-[0.8125rem]"
       data-testid="complexity-legend"
     >
-      <span
-        class="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-muted px-2 py-0.5"
-      >
-        <span class="size-2.5 rounded-sm bg-fg-muted/45" aria-hidden="true"></span>
-        <span>1 base</span>
-      </span>
+      @if (base() > 0) {
+        <span
+          class="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-muted px-2 py-0.5"
+        >
+          <span class="size-2.5 rounded-sm bg-fg-muted/45" aria-hidden="true"></span>
+          <span>{{ base() }} base</span>
+        </span>
+      }
       @for (g of groups(); track g.kind) {
         <button
           type="button"
@@ -100,8 +112,11 @@
           (click)="toggleKind(g.kind)"
         >
           <span class="size-2.5 rounded-sm" [class]="g.swatch" aria-hidden="true"></span>
-          <span class="font-semibold tabular-nums">+{{ g.count }}</span>
+          <span class="font-semibold tabular-nums">+{{ g.weight }}</span>
           <code>{{ g.kind }}</code>
+          @if (g.weight !== g.count) {
+            <span class="text-xs text-fg-muted tabular-nums">({{ g.count }}×)</span>
+          }
         </button>
       }
     </div>
@@ -322,7 +337,9 @@
         >
           <p class="font-medium text-fg">{{ tip.stop.title }}</p>
           @if (tip.stop.line === null) {
-            <p class="text-fg-muted">1 base path</p>
+            <p class="text-fg-muted">
+              {{ base() > 0 ? base() + ' base path' : '0 base (method entry)' }}
+            </p>
           } @else {
             <p class="text-fg-muted tabular-nums">
               +{{ tip.stop.added }} (<code>{{ tip.stop.kinds.join(', ') }}</code
@@ -348,7 +365,11 @@
       <div class="table-scroll mt-2 max-h-72 overflow-y-auto">
         <table class="table">
           <caption class="sr-only">
-            Cyclomatic complexity calculation steps
+            {{
+              b.calculation
+                ? b.calculation + ' complexity calculation steps'
+                : 'Complexity calculation steps'
+            }}
           </caption>
           <thead>
             <tr>
@@ -360,13 +381,15 @@
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td class="numeric">0</td>
-              <td>Base path</td>
-              <td class="numeric">—</td>
-              <td class="numeric">+1</td>
-              <td class="numeric">1</td>
-            </tr>
+            @if (base() > 0) {
+              <tr>
+                <td class="numeric">0</td>
+                <td>Base path</td>
+                <td class="numeric">—</td>
+                <td class="numeric">+{{ base() }}</td>
+                <td class="numeric">{{ base() }}</td>
+              </tr>
+            }
             @for (step of steps(); track step.index) {
               <tr>
                 <td class="numeric">{{ step.index }}</td>
@@ -382,7 +405,7 @@
                     {{ step.point.line }}
                   </button>
                 </td>
-                <td class="numeric">+1</td>
+                <td class="numeric">+{{ step.weight }}</td>
                 <td
                   class="numeric"
                   [class.text-danger]="step.overLimit"

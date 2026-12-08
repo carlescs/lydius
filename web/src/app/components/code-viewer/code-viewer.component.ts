@@ -20,7 +20,7 @@ export interface LineRange {
   readonly end: number;
 }
 
-/** An inline marker on a specific line/column (e.g. a cyclomatic complexity decision point). */
+/** An inline marker on a specific line/column (e.g. a complexity point). */
 export interface CodeAnnotation {
   readonly line: number;
   readonly column?: number | null;

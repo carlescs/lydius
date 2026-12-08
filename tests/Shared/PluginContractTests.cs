@@ -78,5 +78,8 @@ public abstract class PluginContractTests
 
     private static string Describe(RuleDefinition rule) =>
         $"{rule.Id}|{rule.Kind}|{rule.Name}|{rule.Severity}|{rule.HelpUri}|{rule.PluginId}|"
-        + string.Join(";", rule.Parameters.Select(p => $"{p.Name}:{p.Type}:{p.Default}:{p.Minimum}:{p.Maximum}"));
+        + string.Join(
+            ";",
+            rule.Parameters.Select(p =>
+                $"{p.Name}:{p.Type}:{p.Default}:{p.Minimum}:{p.Maximum}:{string.Join(",", p.Options ?? [])}"));
 }
