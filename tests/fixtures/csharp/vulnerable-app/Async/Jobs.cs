@@ -4,7 +4,7 @@ public sealed class Jobs
 {
     private readonly HttpClient client = new();
 
-    public async void Refresh() => await Task.Delay(10);
+    public async void Refresh() => await Task.Delay(10); // NOSONAR: bad on purpose, Lydius must report it
 
     public async Task<string> FetchAsync(Task<string> pending)
     {
@@ -16,7 +16,7 @@ public sealed class Jobs
 
     public string ReadAll(string path)
     {
-        var reader = new StreamReader(path);
+        var reader = new StreamReader(path); // NOSONAR: bad on purpose, Lydius must report it
         return reader.ReadToEnd();
     }
 
