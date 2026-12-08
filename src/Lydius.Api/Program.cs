@@ -24,6 +24,7 @@ builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddSingleton<PluginRuleRegistry>();
 builder.Services.AddSingleton<IRuleRegistry>(services => services.GetRequiredService<PluginRuleRegistry>());
 builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<FixSnippetService>();
 builder.Services.AddScoped<IssueQueryService>();
 builder.Services.AddScoped<IssueDismissals>();
 builder.Services.AddLydiusMcp();

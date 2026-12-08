@@ -8,7 +8,7 @@
 
 Lydius is a self-hostable code quality and security platform, combining SonarQube-style static analysis (SAST) with Snyk-style dependency scanning (SCA) and secrets detection.
 
-Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build: by default the CLI uploads only a few lines around each finding, with secrets masked, and `--no-snippets` turns even that off (ADR 0018).
+Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build: by default the CLI uploads only a few lines around each finding (and around the code that fixed one; ADR 0041), with secrets masked, and `--no-snippets` turns even that off (ADR 0018).
 
 ## MVP scope (v0.1)
 
@@ -102,6 +102,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, SnippetHash, DependencyPathsHash, ComplexityHash | Snapshot of one scan; large snippet, dependency paths and complexity payloads live in `ContentBlob` by SHA-256 (ADR 0018, 0019, 0036, 0037); default rule URLs are omitted and resolved on read |
 | ContentBlob | Hash, Content | Content-addressed (`lz4`-compressed) snippets, dependency paths and complexity payloads shared across scans (ADR 0037) |
 | DependencySnapshot | Id, Hash, DependenciesJson | Content-addressed (`lz4`-compressed) canonical dependency graph from lockfiles / NuGet assets files, shared across scans with identical dependencies (ADR 0021, 0037) |
+| FixSnippet | AnalysisId, FindingId, SnippetStartLine, SnippetHash, FileRemoved | The code that fixed a baseline finding, as the fixing scan found it; snippet in `ContentBlob` (ADR 0041) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users for a fingerprint on every branch of the project at once (ADR 0032, 0033) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
@@ -138,6 +139,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 - [x] Fixed issues of an analysis in their own tab (`/analyses/:id?tab=fixed`, from `GET /api/analyses/{id}/fixed`): the baseline's findings it no longer reports, each linked to the baseline's finding page so the code shows as it was
+- [x] The fix of each fixed issue (`/analyses/:id/fixed/:findingId`): the code as it was next to the code that replaced it, in Monaco's diff editor. The upload response sends back the fixed findings' code, and the CLI uploads, masked, what now stands in its place (`POST /api/analyses/{id}/fixes`); never for secrets (see ADR 0041)
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
 - [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021). Split by ecosystem (npm, NuGet), and the tree's top level holds only direct dependencies (see ADR 0023)
 - [x] Overview home page (`/?days=30`, from `GET /api/overview`): quality gates, open issues on main branches by severity and kind, their trend, scans per day, projects and recent analyses at a glance; a project's issues over its latest analyses (`GET /api/branches/{id}/trend`) and an analysis's findings by severity, drawn by our own SVG chart components (see ADR 0028)

@@ -190,6 +190,11 @@ internal static class ScanCommand
                         mergeRequest),
                     ct);
 
+                if (!parseResult.GetValue(noSnippetsOption) && result.FixedCode is { Count: > 0 } fixedCode)
+                {
+                    await UploadFixesAsync(lydius, workspace.RootPath, catalog, projectRules, result.AnalysisId, fixedCode, findings, output, error, ct);
+                }
+
                 ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
                 ScanReport.WriteResult(output, result);
 
@@ -296,6 +301,47 @@ internal static class ScanCommand
         }
 
         return (sca, findings, snippets);
+    }
+
+    /// <summary>
+    /// Finds where the code of each fixed finding is now and uploads it, so the dashboard can show the fix (ADR 0041).
+    /// The secret rules mask that code, so the plugins are loaded again for it. The analysis is already stored: a
+    /// failure here is a warning, not a failed scan.
+    /// </summary>
+    private static async Task UploadFixesAsync(
+        ILydiusServer lydius,
+        string rootPath,
+        PluginCatalog catalog,
+        ProjectRulesResponse projectRules,
+        Guid analysisId,
+        IReadOnlyList<FixedFindingCode> fixedCode,
+        IReadOnlyList<Finding> findings,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        using var plugins = LoadedPlugins.Load(catalog);
+        var secretRules = plugins.CreateRules<ISecretRule>(rule => new(rule.Parameters, projectRules.RuleSettings?.For(rule.Id)));
+        if (secretRules.Count == 0)
+        {
+            return; // The analysis already warned that code cannot be masked without them.
+        }
+
+        var fixes = await SnippetCollector.CollectFixesAsync(rootPath, fixedCode, findings, secretRules, ct);
+        if (fixes.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await lydius.UploadFixesAsync(analysisId, new FixesUploadRequest(fixes), ct);
+            output.WriteLine($"Uploaded the code that fixed {fixes.Count} issue(s).");
+        }
+        catch (LydiusServerException ex)
+        {
+            error.WriteLine($"warning: could not upload the code that fixed issues: {ex.Message}");
+        }
     }
 
     /// <summary>

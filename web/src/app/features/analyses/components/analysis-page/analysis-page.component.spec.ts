@@ -316,7 +316,7 @@ describe('AnalysisPageComponent', () => {
     });
   });
 
-  it('shows the fixed issues in their own tab, linked to the baseline', async () => {
+  it('shows the fixed issues in their own tab, linked to their fixes', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'fixed');
@@ -350,7 +350,7 @@ describe('AnalysisPageComponent', () => {
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(1);
     expect(rows[0].textContent).not.toContain('New');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a1/findings/7');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/fixed/7');
     expect(element.querySelector('app-findings-filters')).toBeNull();
   });
 

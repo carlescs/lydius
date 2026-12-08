@@ -172,6 +172,45 @@ public sealed class RetentionCleanupTests(PostgresDatabase database) : IClassFix
         Assert.Equal(2, await cleanupDb.Analyses.CountAsync(Ct));
     }
 
+    [Fact]
+    public async Task Keeps_blobs_that_fix_snippets_use()
+    {
+        var projectId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var baselineId = Guid.NewGuid();
+        var fixingId = Guid.NewGuid();
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ServerSettings.Add(new ServerSettings { AnalysisRetentionDays = 0 });
+            db.ContentBlobs.AddRange(
+                new ContentBlob { Hash = new string('d', 64), Content = "before" },
+                new ContentBlob { Hash = new string('e', 64), Content = "after" });
+            db.Projects.Add(new Project { Id = projectId, Name = "fixes", MainBranch = "main", TokenHash = "h3", CreatedAt = Now.AddDays(-10) });
+            db.Branches.Add(new Branch { Id = branchId, ProjectId = projectId, Name = "main", IsMain = true, CreatedAt = Now.AddDays(-10) });
+            var finding = Finding(baselineId, "fp-fixed", new string('d', 64));
+            db.Analyses.AddRange(
+                new Analysis { Id = baselineId, BranchId = branchId, CommitSha = "aaaaaaa", CreatedAt = Now.AddDays(-2), GateStatus = GateStatus.Passed, GateReason = "old", Findings = [finding] },
+                new Analysis { Id = fixingId, BranchId = branchId, CommitSha = "bbbbbbb", CreatedAt = Now.AddDays(-1), GateStatus = GateStatus.Passed, GateReason = "new", BaselineAnalysisId = baselineId });
+            await db.SaveChangesAsync(Ct);
+            db.FixSnippets.Add(new FixSnippet { AnalysisId = fixingId, FindingId = finding.Id, SnippetStartLine = 1, SnippetHash = new string('e', 64) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var cleanupDb = database.CreateDbContext();
+        var result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+
+        Assert.Equal(0, result.DeletedContentBlobs);
+        Assert.Equal(2, await cleanupDb.ContentBlobs.CountAsync(Ct));
+
+        // Deleting the fixing analysis deletes its fixes; then the blob only they used goes.
+        await cleanupDb.Analyses.Where(a => a.Id == fixingId).ExecuteDeleteAsync(Ct);
+        result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+
+        Assert.Equal(1, result.DeletedContentBlobs);
+        Assert.Empty(await cleanupDb.FixSnippets.ToListAsync(Ct));
+    }
+
     private static FindingRecord Finding(Guid analysisId, string fingerprint, string snippetHash) => new()
     {
         AnalysisId = analysisId,

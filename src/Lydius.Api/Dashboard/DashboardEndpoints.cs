@@ -416,7 +416,7 @@ internal static class DashboardEndpoints
         });
 
         // Findings of the baseline whose fingerprint this analysis no longer reports: what it fixed. They belong
-        // to the baseline analysis, so their pages show the code as it was. Rules the project turned off are left
+        // to the baseline analysis; their fix pages show the code as it was and as it is now (ADR 0041). Rules the project turned off are left
         // out, as the upload left them out of the fixed count (ADR 0020).
         api.MapGet("/analyses/{id:guid}/fixed", async (Guid id, int? page, int? pageSize, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
         {
@@ -452,6 +452,53 @@ internal static class DashboardEndpoints
 
             return Results.Ok(new PagedResult<FindingItem>(
                 [.. fixedFindings.Skip((pageNumber - 1) * size).Take(size)], fixedFindings.Count, pageNumber, size));
+        });
+
+        // One fixed finding: the code as the baseline's scan saw it, and what the fixing scan found in its place (ADR 0041).
+        api.MapGet("/analyses/{id:guid}/fixed/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
+        {
+            var detail = await db.Analyses
+                .AsNoTracking()
+                .Where(a => a.Id == id && a.BaselineAnalysisId != null)
+                .SelectMany(a => db.Findings.Where(f => f.Id == findingId && f.AnalysisId == a.BaselineAnalysisId), (a, f) => new
+                {
+                    Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false, null),
+                    f.EndLine,
+                    f.SnippetStartLine,
+                    Before = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
+                    StillReported = db.Findings.Any(c => c.AnalysisId == a.Id && c.Fingerprint == f.Fingerprint),
+                    Summary = new AnalysisSummary(
+                        a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
+                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+                        a.MergeRequestTitle, a.MergeRequestUrl),
+                    BaselineId = a.BaselineAnalysisId!.Value,
+                    a.Branch.ProjectId,
+                    ProjectName = a.Branch.Project!.Name,
+                })
+                .SingleOrDefaultAsync(ct);
+
+            if (detail is null || detail.StillReported)
+            {
+                return Results.NotFound();
+            }
+
+            var fix = await db.FixSnippets
+                .AsNoTracking()
+                .Where(x => x.AnalysisId == id && x.FindingId == findingId)
+                .Select(x => new { x.SnippetStartLine, After = x.SnippetBlob != null ? x.SnippetBlob.Content : null, x.FileRemoved })
+                .SingleOrDefaultAsync(ct);
+
+            return Results.Ok(new FixedFindingDetail(
+                detail.Item with { HelpUri = detail.Item.HelpUri ?? rules.DefaultHelpUri(detail.Item.Kind, detail.Item.RuleId) },
+                detail.EndLine,
+                detail is { Before: { } before, SnippetStartLine: { } start } ? new CodeSnippet(start, before) : null,
+                fix is { After: { } after, SnippetStartLine: { } afterStart } ? new CodeSnippet(afterStart, after) : null,
+                fix is not null,
+                fix?.FileRemoved ?? false,
+                detail.Summary,
+                detail.BaselineId,
+                detail.ProjectId,
+                detail.ProjectName));
         });
 
         api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>

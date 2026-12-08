@@ -17,6 +17,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<FindingRecord> Findings => Set<FindingRecord>();
 
+    public DbSet<FixSnippet> FixSnippets => Set<FixSnippet>();
+
     public DbSet<DependencySnapshot> DependencySnapshots => Set<DependencySnapshot>();
 
     public DbSet<ContentBlob> ContentBlobs => Set<ContentBlob>();
@@ -123,6 +125,18 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             finding.HasIndex(f => f.SnippetHash).HasFilter("\"SnippetHash\" IS NOT NULL");
             finding.HasIndex(f => f.DependencyPathsHash).HasFilter("\"DependencyPathsHash\" IS NOT NULL");
             finding.HasIndex(f => f.ComplexityHash).HasFilter("\"ComplexityHash\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<FixSnippet>(fix =>
+        {
+            fix.ToTable("fix_snippets");
+            fix.HasKey(f => new { f.AnalysisId, f.FindingId });
+            fix.Property(f => f.SnippetHash).HasMaxLength(64);
+            fix.HasOne<Analysis>().WithMany().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
+            fix.HasOne<FindingRecord>().WithMany().HasForeignKey(f => f.FindingId).OnDelete(DeleteBehavior.Cascade);
+            fix.HasOne(f => f.SnippetBlob).WithMany().HasForeignKey(f => f.SnippetHash).OnDelete(DeleteBehavior.Restrict);
+            fix.HasIndex(f => f.FindingId);
+            fix.HasIndex(f => f.SnippetHash).HasFilter("\"SnippetHash\" IS NOT NULL");
         });
 
         modelBuilder.Entity<DependencySnapshot>(snapshot =>

@@ -109,9 +109,13 @@
           <div>
             <p class="mb-2 text-sm text-fg-muted">
               Found by the baseline, no longer reported by this analysis. Each links to the code as
-              it was.
+              it was and the code that fixed it.
             </p>
-            <app-findings-table [analysisId]="a.baselineAnalysisId" [findings]="result.items" />
+            <app-findings-table
+              [analysisId]="a.baselineAnalysisId"
+              [fixedIn]="a.id"
+              [findings]="result.items"
+            />
             <app-pager
               [page]="result.page"
               [pageSize]="result.pageSize"

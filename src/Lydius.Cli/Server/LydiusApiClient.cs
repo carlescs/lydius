@@ -30,6 +30,9 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
     public Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct) =>
         PostAsync<AnalysisUploadResponse>("api/analyses", analysis, "the analysis upload", ct);
 
+    public Task UploadFixesAsync(Guid analysisId, FixesUploadRequest fixes, CancellationToken ct) =>
+        PostAsync<FixesUploadResponse>($"api/analyses/{analysisId}/fixes", fixes, "the upload of fixed code", ct);
+
     public async Task<ProjectIssuesResponse> GetIssuesAsync(IssueListQuery query, CancellationToken ct) =>
         (await SendAsync<ProjectIssuesResponse>(
             () => http.GetAsync(new Uri("api/project/issues?" + query.ToQueryString(), UriKind.Relative), ct), "the issues request", ct))!;

@@ -258,6 +258,55 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Uploads_the_code_that_fixed_the_baselines_findings()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Hashing.cs"),
+            "class Hashing\n{\n    byte[] Hash(byte[] b) => System.Security.Cryptography.SHA256.HashData(b);\n}\n",
+            TestContext.Current.CancellationToken);
+        server.FixedCode.Add(new FixedFindingCode(
+            42, "csharp/weak-hash", "Hashing.cs", 3, null,
+            new CodeSnippet(1, "class Hashing\n{\n    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}")));
+        server.FixedCode.Add(new FixedFindingCode(43, "csharp/weak-hash", "Deleted.cs", 1, null, new CodeSnippet(1, "class Deleted { }")));
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        var (_, request) = Assert.Single(server.FixUploads);
+        Assert.Equal([42L, 43L], request.Fixes.Select(f => f.FindingId).Order());
+        var fix = request.Fixes.Single(f => f.FindingId == 42);
+        Assert.Equal(1, fix.Snippet!.StartLine);
+        Assert.Contains("SHA256.HashData", fix.Snippet.Text, StringComparison.Ordinal);
+        Assert.True(request.Fixes.Single(f => f.FindingId == 43).FileRemoved);
+        Assert.Contains("Uploaded the code that fixed 2 issue(s).", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_snippets_uploads_no_fix_code()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        server.FixedCode.Add(new FixedFindingCode(43, "csharp/weak-hash", "Deleted.cs", 1, null, new CodeSnippet(1, "class Deleted { }")));
+
+        await RunAsync(Scan(repo.Path, "--no-snippets"));
+
+        Assert.Empty(server.FixUploads);
+    }
+
+    [Fact]
+    public async Task A_failed_fix_upload_is_a_warning()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        server.FixedCode.Add(new FixedFindingCode(43, "csharp/weak-hash", "Deleted.cs", 1, null, new CodeSnippet(1, "class Deleted { }")));
+        server.FixUploadError = new LydiusServerException("The Lydius server answered 500 Internal Server Error.");
+
+        var (exitCode, _, error) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("warning: could not upload the code that fixed issues", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Csharp_problems_are_warnings()
     {
         using var repo = await GitRepository.CreateAsync("main");

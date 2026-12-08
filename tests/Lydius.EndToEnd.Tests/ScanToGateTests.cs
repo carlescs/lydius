@@ -147,6 +147,37 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         Assert.Contains("How the package gets in:", show.Output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_fixing_scan_uploads_the_code_that_fixed_the_issue()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var file = Path.Combine(workspace, "Hashing.cs");
+        var padding = string.Concat(Enumerable.Range(1, 6).Select(i => $"    int F{i}() => {i};\n"));
+        await File.WriteAllTextAsync(
+            file, "class Hashing\n{\n" + padding + "    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}\n", ct);
+        Assert.Equal(ExitCodes.Success, (await ScanAsync(token, "main", "1111111")).ExitCode);
+
+        // The fix adds a line above the method and replaces MD5 with SHA-256.
+        await File.WriteAllTextAsync(
+            file,
+            "using System.Security.Cryptography;\n\nclass Hashing\n{\n" + padding + "    byte[] Hash(byte[] b) => SHA256.HashData(b);\n}\n",
+            ct);
+        var fixing = await ScanAsync(token, "main", "2222222");
+
+        Assert.Equal(ExitCodes.Success, fixing.ExitCode);
+        Assert.Contains("Uploaded the code that fixed 1 issue(s).", fixing.Output, StringComparison.Ordinal);
+        await using var db = server.Database.CreateDbContext();
+        var analysisId = await db.Analyses
+            .Where(a => a.CommitSha == "2222222" && a.Branch!.ProjectId == projectId)
+            .Select(a => a.Id)
+            .SingleAsync(ct);
+        var fix = await db.FixSnippets.Include(f => f.SnippetBlob).SingleAsync(f => f.AnalysisId == analysisId, ct);
+        Assert.False(fix.FileRemoved);
+        Assert.Contains("SHA256.HashData(b);", fix.SnippetBlob!.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("MD5", fix.SnippetBlob.Content, StringComparison.Ordinal);
+    }
+
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(string token, params string[] args)
     {
         using var output = new StringWriter();

@@ -124,6 +124,28 @@ public sealed record FindingDetail(
     string ProjectName,
     ComplexityBreakdown? Complexity = null);
 
+/// <summary>
+/// A finding of the baseline that an analysis fixed, with the code as it was and the code that fixed it (ADR 0041).
+/// </summary>
+/// <param name="Finding">The baseline's finding.</param>
+/// <param name="Before">The code around the finding in the baseline; null when that scan uploaded none.</param>
+/// <param name="After">What stands where that code was in the fixing analysis; null when its scan uploaded none or the file is gone.</param>
+/// <param name="FixUploaded">The fixing scan uploaded where the code is now (or that the file is gone).</param>
+/// <param name="FileRemoved">The finding's file no longer exists in the fixing analysis.</param>
+/// <param name="Analysis">The fixing analysis.</param>
+/// <param name="BaselineAnalysisId">The analysis the finding belongs to.</param>
+public sealed record FixedFindingDetail(
+    FindingItem Finding,
+    int? EndLine,
+    CodeSnippet? Before,
+    CodeSnippet? After,
+    bool FixUploaded,
+    bool FileRemoved,
+    AnalysisSummary Analysis,
+    Guid BaselineAnalysisId,
+    Guid ProjectId,
+    string ProjectName);
+
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
 public sealed record SeverityCount(Severity Severity, int Count);

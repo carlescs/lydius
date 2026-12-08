@@ -49,6 +49,20 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
+        // After the upload, the CLI sends the code that now stands where each fixed finding's code was (ADR 0041).
+        api.MapPost("/analyses/{id:guid}/fixes", async (
+            Guid id, FixesUploadRequest request, ClaimsPrincipal user, FixSnippetService service, CancellationToken ct) =>
+        {
+            var result = await service.StoreAsync(user.GetProjectId(), id, request, ct);
+            return result switch
+            {
+                null => Results.NotFound(),
+                { Errors.Count: > 0 } => Results.ValidationProblem(result.Errors),
+                _ => Results.Ok(new FixesUploadResponse(result.Stored)),
+            };
+        })
+        .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
+
         // The CLI asks which rules the token's project turned off, and its rule parameters, before it scans (ADR 0020, 0040).
         api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
         {

@@ -6,7 +6,7 @@ import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
 
 /**
  * Findings of one analysis, as given (already filtered, sorted and paged by the server). Each message
- * links to the finding's page, which shows the affected code. Dismissed findings are marked and muted.
+ * links to the finding's page, which shows the affected code, or for fixed findings to the fix. Dismissed findings are marked and muted.
  */
 @Component({
   selector: 'app-findings-table',
@@ -17,4 +17,9 @@ import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
 export class FindingsTableComponent {
   readonly analysisId = input.required<string>();
   readonly findings = input.required<readonly FindingItem[]>();
+  /**
+   * For the baseline's findings an analysis fixed: that analysis. Each message then links to the
+   * fix (the code before and after) instead of the finding's page.
+   */
+  readonly fixedIn = input<string | null>(null);
 }

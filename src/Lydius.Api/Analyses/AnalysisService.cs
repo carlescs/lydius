@@ -98,7 +98,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
         }).ToList();
 
-        await EnsureContentBlobsAsync(blobsByHash, ct);
+        await ContentBlobs.EnsureAsync(db, blobsByHash, ct);
         var dependencySnapshotId = await EnsureDependencySnapshotAsync(request.Dependencies, ct);
 
         var analysis = new Analysis
@@ -137,6 +137,21 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
                 .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message) })
                 .ToListAsync(ct);
 
+        // The code of what was fixed goes back to the CLI, which finds where that code is now and uploads it (ADR 0041).
+        // Not for secrets: what replaced a secret is not worth the risk of uploading part of it.
+        var fixedCode = baseline is null || fixedCount == 0
+            ? []
+            : (await db.Findings
+                    .AsNoTracking()
+                    .Where(f => f.AnalysisId == baseline.Id && fixedFingerprints.Contains(f.Fingerprint)
+                        && f.Kind != FindingKind.Secret && f.SnippetBlob != null && f.SnippetStartLine != null)
+                    .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id)
+                    .Take(FixedFindingCode.MaxFixes)
+                    .Select(f => new { f.Id, f.RuleId, f.FilePath, f.Line, f.EndLine, Start = f.SnippetStartLine!.Value, f.SnippetBlob!.Content })
+                    .ToListAsync(ct))
+                .Select(f => new FixedFindingCode(f.Id, f.RuleId, f.FilePath, f.Line, f.EndLine, new CodeSnippet(f.Start, f.Content)))
+                .ToList();
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -173,7 +188,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             [.. counted.Order(StringComparer.Ordinal)],
             analysisUrl,
             summary,
-            analysis.DismissedIssues);
+            analysis.DismissedIssues,
+            fixedCode);
     }
 
     private async Task<Branch> GetOrCreateBranchAsync(Project project, string name, DateTimeOffset now, CancellationToken ct)
@@ -294,37 +310,6 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         }
 
         return triaged;
-    }
-
-    private async Task EnsureContentBlobsAsync(Dictionary<string, string> blobsByHash, CancellationToken ct)
-    {
-        if (blobsByHash.Count == 0)
-        {
-            return;
-        }
-
-        var hashes = blobsByHash.Keys.ToArray();
-        var existing = (await db.Database
-                .SqlQuery<string>($"SELECT \"Hash\" AS \"Value\" FROM content_blobs WHERE \"Hash\" = ANY ({hashes}) FOR KEY SHARE")
-                .ToListAsync(ct))
-            .ToHashSet(StringComparer.Ordinal);
-
-        var missing = blobsByHash.Where(kv => !existing.Contains(kv.Key)).ToList();
-        if (missing.Count == 0)
-        {
-            return;
-        }
-
-        var missingHashes = missing.Select(kv => kv.Key).ToArray();
-        var missingContents = missing.Select(kv => kv.Value).ToArray();
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO content_blobs ("Hash", "Content")
-            SELECT h, c
-            FROM unnest({missingHashes}, {missingContents}) AS t(h, c)
-            ON CONFLICT ("Hash") DO NOTHING
-            """,
-            ct);
     }
 
     private async Task<long?> EnsureDependencySnapshotAsync(IReadOnlyList<UploadedDependency> dependencies, CancellationToken ct)
