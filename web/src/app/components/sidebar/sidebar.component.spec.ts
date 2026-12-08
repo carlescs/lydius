@@ -113,7 +113,7 @@ describe('SidebarComponent', () => {
       expect(aside().hasAttribute('data-compact')).toBe(true);
       const projects = element.querySelector<HTMLAnchorElement>('a[href="/projects"]')!;
       expect(projects.getAttribute('title')).toBe('Projects');
-      expect(projects.querySelector('span')!.classList).toContain('sr-only');
+      expect(projects.querySelector('span')!.classList).toContain('opacity-0');
       expect(localStorage.getItem('lydius.sidebar.collapsed')).toBe('true');
 
       button('Expand sidebar').click();

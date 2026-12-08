@@ -9,6 +9,6 @@ import { RouterLink } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BrandComponent {
-  /** Show the mark only (the name stays for screen readers). */
+  /** Fade the name out, leaving the mark (the name stays for screen readers). */
   readonly compact = input(false);
 }
