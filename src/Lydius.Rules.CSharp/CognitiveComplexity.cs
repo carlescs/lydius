@@ -21,167 +21,214 @@ public static class CognitiveComplexity
     {
         ArgumentNullException.ThrowIfNull(member);
 
-        var targetSymbol = model?.GetDeclaredSymbol(member)?.OriginalDefinition;
-        var points = new List<ComplexityPoint>();
+        var points = new Walker(member, model).Collect();
+        return new ComplexityBreakdown(points.Sum(p => p.Weight), maximum, points, Base: 0, Calculation: ComplexityRule.CognitiveCalculation);
+    }
 
-        foreach (var child in member.ChildNodes())
+    private sealed class Walker(SyntaxNode member, SemanticModel? model)
+    {
+        private readonly ISymbol? targetSymbol = model?.GetDeclaredSymbol(member)?.OriginalDefinition;
+        private readonly List<ComplexityPoint> points = [];
+
+        public List<ComplexityPoint> Collect()
         {
-            Visit(child, nesting: 0);
+            VisitChildren(member, nesting: 0);
+            return points;
         }
 
-        return new ComplexityBreakdown(points.Sum(p => p.Weight), maximum, points, Base: 0, Calculation: ComplexityRule.CognitiveCalculation);
+        private void Visit(SyntaxNode node, int nesting)
+        {
+            if (TryVisitBranch(node, nesting) || TryVisitLoop(node, nesting) || TryVisitExpression(node, nesting))
+            {
+                return;
+            }
 
-        void Visit(SyntaxNode node, int nesting)
+            VisitChildren(node, nesting);
+        }
+
+        private bool TryVisitBranch(SyntaxNode node, int nesting)
         {
             switch (node)
             {
                 case IfStatementSyntax ifStmt:
-                    if (ifStmt.Parent is ElseClauseSyntax elseParent)
-                    {
-                        points.Add(Point("else if", elseParent.ElseKeyword.GetLocation(), 1));
-                    }
-                    else
-                    {
-                        points.Add(Point("if", ifStmt.IfKeyword.GetLocation(), 1 + nesting));
-                    }
-
-                    Visit(ifStmt.Condition, nesting);
-                    Visit(ifStmt.Statement, nesting + 1);
-                    if (ifStmt.Else is not null)
-                    {
-                        Visit(ifStmt.Else, nesting);
-                    }
-
-                    break;
-
+                    VisitIf(ifStmt, nesting);
+                    return true;
                 case ElseClauseSyntax elseClause:
-                    if (elseClause.Statement is IfStatementSyntax)
-                    {
-                        Visit(elseClause.Statement, nesting);
-                    }
-                    else
-                    {
-                        points.Add(Point("else", elseClause.ElseKeyword.GetLocation(), 1));
-                        Visit(elseClause.Statement, nesting + 1);
-                    }
-
-                    break;
-
-                case WhileStatementSyntax whileStmt:
-                    points.Add(Point("while", whileStmt.WhileKeyword.GetLocation(), 1 + nesting));
-                    Visit(whileStmt.Condition, nesting);
-                    Visit(whileStmt.Statement, nesting + 1);
-                    break;
-
-                case DoStatementSyntax doStmt:
-                    points.Add(Point("do", doStmt.DoKeyword.GetLocation(), 1 + nesting));
-                    Visit(doStmt.Statement, nesting + 1);
-                    Visit(doStmt.Condition, nesting);
-                    break;
-
-                case ForStatementSyntax forStmt:
-                    points.Add(Point("for", forStmt.ForKeyword.GetLocation(), 1 + nesting));
-                    if (forStmt.Declaration is not null)
-                    {
-                        Visit(forStmt.Declaration, nesting);
-                    }
-
-                    foreach (var init in forStmt.Initializers)
-                    {
-                        Visit(init, nesting);
-                    }
-
-                    if (forStmt.Condition is not null)
-                    {
-                        Visit(forStmt.Condition, nesting);
-                    }
-
-                    foreach (var inc in forStmt.Incrementors)
-                    {
-                        Visit(inc, nesting);
-                    }
-
-                    Visit(forStmt.Statement, nesting + 1);
-                    break;
-
-                case CommonForEachStatementSyntax forEachStmt:
-                    points.Add(Point("foreach", forEachStmt.ForEachKeyword.GetLocation(), 1 + nesting));
-                    Visit(forEachStmt.Expression, nesting);
-                    Visit(forEachStmt.Statement, nesting + 1);
-                    break;
-
+                    VisitElse(elseClause, nesting);
+                    return true;
                 case SwitchStatementSyntax switchStmt:
-                    points.Add(Point("switch", switchStmt.SwitchKeyword.GetLocation(), 1 + nesting));
-                    Visit(switchStmt.Expression, nesting);
-                    foreach (var section in switchStmt.Sections)
-                    {
-                        Visit(section, nesting + 1);
-                    }
-
-                    break;
-
+                    VisitSwitchStatement(switchStmt, nesting);
+                    return true;
                 case SwitchExpressionSyntax switchExpr:
-                    points.Add(Point("switch", switchExpr.SwitchKeyword.GetLocation(), 1 + nesting));
-                    Visit(switchExpr.GoverningExpression, nesting);
-                    foreach (var arm in switchExpr.Arms)
-                    {
-                        Visit(arm, nesting + 1);
-                    }
-
-                    break;
-
+                    VisitSwitchExpression(switchExpr, nesting);
+                    return true;
                 case CatchClauseSyntax catchClause:
-                    points.Add(Point("catch", catchClause.CatchKeyword.GetLocation(), 1 + nesting));
-                    if (catchClause.Filter is not null)
-                    {
-                        Visit(catchClause.Filter, nesting);
-                    }
-
-                    Visit(catchClause.Block, nesting + 1);
-                    break;
-
-                case ConditionalExpressionSyntax condExpr:
-                    points.Add(Point("?:", condExpr.QuestionToken.GetLocation(), 1 + nesting));
-                    Visit(condExpr.Condition, nesting);
-                    Visit(condExpr.WhenTrue, nesting + 1);
-                    Visit(condExpr.WhenFalse, nesting + 1);
-                    break;
-
+                    VisitCatch(catchClause, nesting);
+                    return true;
                 case GotoStatementSyntax gotoStmt:
-                    points.Add(Point("goto", gotoStmt.GotoKeyword.GetLocation(), 1));
+                    AddPoint("goto", gotoStmt.GotoKeyword.GetLocation(), 1);
                     VisitChildren(gotoStmt, nesting);
-                    break;
-
-                case BinaryExpressionSyntax bin when IsLogicalOperator(bin.Kind()):
-                    SyntaxKind? prevOp = null;
-                    VisitLogicalChain(bin, nesting, ref prevOp);
-                    break;
-
-                case BinaryPatternSyntax pat when IsLogicalPattern(pat.Kind()):
-                    SyntaxKind? prevPattern = null;
-                    VisitPatternChain(pat, nesting, ref prevPattern);
-                    break;
-
-                case SimpleLambdaExpressionSyntax or ParenthesizedLambdaExpressionSyntax or AnonymousMethodExpressionSyntax or LocalFunctionStatementSyntax:
-                    VisitChildren(node, nesting + 1);
-                    break;
-
-                case InvocationExpressionSyntax inv:
-                    if (IsDirectRecursion(inv))
-                    {
-                        points.Add(Point("recursion", InvokedLocation(inv), 1));
-                    }
-
-                    VisitChildren(inv, nesting);
-                    break;
-
+                    return true;
                 default:
-                    VisitChildren(node, nesting);
-                    break;
+                    return false;
             }
         }
 
-        void VisitChildren(SyntaxNode node, int nesting)
+        private bool TryVisitLoop(SyntaxNode node, int nesting)
+        {
+            switch (node)
+            {
+                case WhileStatementSyntax whileStmt:
+                    AddPoint("while", whileStmt.WhileKeyword.GetLocation(), 1 + nesting);
+                    Visit(whileStmt.Condition, nesting);
+                    Visit(whileStmt.Statement, nesting + 1);
+                    return true;
+                case DoStatementSyntax doStmt:
+                    AddPoint("do", doStmt.DoKeyword.GetLocation(), 1 + nesting);
+                    Visit(doStmt.Statement, nesting + 1);
+                    Visit(doStmt.Condition, nesting);
+                    return true;
+                case ForStatementSyntax forStmt:
+                    VisitFor(forStmt, nesting);
+                    return true;
+                case CommonForEachStatementSyntax forEachStmt:
+                    AddPoint("foreach", forEachStmt.ForEachKeyword.GetLocation(), 1 + nesting);
+                    Visit(forEachStmt.Expression, nesting);
+                    Visit(forEachStmt.Statement, nesting + 1);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private bool TryVisitExpression(SyntaxNode node, int nesting)
+        {
+            switch (node)
+            {
+                case ConditionalExpressionSyntax condExpr:
+                    AddPoint("?:", condExpr.QuestionToken.GetLocation(), 1 + nesting);
+                    Visit(condExpr.Condition, nesting);
+                    Visit(condExpr.WhenTrue, nesting + 1);
+                    Visit(condExpr.WhenFalse, nesting + 1);
+                    return true;
+                case BinaryExpressionSyntax bin when IsLogicalOperator(bin.Kind()):
+                    SyntaxKind? prevOp = null;
+                    VisitLogicalChain(bin, nesting, ref prevOp);
+                    return true;
+                case BinaryPatternSyntax pat when IsLogicalPattern(pat.Kind()):
+                    SyntaxKind? prevPattern = null;
+                    VisitPatternChain(pat, nesting, ref prevPattern);
+                    return true;
+                case SimpleLambdaExpressionSyntax or ParenthesizedLambdaExpressionSyntax or AnonymousMethodExpressionSyntax or LocalFunctionStatementSyntax:
+                    VisitChildren(node, nesting + 1);
+                    return true;
+                case InvocationExpressionSyntax inv:
+                    VisitInvocation(inv, nesting);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void VisitIf(IfStatementSyntax ifStmt, int nesting)
+        {
+            if (ifStmt.Parent is ElseClauseSyntax elseParent)
+            {
+                AddPoint("else if", elseParent.ElseKeyword.GetLocation(), 1);
+            }
+            else
+            {
+                AddPoint("if", ifStmt.IfKeyword.GetLocation(), 1 + nesting);
+            }
+
+            Visit(ifStmt.Condition, nesting);
+            Visit(ifStmt.Statement, nesting + 1);
+            if (ifStmt.Else is not null)
+            {
+                Visit(ifStmt.Else, nesting);
+            }
+        }
+
+        private void VisitElse(ElseClauseSyntax elseClause, int nesting)
+        {
+            if (elseClause.Statement is IfStatementSyntax)
+            {
+                Visit(elseClause.Statement, nesting);
+                return;
+            }
+
+            AddPoint("else", elseClause.ElseKeyword.GetLocation(), 1);
+            Visit(elseClause.Statement, nesting + 1);
+        }
+
+        private void VisitFor(ForStatementSyntax forStmt, int nesting)
+        {
+            AddPoint("for", forStmt.ForKeyword.GetLocation(), 1 + nesting);
+            if (forStmt.Declaration is not null)
+            {
+                Visit(forStmt.Declaration, nesting);
+            }
+
+            foreach (var init in forStmt.Initializers)
+            {
+                Visit(init, nesting);
+            }
+
+            if (forStmt.Condition is not null)
+            {
+                Visit(forStmt.Condition, nesting);
+            }
+
+            foreach (var inc in forStmt.Incrementors)
+            {
+                Visit(inc, nesting);
+            }
+
+            Visit(forStmt.Statement, nesting + 1);
+        }
+
+        private void VisitSwitchStatement(SwitchStatementSyntax switchStmt, int nesting)
+        {
+            AddPoint("switch", switchStmt.SwitchKeyword.GetLocation(), 1 + nesting);
+            Visit(switchStmt.Expression, nesting);
+            foreach (var section in switchStmt.Sections)
+            {
+                Visit(section, nesting + 1);
+            }
+        }
+
+        private void VisitSwitchExpression(SwitchExpressionSyntax switchExpr, int nesting)
+        {
+            AddPoint("switch", switchExpr.SwitchKeyword.GetLocation(), 1 + nesting);
+            Visit(switchExpr.GoverningExpression, nesting);
+            foreach (var arm in switchExpr.Arms)
+            {
+                Visit(arm, nesting + 1);
+            }
+        }
+
+        private void VisitCatch(CatchClauseSyntax catchClause, int nesting)
+        {
+            AddPoint("catch", catchClause.CatchKeyword.GetLocation(), 1 + nesting);
+            if (catchClause.Filter is not null)
+            {
+                Visit(catchClause.Filter, nesting);
+            }
+
+            Visit(catchClause.Block, nesting + 1);
+        }
+
+        private void VisitInvocation(InvocationExpressionSyntax inv, int nesting)
+        {
+            if (IsDirectRecursion(inv))
+            {
+                AddPoint("recursion", InvokedLocation(inv), 1);
+            }
+
+            VisitChildren(inv, nesting);
+        }
+
+        private void VisitChildren(SyntaxNode node, int nesting)
         {
             foreach (var child in node.ChildNodes())
             {
@@ -189,59 +236,55 @@ public static class CognitiveComplexity
             }
         }
 
-        void VisitLogicalChain(ExpressionSyntax expr, int nesting, ref SyntaxKind? previousOp)
+        private void VisitLogicalChain(ExpressionSyntax expr, int nesting, ref SyntaxKind? previousOp)
         {
             switch (expr)
             {
                 case ParenthesizedExpressionSyntax paren:
                     VisitLogicalChain(paren.Expression, nesting, ref previousOp);
                     break;
-
                 case BinaryExpressionSyntax bin when IsLogicalOperator(bin.Kind()):
                     VisitLogicalChain(bin.Left, nesting, ref previousOp);
                     var op = bin.Kind();
                     if (op != previousOp)
                     {
-                        points.Add(Point(op == SyntaxKind.LogicalAndExpression ? "&&" : "||", bin.OperatorToken.GetLocation(), 1));
+                        AddPoint(op == SyntaxKind.LogicalAndExpression ? "&&" : "||", bin.OperatorToken.GetLocation(), 1);
                         previousOp = op;
                     }
 
                     VisitLogicalChain(bin.Right, nesting, ref previousOp);
                     break;
-
                 default:
                     Visit(expr, nesting);
                     break;
             }
         }
 
-        void VisitPatternChain(PatternSyntax pattern, int nesting, ref SyntaxKind? previousOp)
+        private void VisitPatternChain(PatternSyntax pattern, int nesting, ref SyntaxKind? previousOp)
         {
             switch (pattern)
             {
                 case ParenthesizedPatternSyntax paren:
                     VisitPatternChain(paren.Pattern, nesting, ref previousOp);
                     break;
-
                 case BinaryPatternSyntax bin when IsLogicalPattern(bin.Kind()):
                     VisitPatternChain(bin.Left, nesting, ref previousOp);
                     var op = bin.Kind();
                     if (op != previousOp)
                     {
-                        points.Add(Point(op == SyntaxKind.AndPattern ? "and" : "or", bin.OperatorToken.GetLocation(), 1));
+                        AddPoint(op == SyntaxKind.AndPattern ? "and" : "or", bin.OperatorToken.GetLocation(), 1);
                         previousOp = op;
                     }
 
                     VisitPatternChain(bin.Right, nesting, ref previousOp);
                     break;
-
                 default:
                     Visit(pattern, nesting);
                     break;
             }
         }
 
-        bool IsDirectRecursion(InvocationExpressionSyntax inv)
+        private bool IsDirectRecursion(InvocationExpressionSyntax inv)
         {
             if (model is not null && targetSymbol is not null)
             {
@@ -263,6 +306,12 @@ public static class CognitiveComplexity
 
             return false;
         }
+
+        private void AddPoint(string kind, Location location, int weight)
+        {
+            var pos = location.GetLineSpan().StartLinePosition;
+            points.Add(new ComplexityPoint(kind, pos.Line + 1, pos.Character + 1, weight));
+        }
     }
 
     private static bool IsLogicalOperator(SyntaxKind kind) =>
@@ -276,10 +325,4 @@ public static class CognitiveComplexity
         MemberAccessExpressionSyntax ma => ma.Name.GetLocation(),
         _ => inv.Expression.GetLocation(),
     };
-
-    private static ComplexityPoint Point(string kind, Location location, int weight)
-    {
-        var pos = location.GetLineSpan().StartLinePosition;
-        return new ComplexityPoint(kind, pos.Line + 1, pos.Character + 1, weight);
-    }
 }

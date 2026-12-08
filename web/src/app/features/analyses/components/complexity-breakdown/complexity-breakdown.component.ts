@@ -143,7 +143,9 @@ export class ComplexityBreakdownComponent {
     const totalWidth = Math.max(240, this.width() - 32);
     const scaleMax = Math.max(b.complexity, b.maximum, 1);
     const items: { key: string; label: string; count: number; fill: string }[] = [
-      ...(base > 0 ? [{ key: 'base', label: 'Base path', count: base, fill: 'fill-fg-muted/45' }] : []),
+      ...(base > 0
+        ? [{ key: 'base', label: 'Base path', count: base, fill: 'fill-fg-muted/45' }]
+        : []),
       ...groups.map((g) => ({ key: g.kind, label: g.kind, count: g.weight, fill: g.fill })),
     ];
     const usable = Math.max(1, totalWidth - BAR_GAP * Math.max(0, items.length - 1));

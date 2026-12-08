@@ -71,8 +71,8 @@ describe('RulesPageComponent', () => {
       'https://cwe.mitre.org/data/definitions/89.html',
     );
     expect(rows[0].querySelector('app-severity-badge')?.textContent).toContain('High');
-    const parameters = [...rows[2].querySelectorAll('[data-test="parameter"]')].map(
-      (el) => el.textContent?.trim(),
+    const parameters = [...rows[2].querySelectorAll('[data-test="parameter"]')].map((el) =>
+      el.textContent?.trim(),
     );
     expect(parameters).toEqual([
       'Setting · Calculation: Cyclomatic (Cyclomatic, Cognitive)',

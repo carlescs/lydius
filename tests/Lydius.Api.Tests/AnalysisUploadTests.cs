@@ -410,33 +410,38 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         Assert.Contains(InvalidField(problem), await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
-    private static UploadedFinding InvalidFinding(string problem) => problem switch
+    private static UploadedFinding InvalidFinding(string problem) =>
+        problem.StartsWith("complexity-", StringComparison.Ordinal)
+            ? CriticalA with { Complexity = InvalidComplexity(problem) }
+            : problem switch
+            {
+                "endLine-before-line" => CriticalA with { Line = 5, EndLine = 4 },
+                "endLine-without-line" => CriticalA with { Line = null, EndLine = 4 },
+                "snippet-line" => CriticalA with { Line = 1, Snippet = new CodeSnippet(0, "x") },
+                "paths-empty" => CriticalA with { DependencyPaths = [[]] },
+                "paths-too-many" => CriticalA with
+                {
+                    DependencyPaths = [.. Enumerable.Repeat<IReadOnlyList<PackageRef>>([new PackageRef("a", "1.0.0")], PackageRef.MaxPathsPerFinding + 1)],
+                },
+                "paths-no-name" => CriticalA with { DependencyPaths = [[new PackageRef(" ", "1.0.0")]] },
+                "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
+                _ => throw new ArgumentOutOfRangeException(nameof(problem)),
+            };
+
+    private static ComplexityBreakdown InvalidComplexity(string problem) => problem switch
     {
-        "endLine-before-line" => CriticalA with { Line = 5, EndLine = 4 },
-        "endLine-without-line" => CriticalA with { Line = null, EndLine = 4 },
-        "snippet-line" => CriticalA with { Line = 1, Snippet = new CodeSnippet(0, "x") },
-        "paths-empty" => CriticalA with { DependencyPaths = [[]] },
-        "paths-too-many" => CriticalA with
-        {
-            DependencyPaths = [.. Enumerable.Repeat<IReadOnlyList<PackageRef>>([new PackageRef("a", "1.0.0")], PackageRef.MaxPathsPerFinding + 1)],
-        },
-        "paths-no-name" => CriticalA with { DependencyPaths = [[new PackageRef(" ", "1.0.0")]] },
-        "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
-        "complexity-low" => CriticalA with { Complexity = new ComplexityBreakdown(0, 15, []) },
-        "complexity-max" => CriticalA with { Complexity = new ComplexityBreakdown(2, -1, [new("if", 1)]) },
-        "complexity-base" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1)], Base: 2) },
-        "complexity-calculation" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1)], Calculation: " ") },
-        "complexity-kind" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new(" ", 1)]) },
-        "complexity-line" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 0)]) },
-        "complexity-column" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 0)]) },
-        "complexity-weight" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 1, 0)]) },
-        "complexity-too-many" => CriticalA with
-        {
-            Complexity = new ComplexityBreakdown(
-                ComplexityBreakdown.MaxPoints + 2,
-                15,
-                [.. Enumerable.Repeat(new ComplexityPoint("if", 1, 1), ComplexityBreakdown.MaxPoints + 1)]),
-        },
+        "complexity-low" => new ComplexityBreakdown(0, 15, []),
+        "complexity-max" => new ComplexityBreakdown(2, -1, [new("if", 1)]),
+        "complexity-base" => new ComplexityBreakdown(2, 1, [new("if", 1)], Base: 2),
+        "complexity-calculation" => new ComplexityBreakdown(2, 1, [new("if", 1)], Calculation: " "),
+        "complexity-kind" => new ComplexityBreakdown(2, 1, [new(" ", 1)]),
+        "complexity-line" => new ComplexityBreakdown(2, 1, [new("if", 0)]),
+        "complexity-column" => new ComplexityBreakdown(2, 1, [new("if", 1, 0)]),
+        "complexity-weight" => new ComplexityBreakdown(2, 1, [new("if", 1, 1, 0)]),
+        "complexity-too-many" => new ComplexityBreakdown(
+            ComplexityBreakdown.MaxPoints + 2,
+            15,
+            [.. Enumerable.Repeat(new ComplexityPoint("if", 1, 1), ComplexityBreakdown.MaxPoints + 1)]),
         _ => throw new ArgumentOutOfRangeException(nameof(problem)),
     };
 
