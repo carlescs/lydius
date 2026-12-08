@@ -282,7 +282,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
                     .AsNoTracking()
                     .Where(i => i.ProjectId == projectId && i.BranchId != branchId && unseen.Contains(i.Fingerprint)
                         && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix))
-                    .Select(i => new { i.Fingerprint, i.Status, i.DismissedAt, i.DismissedBy, i.DismissalComment })
+                    .Select(i => new { i.Fingerprint, i.Status, i.DismissedAt, i.DismissedBy, i.DismissalComment, i.DismissedInAnalysisId })
                     .ToListAsync(ct))
                 .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
@@ -318,6 +318,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
                     issue.DismissedAt = dismissal.DismissedAt;
                     issue.DismissedBy = dismissal.DismissedBy;
                     issue.DismissalComment = dismissal.DismissalComment;
+                    issue.DismissedInAnalysisId = dismissal.DismissedInAnalysisId;
                     triaged.Add(fingerprint);
                 }
 

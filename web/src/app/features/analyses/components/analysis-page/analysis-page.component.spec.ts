@@ -163,6 +163,8 @@ describe('AnalysisPageComponent', () => {
     const defaultParams = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request
       .params;
     expect(defaultParams.get('dismissed')).toBe('false');
+    // Only the dismissals made from this analysis: no branch scope.
+    expect(defaultParams.has('scope')).toBe(false);
 
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');

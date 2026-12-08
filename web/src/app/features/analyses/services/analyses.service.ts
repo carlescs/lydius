@@ -9,6 +9,7 @@ import {
   FindingDetail,
   FindingFilter,
   FindingItem,
+  FindingScope,
   FindingsPage,
   FixedFindingDetail,
   IssueDismissal,
@@ -32,7 +33,11 @@ export class AnalysesService {
     });
   }
 
-  findings(id: Signal<string | undefined>, filter: Signal<FindingFilter>) {
+  findings(
+    id: Signal<string | undefined>,
+    filter: Signal<FindingFilter>,
+    scope: FindingScope = 'analysis',
+  ) {
     return httpResource<FindingsPage>(() => {
       const analysisId = id();
       if (!analysisId) {
@@ -48,6 +53,7 @@ export class AnalysesService {
       if (ruleId) params['ruleId'] = ruleId;
       if (newOnly) params['newOnly'] = true;
       if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
+      if (scope === 'branch') params['scope'] = 'Branch';
       return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`), params };
     });
   }

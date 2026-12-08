@@ -106,7 +106,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | ContentBlob | Hash, Content | Content-addressed (`lz4`-compressed) snippets, dependency paths and complexity payloads shared across scans (ADR 0037) |
 | DependencySnapshot | Id, Hash, DependenciesJson | Content-addressed (`lz4`-compressed) canonical dependency graph from lockfiles / NuGet assets files, shared across scans with identical dependencies (ADR 0021, 0037) |
 | FixSnippet | AnalysisId, FindingId, SnippetStartLine, SnippetHash, FileRemoved | The code that fixed a baseline finding, as the fixing scan found it; snippet in `ContentBlob` (ADR 0041) |
-| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users for a fingerprint on every branch of the project at once (ADR 0032, 0033) |
+| Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissedInAnalysisId, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users for a fingerprint on every branch of the project at once, recording the analysis they were made from (ADR 0032, 0033, 0045) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
@@ -179,6 +179,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] MCP endpoint (`/mcp`, Streamable HTTP, stateless) with read-only tools `list_projects`, `list_issues` and `get_issue`, for personal access tokens that users make on their account page; off until an admin turns it on in Settings → Server (ADR 0031)
 - [x] Dismissing issues as false positive or won't fix, with a comment, from the finding page or over MCP (`dismiss_issue`, `reopen_issue`); any signed-in user, recorded with who and when; new issues inherit a dismissal from another branch of the project (ADR 0032)
 - [x] Dismissals cover the same code (fingerprint) in every scan of every branch of the project, and dismissed issues no longer count: not in new or existing counts, the gate, the facets, the overview or the charts; earlier analyses are counted again when an issue is dismissed or reopened (ADR 0033)
+- [x] An analysis page lists only the dismissals made from its own findings; the project's issues tab lists every dismissed issue of the branch, also those its latest scan no longer reports (ADR 0045)
 
 ### M7 — Users
 - [x] Users with hashed passwords, cookie sign-in for the dashboard, admin role (see ADR 0012)

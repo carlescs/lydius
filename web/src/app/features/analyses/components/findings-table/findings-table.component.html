@@ -31,7 +31,7 @@
                 [routerLink]="
                   fixedIn()
                     ? ['/analyses', fixedIn(), 'fixed', f.id]
-                    : ['/analyses', analysisId(), 'findings', f.id]
+                    : ['/analyses', f.analysisId ?? analysisId(), 'findings', f.id]
                 "
                 [class.text-fg-muted]="f.dismissal"
                 >{{ f.message }}</a

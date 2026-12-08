@@ -27,7 +27,7 @@ Optimize PostgreSQL storage in three steps without changing client uploads or AP
    - `RetentionCleanupService` in `Lydius.Data`, run periodically by `RetentionWorker` in `Lydius.Worker` (default daily, configurable via `Retention:Interval`), deletes historical analyses older than the cutoff in batches while always preserving:
      - the latest analysis of every branch,
      - baselines referenced by retained analyses, and
-     - analyses referenced by `Open` issues' `LastSeenAnalysisId` (for rules turned off).
+     - analyses referenced by `Open` issues' `LastSeenAnalysisId` (for rules turned off), and by dismissed issues' (ADR 0045).
    - After deleting expired analyses (and also when retention is `0`, e.g. after project or branch deletions), `RetentionCleanupService` sweeps unreferenced `dependency_snapshots` and `content_blobs`. Upload transactions acquire `FOR KEY SHARE` locks on reused snapshots and blobs so concurrent cleanup never removes rows referenced by an in-flight upload.
 
 ## Consequences

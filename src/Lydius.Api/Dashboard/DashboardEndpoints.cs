@@ -406,27 +406,36 @@ internal static class DashboardEndpoints
         IRuleRegistry rules,
         CancellationToken ct)
     {
-        if (!await db.Analyses.AnyAsync(a => a.Id == id, ct))
+        if (await db.Analyses.Where(a => a.Id == id).Select(a => (Guid?)a.BranchId).SingleOrDefaultAsync(ct) is not { } branchId)
         {
             return Results.NotFound();
         }
 
-        var branchId = await db.Analyses.Where(a => a.Id == id).Select(a => a.BranchId).SingleAsync(ct);
-        var all = db.Findings.AsNoTracking().Where(f => f.AnalysisId == id);
-        var query = all.Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true);
-        query = filter.Dismissed switch
+        // The analysis's findings that count, and the dismissed findings it lists (ADR 0045).
+        var dismissedIssues = db.Issues.Where(i => i.BranchId == branchId && Dismissed.Contains(i.Status));
+        var counted = db.Findings.AsNoTracking()
+            .Where(f => f.AnalysisId == id && !dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint));
+        var dismissed = DismissedFindings(db, id, dismissedIssues, filter.Scope ?? FindingScope.Analysis);
+        var listed = filter.Dismissed switch
         {
-            true => query.Where(f => db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status))),
-            false => query.Where(f => !db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status))),
-            null => query,
+            true => dismissed,
+            false => counted,
+            null => counted.Concat(dismissed),
         };
+
+        // A finding of an earlier analysis is not new on the branch now.
+        var query = listed
+            .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true)
+            .Where(f => filter.NewOnly != true || f.AnalysisId == id);
         var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
         var rows = await query
             .NewAndSevereFirst()
             .Skip((pageNumber - 1) * size).Take(size)
             .Select(f => new
             {
-                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew, null),
+                Item = new FindingItem(
+                    f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri,
+                    f.IsNew && f.AnalysisId == id, null, f.AnalysisId == id ? null : f.AnalysisId),
                 Dismissal = db.Issues
                     .Where(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint)
                     .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
@@ -438,20 +447,41 @@ internal static class DashboardEndpoints
             HelpUri = r.Item.HelpUri ?? rules.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
             Dismissal = r.Dismissal?.ToContract(),
         }).ToList();
-        var total = await all.CountAsync(ct);
 
-        // Dismissed findings do not count (ADR 0033): the severity, rule and new counts leave them out.
-        var counted = all.Where(f => !db.Issues.Any(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint && Dismissed.Contains(i.Status)));
+        var facets = await FacetsAsync(counted, dismissed, ct);
+        return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
+    }
+
+    /// <summary>
+    /// The dismissed findings an analysis's list shows (ADR 0045): for the analysis, those dismissed from its own
+    /// findings (and older dismissals that recorded no analysis); for its branch, every dismissed issue of the branch,
+    /// at the last analysis that reported it, even if this one no longer does.
+    /// </summary>
+    private static IQueryable<FindingRecord> DismissedFindings(
+        LydiusDbContext db, Guid analysisId, IQueryable<Issue> dismissedIssues, FindingScope scope) =>
+        scope == FindingScope.Branch
+            ? db.Findings.AsNoTracking()
+                .Where(f => dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint && i.LastSeenAnalysisId == f.AnalysisId))
+            : db.Findings.AsNoTracking()
+                .Where(f => f.AnalysisId == analysisId && dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint
+                    && (i.DismissedInAnalysisId == analysisId || i.DismissedInAnalysisId == null)));
+
+    /// <summary>
+    /// Dismissed findings do not count (ADR 0033): the severity, rule and new counts leave them out; the total and the
+    /// dismissed count include the dismissed findings the list shows.
+    /// </summary>
+    private static async Task<FindingFacets> FacetsAsync(
+        IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, CancellationToken ct)
+    {
         var severityCounts = await counted.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
         var ruleCounts = await counted.GroupBy(f => f.RuleId).Select(g => new RuleCount(g.Key, g.Count())).ToListAsync(ct);
-        var facets = new FindingFacets(
+        var dismissedCount = await dismissed.CountAsync(ct);
+        return new FindingFacets(
             [.. severityCounts.OrderByDescending(s => s.Key).Select(s => new SeverityCount(s.Key, s.Count))],
             [.. ruleCounts.OrderByDescending(r => r.Count).ThenBy(r => r.RuleId, StringComparer.Ordinal)],
             await counted.CountAsync(f => f.IsNew, ct),
-            total,
-            total - severityCounts.Sum(s => s.Count));
-
-        return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
+            severityCounts.Sum(s => s.Count) + dismissedCount,
+            dismissedCount);
     }
 
     private static async Task<IResult> ListFixedAsync(Guid id, int? page, int? pageSize, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
@@ -682,9 +712,20 @@ internal static class DashboardEndpoints
         FindingQueries.Paging(page, pageSize, DefaultPageSize, MaxPageSize);
 }
 
-/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;page=2</c>.</summary>
+/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, int? Page, int? PageSize);
+/// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize);
+
+/// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
+internal enum FindingScope
+{
+    /// <summary>Those dismissed from this analysis's own findings: the analysis page.</summary>
+    Analysis,
+
+    /// <summary>Every dismissed issue of the analysis's branch, also those it no longer reports: the project's issues tab.</summary>
+    Branch,
+}
 
 /// <summary>(lockfile path, <c>name@version</c>), the package part compared ignoring case.</summary>
 internal sealed class ManifestKeyComparer : IEqualityComparer<(string ManifestPath, string Package)>

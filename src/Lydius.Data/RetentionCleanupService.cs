@@ -8,7 +8,8 @@ public sealed record RetentionCleanupResult(int DeletedAnalyses, int DeletedDepe
 
 /// <summary>
 /// Removes expired historical analyses beyond <see cref="ServerSettings.AnalysisRetentionDays"/> while always keeping
-/// each branch's latest analysis, active baselines and open-issue references, then reclaims unreferenced dependency
+/// each branch's latest analysis, active baselines and the last analyses of open and dismissed issues (dismissed
+/// issues are listed from there; ADR 0045), then reclaims unreferenced dependency
 /// snapshots and content blobs.
 /// </summary>
 public sealed class RetentionCleanupService(LydiusDbContext db, TimeProvider time)
@@ -43,7 +44,7 @@ public sealed class RetentionCleanupService(LydiusDbContext db, TimeProvider tim
                           )
                           AND NOT EXISTS (
                               SELECT 1 FROM issues i
-                              WHERE i."LastSeenAnalysisId" = a."Id" AND i."Status" = 0
+                              WHERE i."LastSeenAnalysisId" = a."Id" AND i."Status" IN (0, 2, 3)
                           )
                           AND NOT EXISTS (
                               SELECT 1 FROM analyses child

@@ -93,6 +93,7 @@ describe('IssuesPageComponent', () => {
     const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
     expect(request.request.params.get('page')).toBe('1');
     expect(request.request.params.get('dismissed')).toBe('false');
+    expect(request.request.params.get('scope')).toBe('Branch');
     request.flush(page);
     await fixture.whenStable();
 
@@ -114,6 +115,30 @@ describe('IssuesPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('h2')?.textContent).toContain(
       'feature/x',
     );
+  });
+
+  it('lists every dismissed issue of the branch, linked to the analysis it was last seen in', async () => {
+    const fixture = await render({ dismissed: 'only' });
+
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(request.request.params.get('dismissed')).toBe('true');
+    expect(request.request.params.get('scope')).toBe('Branch');
+    const dismissal = { reason: 'WontFix', comment: null, by: 'ada', at: '2026-12-01T10:00:00Z' };
+    request.flush({
+      ...page,
+      items: [
+        { ...page.items[0], isNew: false, dismissal },
+        { ...page.items[0], id: 9, fingerprint: 'fp2', isNew: false, dismissal, analysisId: 'a1' },
+      ],
+      total: 2,
+      facets: { ...page.facets, total: 3, dismissedCount: 2 },
+    });
+    await fixture.whenStable();
+
+    const links = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('tbody a'),
+    ].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/analyses/a2/findings/7', '/analyses/a1/findings/9']);
   });
 
   it('filters by severity from the bar, keeping the branch', async () => {

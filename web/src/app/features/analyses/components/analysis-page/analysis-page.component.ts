@@ -29,8 +29,8 @@ type AnalysisTab = 'findings' | 'fixed';
 
 /**
  * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
- * findings (dismissed ones hidden by default). The filter lives in the query string so filtered views can be
- * linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed.
+ * findings. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
+ * findings are listed. The filter lives in the query string so filtered views can be linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed.
  */
 @Component({
   selector: 'app-analysis-page',
