@@ -1,0 +1,5 @@
+{
+  "name": "vulnerable-app",
+  "private": true,
+  "description": "Fixture for the TypeScript/JavaScript rules: see README.md for the expected findings."
+}

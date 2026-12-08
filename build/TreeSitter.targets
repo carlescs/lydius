@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    TreeSitter.DotNet ships the native libraries of 28 grammars for every platform (about 600 MB). Lydius parses
+    TypeScript, TSX and JavaScript only (ADR 0042), so every project that gets the package, directly or not, keeps
+    the tree-sitter runtime and those three grammars: about 3.6 MB per platform in the CLI tool package.
+    Imported for every project by Directory.Build.targets; it does nothing where the package is not referenced.
+  -->
+  <Target Name="KeepTreeSitterGrammars" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_TreeSitterNative Include="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'TreeSitter.DotNet'" />
+      <_TreeSitterNativeUnused Include="@(_TreeSitterNative)" Condition="
+        '%(Filename)' != 'tree-sitter' and '%(Filename)' != 'libtree-sitter'
+        and '%(Filename)' != 'tree-sitter-typescript' and '%(Filename)' != 'libtree-sitter-typescript'
+        and '%(Filename)' != 'tree-sitter-tsx' and '%(Filename)' != 'libtree-sitter-tsx'
+        and '%(Filename)' != 'tree-sitter-javascript' and '%(Filename)' != 'libtree-sitter-javascript'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(_TreeSitterNativeUnused)" />
+    </ItemGroup>
+  </Target>
+</Project>

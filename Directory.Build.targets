@@ -1,0 +1,4 @@
+<Project>
+  <!-- Conditional: images that build only some projects (the worker's) do not copy build/. -->
+  <Import Project="build/TreeSitter.targets" Condition="Exists('$(MSBuildThisFileDirectory)build/TreeSitter.targets')" />
+</Project>

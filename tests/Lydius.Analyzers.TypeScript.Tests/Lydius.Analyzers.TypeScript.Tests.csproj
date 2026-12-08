@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Analyzers.TypeScript\Lydius.Analyzers.TypeScript.csproj" />
+    <ProjectReference Include="..\..\src\Lydius.Rules.TypeScript\Lydius.Rules.TypeScript.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+  </ItemGroup>
+</Project>

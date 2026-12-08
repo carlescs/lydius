@@ -7,6 +7,7 @@
   <ItemGroup>
     <LydiusPlugin Include="$(MSBuildThisFileDirectory)..\src\Lydius.Rules.CSharp\Lydius.Rules.CSharp.csproj" />
     <LydiusPlugin Include="$(MSBuildThisFileDirectory)..\src\Lydius.Rules.Secrets\Lydius.Rules.Secrets.csproj" />
+    <LydiusPlugin Include="$(MSBuildThisFileDirectory)..\src\Lydius.Rules.TypeScript\Lydius.Rules.TypeScript.csproj" />
   </ItemGroup>
 
   <ItemGroup>

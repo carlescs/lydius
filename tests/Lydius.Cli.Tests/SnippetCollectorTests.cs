@@ -64,15 +64,17 @@ public sealed class SnippetCollectorTests : IDisposable
         Assert.EndsWith("…", extracted[35], StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Masks_credential_lines_in_every_snippet_of_the_file()
+    [Theory]
+    [InlineData("csharp/hardcoded-credential")]
+    [InlineData("typescript/hardcoded-credential")]
+    public async Task Masks_credential_lines_in_every_snippet_of_the_file(string ruleId)
     {
         // Line 2 is a credential finding's; the weak hash on line 4 has it in its context.
         await File.WriteAllTextAsync(
             Path.Combine(root, "A.cs"),
             "var user = \"svc\";\nvar pwd = \"a\\\"b\" + 'c' + `d`;\nvar next = \"kept\";\nvar hash = MD5(\"x\");\n",
             TestContext.Current.CancellationToken);
-        var credential = Finding(start: 2, path: "A.cs") with { RuleId = "csharp/hardcoded-credential" };
+        var credential = Finding(start: 2, path: "A.cs") with { RuleId = ruleId };
         var hash = Finding(start: 4, path: "A.cs");
 
         var snippets = await SnippetCollector.CollectAsync(root, [credential, hash], [], TestContext.Current.CancellationToken);

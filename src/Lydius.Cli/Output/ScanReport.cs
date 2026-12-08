@@ -1,5 +1,6 @@
 using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.CSharp.Loading;
+using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
@@ -37,6 +38,27 @@ internal static class ScanReport
         output.WriteLine(
             $"Analyzed {result.FileCount} C# file(s), {how}"
             + (result.Allowed > 0 ? $" ({result.Allowed} finding(s) allowed by {CSharpAnalyzer.AllowMarker})." : "."));
+    }
+
+    public static void WriteTypeScriptScan(TextWriter output, TypeScriptResult result)
+    {
+        if (result.FileCount == 0 && result.Skipped == 0)
+        {
+            return;
+        }
+
+        var notes = new List<string>();
+        if (result.Skipped > 0)
+        {
+            notes.Add($"{result.Skipped} declaration, minified or generated file(s) skipped");
+        }
+
+        if (result.Allowed > 0)
+        {
+            notes.Add($"{result.Allowed} finding(s) allowed by {TypeScriptAnalyzer.AllowMarker}");
+        }
+
+        output.WriteLine($"Analyzed {result.FileCount} TypeScript/JavaScript file(s)" + (notes.Count > 0 ? $" ({string.Join("; ", notes)})." : "."));
     }
 
     public static void WritePlugins(TextWriter output, TextWriter error, PluginCatalog catalog)
