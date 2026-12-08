@@ -91,16 +91,19 @@ internal sealed class IssueQueryService(LydiusDbContext db, IRuleRegistry rules)
                 })
             .SingleOrDefaultAsync(ct);
 
-        return detail is null
-            ? null
-            : new ProjectIssueDetail(
-                detail.Issue with { HelpUri = detail.Issue.HelpUri ?? rules.DefaultHelpUri(detail.Issue.Kind, detail.Issue.RuleId) },
-                detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
-                DependencyPathsJson.Deserialize(detail.DependencyPaths),
-                detail.Analysis.ToContract(dashboardUrl),
-                new Uri(dashboardUrl, $"analyses/{detail.Analysis.Id}/findings/{detail.Issue.Id}"),
-                detail.Dismissal?.ToContract(),
-                ComplexityJson.Deserialize(detail.Complexity));
+        if (detail is null)
+        {
+            return null;
+        }
+
+        return new ProjectIssueDetail(
+            detail.Issue with { HelpUri = detail.Issue.HelpUri ?? rules.DefaultHelpUri(detail.Issue.Kind, detail.Issue.RuleId) },
+            detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
+            DependencyPathsJson.Deserialize(detail.DependencyPaths),
+            detail.Analysis.ToContract(dashboardUrl),
+            new Uri(dashboardUrl, $"analyses/{detail.Analysis.Id}/findings/{detail.Issue.Id}"),
+            detail.Dismissal?.ToContract(),
+            ComplexityJson.Deserialize(detail.Complexity));
     }
 
     private IQueryable<FindingRecord> Open(AnalysisRow analysis) =>

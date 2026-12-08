@@ -53,43 +53,38 @@ public sealed partial class HardcodedCredentialRule : ICSharpRule
         var reported = new HashSet<SyntaxNode>();
         foreach (var node in root.DescendantNodes())
         {
-            switch (node)
+            if (NamedValue(node, model, ct) is var (name, value)
+                && Literal(value, model, ct) is { } text && IsCredential(name, text))
             {
-                case VariableDeclaratorSyntax { Initializer.Value: var value } declarator
-                    when Literal(value, model, ct) is { } text && IsCredential(declarator.Identifier.ValueText, text):
-                    reported.Add(value);
-                    yield return Match(declarator, declarator.Identifier.ValueText);
-                    break;
-
-                case PropertyDeclarationSyntax { Initializer.Value: var value } property
-                    when Literal(value, model, ct) is { } text && IsCredential(property.Identifier.ValueText, text):
-                    reported.Add(value);
-                    yield return Match(property, property.Identifier.ValueText);
-                    break;
-
-                case AssignmentExpressionSyntax { Left: var left, Right: var value } assignment
-                    when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-                    && Name(left) is { } name
-                    && Literal(value, model, ct) is { } text && IsCredential(name, text):
-                    reported.Add(value);
-                    yield return Match(assignment, name);
-                    break;
-
-                case AnonymousObjectMemberDeclaratorSyntax { NameEquals.Name.Identifier.ValueText: var name, Expression: var value } member
-                    when Literal(value, model, ct) is { } text && IsCredential(name, text):
-                    reported.Add(value);
-                    yield return Match(member, name);
-                    break;
-
-                case ArgumentSyntax argument when ParameterName(argument, model, ct) is { } parameter
-                    && Literal(argument.Expression, model, ct) is { } text && IsCredential(parameter, text):
-                    reported.Add(argument.Expression);
-                    yield return Match(argument, parameter);
-                    break;
+                reported.Add(value);
+                yield return Match(node, name);
             }
         }
 
-        // Connection strings: literals (or the literal parts of interpolated strings) with Password=… or Pwd=….
+        foreach (var match in ConnectionStrings(root, reported))
+        {
+            yield return match;
+        }
+    }
+
+    /// <summary>
+    /// The value <paramref name="node"/> gives something named: a variable, property, assigned member, anonymous object
+    /// member or parameter.
+    /// </summary>
+    private static (string Name, ExpressionSyntax Value)? NamedValue(SyntaxNode node, SemanticModel model, CancellationToken ct) => node switch
+    {
+        VariableDeclaratorSyntax { Initializer.Value: var value } declarator => (declarator.Identifier.ValueText, value),
+        PropertyDeclarationSyntax { Initializer.Value: var value } property => (property.Identifier.ValueText, value),
+        AssignmentExpressionSyntax { Left: var left, Right: var value } assignment
+            when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && Name(left) is { } name => (name, value),
+        AnonymousObjectMemberDeclaratorSyntax { NameEquals.Name.Identifier.ValueText: var name, Expression: var value } => (name, value),
+        ArgumentSyntax argument when ParameterName(argument, model, ct) is { } parameter => (parameter, argument.Expression),
+        _ => null,
+    };
+
+    /// <summary>Connection strings: literals (or the literal parts of interpolated strings) with Password=… or Pwd=….</summary>
+    private static IEnumerable<RuleMatch> ConnectionStrings(SyntaxNode root, HashSet<SyntaxNode> reported)
+    {
         foreach (var node in root.DescendantNodes())
         {
             var text = node switch
@@ -177,9 +172,12 @@ public sealed partial class HardcodedCredentialRule : ICSharpRule
         }
 
         var index = list.Arguments.IndexOf(argument);
-        return index < method.Parameters.Length ? method.Parameters[index].Name
-            : method.Parameters.LastOrDefault() is { IsParams: true } last ? last.Name
-            : null;
+        if (index < method.Parameters.Length)
+        {
+            return method.Parameters[index].Name;
+        }
+
+        return method.Parameters.LastOrDefault() is { IsParams: true } last ? last.Name : null;
     }
 
     [GeneratedRegex(@"(?:^|;)\s*(?:password|pwd)\s*=\s*(?<value>[^;]*)", RegexOptions.IgnoreCase)]

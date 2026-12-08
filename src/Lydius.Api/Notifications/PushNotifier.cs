@@ -111,10 +111,17 @@ internal sealed class PushNotifier(LydiusDbContext db, WebPushKeys keys, WebPush
     /// The VAPID subject, how a push service contacts whoever runs the server: <c>Lydius:WebPush:Subject</c> (a
     /// <c>mailto:</c> or <c>https:</c> URL), else <c>Lydius:PublicUrl</c>, else the dashboard's URL.
     /// </summary>
-    private string Subject(Uri? dashboardUrl) =>
-        configuration["Lydius:WebPush:Subject"] is { Length: > 0 } subject ? subject.Trim()
-        : configuration["Lydius:PublicUrl"] is { Length: > 0 } publicUrl ? publicUrl.Trim()
-        : dashboardUrl?.GetLeftPart(UriPartial.Authority) ?? "https://localhost";
+    private string Subject(Uri? dashboardUrl)
+    {
+        if (configuration["Lydius:WebPush:Subject"] is { Length: > 0 } subject)
+        {
+            return subject.Trim();
+        }
+
+        return configuration["Lydius:PublicUrl"] is { Length: > 0 } publicUrl
+            ? publicUrl.Trim()
+            : dashboardUrl?.GetLeftPart(UriPartial.Authority) ?? "https://localhost";
+    }
 
     private static string Truncate(string text) => text.Length <= MaxBodyLength ? text : text[..(MaxBodyLength - 1)] + "…";
 }

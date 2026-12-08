@@ -39,12 +39,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
 
         var targetBranch = request.MergeRequest?.TargetBranch.Trim();
         var baseline = await FindBaselineAsync(project, branch, targetBranch, ct);
-        var baselineFingerprints = baseline is null
-            ? []
-            : (await db.Findings.Where(f => f.AnalysisId == baseline.Id).Select(f => new { f.Fingerprint, f.Kind, f.RuleId }).Distinct().ToListAsync(ct))
-                .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
-                .Select(f => f.Fingerprint)
-                .ToHashSet(StringComparer.Ordinal);
+        var baselineFingerprints = await BaselineFingerprintsAsync(baseline, disabled, ct);
 
         // One representative per fingerprint (the most severe) for counting, issues and the gate.
         var current = findings
@@ -110,8 +105,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             BaselineAnalysisId = baseline?.Id,
             MergeRequestId = request.MergeRequest?.Id.Trim(),
             TargetBranch = targetBranch,
-            MergeRequestTitle = string.IsNullOrWhiteSpace(request.MergeRequest?.Title) ? null : request.MergeRequest.Title.Trim(),
-            MergeRequestUrl = string.IsNullOrWhiteSpace(request.MergeRequest?.Url) ? null : request.MergeRequest.Url.Trim(),
+            MergeRequestTitle = TrimmedOrNull(request.MergeRequest?.Title),
+            MergeRequestUrl = TrimmedOrNull(request.MergeRequest?.Url),
             GateReason = string.Empty,
             FixedIssues = fixedCount,
             DependencySnapshotId = dependencySnapshotId,
@@ -128,29 +123,13 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts.NewFailing);
         var counted = newFingerprints.Where(fp => !dismissed.Contains(fp)).ToHashSet(StringComparer.Ordinal);
 
-        var topFixed = baseline is null || fixedCount == 0
-            ? []
-            : await db.Findings
-                .Where(f => f.AnalysisId == baseline.Id && fixedFingerprints.Contains(f.Fingerprint))
-                .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line)
-                .Take(AnalysisSummary.MaxRows * 2) // a fingerprint can have several findings
-                .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message) })
-                .ToListAsync(ct);
-
-        // The code of what was fixed goes back to the CLI, which finds where that code is now and uploads it (ADR 0041).
-        // Not for secrets: what replaced a secret is not worth the risk of uploading part of it.
-        var fixedCode = baseline is null || fixedCount == 0
-            ? []
-            : (await db.Findings
-                    .AsNoTracking()
-                    .Where(f => f.AnalysisId == baseline.Id && fixedFingerprints.Contains(f.Fingerprint)
-                        && f.Kind != FindingKind.Secret && f.SnippetBlob != null && f.SnippetStartLine != null)
-                    .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id)
-                    .Take(FixedFindingCode.MaxFixes)
-                    .Select(f => new { f.Id, f.RuleId, f.FilePath, f.Line, f.EndLine, Start = f.SnippetStartLine!.Value, f.SnippetBlob!.Content })
-                    .ToListAsync(ct))
-                .Select(f => new FixedFindingCode(f.Id, f.RuleId, f.FilePath, f.Line, f.EndLine, new CodeSnippet(f.Start, f.Content)))
-                .ToList();
+        IReadOnlyList<SummaryIssue> topFixed = [];
+        IReadOnlyList<FixedFindingCode> fixedCode = [];
+        if (baseline is not null && fixedCount > 0)
+        {
+            topFixed = await TopFixedAsync(baseline.Id, fixedFingerprints, ct);
+            fixedCode = await FixedCodeAsync(baseline.Id, fixedFingerprints, ct);
+        }
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -170,7 +149,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
                 .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath, StringComparer.Ordinal).ThenBy(f => f.Line)
                 .Take(AnalysisSummary.MaxRows)
                 .Select(f => new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message))],
-            [.. topFixed.DistinctBy(f => f.Fingerprint).Select(f => f.Issue).Take(AnalysisSummary.MaxRows)],
+            topFixed,
             analysisUrl));
 
         return new AnalysisUploadResponse(
@@ -191,6 +170,51 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             analysis.DismissedIssues,
             fixedCode);
     }
+
+    /// <summary>The fingerprints of the baseline's findings, leaving out rules the project turned off.</summary>
+    private async Task<HashSet<string>> BaselineFingerprintsAsync(Baseline? baseline, HashSet<string> disabled, CancellationToken ct)
+    {
+        if (baseline is null)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        return (await db.Findings.Where(f => f.AnalysisId == baseline.Id).Select(f => new { f.Fingerprint, f.Kind, f.RuleId }).Distinct().ToListAsync(ct))
+            .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+            .Select(f => f.Fingerprint)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>The most severe fixed issues for the summary, one per fingerprint.</summary>
+    private async Task<IReadOnlyList<SummaryIssue>> TopFixedAsync(Guid baselineId, string[] fixedFingerprints, CancellationToken ct)
+    {
+        var rows = await db.Findings
+            .Where(f => f.AnalysisId == baselineId && fixedFingerprints.Contains(f.Fingerprint))
+            .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line)
+            .Take(AnalysisSummary.MaxRows * 2) // a fingerprint can have several findings
+            .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message) })
+            .ToListAsync(ct);
+        return [.. rows.DistinctBy(f => f.Fingerprint).Select(f => f.Issue).Take(AnalysisSummary.MaxRows)];
+    }
+
+    /// <summary>
+    /// The code of what was fixed, which goes back to the CLI: it finds where that code is now and uploads it (ADR 0041).
+    /// Not for secrets: what replaced a secret is not worth the risk of uploading part of it.
+    /// </summary>
+    private async Task<IReadOnlyList<FixedFindingCode>> FixedCodeAsync(Guid baselineId, string[] fixedFingerprints, CancellationToken ct)
+    {
+        var rows = await db.Findings
+            .AsNoTracking()
+            .Where(f => f.AnalysisId == baselineId && fixedFingerprints.Contains(f.Fingerprint)
+                && f.Kind != FindingKind.Secret && f.SnippetBlob != null && f.SnippetStartLine != null)
+            .OrderByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id)
+            .Take(FixedFindingCode.MaxFixes)
+            .Select(f => new { f.Id, f.RuleId, f.FilePath, f.Line, f.EndLine, Start = f.SnippetStartLine!.Value, f.SnippetBlob!.Content })
+            .ToListAsync(ct);
+        return [.. rows.Select(f => new FixedFindingCode(f.Id, f.RuleId, f.FilePath, f.Line, f.EndLine, new CodeSnippet(f.Start, f.Content)))];
+    }
+
+    private static string? TrimmedOrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private async Task<Branch> GetOrCreateBranchAsync(Project project, string name, DateTimeOffset now, CancellationToken ct)
     {

@@ -63,13 +63,14 @@ internal sealed record GitHubContext(
 
             int? number = pullRequest.TryGetProperty("number", out var n) && n.TryGetInt32(out var value) ? value : null;
             var sha = pullRequest.TryGetProperty("head", out var head) && head.TryGetProperty("sha", out var s) ? s.GetString() : null;
-            var title = pullRequest.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-            var url = pullRequest.TryGetProperty("html_url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
-            return (number, sha, title, url);
+            return (number, sha, StringProperty(pullRequest, "title"), StringProperty(pullRequest, "html_url"));
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return (null, null, null, null);
         }
     }
+
+    private static string? StringProperty(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

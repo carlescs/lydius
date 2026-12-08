@@ -51,6 +51,16 @@ internal readonly record struct TypeRef(string? Namespace, string Name)
         }
     }
 
+    /// <summary>
+    /// The types of an expression: <paramref name="type"/> and its bases when it resolved, else the type name
+    /// <paramref name="written"/> spells (see <see cref="FromSyntax"/>), else none.
+    /// </summary>
+    public static IReadOnlyList<TypeRef> ResolvedOrWritten(ITypeSymbol? type, ExpressionSyntax? written) =>
+        From(type) is not null ? [.. SelfAndBases(type)] : Written(written);
+
+    private static IReadOnlyList<TypeRef> Written(ExpressionSyntax? written) =>
+        written is not null && FromSyntax(written) is { } byName ? [byName] : [];
+
     /// <summary>The written type name of an expression such as <c>MD5</c> in <c>MD5.Create()</c>, when nothing resolved.</summary>
     public static TypeRef? FromSyntax(ExpressionSyntax expression) => expression switch
     {
@@ -90,9 +100,7 @@ internal sealed record CallTarget(TypeRef? ContainingType, IEnumerable<TypeRef> 
         }
 
         var receiverType = receiver is null ? null : model.GetTypeInfo(receiver, ct).Type;
-        var receiverTypes = TypeRef.From(receiverType) is not null
-            ? TypeRef.SelfAndBases(receiverType)
-            : receiver is not null && TypeRef.FromSyntax(receiver) is { } written ? [written] : [];
+        var receiverTypes = TypeRef.ResolvedOrWritten(receiverType, receiver);
 
         if (method is not null)
         {
@@ -101,11 +109,12 @@ internal sealed record CallTarget(TypeRef? ContainingType, IEnumerable<TypeRef> 
         }
 
         // Unresolved: a static call names its type (MD5.Create); an instance call has the receiver's type.
-        var containing = receiverType is { TypeKind: not TypeKind.Error } ? TypeRef.From(receiverType)
-            : receiver is not null ? TypeRef.From(receiverType) ?? TypeRef.FromSyntax(receiver)
-            : null;
+        var containing = receiverType is { TypeKind: not TypeKind.Error } ? TypeRef.From(receiverType) : Unresolved(receiver, receiverType);
         return new CallTarget(containing, receiverTypes, name, null);
     }
+
+    private static TypeRef? Unresolved(ExpressionSyntax? receiver, ITypeSymbol? receiverType) =>
+        receiver is null ? null : TypeRef.From(receiverType) ?? TypeRef.FromSyntax(receiver);
 
     /// <summary>The argument passed for parameter <paramref name="parameterName"/> (by name or position), or the one at <paramref name="fallbackIndex"/>.</summary>
     public ArgumentSyntax? Argument(ArgumentListSyntax? arguments, string parameterName, int fallbackIndex) =>

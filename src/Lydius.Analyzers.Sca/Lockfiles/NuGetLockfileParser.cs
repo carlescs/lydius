@@ -83,61 +83,75 @@ public static class NuGetLockfileParser
 
         // Framework -> package name (case-insensitive) -> node.
         var frameworks = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, int> NodesOf(JsonProperty section)
-        {
-            var framework = section.Name.Split('/')[0];
-            if (!frameworks.TryGetValue(framework, out var map))
-            {
-                frameworks[framework] = map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            }
-
-            return map;
-        }
-
         foreach (var section in sections)
         {
-            var map = NodesOf(section);
+            var map = NodesOf(frameworks, section);
             foreach (var package in section.Value.EnumerateObject())
             {
-                if (map.ContainsKey(package.Name) || package.Value.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
-                var isProject = string.Equals(type, "Project", StringComparison.OrdinalIgnoreCase);
-                var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
-                if (!isProject && string.IsNullOrWhiteSpace(resolved))
-                {
-                    continue;
-                }
-
-                var isRoot = isProject || string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
-                map[package.Name] = graph.AddNode(Ecosystem.NuGet, package.Name, isProject ? null : resolved, isRoot);
+                AddNode(package, map, graph);
             }
         }
 
         foreach (var section in sections)
         {
-            var map = NodesOf(section);
+            var map = NodesOf(frameworks, section);
             foreach (var package in section.Value.EnumerateObject())
             {
-                if (package.Value.ValueKind == JsonValueKind.Object
-                    && map.TryGetValue(package.Name, out var parent)
-                    && package.Value.TryGetProperty("dependencies", out var deps) && deps.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var dep in deps.EnumerateObject())
-                    {
-                        if (map.TryGetValue(dep.Name, out var child))
-                        {
-                            graph.AddEdge(parent, child);
-                        }
-                    }
-                }
+                AddEdges(package, map, graph);
             }
         }
 
         return graph;
+    }
+
+    private static Dictionary<string, int> NodesOf(Dictionary<string, Dictionary<string, int>> frameworks, JsonProperty section)
+    {
+        var framework = section.Name.Split('/')[0];
+        if (!frameworks.TryGetValue(framework, out var map))
+        {
+            frameworks[framework] = map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        return map;
+    }
+
+    /// <summary>Adds the package's node to its framework's <paramref name="map"/>, unless it has one; project references and direct packages are roots.</summary>
+    private static void AddNode(JsonProperty package, Dictionary<string, int> map, DependencyGraph graph)
+    {
+        if (map.ContainsKey(package.Name) || package.Value.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
+        var isProject = string.Equals(type, "Project", StringComparison.OrdinalIgnoreCase);
+        var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
+        if (!isProject && string.IsNullOrWhiteSpace(resolved))
+        {
+            return;
+        }
+
+        var isRoot = isProject || string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
+        map[package.Name] = graph.AddNode(Ecosystem.NuGet, package.Name, isProject ? null : resolved, isRoot);
+    }
+
+    /// <summary>Links the package's node to the nodes of its <c>dependencies</c> in the same framework.</summary>
+    private static void AddEdges(JsonProperty package, Dictionary<string, int> map, DependencyGraph graph)
+    {
+        if (package.Value.ValueKind != JsonValueKind.Object
+            || !map.TryGetValue(package.Name, out var parent)
+            || !package.Value.TryGetProperty("dependencies", out var deps) || deps.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        foreach (var dep in deps.EnumerateObject())
+        {
+            if (map.TryGetValue(dep.Name, out var child))
+            {
+                graph.AddEdge(parent, child);
+            }
+        }
     }
 
     private sealed class NameVersionComparer : IEqualityComparer<(string Name, string Version)>

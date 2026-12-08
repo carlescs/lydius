@@ -20,14 +20,13 @@ internal static class ProjectIssueEndpoints
         {
             var query = new IssueQuery(filter.Branch, filter.Severity, filter.Kind, filter.RuleId, filter.Path, filter.NewOnly ?? false, filter.Page, filter.PageSize);
             var result = await issues.ListAsync(user.GetProjectId(), query, AnalysisEndpoints.DashboardUrl(http, configuration), ct);
-            return result is null
-                ? Results.Problem(
-                    statusCode: StatusCodes.Status404NotFound,
-                    title: "No analysis yet",
-                    detail: string.IsNullOrWhiteSpace(filter.Branch)
-                        ? "The project's main branch has no analysis yet."
-                        : $"Branch '{filter.Branch}' has no analysis yet.")
-                : Results.Ok(result);
+            if (result is not null)
+            {
+                return Results.Ok(result);
+            }
+
+            var missing = string.IsNullOrWhiteSpace(filter.Branch) ? "The project's main branch" : $"Branch '{filter.Branch}'";
+            return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "No analysis yet", detail: $"{missing} has no analysis yet.");
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 

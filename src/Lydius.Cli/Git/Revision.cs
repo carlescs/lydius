@@ -12,24 +12,8 @@ internal static class Revision
     public static async Task<(string? Branch, string? Commit)> ResolveAsync(
         string? branchOption, string? commitOption, CliEnvironment environment, string workingDirectory, CancellationToken ct)
     {
-        var branch = branchOption
-            ?? environment.Get("LYDIUS_BRANCH")
-            ?? environment.Get("GITHUB_HEAD_REF") // pull requests: the source branch
-            ?? environment.Get("GITHUB_REF_NAME")
-            ?? environment.Get("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME") // GitLab merge request pipelines
-            ?? environment.Get("CI_COMMIT_REF_NAME") // GitLab
-            ?? BranchName(environment.Get("SYSTEM_PULLREQUEST_SOURCEBRANCH")) // Azure Pipelines pull requests: refs/heads/…
-            ?? environment.Get("BUILD_SOURCEBRANCHNAME"); // Azure Pipelines
-
-        var commit = commitOption
-            ?? environment.Get("LYDIUS_COMMIT")
-            ?? GitHub.GitHubContext.PullRequestHeadShaOf(environment) // GITHUB_SHA is a merge commit on pull requests
-            ?? environment.Get("GITHUB_SHA")
-            ?? environment.Get("CI_MERGE_REQUEST_SOURCE_BRANCH_SHA") // GitLab merged results pipelines: CI_COMMIT_SHA is a merge commit
-            ?? environment.Get("CI_COMMIT_SHA")
-            ?? environment.Get("SYSTEM_PULLREQUEST_SOURCECOMMITID") // Azure Pipelines pull requests: BUILD_SOURCEVERSION is a merge commit
-            ?? environment.Get("BUILD_SOURCEVERSION");
-
+        var branch = branchOption ?? BranchFromEnvironment(environment);
+        var commit = commitOption ?? CommitFromEnvironment(environment);
         if (branch is null)
         {
             var head = await RunGitAsync(workingDirectory, ct, "rev-parse", "--abbrev-ref", "HEAD");
@@ -39,6 +23,24 @@ internal static class Revision
         commit ??= await RunGitAsync(workingDirectory, ct, "rev-parse", "HEAD");
         return (branch, commit);
     }
+
+    private static string? BranchFromEnvironment(CliEnvironment environment) =>
+        environment.Get("LYDIUS_BRANCH")
+        ?? environment.Get("GITHUB_HEAD_REF") // pull requests: the source branch
+        ?? environment.Get("GITHUB_REF_NAME")
+        ?? environment.Get("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME") // GitLab merge request pipelines
+        ?? environment.Get("CI_COMMIT_REF_NAME") // GitLab
+        ?? BranchName(environment.Get("SYSTEM_PULLREQUEST_SOURCEBRANCH")) // Azure Pipelines pull requests: refs/heads/…
+        ?? environment.Get("BUILD_SOURCEBRANCHNAME"); // Azure Pipelines
+
+    private static string? CommitFromEnvironment(CliEnvironment environment) =>
+        environment.Get("LYDIUS_COMMIT")
+        ?? GitHub.GitHubContext.PullRequestHeadShaOf(environment) // GITHUB_SHA is a merge commit on pull requests
+        ?? environment.Get("GITHUB_SHA")
+        ?? environment.Get("CI_MERGE_REQUEST_SOURCE_BRANCH_SHA") // GitLab merged results pipelines: CI_COMMIT_SHA is a merge commit
+        ?? environment.Get("CI_COMMIT_SHA")
+        ?? environment.Get("SYSTEM_PULLREQUEST_SOURCECOMMITID") // Azure Pipelines pull requests: BUILD_SOURCEVERSION is a merge commit
+        ?? environment.Get("BUILD_SOURCEVERSION");
 
     public const string MergeRequestVariable = "LYDIUS_MERGE_REQUEST";
     public const string TargetBranchVariable = "LYDIUS_TARGET_BRANCH";
@@ -61,44 +63,15 @@ internal static class Revision
     {
         var id = idOption ?? environment.Get(MergeRequestVariable);
         var target = targetOption ?? environment.Get(TargetBranchVariable);
-        string? ciTitle = null;
-        string? ciUrl = null;
+        if (OptionError(id, target, titleOption, urlOption, branch) is { } error)
+        {
+            return (null, error);
+        }
 
-        if (id is not null || target is not null)
+        var ci = id is null && target is null ? FromCi(environment) : null;
+        if (ci is not null)
         {
-            if (id is null || target is null)
-            {
-                return (null, $"a merge request needs both its number (--merge-request or ${MergeRequestVariable}) "
-                    + $"and its target branch (--target-branch or ${TargetBranchVariable}).");
-            }
-
-            if (string.Equals(target, branch, StringComparison.Ordinal))
-            {
-                return (null, $"the merge request's target branch is the scanned branch ({branch}).");
-            }
-        }
-        else if (titleOption is not null || urlOption is not null)
-        {
-            return (null, $"a merge request title or URL needs --merge-request (or ${MergeRequestVariable}) "
-                + $"and --target-branch (or ${TargetBranchVariable}).");
-        }
-        else if (environment.Get("CI_MERGE_REQUEST_IID") is { } iid) // GitLab
-        {
-            (id, target) = (iid, environment.Get("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"));
-            ciTitle = environment.Get("CI_MERGE_REQUEST_TITLE");
-            ciUrl = GitLabMergeRequestUrl(environment, iid);
-        }
-        else if (GitHub.GitHubContext.Detect(environment) is { PullRequest: { } number } github)
-        {
-            (id, target) = (number.ToString(System.Globalization.CultureInfo.InvariantCulture), environment.Get("GITHUB_BASE_REF"));
-            ciTitle = github.PullRequestTitle;
-            ciUrl = github.PullRequestUrl;
-        }
-        else if ((environment.Get("SYSTEM_PULLREQUEST_PULLREQUESTNUMBER") ?? environment.Get("SYSTEM_PULLREQUEST_PULLREQUESTID")) is { } azure)
-        {
-            (id, target) = (azure, BranchName(environment.Get("SYSTEM_PULLREQUEST_TARGETBRANCH")));
-            ciTitle = environment.Get("SYSTEM_PULLREQUEST_TITLE");
-            ciUrl = AzurePullRequestUrl(environment, azure);
+            (id, target) = (ci.Id, ci.TargetBranch);
         }
 
         // A request into the scanned branch itself says nothing new: scan it as a branch.
@@ -107,21 +80,76 @@ internal static class Revision
             return (null, null);
         }
 
+        var rawUrl = urlOption ?? environment.Get(MergeRequestUrlVariable);
+        if (UrlError(urlOption, rawUrl) is { } urlError)
+        {
+            return (null, urlError);
+        }
+
+        var title = SanitizeTitle(titleOption ?? environment.Get(MergeRequestTitleVariable) ?? ci?.Title);
+        var url = SanitizeUrl(rawUrl ?? ci?.Url);
+        return (new MergeRequestRef(id, target, title, url), null);
+    }
+
+    /// <summary>What is wrong with the merge request given explicitly (options or <c>LYDIUS_*</c> variables), if anything.</summary>
+    private static string? OptionError(string? id, string? target, string? titleOption, string? urlOption, string branch)
+    {
+        if (id is null && target is null)
+        {
+            return titleOption is not null || urlOption is not null
+                ? $"a merge request title or URL needs --merge-request (or ${MergeRequestVariable}) and --target-branch (or ${TargetBranchVariable})."
+                : null;
+        }
+
+        if (id is null || target is null)
+        {
+            return $"a merge request needs both its number (--merge-request or ${MergeRequestVariable}) "
+                + $"and its target branch (--target-branch or ${TargetBranchVariable}).";
+        }
+
+        return string.Equals(target, branch, StringComparison.Ordinal)
+            ? $"the merge request's target branch is the scanned branch ({branch})."
+            : null;
+    }
+
+    /// <summary>An invalid URL given explicitly: in <c>--merge-request-url</c>, or else in <c>LYDIUS_MERGE_REQUEST_URL</c>.</summary>
+    private static string? UrlError(string? urlOption, string? rawUrl)
+    {
         if (urlOption is not null && SanitizeUrl(urlOption) is null)
         {
-            return (null, "the merge request URL (--merge-request-url) must be an absolute http(s) URL.");
+            return "the merge request URL (--merge-request-url) must be an absolute http(s) URL.";
         }
 
-        var rawUrl = urlOption ?? environment.Get(MergeRequestUrlVariable);
-        if (rawUrl is not null && SanitizeUrl(rawUrl) is null && urlOption is null)
+        return urlOption is null && rawUrl is not null && SanitizeUrl(rawUrl) is null
+            ? $"the merge request URL (${MergeRequestUrlVariable}) must be an absolute http(s) URL."
+            : null;
+    }
+
+    /// <summary>A merge request the CI says it is building.</summary>
+    private sealed record CiMergeRequest(string Id, string? TargetBranch, string? Title, string? Url);
+
+    /// <summary>The CI's own merge request: GitLab merge request pipelines, GitHub Actions pull request events, Azure Pipelines pull request builds.</summary>
+    private static CiMergeRequest? FromCi(CliEnvironment environment)
+    {
+        if (environment.Get("CI_MERGE_REQUEST_IID") is { } iid) // GitLab
         {
-            // Ignore invalid env var or fall back? Let explicit env var behave consistently with option if invalid.
-            return (null, $"the merge request URL (${MergeRequestUrlVariable}) must be an absolute http(s) URL.");
+            return new CiMergeRequest(
+                iid, environment.Get("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"), environment.Get("CI_MERGE_REQUEST_TITLE"), GitLabMergeRequestUrl(environment, iid));
         }
 
-        var title = SanitizeTitle(titleOption ?? environment.Get(MergeRequestTitleVariable) ?? ciTitle);
-        var url = SanitizeUrl(rawUrl ?? ciUrl);
-        return (new MergeRequestRef(id, target, title, url), null);
+        if (GitHub.GitHubContext.Detect(environment) is { PullRequest: { } number } github)
+        {
+            return new CiMergeRequest(
+                number.ToString(System.Globalization.CultureInfo.InvariantCulture), environment.Get("GITHUB_BASE_REF"), github.PullRequestTitle, github.PullRequestUrl);
+        }
+
+        if ((environment.Get("SYSTEM_PULLREQUEST_PULLREQUESTNUMBER") ?? environment.Get("SYSTEM_PULLREQUEST_PULLREQUESTID")) is { } azure)
+        {
+            return new CiMergeRequest(
+                azure, BranchName(environment.Get("SYSTEM_PULLREQUEST_TARGETBRANCH")), environment.Get("SYSTEM_PULLREQUEST_TITLE"), AzurePullRequestUrl(environment, azure));
+        }
+
+        return null;
     }
 
     private static string? GitLabMergeRequestUrl(CliEnvironment environment, string iid)

@@ -57,9 +57,7 @@ internal sealed record MemberAssignment(string Name, IReadOnlyList<TypeRef> Owne
                 written = (creation as ObjectCreationExpressionSyntax)?.Type;
             }
 
-            owners = TypeRef.From(type) is not null ? [.. TypeRef.SelfAndBases(type)]
-                : written is not null && TypeRef.FromSyntax(written) is { } byName ? [byName]
-                : [];
+            owners = TypeRef.ResolvedOrWritten(type, written);
         }
 
         return new MemberAssignment(name, owners, assignment.Right, assignment);

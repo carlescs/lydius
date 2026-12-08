@@ -112,11 +112,18 @@ internal static class ScanReport
 
     public static void WriteResult(TextWriter output, AnalysisUploadResponse result)
     {
-        output.WriteLine(result.BaselineAnalysisId is null
-            ? $"Analysis uploaded to {result.Project} ({result.Branch}). No baseline yet: this analysis is the baseline."
-            : $"Analysis uploaded to {result.Project} ({result.Branch}). Compared with {result.BaselineBranch} @ {Short(result.BaselineCommitSha)}: "
-              + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed"
-              + (result.DismissedIssues > 0 ? $" ({result.DismissedIssues} dismissed, not counted)." : "."));
+        if (result.BaselineAnalysisId is null)
+        {
+            output.WriteLine($"Analysis uploaded to {result.Project} ({result.Branch}). No baseline yet: this analysis is the baseline.");
+        }
+        else
+        {
+            var dismissed = result.DismissedIssues > 0 ? $" ({result.DismissedIssues} dismissed, not counted)." : ".";
+            output.WriteLine(
+                $"Analysis uploaded to {result.Project} ({result.Branch}). Compared with {result.BaselineBranch} @ {Short(result.BaselineCommitSha)}: "
+                + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed{dismissed}");
+        }
+
         output.WriteLine($"Quality gate: {(result.Gate == GateStatus.Passed ? "PASSED" : "FAILED")} - {result.GateReason}");
         if (result.AnalysisUrl is not null)
         {

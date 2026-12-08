@@ -66,19 +66,10 @@ internal static class ProjectLoader
         }
     }
 
-    private static async Task<LoadResult> LoadWithMSBuildAsync(
-        Workspace workspace, IReadOnlyList<string> entryPoints, HashSet<string> sources, List<string> problems, CancellationToken ct)
+    /// <summary>The C# projects of the solutions and projects in <paramref name="entryPoints"/>, each once.</summary>
+    private static async Task<Dictionary<ProjectId, Project>> OpenProjectsAsync(
+        MSBuildWorkspace msbuild, IReadOnlyList<string> entryPoints, CancellationToken ct)
     {
-        using var msbuild = MSBuildWorkspace.Create();
-        var failures = 0;
-        msbuild.RegisterWorkspaceFailedHandler(e =>
-        {
-            if (e.Diagnostic.Kind == WorkspaceDiagnosticKind.Failure && failures++ < MaxReportedProblems)
-            {
-                problems.Add($"MSBuild: {FirstLine(e.Diagnostic.Message)}");
-            }
-        });
-
         var projects = new Dictionary<ProjectId, Project>();
         foreach (var entry in entryPoints)
         {
@@ -92,6 +83,23 @@ internal static class ProjectLoader
             }
         }
 
+        return projects;
+    }
+
+    private static async Task<LoadResult> LoadWithMSBuildAsync(
+        Workspace workspace, IReadOnlyList<string> entryPoints, HashSet<string> sources, List<string> problems, CancellationToken ct)
+    {
+        using var msbuild = MSBuildWorkspace.Create();
+        var failures = 0;
+        msbuild.RegisterWorkspaceFailedHandler(e =>
+        {
+            if (e.Diagnostic.Kind == WorkspaceDiagnosticKind.Failure && failures++ < MaxReportedProblems)
+            {
+                problems.Add($"MSBuild: {FirstLine(e.Diagnostic.Message)}");
+            }
+        });
+
+        var projects = await OpenProjectsAsync(msbuild, entryPoints, ct);
         if (projects.Count == 0)
         {
             problems.Add("MSBuild loaded no C# project; analyzing the files without project information.");

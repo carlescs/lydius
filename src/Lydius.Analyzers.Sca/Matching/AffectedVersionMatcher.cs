@@ -74,6 +74,18 @@ public static class AffectedVersionMatcher
     /// <returns>Whether <paramref name="target"/> is in the range, and the "fixed" version closing it, if any.</returns>
     private static (bool InRange, SemanticVersion? Fix) EvaluateRange(Ecosystem ecosystem, OsvRange range, SemanticVersion target)
     {
+        (bool Affected, SemanticVersion? Fix) state = (false, null);
+        foreach (var (eventVersion, evt) in SortedEvents(ecosystem, range))
+        {
+            state = Step(state, eventVersion, evt, target);
+        }
+
+        return (state.Affected, state.Affected ? state.Fix : null);
+    }
+
+    /// <summary>The range's events with a parseable version, in version order; "introduced: 0" (version null) first.</summary>
+    private static List<(SemanticVersion? Version, OsvEvent Event)> SortedEvents(Ecosystem ecosystem, OsvRange range)
+    {
         var events = new List<(SemanticVersion? Version, OsvEvent Event)>();
         foreach (var evt in range.Events)
         {
@@ -95,40 +107,42 @@ public static class AffectedVersionMatcher
             (_, null) => 1,
             var (x, y) => VersionScheme.Compare(x, y),
         });
+        return events;
+    }
 
-        var affected = false;
-        SemanticVersion? fix = null;
-        foreach (var (eventVersion, evt) in events)
+    /// <summary>
+    /// Whether <paramref name="target"/> is affected after the event, and the "fixed" version closing the range it is
+    /// in, if one came after it.
+    /// </summary>
+    private static (bool Affected, SemanticVersion? Fix) Step(
+        (bool Affected, SemanticVersion? Fix) state, SemanticVersion? version, OsvEvent evt, SemanticVersion target)
+    {
+        if (evt.Introduced is not null)
         {
-            if (evt.Introduced is not null)
-            {
-                if (eventVersion is null || VersionScheme.Compare(target, eventVersion) >= 0)
-                {
-                    affected = true;
-                    fix = null;
-                }
-            }
-            else if (evt.Fixed is not null && eventVersion is not null)
-            {
-                if (VersionScheme.Compare(target, eventVersion) >= 0)
-                {
-                    affected = false;
-                }
-                else if (affected && fix is null)
-                {
-                    fix = eventVersion;
-                }
-            }
-            else if (evt.LastAffected is not null && eventVersion is not null && VersionScheme.Compare(target, eventVersion) > 0)
-            {
-                affected = false;
-            }
-            else if (evt.Limit is not null && eventVersion is not null && VersionScheme.Compare(target, eventVersion) >= 0)
-            {
-                affected = false;
-            }
+            return version is null || VersionScheme.Compare(target, version) >= 0 ? (true, null) : state;
         }
 
-        return (affected, affected ? fix : null);
+        if (version is null)
+        {
+            return state;
+        }
+
+        var compared = VersionScheme.Compare(target, version);
+        if (evt.Fixed is not null)
+        {
+            if (compared >= 0)
+            {
+                return (false, state.Fix);
+            }
+
+            return state.Affected && state.Fix is null ? (true, version) : state;
+        }
+
+        if (evt.LastAffected is not null)
+        {
+            return compared > 0 ? (false, state.Fix) : state;
+        }
+
+        return evt.Limit is not null && compared >= 0 ? (false, state.Fix) : state;
     }
 }

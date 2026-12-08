@@ -56,29 +56,13 @@ internal sealed partial class PackageRegistryClient(
         try
         {
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone or HttpStatusCode.BadRequest)
+            if (FailedLookup(response) is { } failed)
             {
-                return PackageLookupResult.Resolved(null);
-            }
-
-            if ((int)response.StatusCode == 429 || (int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
-            {
-                return PackageLookupResult.TransientFailure();
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                return PackageLookupResult.Resolved(null);
+                return failed;
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            var description = ecosystem switch
-            {
-                Ecosystem.Npm => await ParseNpmDescriptionAsync(stream, ct),
-                Ecosystem.NuGet => await ParseNuGetDescriptionAsync(stream, ct),
-                _ => null,
-            };
-            return PackageLookupResult.Resolved(description);
+            return PackageLookupResult.Resolved(await ParseDescriptionAsync(ecosystem, stream, ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -92,6 +76,28 @@ internal sealed partial class PackageRegistryClient(
                 : PackageLookupResult.TransientFailure();
         }
     }
+
+    /// <summary>
+    /// The result of an unsuccessful response: no description when the registry does not know the package (or
+    /// answers with another client error), a transient failure to retry later when it is busy or down; null on success.
+    /// </summary>
+    private static PackageLookupResult? FailedLookup(HttpResponseMessage response)
+    {
+        var status = (int)response.StatusCode;
+        if (status == 429 || status >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
+        {
+            return PackageLookupResult.TransientFailure();
+        }
+
+        return response.IsSuccessStatusCode ? null : PackageLookupResult.Resolved(null);
+    }
+
+    private static async Task<string?> ParseDescriptionAsync(Ecosystem ecosystem, Stream stream, CancellationToken ct) => ecosystem switch
+    {
+        Ecosystem.Npm => await ParseNpmDescriptionAsync(stream, ct),
+        Ecosystem.NuGet => await ParseNuGetDescriptionAsync(stream, ct),
+        _ => null,
+    };
 
     internal Uri BuildUrl(Ecosystem ecosystem, string name, string version)
     {

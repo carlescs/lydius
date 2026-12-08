@@ -94,7 +94,13 @@ public sealed class CommandInjectionRule : ICSharpRule
         var constructor = model.GetSymbolInfo(creation, ct).Symbol as IMethodSymbol;
         var file = CallTarget.FindArgument(list, constructor, "fileName", 0);
         var arguments = CallTarget.FindArgument(list, constructor, "arguments", 1);
-        return file is null ? default : (Part.Of(file.Expression, model, ct), arguments is null ? null : Part.Of(arguments.Expression, model, ct), "new ProcessStartInfo");
+        if (file is null)
+        {
+            return default;
+        }
+
+        var argumentsPart = arguments is null ? null : Part.Of(arguments.Expression, model, ct);
+        return (Part.Of(file.Expression, model, ct), argumentsPart, "new ProcessStartInfo");
     }
 
     /// <summary>startInfo.FileName = … and startInfo.Arguments = … (also in initializers). The file name is looked up next to the arguments.</summary>
