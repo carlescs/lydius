@@ -99,9 +99,10 @@ public sealed class GitHubApiClientTests
     [Fact]
     public async Task Threads_are_resolved_over_graphql_and_replies_go_to_the_first_comment()
     {
+        var graphQlCalls = 0; // the threads query comes first, then the mutation
         var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
         {
-            "/api/graphql" when request.Content!.ReadAsStringAsync().Result.Contains("reviewThreads", StringComparison.Ordinal) => Json("""
+            "/api/graphql" when graphQlCalls++ == 0 => Json("""
                 {"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
                   {"id":"PRRT_a","isResolved":true,"comments":{"nodes":[{"databaseId":55}]}},
                   {"id":"PRRT_b","isResolved":false,"comments":{"nodes":[{"databaseId":56}]}}]}}}}}
