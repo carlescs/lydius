@@ -128,6 +128,21 @@ public sealed class RuleTests
             "const tls = require('tls'); tls.connect(443, host, { checkServerIdentity: () => undefined });",
             "request({ url, strictSSL: false });",
             "process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = 0;",
+        ]),
+
+        // Prefer const
+        ("typescript/prefer-const",
+        [
+            "let x = 1;",
+            "var count = 42;",
+            "function f(items: string[]) { let total = items.length; return total; }",
+            "function f() { var items = [1, 2]; items.push(3); return items; }",
+            "function f(obj: { a: number; b: number }) { let { a, b } = obj; return a + b; }",
+            "function f(items: string[]) { for (let item of items) { console.log(item); } }",
+            "function f(obj: Record<string, number>) { for (var key in obj) { console.log(key); } }",
+            "let x = 1; function inner(x: number) { x = 2; } return x;",
+            "let x = 1; { let x = 2; x = 3; } return x;",
+            "export let version = '1.0.0';",
         ]));
 
     public static TheoryData<string, string> NearMisses => Cases(
@@ -258,6 +273,34 @@ public sealed class RuleTests
             "const agent = new Agent({ rejectUnauthorized: process.env.NODE_ENV === 'production' });",
             "tls.connect(443, host, { checkServerIdentity: (host, cert) => tls.checkServerIdentity(host, cert) });",
             "process.env.NODE_TLS_REJECT_UNAUTHORIZED = '1';",
+        ]),
+
+        // Prefer const: already const, reassigned, uninitialized, ambient, var scope/TDZ/single-statement, partial destructuring
+        ("typescript/prefer-const",
+        [
+            "const x = 1;",
+            "let x = 1; x = 2;",
+            "let x = 1; x += 2;",
+            "let x = 0; x++;",
+            "let x = 1; const f = () => { x = 2; };",
+            "let x = 1; [x] = [2];",
+            "let x = 1; ({ x } = { x: 2 });",
+            "let x: number;",
+            "let x: number; x = 1;",
+            "var x;",
+            "declare let x: number;",
+            "declare global { var g: number; }",
+            "for (let i = 0; i < 10; i++) {}",
+            "for (let i = 0, len = arr.length; i < len; i++) {}",
+            "let x = 0; for (x of [1, 2, 3]) { console.log(x); }",
+            "for (let item of items) { item = item.trim(); }",
+            "let { a, b } = obj; b = 2;",
+            "function f(c: boolean) { if (c) { var x = 1; } return x; }",
+            "function f() { console.log(x); var x = 1; }",
+            "function f(c: boolean) { if (c) { var x = 1; } else { var x = 2; } return x; }",
+            "function f(c: boolean) { if (c) var x = 1; }",
+            "function f(x: number) { var x = 1; return x; }",
+            "for (var x of items) {} console.log(x);",
         ]));
 
     [Theory]
