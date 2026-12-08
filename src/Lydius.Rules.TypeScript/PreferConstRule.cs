@@ -46,34 +46,12 @@ public sealed class PreferConstRule : ITypeScriptRule
 
     private static TsRuleMatch? AnalyzeDeclaration(TsNode declaration, string keyword, bool isVar)
     {
-        if (declaration.IsError || IsAmbient(declaration))
+        if (declaration.IsError || IsAmbient(declaration) || isVar && !CanUseConstInParent(declaration))
         {
             return null;
         }
 
-        if (isVar && !CanUseConstInParent(declaration))
-        {
-            return null;
-        }
-
-        var declarators = declaration.NamedChildren.Where(c => c.Kind == "variable_declarator").ToList();
-        if (declarators.Count == 0)
-        {
-            return null;
-        }
-
-        var names = new List<string>();
-        foreach (var declarator in declarators)
-        {
-            if (declarator.IsError || declarator.Field("value") is null || declarator.Field("name") is not { } nameNode || nameNode.IsError)
-            {
-                return null;
-            }
-
-            CollectBoundNames(nameNode, names);
-        }
-
-        if (names.Count == 0)
+        if (!TryCollectInitializedDeclarators(declaration, out var declarators, out var names))
         {
             return null;
         }
@@ -94,6 +72,34 @@ public sealed class PreferConstRule : ITypeScriptRule
         var target = declarators.Count == 1 ? declarators[0].Field("name")! : declaration;
         return new TsRuleMatch(target, FormatMessage(names, keyword));
     }
+
+    private static bool TryCollectInitializedDeclarators(TsNode declaration, out List<TsNode> declarators, out List<string> names)
+    {
+        declarators = [];
+        names = [];
+        foreach (var child in declaration.NamedChildren)
+        {
+            if (child.Kind != "variable_declarator")
+            {
+                continue;
+            }
+
+            if (!HasValidInitializer(child))
+            {
+                return false;
+            }
+
+            declarators.Add(child);
+            CollectBoundNames(child.Field("name")!, names);
+        }
+
+        return declarators.Count > 0 && names.Count > 0;
+    }
+
+    private static bool HasValidInitializer(TsNode declarator) =>
+        !declarator.IsError
+        && declarator.Field("value") is not null
+        && declarator.Field("name") is { IsError: false };
 
     private static TsRuleMatch? AnalyzeForIn(TsNode statement, string keyword, bool isVar)
     {
@@ -142,114 +148,129 @@ public sealed class PreferConstRule : ITypeScriptRule
             return false;
         }
 
-        var atDeclaration = node.Equals(state.Declaration);
         var nowInsideImmediate = insideImmediateScope || node.Equals(state.ImmediateScope);
-
-        if (atDeclaration)
+        if (node.Equals(state.Declaration))
         {
             var result = WalkDeclarationInitializers(node, activeNames, state, nowInsideImmediate, insideNestedFunction);
             state.PassedDeclaration = true;
             return result;
         }
 
-        if (!node.Equals(state.Scope))
+        if (!node.Equals(state.Scope) && TryWalkShadowedScope(node, activeNames, state, nowInsideImmediate, insideNestedFunction, out var shadowedResult))
         {
-            if (IsFunctionScope(node))
-            {
-                if (state.IsVar && !insideNestedFunction && node.Kind is "function_declaration" or "generator_function_declaration"
-                    && node.Field("name") is { } fnName && activeNames.Contains(fnName.Text))
-                {
-                    return true;
-                }
-
-                var shadowed = CollectFunctionLocals(node);
-                var remaining = Subtract(activeNames, shadowed);
-                if (remaining.Count == 0)
-                {
-                    return false;
-                }
-
-                return WalkChildren(node, remaining, state, nowInsideImmediate, insideNestedFunction: true);
-            }
-
-            if (node.Kind == "for_in_statement")
-            {
-                return WalkForIn(node, activeNames, state, nowInsideImmediate, insideNestedFunction);
-            }
-
-            if (node.Kind == "for_statement")
-            {
-                if (node.Field("initializer") is { Kind: "lexical_declaration" } init)
-                {
-                    var shadowed = new HashSet<string>(StringComparer.Ordinal);
-                    CollectDeclarationNames(init, shadowed);
-                    var remaining = Subtract(activeNames, shadowed);
-                    if (remaining.Count == 0)
-                    {
-                        return false;
-                    }
-
-                    return WalkChildren(node, remaining, state, nowInsideImmediate, insideNestedFunction);
-                }
-            }
-            else if (node.Kind == "catch_clause")
-            {
-                var shadowed = new HashSet<string>(StringComparer.Ordinal);
-                if (node.Field("parameter") is { } param)
-                {
-                    CollectBoundNames(param, shadowed);
-                }
-
-                var remaining = Subtract(activeNames, shadowed);
-                if (remaining.Count == 0)
-                {
-                    return false;
-                }
-
-                return WalkChildren(node, remaining, state, nowInsideImmediate, insideNestedFunction);
-            }
-            else if (node.Kind is "statement_block" or "switch_body" && !node.Equals(state.Scope.Field("body")))
-            {
-                var shadowed = CollectLexicalDeclarations(node);
-                var remaining = Subtract(activeNames, shadowed);
-                if (remaining.Count == 0)
-                {
-                    return false;
-                }
-
-                return WalkChildren(node, remaining, state, nowInsideImmediate, insideNestedFunction);
-            }
+            return shadowedResult;
         }
 
-        if (state.IsVar && !insideNestedFunction)
+        if (HasVarHazardAtNode(node, activeNames, state, nowInsideImmediate, insideNestedFunction))
         {
-            if (node.Kind == "variable_declaration")
-            {
-                var redeclared = new HashSet<string>(StringComparer.Ordinal);
-                CollectDeclarationNames(node, redeclared);
-                if (redeclared.Overlaps(activeNames))
-                {
-                    return true;
-                }
-            }
-            else if (node.Kind is "function_declaration" or "generator_function_declaration"
-                && node.Field("name") is { } fnName && activeNames.Contains(fnName.Text))
-            {
+            return true;
+        }
+
+        return IsReassignment(node, activeNames)
+            || WalkChildren(node, activeNames, state, nowInsideImmediate, insideNestedFunction);
+    }
+
+    private static bool TryWalkShadowedScope(
+        TsNode node, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction, out bool result)
+    {
+        if (IsFunctionScope(node))
+        {
+            result = WalkNestedFunction(node, activeNames, state, insideImmediateScope, insideNestedFunction);
+            return true;
+        }
+
+        switch (node.Kind)
+        {
+            case "for_in_statement":
+                result = WalkForIn(node, activeNames, state, insideImmediateScope, insideNestedFunction);
                 return true;
-            }
+            case "for_statement" when node.Field("initializer") is { Kind: "lexical_declaration" } init:
+                result = WalkWithExcludedNames(node, CollectDeclarationNameSet(init), activeNames, state, insideImmediateScope, insideNestedFunction);
+                return true;
+            case "catch_clause":
+                result = WalkWithExcludedNames(node, CollectCatchParameterNames(node), activeNames, state, insideImmediateScope, insideNestedFunction);
+                return true;
+            case "statement_block" or "switch_body" when !node.Equals(state.Scope.Field("body")):
+                result = WalkWithExcludedNames(node, CollectLexicalDeclarations(node), activeNames, state, insideImmediateScope, insideNestedFunction);
+                return true;
+            default:
+                result = false;
+                return false;
         }
+    }
 
-        if (IsReassignment(node, activeNames))
+    private static bool WalkNestedFunction(
+        TsNode function, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction)
+    {
+        if (IsVarFunctionRedeclaration(function, activeNames, state, insideNestedFunction))
         {
             return true;
         }
 
-        if (state.IsVar && (!nowInsideImmediate || !state.PassedDeclaration && !insideNestedFunction) && IsVariableRead(node, activeNames))
+        var remaining = Subtract(activeNames, CollectFunctionLocals(function));
+        return remaining.Count > 0 && WalkChildren(function, remaining, state, insideImmediateScope, insideNestedFunction: true);
+    }
+
+    private static bool WalkWithExcludedNames(
+        TsNode node, HashSet<string> shadowed, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction)
+    {
+        var remaining = Subtract(activeNames, shadowed);
+        return remaining.Count > 0 && WalkChildren(node, remaining, state, insideImmediateScope, insideNestedFunction);
+    }
+
+    private static bool HasVarHazardAtNode(
+        TsNode node, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction)
+    {
+        if (!state.IsVar)
+        {
+            return false;
+        }
+
+        if (HasVarRedeclarationAtNode(node, activeNames, insideNestedFunction))
         {
             return true;
         }
 
-        return WalkChildren(node, activeNames, state, nowInsideImmediate, insideNestedFunction);
+        var outsideImmediateOrBeforeDeclaration = !insideImmediateScope || !state.PassedDeclaration && !insideNestedFunction;
+        return outsideImmediateOrBeforeDeclaration && IsVariableRead(node, activeNames);
+    }
+
+    private static bool HasVarRedeclarationAtNode(TsNode node, HashSet<string> activeNames, bool insideNestedFunction)
+    {
+        if (insideNestedFunction)
+        {
+            return false;
+        }
+
+        return node.Kind == "variable_declaration"
+            ? CollectDeclarationNameSet(node).Overlaps(activeNames)
+            : IsFunctionDeclarationNamed(node, activeNames);
+    }
+
+    private static bool IsVarFunctionRedeclaration(TsNode node, HashSet<string> activeNames, WalkState state, bool insideNestedFunction) =>
+        state.IsVar && !insideNestedFunction && IsFunctionDeclarationNamed(node, activeNames);
+
+    private static bool IsFunctionDeclarationNamed(TsNode node, HashSet<string> activeNames) =>
+        node.Kind is "function_declaration" or "generator_function_declaration"
+        && node.Field("name") is { } fnName
+        && activeNames.Contains(fnName.Text);
+
+    private static HashSet<string> CollectCatchParameterNames(TsNode catchClause)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (catchClause.Field("parameter") is { } param)
+        {
+            CollectBoundNames(param, names);
+        }
+
+        return names;
+    }
+
+    private static HashSet<string> CollectDeclarationNameSet(TsNode declaration)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        CollectDeclarationNames(declaration, names);
+        return names;
     }
 
     private static bool WalkDeclarationInitializers(TsNode declaration, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction)
@@ -288,33 +309,54 @@ public sealed class PreferConstRule : ITypeScriptRule
 
         if (kind is "let" or "const")
         {
-            var shadowed = new HashSet<string>(StringComparer.Ordinal);
-            if (left is not null)
-            {
-                CollectBoundNames(left, shadowed);
-            }
-
-            var remaining = Subtract(activeNames, shadowed);
-            return remaining.Count > 0 && forIn.Field("body") is { } body && Walk(body, remaining, state, insideImmediateScope, insideNestedFunction);
+            return WalkLexicalForInBody(forIn, left, activeNames, state, insideImmediateScope, insideNestedFunction);
         }
 
-        if (kind is null && left is not null && WritesTo(left, activeNames))
+        if (HasUnqualifiedForInWriteOrRedeclaration(kind, left, activeNames, state, insideNestedFunction))
         {
             return true;
         }
 
-        if (kind == "var" && state.IsVar && !insideNestedFunction && left is not null)
-        {
-            var redeclared = new HashSet<string>(StringComparer.Ordinal);
-            CollectBoundNames(left, redeclared);
-            if (redeclared.Overlaps(activeNames))
-            {
-                return true;
-            }
-        }
-
         return left is not null && Walk(left, activeNames, state, insideImmediateScope, insideNestedFunction)
             || forIn.Field("body") is { } forBody && Walk(forBody, activeNames, state, insideImmediateScope, insideNestedFunction);
+    }
+
+    private static bool WalkLexicalForInBody(
+        TsNode forIn, TsNode? left, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction)
+    {
+        var shadowed = new HashSet<string>(StringComparer.Ordinal);
+        if (left is not null)
+        {
+            CollectBoundNames(left, shadowed);
+        }
+
+        var remaining = Subtract(activeNames, shadowed);
+        return remaining.Count > 0
+            && forIn.Field("body") is { } body
+            && Walk(body, remaining, state, insideImmediateScope, insideNestedFunction);
+    }
+
+    private static bool HasUnqualifiedForInWriteOrRedeclaration(
+        string? kind, TsNode? left, HashSet<string> activeNames, WalkState state, bool insideNestedFunction)
+    {
+        if (left is null)
+        {
+            return false;
+        }
+
+        if (kind is null && WritesTo(left, activeNames))
+        {
+            return true;
+        }
+
+        if (kind != "var" || !state.IsVar || insideNestedFunction)
+        {
+            return false;
+        }
+
+        var redeclared = new HashSet<string>(StringComparer.Ordinal);
+        CollectBoundNames(left, redeclared);
+        return redeclared.Overlaps(activeNames);
     }
 
     private static bool WalkChildren(TsNode node, HashSet<string> activeNames, WalkState state, bool insideImmediateScope, bool insideNestedFunction)
@@ -363,17 +405,26 @@ public sealed class PreferConstRule : ITypeScriptRule
             return false;
         }
 
-        return node.Parent?.Kind switch
-        {
-            "import_specifier" => node.Equals(node.Parent.Field("alias")) || node.Parent.Field("alias") is null && node.Equals(node.Parent.Field("name")),
-            "export_specifier" => node.Equals(node.Parent.Field("name")),
-            "variable_declarator" => !node.Equals(node.Parent.Field("name")),
-            "function_declaration" or "generator_function_declaration" or "function_expression" or "generator_function" or "method_definition" or "class_declaration" or "abstract_class_declaration"
-                => !node.Equals(node.Parent.Field("name")),
-            "required_parameter" or "optional_parameter" => !node.Equals(node.Parent.Field("pattern")),
-            _ => true,
-        };
+        return node.Parent is not { } parent || IsNonBindingIdentifierRead(node, parent);
     }
+
+    private static bool IsNonBindingIdentifierRead(TsNode node, TsNode parent) => parent.Kind switch
+    {
+        "import_specifier" => IsImportLocalBinding(node, parent),
+        "export_specifier" => node.Equals(parent.Field("name")),
+        "variable_declarator" => !node.Equals(parent.Field("name")),
+        "required_parameter" or "optional_parameter" => !node.Equals(parent.Field("pattern")),
+        _ when IsNamedDeclarationParent(parent.Kind) => !node.Equals(parent.Field("name")),
+        _ => true,
+    };
+
+    private static bool IsImportLocalBinding(TsNode node, TsNode importSpecifier) =>
+        node.Equals(importSpecifier.Field("alias"))
+        || importSpecifier.Field("alias") is null && node.Equals(importSpecifier.Field("name"));
+
+    private static bool IsNamedDeclarationParent(string kind) => kind is
+        "function_declaration" or "generator_function_declaration" or "function_expression"
+        or "generator_function" or "method_definition" or "class_declaration" or "abstract_class_declaration";
 
     private static bool HasEnclosingParameterConflict(TsNode declaration, TsNode varScope, HashSet<string> names)
     {
@@ -391,14 +442,9 @@ public sealed class PreferConstRule : ITypeScriptRule
                 break;
             }
 
-            if (ancestor.Kind == "catch_clause" && ancestor.Field("parameter") is { } param)
+            if (ancestor.Kind == "catch_clause" && CollectCatchParameterNames(ancestor).Overlaps(names))
             {
-                var caught = new HashSet<string>(StringComparer.Ordinal);
-                CollectBoundNames(param, caught);
-                if (caught.Overlaps(names))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
@@ -428,58 +474,76 @@ public sealed class PreferConstRule : ITypeScriptRule
 
     private static void CollectHoistedAndLexicalLocals(TsNode node, HashSet<string> locals)
     {
+        var inSwitch = node.Kind == "switch_body";
         foreach (var child in node.NamedChildren)
         {
-            switch (child.Kind)
-            {
-                case "lexical_declaration" or "variable_declaration":
-                    CollectDeclarationNames(child, locals);
-                    break;
-                case "for_in_statement":
-                    if (child.Field("kind")?.Text is "let" or "var" && child.Field("left") is { } left)
-                    {
-                        CollectBoundNames(left, locals);
-                    }
+            CollectChildLocals(child, inSwitch, locals);
+        }
+    }
 
-                    if (child.Field("body") is { } forInBody)
-                    {
-                        CollectHoistedVars(forInBody, locals);
-                    }
+    private static void CollectChildLocals(TsNode child, bool inSwitch, HashSet<string> locals)
+    {
+        switch (child.Kind)
+        {
+            case "lexical_declaration" or "variable_declaration":
+                CollectDeclarationNames(child, locals);
+                break;
+            case "for_in_statement":
+                CollectForInLocals(child, locals);
+                break;
+            case "for_statement":
+                CollectForLocals(child, locals);
+                break;
+            case "export_statement":
+                CollectHoistedAndLexicalLocals(child, locals);
+                break;
+            case "switch_case" or "switch_default" when inSwitch:
+                CollectHoistedAndLexicalLocals(child, locals);
+                break;
+            case "function_declaration" or "generator_function_declaration" or "class_declaration" or "abstract_class_declaration":
+                AddNamedNode(child, locals);
+                break;
+            default:
+                if (!IsFunctionScope(child) && !IsTypeOnlyNode(child))
+                {
+                    CollectHoistedVars(child, locals);
+                }
 
-                    break;
-                case "for_statement":
-                    if (child.Field("initializer") is { Kind: "lexical_declaration" or "variable_declaration" } init)
-                    {
-                        CollectDeclarationNames(init, locals);
-                    }
+                break;
+        }
+    }
 
-                    if (child.Field("body") is { } forBody)
-                    {
-                        CollectHoistedVars(forBody, locals);
-                    }
+    private static void CollectForInLocals(TsNode forIn, HashSet<string> locals)
+    {
+        if (forIn.Field("kind")?.Text is "let" or "var" && forIn.Field("left") is { } left)
+        {
+            CollectBoundNames(left, locals);
+        }
 
-                    break;
-                case "export_statement":
-                    CollectHoistedAndLexicalLocals(child, locals);
-                    break;
-                case "function_declaration" or "generator_function_declaration" or "class_declaration" or "abstract_class_declaration":
-                    if (child.Field("name") is { } name)
-                    {
-                        locals.Add(name.Text);
-                    }
+        if (forIn.Field("body") is { } body)
+        {
+            CollectHoistedVars(body, locals);
+        }
+    }
 
-                    break;
-                case "switch_case" or "switch_default" when node.Kind == "switch_body":
-                    CollectHoistedAndLexicalLocals(child, locals);
-                    break;
-                default:
-                    if (!IsFunctionScope(child) && !IsTypeOnlyNode(child))
-                    {
-                        CollectHoistedVars(child, locals);
-                    }
+    private static void CollectForLocals(TsNode forStmt, HashSet<string> locals)
+    {
+        if (forStmt.Field("initializer") is { Kind: "lexical_declaration" or "variable_declaration" } init)
+        {
+            CollectDeclarationNames(init, locals);
+        }
 
-                    break;
-            }
+        if (forStmt.Field("body") is { } body)
+        {
+            CollectHoistedVars(body, locals);
+        }
+    }
+
+    private static void AddNamedNode(TsNode node, HashSet<string> names)
+    {
+        if (node.Field("name") is { } name)
+        {
+            names.Add(name.Text);
         }
     }
 
