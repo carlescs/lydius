@@ -10,22 +10,31 @@ import {
 } from '@angular/core';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { apiErrorMessage } from '../../../../services/api.service';
-import { groupRules, RuleGroup } from '../../../rules/models/rule.model';
-import { RulesService } from '../../../rules/services/rules.service';
+import { RuleParameterFieldComponent } from '../../../rules/components/rule-parameter-field/rule-parameter-field.component';
 import {
-  MAX_CYCLOMATIC_COMPLEXITY,
-  MIN_CYCLOMATIC_COMPLEXITY,
-  ProjectDetail,
-} from '../../models/project.model';
+  groupRules,
+  parameterError,
+  parameterValue,
+  RuleDefinition,
+  RuleGroup,
+  RuleParameterDefinition,
+  RuleParameterValue,
+  RuleSettings,
+  sameSettings,
+  settingsToSave,
+} from '../../../rules/models/rule.model';
+import { RulesService } from '../../../rules/services/rules.service';
+import { ProjectDetail } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 
 /**
- * Which rules run on a project: one checkbox per rule, and the maximum cyclomatic complexity of a method,
- * saved together. Admins only.
+ * Which rules run on a project and how they are set up: one checkbox per rule, grouped by plugin, and a
+ * form control for each parameter a rule declares, built from its definition (ADR 0040). Saved together.
+ * Admins only.
  */
 @Component({
   selector: 'app-project-rules',
-  imports: [SeverityBadgeComponent],
+  imports: [SeverityBadgeComponent, RuleParameterFieldComponent],
   templateUrl: './project-rules.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -41,22 +50,24 @@ export class ProjectRulesComponent {
 
   /** Ids of the rules turned off, as edited (not saved yet). */
   protected readonly disabled = signal<ReadonlySet<string>>(new Set());
-  /** The maximum cyclomatic complexity, as edited (NaN while the field is empty). */
-  protected readonly maxComplexity = signal<number>(Number.NaN);
-  protected readonly minComplexity = MIN_CYCLOMATIC_COMPLEXITY;
-  protected readonly maxComplexityLimit = MAX_CYCLOMATIC_COMPLEXITY;
-  protected readonly complexityValid = computed(() => {
-    const value = this.maxComplexity();
-    return (
-      Number.isInteger(value) &&
-      value >= MIN_CYCLOMATIC_COMPLEXITY &&
-      value <= MAX_CYCLOMATIC_COMPLEXITY
-    );
-  });
+  /** Parameter values as edited (not saved yet); a null value is an empty number field. */
+  protected readonly settings = signal<
+    Readonly<Record<string, Readonly<Record<string, RuleParameterValue | null>>>>
+  >({});
+  /** Every parameter holds a valid value. */
+  protected readonly settingsValid = computed(() =>
+    this.rules
+      .value()
+      .every((rule) =>
+        rule.parameters.every(
+          (parameter) => parameterError(parameter, this.valueOf(rule, parameter)) === null,
+        ),
+      ),
+  );
   protected readonly dirty = computed(
     () =>
       !sameIds(this.disabled(), new Set(this.project().disabledRules)) ||
-      this.maxComplexity() !== this.project().maxCyclomaticComplexity,
+      !sameSettings(this.toSave(), this.project().ruleSettings),
   );
   protected readonly enabledCount = computed(
     () => this.rules.value().filter((rule) => !this.disabled().has(rule.id)).length,
@@ -70,12 +81,28 @@ export class ProjectRulesComponent {
     // Follow the project as loaded (again after each save).
     effect(() => {
       this.disabled.set(new Set(this.project().disabledRules));
-      this.maxComplexity.set(this.project().maxCyclomaticComplexity);
+      this.settings.set(this.project().ruleSettings);
     });
   }
 
-  protected setMaxComplexity(value: number): void {
-    this.maxComplexity.set(value);
+  /** The value a parameter's field shows: as edited, else the project's, else the default. */
+  protected valueOf(
+    rule: RuleDefinition,
+    parameter: RuleParameterDefinition,
+  ): RuleParameterValue | null {
+    const edited = this.settings()[rule.id];
+    return edited && parameter.name in edited
+      ? edited[parameter.name]
+      : parameterValue(this.project().ruleSettings, rule, parameter);
+  }
+
+  protected setParameter(
+    rule: RuleDefinition,
+    parameter: RuleParameterDefinition,
+    value: RuleParameterValue | null,
+  ): void {
+    const current = this.settings();
+    this.settings.set({ ...current, [rule.id]: { ...current[rule.id], [parameter.name]: value } });
     this.notice.set(null);
   }
 
@@ -101,7 +128,7 @@ export class ProjectRulesComponent {
 
   protected reset(): void {
     this.disabled.set(new Set(this.project().disabledRules));
-    this.maxComplexity.set(this.project().maxCyclomaticComplexity);
+    this.settings.set(this.project().ruleSettings);
     this.notice.set(null);
     this.error.set(null);
   }
@@ -114,7 +141,7 @@ export class ProjectRulesComponent {
       const disabledRules = [...this.disabled()].sort((a, b) => a.localeCompare(b));
       await this.projects.update(this.project().id, {
         disabledRules,
-        maxCyclomaticComplexity: this.maxComplexity(),
+        ruleSettings: this.toSave(),
       });
       this.notice.set('Rules saved. They apply from the next scan.');
       this.saved.emit();
@@ -123,6 +150,20 @@ export class ProjectRulesComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Values that differ from the defaults, plus settings of rules no loaded plugin lists. */
+  private toSave(): RuleSettings {
+    const edited: Record<string, Record<string, RuleParameterValue>> = {};
+    for (const rule of this.rules.value()) {
+      for (const parameter of rule.parameters) {
+        const value = this.valueOf(rule, parameter);
+        if (value !== null) {
+          (edited[rule.id] ??= {})[parameter.name] = value;
+        }
+      }
+    }
+    return settingsToSave(this.rules.value(), this.project().ruleSettings, edited);
   }
 
   private setRules(ids: readonly string[], enabled: boolean): void {

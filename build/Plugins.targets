@@ -15,7 +15,7 @@
 
   <Target Name="AddLydiusPlugins" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
     <ItemGroup>
-      <Content Include="@(LydiusPluginAssembly)" Link="plugins\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <Content Include="@(LydiusPluginAssembly)" Link="plugins\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="false" />
     </ItemGroup>
   </Target>
 </Project>

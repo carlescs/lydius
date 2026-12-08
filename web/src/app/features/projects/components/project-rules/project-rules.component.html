@@ -17,36 +17,7 @@
       were.
     </p>
 
-    <div class="card flex flex-col gap-2">
-      <label class="field">
-        <span class="field-label">Maximum cyclomatic complexity</span>
-        <input
-          class="input w-32"
-          type="number"
-          step="1"
-          data-test="max-complexity"
-          [min]="minComplexity"
-          [max]="maxComplexityLimit"
-          [value]="maxComplexity()"
-          [disabled]="busy()"
-          [attr.aria-invalid]="!complexityValid()"
-          (input)="setMaxComplexity($any($event.target).valueAsNumber)"
-        />
-        @if (!complexityValid()) {
-          <span class="field-error" role="alert">
-            Enter a whole number from {{ minComplexity }} to {{ maxComplexityLimit }}.
-          </span>
-        }
-      </label>
-      <p class="sub">
-        Methods, constructors and operators with more paths than this are reported by the
-        <code>csharp/cyclomatic-complexity</code> rule (when it is on). Each decision point
-        (<code>if</code>, loops, <code>case</code>, <code>catch</code>, <code>?:</code>,
-        <code>&amp;&amp;</code>, <code>||</code>, <code>??</code>) adds one to a base of 1.
-      </p>
-    </div>
-
-    @for (group of groups(); track group.kind) {
+    @for (group of groups(); track group.key) {
       <div class="card flex flex-col gap-3" role="group" [attr.aria-label]="group.label">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-semibold">
@@ -97,6 +68,23 @@
                   <span class="sub">{{ rule.description }}</span>
                 </span>
               </label>
+              @if (rule.parameters.length > 0) {
+                <div
+                  class="mt-2 ml-7 flex flex-col gap-3"
+                  role="group"
+                  [attr.aria-label]="rule.name + ' settings'"
+                >
+                  @for (parameter of rule.parameters; track parameter.name) {
+                    <app-rule-parameter-field
+                      [ruleId]="rule.id"
+                      [parameter]="parameter"
+                      [value]="valueOf(rule, parameter)"
+                      [disabled]="busy() || !isEnabled(rule.id)"
+                      (valueChange)="setParameter(rule, parameter, $event)"
+                    />
+                  }
+                </div>
+              }
             </li>
           }
         </ul>
@@ -111,7 +99,7 @@
         type="button"
         class="btn btn-primary w-full sm:w-auto"
         (click)="save()"
-        [disabled]="busy() || !dirty() || !complexityValid()"
+        [disabled]="busy() || !dirty() || !settingsValid()"
       >
         Save rules
       </button>

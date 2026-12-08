@@ -1,17 +1,63 @@
-<section class="flex flex-col gap-4">
+<section class="flex flex-col gap-6">
   <header class="flex flex-col gap-1">
     <h2>Rules</h2>
     <p class="text-sm text-fg-muted">
-      Every rule runs on every project unless the project turns it off in its settings.
+      Rules come from plugins in the server's plugins folder; the CLI ships the same ones. Every
+      rule runs on every project unless the project turns it off or changes its settings.
     </p>
   </header>
+
+  <div class="card flex flex-col gap-3" aria-labelledby="plugins-heading">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 id="plugins-heading" class="text-sm font-semibold">Plugins</h3>
+      <button type="button" class="btn" (click)="reload()" [disabled]="reloading()">
+        Reload plugins
+      </button>
+    </div>
+    @if (reloadError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+    @if (plugins.error()) {
+      <p class="message-error" role="alert">Could not load the plugins.</p>
+    } @else if (plugins.value(); as list) {
+      <p class="sub">
+        Read from <code class="break-all">{{ list.pluginsPath }}</code>
+      </p>
+      @if (list.plugins.length === 0) {
+        <p class="message">No plugins are loaded: only dependencies are checked.</p>
+      } @else {
+        <ul class="flex flex-col divide-y divide-line" data-test="plugins">
+          @for (plugin of list.plugins; track plugin.id) {
+            <li class="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
+              <span class="text-sm font-medium">
+                {{ plugin.name }}
+                @if (plugin.version) {
+                  <span class="muted">{{ plugin.version }}</span>
+                }
+                <span class="muted">· {{ plugin.ruleCount }} rules</span>
+              </span>
+              <code class="sub break-all">{{ plugin.id }}</code>
+              <span class="sub">{{ plugin.description }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @for (problem of list.problems; track problem.path + problem.message) {
+        <p class="message-error" role="alert">
+          Left out <code class="break-all">{{ problem.path }}</code>: {{ problem.message }}
+        </p>
+      }
+    } @else {
+      <p class="message">Loading…</p>
+    }
+  </div>
 
   @if (rules.error()) {
     <p class="message-error" role="alert">Could not load the rules.</p>
   } @else if (rules.isLoading() && rules.value().length === 0) {
     <p class="message">Loading…</p>
   } @else {
-    @for (group of groups(); track group.kind) {
+    @for (group of groups(); track group.key) {
       <div class="flex flex-col gap-2">
         <h3 class="text-sm font-semibold">
           {{ group.label }} <span class="muted">({{ group.rules.length }})</span>
@@ -46,7 +92,14 @@
                       <span class="sub whitespace-nowrap">Per advisory</span>
                     }
                   </td>
-                  <td class="hidden md:table-cell">{{ rule.description }}</td>
+                  <td class="hidden md:table-cell">
+                    {{ rule.description }}
+                    @for (parameter of rule.parameters; track parameter.name) {
+                      <div class="sub" data-test="parameter">
+                        Setting · {{ describe(parameter) }}
+                      </div>
+                    }
+                  </td>
                 </tr>
               }
             </tbody>
