@@ -1,0 +1,94 @@
+<div class="flex flex-col gap-3">
+  @if (policy().conditions.length === 0) {
+    <p class="rounded-md border border-dashed border-line p-4 text-sm text-fg-muted">
+      No conditions configured — analyses will always pass the quality gate.
+    </p>
+  } @else {
+    <ul class="flex flex-col gap-2" aria-label="Quality gate conditions">
+      @for (condition of policy().conditions; track $index) {
+        <li
+          class="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-muted/40 p-3"
+          [attr.data-condition-index]="$index"
+        >
+          <select
+            class="input w-auto"
+            aria-label="Issue scope"
+            [disabled]="disabled()"
+            (change)="setScope($index, $any($event.target).value)"
+          >
+            @for (scope of scopes; track scope.value) {
+              <option [value]="scope.value" [selected]="condition.scope === scope.value">
+                {{ scope.label }}
+              </option>
+            }
+          </select>
+
+          <select
+            class="input w-auto"
+            aria-label="Severity"
+            [disabled]="disabled()"
+            (change)="setSeverity($index, $any($event.target).value)"
+          >
+            @for (severity of severities; track severity) {
+              <option [value]="severity" [selected]="condition.severity === severity">
+                {{ severity }}
+              </option>
+            }
+          </select>
+
+          <select
+            class="input w-auto"
+            aria-label="Severity match"
+            [disabled]="disabled()"
+            (change)="setMatch($index, $any($event.target).value)"
+          >
+            @for (match of matches; track match.value) {
+              <option [value]="match.value" [selected]="condition.match === match.value">
+                {{ match.label }}
+              </option>
+            }
+          </select>
+
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>max</span>
+            <input
+              type="number"
+              class="input w-24"
+              aria-label="Max allowed issues"
+              min="0"
+              [max]="maxIssuesLimit"
+              step="1"
+              [value]="maxIssuesValue(condition)"
+              [disabled]="disabled()"
+              (input)="setMaxIssues($index, $any($event.target).value)"
+            />
+          </label>
+
+          <button
+            type="button"
+            class="btn ml-auto"
+            aria-label="Remove condition"
+            [disabled]="disabled()"
+            (click)="removeCondition($index)"
+          >
+            <app-icon name="close" class="size-4" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (validationError(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <button type="button" class="btn" [disabled]="!canAdd()" (click)="addCondition()">
+      <app-icon name="plus" class="size-4" />
+      Add condition
+    </button>
+    <span class="sub">
+      All conditions must pass. Dismissed issues (false positive / won't fix) are not counted.
+    </span>
+  </div>
+</div>

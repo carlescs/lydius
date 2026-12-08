@@ -1,3 +1,5 @@
+import { QualityGatePolicy } from '../../../models/quality-gate.model';
+
 /** `GET /api/admin/settings`: settings admins change in the dashboard. */
 export interface ServerSettings {
   /** Whether `/mcp` answers and users may make access tokens for it (ADR 0031). */
@@ -6,4 +8,6 @@ export interface ServerSettings {
   readonly activeBranchWindowDays: number;
   /** Days historical analyses are kept before background cleanup (`0` = keep forever). */
   readonly analysisRetentionDays: number;
+  /** Default quality gate policy for projects without an override. */
+  readonly qualityGate: QualityGatePolicy;
 }

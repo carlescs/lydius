@@ -1,3 +1,4 @@
+using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Core.Rules;
@@ -120,7 +121,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
         analysis.DismissedIssues = counts.Dismissed;
-        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts.NewFailing);
+        var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
+        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts, qualityGate);
         var counted = newFingerprints.Where(fp => !dismissed.Contains(fp)).ToHashSet(StringComparer.Ordinal);
 
         IReadOnlyList<SummaryIssue> topFixed = [];

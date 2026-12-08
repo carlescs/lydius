@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208092926_AddFixSnippets";
+    public override string LastMigrationId => "20261208114246_AddQualityGateSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -504,6 +504,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<string>("QualityGate")
+                    .HasColumnType("jsonb");
+
                 b.Property<string>("RepoUrl")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
@@ -592,6 +595,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("McpEnabled")
                     .HasColumnType("boolean");
+
+                b.Property<string>("QualityGate")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb");
 
                 b.HasKey("Id");
 

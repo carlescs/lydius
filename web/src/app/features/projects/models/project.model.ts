@@ -1,4 +1,5 @@
 import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.model';
+import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { FindingKind } from '../../analyses/models/finding.model';
 import { RuleSettings } from '../../rules/models/rule.model';
 
@@ -71,6 +72,9 @@ export interface ProjectDetail {
   readonly activeBranchWindowDays?: number | null;
   readonly effectiveBranchWindowDays?: number;
   readonly defaultBranchWindowDays?: number;
+  readonly qualityGate?: QualityGatePolicy | null;
+  readonly effectiveQualityGate?: QualityGatePolicy;
+  readonly defaultQualityGate?: QualityGatePolicy;
 }
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
@@ -98,6 +102,8 @@ export interface UpdateProjectRequest {
   readonly ruleSettings?: RuleSettings;
   readonly activeBranchWindowDays?: number;
   readonly clearActiveBranchWindowDays?: boolean;
+  readonly qualityGate?: QualityGatePolicy;
+  readonly clearQualityGate?: boolean;
 }
 
 /** Response of `PATCH /api/admin/projects/{id}`. */
@@ -109,6 +115,7 @@ export interface ProjectSettings {
   readonly disabledRules: readonly string[];
   readonly ruleSettings: RuleSettings;
   readonly activeBranchWindowDays?: number | null;
+  readonly qualityGate?: QualityGatePolicy | null;
 }
 
 /** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */

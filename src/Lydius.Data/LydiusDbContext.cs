@@ -73,6 +73,15 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
                         (a, b) => RuleSettingsJson.Serialize(a) == RuleSettingsJson.Serialize(b),
                         settings => RuleSettingsJson.Serialize(settings).GetHashCode(StringComparison.Ordinal),
                         settings => RuleSettingsJson.Deserialize(RuleSettingsJson.Serialize(settings))));
+            project.Property(p => p.QualityGate)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    policy => QualityGatePolicyJson.SerializeNullable(policy),
+                    json => QualityGatePolicyJson.DeserializeNullable(json),
+                    new ValueComparer<QualityGatePolicy?>(
+                        (a, b) => QualityGatePolicyJson.SerializeNullable(a) == QualityGatePolicyJson.SerializeNullable(b),
+                        policy => policy == null ? 0 : QualityGatePolicyJson.Serialize(policy).GetHashCode(StringComparison.Ordinal),
+                        policy => policy == null ? null : QualityGatePolicyJson.Deserialize(QualityGatePolicyJson.Serialize(policy))));
             project.HasMany(p => p.Branches).WithOne(b => b.Project).HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -265,6 +274,16 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.ActiveBranchWindowDays).HasDefaultValue(BranchWindowLimits.DefaultDays).HasSentinel(-1);
             settings.Property(s => s.AnalysisRetentionDays).HasDefaultValue(RetentionLimits.DefaultDays).HasSentinel(-1);
+            settings.Property(s => s.QualityGate)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb")
+                .HasConversion(
+                    policy => QualityGatePolicyJson.Serialize(policy),
+                    json => QualityGatePolicyJson.Deserialize(json),
+                    new ValueComparer<QualityGatePolicy>(
+                        (a, b) => QualityGatePolicyJson.Serialize(a) == QualityGatePolicyJson.Serialize(b),
+                        policy => QualityGatePolicyJson.Serialize(policy).GetHashCode(StringComparison.Ordinal),
+                        policy => QualityGatePolicyJson.Deserialize(QualityGatePolicyJson.Serialize(policy))));
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");

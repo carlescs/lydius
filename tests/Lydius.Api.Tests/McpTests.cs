@@ -52,6 +52,7 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         Assert.False(initial!.McpEnabled);
         Assert.Equal(BranchWindowLimits.DefaultDays, initial.ActiveBranchWindowDays);
         Assert.Equal(RetentionLimits.DefaultDays, initial.AnalysisRetentionDays);
+        Assert.Equal(QualityGatePolicy.Default.Conditions, initial.QualityGate.Conditions);
         Assert.True(on!.McpEnabled);
         Assert.True(unchanged!.McpEnabled);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -79,6 +80,32 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         Assert.Equal(HttpStatusCode.BadRequest, invalidRetentionNeg.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, invalidRetentionTooHigh.StatusCode);
 
+        var customGate = new QualityGatePolicy(
+        [
+            new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.AtOrAbove, 0),
+            new(QualityGateScope.Open, Severity.Critical, QualityGateSeverityMatch.Exact, 2),
+        ]);
+        var gateUpdated = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { qualityGate = customGate }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        var gateEmpty = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { qualityGate = new QualityGatePolicy([]) }, Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
+        var invalidGateNeg = await admin.PatchAsJsonAsync("/api/admin/settings", new
+        {
+            qualityGate = new QualityGatePolicy([new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, -1)]),
+        }, Ct);
+        var invalidGateDup = await admin.PatchAsJsonAsync("/api/admin/settings", new
+        {
+            qualityGate = new QualityGatePolicy(
+            [
+                new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 0),
+                new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 1),
+            ]),
+        }, Ct);
+        await admin.PatchAsJsonAsync("/api/admin/settings", new { qualityGate = QualityGatePolicy.Default }, Ct);
+
+        Assert.Equal(customGate.Conditions, gateUpdated!.QualityGate.Conditions);
+        Assert.Empty(gateEmpty!.QualityGate.Conditions);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidGateNeg.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidGateDup.StatusCode);
+
         await using (var db = server.Database.CreateDbContext())
         {
             await db.ServerSettings.ExecuteDeleteAsync(Ct);
@@ -89,6 +116,7 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
             new { activeBranchWindowDays = 0, analysisRetentionDays = 0 },
             Ct)).Content.ReadFromJsonAsync<Settings>(Ct);
         Assert.Equal((0, 0), (firstInsertZero!.ActiveBranchWindowDays, firstInsertZero.AnalysisRetentionDays));
+        Assert.Equal(QualityGatePolicy.Default.Conditions, firstInsertZero.QualityGate.Conditions);
         await admin.PatchAsJsonAsync(
             "/api/admin/settings",
             new { activeBranchWindowDays = BranchWindowLimits.DefaultDays, analysisRetentionDays = RetentionLimits.DefaultDays },
@@ -327,7 +355,7 @@ public sealed class McpTests(LydiusTestServer server) : IClassFixture<LydiusTest
         return (await response.Content.ReadFromJsonAsync<PersonalTokenEndpoints.CreatedPersonalTokenResponse>(Ct))!;
     }
 
-    private sealed record Settings(bool McpEnabled, int ActiveBranchWindowDays, int AnalysisRetentionDays);
+    private sealed record Settings(bool McpEnabled, int ActiveBranchWindowDays, int AnalysisRetentionDays, QualityGatePolicy QualityGate);
 
     private sealed record ProjectRow(Guid Id, string Name, GateStatus? Gate, int? OpenIssues);
 }
