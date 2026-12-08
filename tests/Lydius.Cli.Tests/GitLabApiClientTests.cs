@@ -72,6 +72,19 @@ public sealed class GitLabApiClientTests
     }
 
     [Fact]
+    public async Task Replies_are_notes_on_the_discussion()
+    {
+        var handler = new RecordingHandler(_ => Json("{}"));
+        using var http = handler.ClientLike(GitLabApiClient.CreateHttpClient(ApiUrl, "t"));
+
+        await new GitLabApiClient(http, "42").ReplyToThreadAsync("12", new HostThread("d1", true, "", false), "fixed", TestContext.Current.CancellationToken);
+
+        var (request, body) = Assert.Single(handler.Requests);
+        Assert.Equal("POST /api/v4/projects/42/merge_requests/12/discussions/d1/notes", $"{request.Method} {request.RequestUri!.AbsolutePath}");
+        Assert.Equal("""{"body":"fixed"}""", body);
+    }
+
+    [Fact]
     public async Task Errors_carry_the_status_code()
     {
         var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("""{"message":"403 Forbidden"}""") });

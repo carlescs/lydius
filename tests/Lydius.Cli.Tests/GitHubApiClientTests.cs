@@ -97,6 +97,71 @@ public sealed class GitHubApiClientTests
     }
 
     [Fact]
+    public async Task Threads_are_resolved_over_graphql_and_replies_go_to_the_first_comment()
+    {
+        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/api/graphql" when request.Content!.ReadAsStringAsync().Result.Contains("reviewThreads", StringComparison.Ordinal) => Json("""
+                {"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+                  {"id":"PRRT_a","isResolved":true,"comments":{"nodes":[{"databaseId":55}]}},
+                  {"id":"PRRT_b","isResolved":false,"comments":{"nodes":[{"databaseId":56}]}}]}}}}}
+                """),
+            "/api/graphql" => Json("""{"data":{"resolveReviewThread":{"thread":{"id":"PRRT_b"}}}}"""),
+            "/api/v3/user" => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            var path when path.EndsWith("/comments", StringComparison.Ordinal) => Json("""
+                [{"id":55,"body":"first","user":{"login":"github-actions[bot]"}},
+                 {"id":56,"body":"second","user":{"login":"github-actions[bot]"}},
+                 {"id":57,"body":"no thread","user":{"login":"someone"}},
+                 {"id":58,"body":"a reply","user":{"login":"github-actions[bot]"},"in_reply_to_id":56}]
+                """),
+            _ => Json("{}"),
+        });
+        using var http = handler.ClientLike(GitHubApiClient.CreateHttpClient(new Uri("https://ghe.example/api/v3"), "t"));
+        var client = new GitHubApiClient(http, "owner/repo");
+
+        var threads = await client.ListLineThreadsAsync("7", TestContext.Current.CancellationToken);
+        await client.ReplyToThreadAsync("7", threads[1], "fixed", TestContext.Current.CancellationToken);
+        await client.SetThreadResolvedAsync("7", threads[1], resolved: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                new HostThread("PRRT_a", true, "first", Resolved: true, "55"),
+                new HostThread("PRRT_b", true, "second", Resolved: false, "56"),
+                new HostThread("57", false, "no thread", Resolved: false, "57"),
+            ],
+            threads);
+        var graphQlQuery = handler.Requests.Single(r => r.Body?.Contains("reviewThreads", StringComparison.Ordinal) == true).Body!;
+        Assert.Contains("\"variables\":{\"owner\":\"owner\",\"name\":\"repo\",\"number\":7}", graphQlQuery, StringComparison.Ordinal);
+        Assert.Equal(
+            ["POST /api/v3/repos/owner/repo/pulls/7/comments/56/replies", "PATCH /api/v3/repos/owner/repo/pulls/comments/56", "POST /api/graphql"],
+            Enumerable.Range(handler.Requests.Count - 3, 3).Select(handler.Line));
+        Assert.Equal("""{"body":"fixed"}""", handler.Requests[^3].Body);
+        Assert.Contains("resolveReviewThread", handler.Requests[^1].Body, StringComparison.Ordinal);
+        Assert.Contains("\"variables\":{\"id\":\"PRRT_b\"}", handler.Requests[^1].Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_graphql_threads_fall_back_to_the_fixed_mark()
+    {
+        var marked = GitHubApiClient.MarkResolved("<!-- m -->\ntext", resolved: true);
+        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/graphql" => Json("""{"errors":[{"type":"FORBIDDEN","message":"Resource not accessible by integration"}]}"""),
+            "/user" => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            _ => Json("[{\"id\":55,\"body\":" + System.Text.Json.JsonSerializer.Serialize(marked) + ",\"user\":{\"login\":\"github-actions[bot]\"}}]"),
+        });
+        using var http = handler.ClientLike(GitHubApiClient.CreateHttpClient(new Uri("https://api.github.com"), "t"));
+        var client = new GitHubApiClient(http, "owner/repo");
+
+        var thread = Assert.Single(await client.ListLineThreadsAsync("7", TestContext.Current.CancellationToken));
+        await client.SetThreadResolvedAsync("7", thread, resolved: false, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new HostThread("55", true, marked, Resolved: true, "55"), thread);
+        Assert.Single(handler.Requests, r => r.Request.RequestUri!.AbsolutePath == "/graphql");
+        Assert.Equal("PATCH /repos/owner/repo/pulls/comments/55", handler.Line(handler.Requests.Count - 1));
+    }
+
+    [Fact]
     public void Marking_fixed_and_reopening_round_trips()
     {
         const string body = "<!-- lydius:finding:ab -->\n🟠 **High**\n\nmessage\n";

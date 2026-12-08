@@ -147,6 +147,13 @@ internal sealed class AzureDevOpsClient : IAzureDevOpsClient
         api.SendAsync(
             HttpMethod.Patch, $"{PullRequest(mergeRequest)}/threads/{thread.Id}?{Version}", new { status = resolved ? FixedStatus : ActiveStatus }, ct);
 
+    public Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct) =>
+        api.SendAsync(
+            HttpMethod.Post,
+            $"{PullRequest(mergeRequest)}/threads/{thread.Id}/comments?{Version}",
+            new { parentCommentId = long.Parse(thread.CommentId ?? "1", CultureInfo.InvariantCulture), content = body, commentType = TextComment },
+            ct);
+
     private async Task<List<Thread>> ThreadsAsync(string mergeRequest, CancellationToken ct) =>
         [.. (await api.SendAsync<ListOf<Thread>>(HttpMethod.Get, $"{PullRequest(mergeRequest)}/threads?{Version}", null, ct)).Value
             .Where(t => !t.IsDeleted)];

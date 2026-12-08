@@ -72,7 +72,7 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
    lydius scan --path .
    ```
 
-   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update, plus a review comment on each new issue that sits on a line the pull request adds (marked fixed when a later scan no longer reports it as new). Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
+   In GitHub Actions, give the step the workflow's `GITHUB_TOKEN` and Lydius also reports to GitHub: a **Lydius** check run with the gate as its conclusion and new issues as annotations, and on pull requests one summary comment (new and fixed issues, a link to the dashboard) that later scans update, plus a review comment on each new issue that sits on a line the pull request adds (resolved, with a reply saying whether it was fixed, when a later scan no longer reports it as new). Without `GITHUB_TOKEN`, or with `--no-github`, it only sets the exit code.
 
    ```yaml
    on: [push, pull_request]
@@ -96,7 +96,7 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
              GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
    ```
 
-   In GitLab CI, set `LYDIUS_GITLAB_TOKEN` (a project access token with the `api` scope and the Developer role, stored as a masked CI/CD variable; `CI_JOB_TOKEN` cannot write comments) and Lydius reports to GitLab: a **Lydius** commit status in the pipeline, and in merge request pipelines one summary comment that later scans update, plus a discussion on each new issue that sits on a line the merge request adds. When a later scan no longer reports an issue as new, its discussion is resolved. Without the token, or with `--no-gitlab`, it only sets the exit code.
+   In GitLab CI, set `LYDIUS_GITLAB_TOKEN` (a project access token with the `api` scope and the Developer role, stored as a masked CI/CD variable; `CI_JOB_TOKEN` cannot write comments) and Lydius reports to GitLab: a **Lydius** commit status in the pipeline, and in merge request pipelines one summary comment that later scans update, plus a discussion on each new issue that sits on a line the merge request adds. When a later scan no longer reports an issue as new, its discussion is resolved with a reply saying whether it was fixed. Without the token, or with `--no-gitlab`, it only sets the exit code.
 
    ```yaml
    lydius:
@@ -112,7 +112,7 @@ Users can add **passkeys** on their account page (fingerprint, face, device PIN 
        # LYDIUS_TOKEN and LYDIUS_GITLAB_TOKEN: masked CI/CD variables
    ```
 
-   In Azure Pipelines (Azure Repos Git), map the build token into the step and Lydius reports to Azure DevOps: a **lydius** status on the pull request (or the commit), one summary comment that later scans update, and a comment thread on each new issue on a line the pull request adds, resolved when it is gone. The project's build service needs "Contribute to pull requests" on the repository. Without `SYSTEM_ACCESSTOKEN`, or with `--no-azure-devops`, it only sets the exit code.
+   In Azure Pipelines (Azure Repos Git), map the build token into the step and Lydius reports to Azure DevOps: a **lydius** status on the pull request (or the commit), one summary comment that later scans update, and a comment thread on each new issue on a line the pull request adds, resolved with a reply when it is gone. The project's build service needs "Contribute to pull requests" on the repository. Without `SYSTEM_ACCESSTOKEN`, or with `--no-azure-devops`, it only sets the exit code.
 
    ```yaml
    steps:

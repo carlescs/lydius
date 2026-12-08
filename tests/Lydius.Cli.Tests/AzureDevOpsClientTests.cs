@@ -107,6 +107,18 @@ public sealed class AzureDevOpsClientTests
         Assert.Equal(($"PATCH {Repo}/pullRequests/31/threads/9/comments/1?api-version=7.1", """{"content":"new"}"""), (handler.Line(1), handler.Requests[1].Body));
     }
 
+    [Fact]
+    public async Task Replies_are_text_comments_under_the_threads_first_comment()
+    {
+        var handler = new RecordingHandler(_ => Json("{}"));
+
+        await Client(handler).ReplyToThreadAsync("31", new HostThread("8", true, "b", false, "1"), "fixed", TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            ($"POST {Repo}/pullRequests/31/threads/8/comments?api-version=7.1", """{"parentCommentId":1,"content":"fixed","commentType":1}"""),
+            (handler.Line(0), handler.Requests[0].Body));
+    }
+
     private static AzureDevOpsClient Client(RecordingHandler handler) =>
         new(handler.ClientLike(AzureDevOpsClient.CreateHttpClient(new Uri("https://dev.azure.com/acme/"), "ado-test-token")), "My Shop", "repo-guid");
 }

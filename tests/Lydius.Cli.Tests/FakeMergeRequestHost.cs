@@ -82,6 +82,15 @@ internal abstract class FakeMergeRequestHost : IMergeRequestHost
         return Task.CompletedTask;
     }
 
+    public List<(string ThreadId, string Body)> Replies { get; } = [];
+
+    public Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct)
+    {
+        Record($"POST {mergeRequest} thread {thread.Id} reply");
+        Replies.Add((thread.Id, body));
+        return Task.CompletedTask;
+    }
+
     protected void Record(string call)
     {
         if (FailWith is { } status)

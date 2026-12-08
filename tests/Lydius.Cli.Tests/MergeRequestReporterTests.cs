@@ -67,24 +67,55 @@ public sealed class MergeRequestReporterTests
     }
 
     [Fact]
-    public async Task Later_scans_keep_their_threads_reopen_returning_issues_and_resolve_gone_ones()
+    public async Task Later_scans_keep_their_threads_reopen_returning_issues_and_resolve_gone_ones_with_a_reply()
     {
-        host.AddFile("a.cs", 1, 2, 3);
+        host.AddFile("a.cs", 1, 2, 3, 4);
         var kept = Sast("r/kept", Severity.High, "a.cs", 1);
         var returning = Sast("r/returning", Severity.High, "a.cs", 2);
         var gone = Sast("r/gone", Severity.High, "a.cs", 3);
+        var dismissed = Sast("r/dismissed", Severity.High, "a.cs", 4);
         host.Threads.Add(Ours("t-kept", kept, resolved: false));
         host.Threads.Add(Ours("t-returning", returning, resolved: true));
         host.Threads.Add(Ours("t-gone", gone, resolved: false));
+        host.Threads.Add(Ours("t-dismissed", dismissed, resolved: false));
         host.Threads.Add(new HostThread("t-person", Mine: false, MergeRequestReporter.ThreadBody(gone, null), Resolved: false));
 
-        var output = await ReportAsync([kept, returning], Response(kept, returning));
+        // The dismissed issue is still found, but no longer new.
+        var output = await ReportAsync([kept, returning, dismissed], Response(kept, returning));
 
         Assert.Empty(host.CreatedThreads);
         Assert.Equal(
-            ["PUT 12 thread t-returning resolved=False", "PUT 12 thread t-gone resolved=True"],
-            host.Calls.Where(c => c.Contains("resolved", StringComparison.Ordinal)));
-        Assert.Contains("0 new comment(s) on the changed lines of merge request !12, 1 reopened, 1 resolved (no longer new).", output, StringComparison.Ordinal);
+            [
+                "PUT 12 thread t-returning resolved=False", "POST 12 thread t-returning reply",
+                "POST 12 thread t-gone reply", "PUT 12 thread t-gone resolved=True",
+                "POST 12 thread t-dismissed reply", "PUT 12 thread t-dismissed resolved=True",
+            ],
+            host.Calls.Where(c => c.Contains("thread t-", StringComparison.Ordinal)));
+        Assert.Equal(
+            [
+                ("t-returning", MergeRequestReporter.ReopenedReply(HeadSha, AnalysisUrl)),
+                ("t-gone", MergeRequestReporter.ResolvedReply(isFixed: true, HeadSha, AnalysisUrl)),
+                ("t-dismissed", MergeRequestReporter.ResolvedReply(isFixed: false, HeadSha, AnalysisUrl)),
+            ],
+            host.Replies);
+        Assert.StartsWith("✅ **Fixed** in `feedfac`: Lydius no longer finds this issue.", host.Replies[1].Body, StringComparison.Ordinal);
+        Assert.StartsWith("✅ **Resolved** in `feedfac`: Lydius still finds this issue", host.Replies[2].Body, StringComparison.Ordinal);
+        Assert.Contains(
+            "0 new comment(s) on the changed lines of merge request !12, 1 reopened, 2 resolved (1 fixed, 1 no longer new).", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Threads_that_are_already_resolved_get_no_reply()
+    {
+        host.AddFile("a.cs", 1);
+        var gone = Sast("r/gone", Severity.High, "a.cs", 1);
+        var kept = Sast("r/kept", Severity.High, "a.cs", 1);
+        host.Threads.Add(Ours("t-gone", gone, resolved: true));
+
+        await ReportAsync([kept], Response(kept));
+
+        Assert.Empty(host.Replies);
+        Assert.DoesNotContain(host.Calls, c => c.Contains("t-gone", StringComparison.Ordinal));
     }
 
     [Fact]

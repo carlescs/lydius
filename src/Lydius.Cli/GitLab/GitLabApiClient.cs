@@ -93,6 +93,9 @@ internal sealed class GitLabApiClient(HttpClient http, string project) : IGitLab
             null,
             ct);
 
+    public Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct) =>
+        api.SendAsync(HttpMethod.Post, $"{MergeRequest(mergeRequest)}/discussions/{Uri.EscapeDataString(thread.Id)}/notes", new { body }, ct);
+
     /// <summary>The token's user, to tell the CLI's own notes from people's.</summary>
     private async Task<long> MeAsync(CancellationToken ct) => me ??= (await api.SendAsync<User>(HttpMethod.Get, "user", null, ct)).Id;
 
