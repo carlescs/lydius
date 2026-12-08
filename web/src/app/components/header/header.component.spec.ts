@@ -8,7 +8,7 @@ import { of } from 'rxjs';
 import { SidebarService } from '../../services/sidebar.service';
 import { currentUser } from '../../testing/fixtures';
 import { loadSession } from '../../testing/session';
-import { HeaderComponent } from './header.component';
+import { HeaderComponent, initialsOf } from './header.component';
 
 @Component({ template: '' })
 class BlankPage {}
@@ -53,9 +53,11 @@ describe('HeaderComponent', () => {
     http.verify();
   });
 
-  it('shows the signed-in user menu trigger and sign-out button', async () => {
+  it('shows the signed-in user as a badge with initials, and a sign-out button', async () => {
     await render(true);
-    expect(userMenuTrigger().textContent).toContain('Ada');
+    expect(userMenuTrigger().textContent?.trim()).toBe('A');
+    expect(userMenuTrigger().getAttribute('aria-label')).toBe('User menu for Ada');
+    expect(userMenuTrigger().title).toBe('Ada');
     expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('false');
     expect(button('Sign out')).toBeTruthy();
     expect(userMenu()).toBeNull();
@@ -69,6 +71,7 @@ describe('HeaderComponent', () => {
 
     const menu = userMenu()!;
     expect(menu).toBeTruthy();
+    expect(menu.textContent).toContain('Ada');
     expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('true');
     const settingsItem = menu.querySelector<HTMLAnchorElement>('a[role="menuitem"]')!;
     expect(settingsItem.textContent?.trim()).toBe('Settings');
@@ -97,6 +100,20 @@ describe('HeaderComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/projects');
     fixture.detectChanges();
     expect(userMenu()).toBeNull();
+  });
+
+  it('builds the badge from the user name when there is no display name', async () => {
+    await render(true, null);
+    expect(userMenuTrigger().textContent?.trim()).toBe(initialsOf(userMenuTrigger().title));
+    expect(userMenuTrigger().textContent?.trim()).not.toBe('');
+  });
+
+  it('takes initials from the first and last words of a name', () => {
+    expect(initialsOf('Ada Lovelace')).toBe('AL');
+    expect(initialsOf('Ada King Lovelace')).toBe('AL');
+    expect(initialsOf('ada')).toBe('A');
+    expect(initialsOf('grace.hopper')).toBe('GH');
+    expect(initialsOf('  ')).toBe('?');
   });
 
   it('ends on the sign-in page after signing out', async () => {
