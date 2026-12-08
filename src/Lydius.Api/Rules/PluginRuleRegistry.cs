@@ -17,13 +17,22 @@ internal sealed partial class PluginRuleRegistry : IRuleRegistry, IDisposable
     private readonly Lock reloadLock = new();
     private RuleRegistry current = RuleRegistry.Empty;
 
+    private static string ConfiguredPath(IConfiguration configuration)
+    {
+        if (configuration["Lydius:Plugins:Path"] is { Length: > 0 } configured)
+        {
+            return configured;
+        }
+
+        return Environment.GetEnvironmentVariable(PluginCatalog.PathVariable) is { Length: > 0 } variable
+            ? variable
+            : PluginCatalog.DefaultPath;
+    }
+
     public PluginRuleRegistry(IConfiguration configuration, ILogger<PluginRuleRegistry> logger)
     {
         this.logger = logger;
-        PluginsPath = Path.GetFullPath(
-            configuration["Lydius:Plugins:Path"] is { Length: > 0 } configured ? configured
-            : Environment.GetEnvironmentVariable(PluginCatalog.PathVariable) is { Length: > 0 } variable ? variable
-            : PluginCatalog.DefaultPath);
+        PluginsPath = Path.GetFullPath(ConfiguredPath(configuration));
         reloadTimer = new Timer(_ => Reload(), null, Timeout.Infinite, Timeout.Infinite);
         Reload();
 

@@ -25,12 +25,7 @@ public sealed record RuleParameterDefinition(
         switch (Type)
         {
             case RuleParameterType.Integer:
-                if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var whole))
-                {
-                    return "Must be a whole number.";
-                }
-
-                return ValidateRange(whole);
+                return ValidateInteger(value);
 
             case RuleParameterType.Number:
                 return value.ValueKind == JsonValueKind.Number ? ValidateRange(value.GetDouble()) : "Must be a number.";
@@ -50,6 +45,11 @@ public sealed record RuleParameterDefinition(
                 return "Unknown parameter type.";
         }
     }
+
+    private string? ValidateInteger(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var whole)
+            ? ValidateRange(whole)
+            : "Must be a whole number.";
 
     private string? ValidateRange(double value) =>
         (Minimum is { } min && value < min) || (Maximum is { } max && value > max)
