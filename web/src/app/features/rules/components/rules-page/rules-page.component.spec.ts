@@ -63,7 +63,7 @@ describe('RulesPageComponent', () => {
     expect(rows.map((row) => row.querySelector('code')?.textContent)).toEqual([
       'csharp/sql-injection',
       'csharp/weak-hash',
-      'csharp/cyclomatic-complexity',
+      'csharp/complexity',
       'secret/jwt',
       'sca/vulnerable-dependency',
     ]);
@@ -71,9 +71,13 @@ describe('RulesPageComponent', () => {
       'https://cwe.mitre.org/data/definitions/89.html',
     );
     expect(rows[0].querySelector('app-severity-badge')?.textContent).toContain('High');
-    expect(rows[2].querySelector('[data-test="parameter"]')?.textContent).toContain(
-      'Maximum complexity: 15 (1 to 1000)',
+    const parameters = [...rows[2].querySelectorAll('[data-test="parameter"]')].map(
+      (el) => el.textContent?.trim(),
     );
+    expect(parameters).toEqual([
+      'Setting · Calculation: Cyclomatic (Cyclomatic, Cognitive)',
+      'Setting · Maximum complexity: 15 (1 to 1000)',
+    ]);
     expect(rows[4].textContent).toContain('Per advisory');
   });
 

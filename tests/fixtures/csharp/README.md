@@ -16,7 +16,7 @@ Expected findings (`csharp/jwt-validation-disabled` needs a NuGet package, so on
 | `Legacy/SessionStore.cs` | `csharp/binary-formatter` |
 | `Memory/Buffers.cs` | `csharp/unbounded-stackalloc` ×2 (unbounded runtime length, `stackalloc` inside a loop) |
 | `Net/Clients.cs` | `csharp/tls-validation-disabled` ×2 (lambda, method group) |
-| `Quality/Router.cs` | `csharp/cyclomatic-complexity` (a `switch` with sixteen cases: complexity 17 against the default maximum of 15, Low; the five-arm `switch` expression is safe), `csharp/nested-ternary` (chained `?:` in `Tier`, Low; single `?:` in `Label` is safe) |
+| `Quality/Router.cs` | `csharp/complexity` (a `switch` with sixteen cases: cyclomatic complexity 17 against the default maximum of 15, Low; the five-arm `switch` expression is safe), `csharp/nested-ternary` (chained `?:` in `Tier`, Low; single `?:` in `Label` is safe) |
 | `Security/Ciphers.cs` | `csharp/weak-cipher` ×2 (DES, ECB as Medium) |
 | `Security/Credentials.cs` | `csharp/hardcoded-credential` ×4 (constant, `NetworkCredential`, remote connection string, local connection string as Low) |
 | `Security/Hashing.cs` | `csharp/weak-hash` ×2 (MD5, SHA-1) |

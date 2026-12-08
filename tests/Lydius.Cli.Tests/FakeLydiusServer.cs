@@ -51,15 +51,33 @@ internal sealed class FakeLydiusServer : ILydiusServer
     /// <summary>What <see cref="GetProjectRulesAsync"/> answers.</summary>
     public List<string> DisabledRules { get; } = [];
 
-    /// <summary>The project's <c>csharp/cyclomatic-complexity</c> maximum, sent as a rule setting; null sends none (the default).</summary>
-    public int? MaxCyclomaticComplexity { get; set; }
+    /// <summary>The project's <c>csharp/complexity</c> maximum, sent as a rule setting; null sends none (the default).</summary>
+    public int? MaxComplexity { get; set; }
 
-    public Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct) =>
-        Task.FromResult(new ProjectRulesResponse(
-            [.. DisabledRules],
-            MaxCyclomaticComplexity is { } max
-                ? new Lydius.Core.Rules.RuleSettings { ["csharp/cyclomatic-complexity"] = new() { ["max"] = System.Text.Json.JsonSerializer.SerializeToElement(max) } }
-                : null));
+    /// <summary>The project's <c>csharp/complexity</c> calculation, sent as a rule setting; null sends none (the default).</summary>
+    public string? ComplexityCalculation { get; set; }
+
+    public Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct)
+    {
+        Lydius.Core.Rules.RuleSettings? settings = null;
+        if (MaxComplexity is not null || ComplexityCalculation is not null)
+        {
+            var values = new Dictionary<string, System.Text.Json.JsonElement>();
+            if (MaxComplexity is { } max)
+            {
+                values["max"] = System.Text.Json.JsonSerializer.SerializeToElement(max);
+            }
+
+            if (ComplexityCalculation is { } calculation)
+            {
+                values["calculation"] = System.Text.Json.JsonSerializer.SerializeToElement(calculation);
+            }
+
+            settings = new Lydius.Core.Rules.RuleSettings { ["csharp/complexity"] = values };
+        }
+
+        return Task.FromResult(new ProjectRulesResponse([.. DisabledRules], settings));
+    }
 
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>
         advisories.QueryAsync(packages, ct);

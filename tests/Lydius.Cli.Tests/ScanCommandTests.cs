@@ -180,7 +180,7 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
-    public async Task Reports_methods_above_the_projects_cyclomatic_complexity_maximum()
+    public async Task Reports_methods_above_the_projects_complexity_maximum()
     {
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
@@ -196,24 +196,63 @@ public sealed class ScanCommandTests
             }
             """,
             TestContext.Current.CancellationToken);
-        server.MaxCyclomaticComplexity = 3;
+        server.MaxComplexity = 3;
 
         await RunAsync(Scan(repo.Path));
 
         var finding = Assert.Single(server.Uploads.Single().Findings);
-        Assert.Equal("csharp/cyclomatic-complexity", finding.RuleId);
-        Assert.Contains("complexity of 4, above the maximum of 3", finding.Message, StringComparison.Ordinal);
+        Assert.Equal("csharp/complexity", finding.RuleId);
+        Assert.Contains("cyclomatic complexity of 4, above the maximum of 3", finding.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Allows_methods_up_to_the_projects_cyclomatic_complexity_maximum()
+    public async Task Uses_cognitive_complexity_when_configured_for_the_project()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Router.cs"),
+            """
+            class Router
+            {
+                int Route(int a, bool b)
+                {
+                    if (a > 0)
+                    {
+                        if (b)
+                        {
+                            for (var i = 0; i < a; i++)
+                            {
+                                return i;
+                            }
+                        }
+                    }
+                    return 0;
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        server.MaxComplexity = 5;
+        server.ComplexityCalculation = "Cognitive";
+
+        await RunAsync(Scan(repo.Path));
+
+        var finding = Assert.Single(server.Uploads.Single().Findings);
+        Assert.Equal("csharp/complexity", finding.RuleId);
+        Assert.Contains("cognitive complexity of 6, above the maximum of 5", finding.Message, StringComparison.Ordinal);
+        Assert.NotNull(finding.Complexity);
+        Assert.Equal((6, 5, 0, "Cognitive"), (finding.Complexity.Complexity, finding.Complexity.Maximum, finding.Complexity.Base, finding.Complexity.Calculation));
+        Assert.Equal([1, 2, 3], finding.Complexity.Points.Select(p => p.Weight));
+    }
+
+    [Fact]
+    public async Task Allows_methods_up_to_the_projects_complexity_maximum()
     {
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
             "class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
             TestContext.Current.CancellationToken);
-        server.MaxCyclomaticComplexity = 4;
+        server.MaxComplexity = 4;
 
         await RunAsync(Scan(repo.Path));
 
@@ -228,8 +267,8 @@ public sealed class ScanCommandTests
             Path.Combine(repo.Path, "Router.cs"),
             "class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
             TestContext.Current.CancellationToken);
-        server.MaxCyclomaticComplexity = 1;
-        server.DisabledRules.Add("csharp/cyclomatic-complexity");
+        server.MaxComplexity = 1;
+        server.DisabledRules.Add("csharp/complexity");
 
         await RunAsync(Scan(repo.Path));
 

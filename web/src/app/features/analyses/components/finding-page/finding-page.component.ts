@@ -91,15 +91,17 @@ export class FindingPageComponent {
     if (!complexity) return [];
     const activeKind = this.activeKind();
     const selectedLine = this.focusLine()?.line ?? null;
-    return complexity.points.map((p, index) => {
-      const running = index + 2;
+    let running = complexity.base ?? 1;
+    return complexity.points.map((p) => {
+      const weight = p.weight ?? 1;
+      running += weight;
       const overLimit = complexity.maximum > 0 && running > complexity.maximum;
       return {
         line: p.line,
         column: p.column,
         length: tokenLength(p.kind),
         label: p.kind,
-        tooltip: `+1 (${p.kind}) · sum ${running}`,
+        tooltip: `+${weight} (${p.kind}) · sum ${running}`,
         active:
           (activeKind !== null && p.kind === activeKind) ||
           (selectedLine !== null && p.line === selectedLine),
@@ -114,25 +116,32 @@ export class FindingPageComponent {
     const activeKind = this.activeKind();
     const selectedLine = this.focusLine()?.line ?? null;
 
-    const byLine = new Map<number, { kinds: string[]; running: number; active: boolean }>();
-    complexity.points.forEach((p, index) => {
-      const running = index + 2;
+    const byLine = new Map<
+      number,
+      { kinds: string[]; added: number; running: number; active: boolean }
+    >();
+    let running = complexity.base ?? 1;
+    for (const p of complexity.points) {
+      const weight = p.weight ?? 1;
+      running += weight;
       const isActive =
         (activeKind !== null && p.kind === activeKind) ||
         (selectedLine !== null && p.line === selectedLine);
       const entry = byLine.get(p.line);
       if (entry) {
         entry.kinds.push(p.kind);
+        entry.added += weight;
         entry.running = running;
         entry.active = entry.active || isActive;
       } else {
-        byLine.set(p.line, { kinds: [p.kind], running, active: isActive });
+        byLine.set(p.line, { kinds: [p.kind], added: weight, running, active: isActive });
       }
-    });
+    }
 
     return [...byLine.entries()].map(([line, group]) => ({
       line,
       kinds: group.kinds,
+      added: group.added,
       running: group.running,
       overLimit: complexity.maximum > 0 && group.running > complexity.maximum,
       active: group.active,
@@ -142,8 +151,8 @@ export class FindingPageComponent {
   protected readonly gutterBadges = computed<readonly CodeGutterBadge[]>(() =>
     this.complexityLines().map((group) => ({
       line: group.line,
-      text: `+${group.kinds.length}`,
-      tooltip: `+${group.kinds.length} (${group.kinds.join(', ')}) · sum ${group.running}`,
+      text: `+${group.added}`,
+      tooltip: `+${group.added} (${group.kinds.join(', ')}) · sum ${group.running}`,
       overLimit: group.overLimit,
       active: group.active,
     })),
@@ -153,26 +162,27 @@ export class FindingPageComponent {
     const d = this.detail.value();
     const complexity = d?.complexity;
     if (!d || !complexity) return [];
+    const base = complexity.base ?? 1;
     const selectedLine = this.focusLine()?.line ?? null;
     const baseLine = d.finding.line ?? d.snippet?.startLine ?? null;
     const groups = this.complexityLines();
 
     const badges: CodeLineBadge[] = [];
-    if (baseLine !== null && !groups.some((group) => group.line === baseLine)) {
+    if (base > 0 && baseLine !== null && !groups.some((group) => group.line === baseLine)) {
       badges.push({
         line: baseLine,
-        text: '  · 1 (base)',
-        overLimit: complexity.maximum > 0 && 1 > complexity.maximum,
+        text: `  · ${base} (base)`,
+        overLimit: complexity.maximum > 0 && base > complexity.maximum,
         active: selectedLine !== null && selectedLine === baseLine,
       });
     }
 
     for (const group of groups) {
       const labels = group.kinds.join(', ');
-      const prefix = group.line === baseLine ? '1 (base) + ' : '+';
+      const prefix = base > 0 && group.line === baseLine ? `${base} (base) + ` : '+';
       badges.push({
         line: group.line,
-        text: `  · ${prefix}${group.kinds.length} (${labels}) · sum ${group.running}`,
+        text: `  · ${prefix}${group.added} (${labels}) · sum ${group.running}`,
         overLimit: group.overLimit,
         active: group.active,
       });
@@ -242,6 +252,6 @@ export class FindingPageComponent {
 
 function tokenLength(kind: string): number {
   if (kind === '?:') return 1;
-  if (kind === 'switch arm') return 1;
+  if (kind === 'switch arm' || kind === 'recursion') return 1;
   return kind.length;
 }

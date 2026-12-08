@@ -45,7 +45,7 @@ public sealed record MergeRequestRef(string Id, string TargetBranch, string? Tit
 /// Null for other findings and from CLIs older than this field.
 /// </param>
 /// <param name="Complexity">
-/// For cyclomatic complexity findings, how the score was calculated. Null for other findings and older CLIs.
+/// For complexity findings, how the score was calculated. Null for other findings and older CLIs.
 /// </param>
 public sealed record UploadedFinding(
     string RuleId,

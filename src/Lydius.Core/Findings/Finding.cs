@@ -34,6 +34,6 @@ public sealed record Finding
     /// </summary>
     public LineRange? SnippetLines { get; init; }
 
-    /// <summary>For cyclomatic complexity findings: the total, project maximum and each decision point.</summary>
+    /// <summary>For complexity findings: the total, project maximum and each contributing point.</summary>
     public ComplexityBreakdown? Complexity { get; init; }
 }

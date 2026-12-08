@@ -121,7 +121,7 @@ public sealed record FindingItem(
 /// For a vulnerable dependency, how it gets into the project: paths from a direct dependency (or local
 /// project) to the vulnerable package, shortest first. Empty for other findings and older CLIs.
 /// </param>
-/// <param name="Complexity">For cyclomatic complexity findings, how the score was calculated; null otherwise.</param>
+/// <param name="Complexity">For complexity findings, how the score was calculated; null otherwise.</param>
 public sealed record FindingDetail(
     FindingItem Finding,
     int? EndLine,

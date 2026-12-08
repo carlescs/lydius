@@ -29,7 +29,7 @@ public interface ICSharpRule
 /// </summary>
 /// <param name="Severity">Overrides the rule's severity for this match.</param>
 /// <param name="SnippetNode">When set, the snippet covers this node instead of only a few lines around <paramref name="Node"/>.</param>
-/// <param name="Complexity">For cyclomatic complexity findings, how the score was calculated.</param>
+/// <param name="Complexity">For complexity findings, how the score was calculated.</param>
 public sealed record RuleMatch(
     SyntaxNode Node,
     string Message,

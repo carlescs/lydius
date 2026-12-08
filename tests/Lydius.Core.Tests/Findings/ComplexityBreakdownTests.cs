@@ -22,6 +22,9 @@ public sealed class ComplexityBreakdownTests
 
         Assert.NotEqual(baseline, baseline with { Complexity = 4 });
         Assert.NotEqual(baseline, baseline with { Maximum = 2 });
+        Assert.NotEqual(baseline, baseline with { Base = 0 });
+        Assert.NotEqual(baseline, baseline with { Calculation = "Cognitive" });
+        Assert.NotEqual(baseline, baseline with { Points = [new("if", 11, 5, 2), new("?:", 12, 9)] });
         Assert.NotEqual(baseline, baseline with { Points = [new("if", 11, 5), new("&&", 12, 9)] });
         Assert.NotEqual(baseline, baseline with { Points = [new("if", 11, 5)] });
     }

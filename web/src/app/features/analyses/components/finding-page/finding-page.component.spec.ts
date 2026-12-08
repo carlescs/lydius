@@ -115,7 +115,7 @@ describe('FindingPageComponent', () => {
       ...detail,
       finding: {
         ...detail.finding,
-        ruleId: 'csharp/cyclomatic-complexity',
+        ruleId: 'csharp/complexity',
         severity: 'Low',
         line: 10,
         message: "'M' has a cyclomatic complexity of 4, above the maximum of 2.",
@@ -183,6 +183,54 @@ describe('FindingPageComponent', () => {
         .querySelector('.code-viewer-gutter-badge')
         ?.classList.contains('code-viewer-gutter-badge-active'),
     ).toBe(true);
+  });
+
+  it('shows weighted cognitive complexity badges without a base badge when base is 0', async () => {
+    const element = await render({
+      ...detail,
+      finding: {
+        ...detail.finding,
+        ruleId: 'csharp/complexity',
+        severity: 'Low',
+        line: 10,
+        message: "'M' has a cognitive complexity of 4, above the maximum of 2.",
+      },
+      endLine: 10,
+      snippet: {
+        startLine: 10,
+        text: 'void M(bool b)\n{\n  if (b)\n  {\n    if (!b) { M(false); }\n  }\n}',
+      },
+      complexity: {
+        complexity: 4,
+        maximum: 2,
+        base: 0,
+        calculation: 'Cognitive',
+        points: [
+          { kind: 'if', line: 12, column: 3, weight: 1 },
+          { kind: 'if', line: 14, column: 5, weight: 2 },
+          { kind: 'recursion', line: 14, column: 15, weight: 1 },
+        ],
+      },
+    });
+
+    expect(element.querySelector('[data-testid="complexity-breakdown"]')).toBeTruthy();
+
+    const badges = editors[0].decorations.filter((d) => d.options['after']);
+    expect(badges.map((b) => (b.options['after'] as { content: string }).content)).toEqual([
+      '  · +1 (if) · sum 1',
+      '  · +3 (if, recursion) · sum 4',
+    ]);
+    expect(badges[0].options['className']).toBeUndefined();
+    expect(badges[1].options['className']).toBe('code-viewer-line-over');
+
+    const gutterPills = editors[0].glyphWidgets.map((w) =>
+      w.domNode.querySelector('.code-viewer-gutter-badge'),
+    );
+    expect(gutterPills.map((p) => p?.textContent)).toEqual(['+1', '+3']);
+    expect(gutterPills.map((p) => p?.classList.contains('code-viewer-gutter-badge-over'))).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('says when a finding has no line', async () => {

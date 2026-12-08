@@ -30,7 +30,7 @@ public static class CyclomaticComplexity
             }
         }
 
-        return new ComplexityBreakdown(1 + points.Count, maximum, points);
+        return new ComplexityBreakdown(1 + points.Count, maximum, points, Base: 1, Calculation: ComplexityRule.CyclomaticCalculation);
     }
 
     /// <summary>The decision point <paramref name="node"/> is: a branching statement, a case label or an operator.</summary>

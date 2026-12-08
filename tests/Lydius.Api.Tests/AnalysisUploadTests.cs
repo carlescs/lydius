@@ -395,7 +395,7 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
 
     public static TheoryData<string> InvalidCode() =>
         ["endLine-before-line", "endLine-without-line", "snippet-line", "snippet-length", "paths-empty", "paths-too-many", "paths-no-name",
-         "complexity-low", "complexity-max", "complexity-kind", "complexity-line", "complexity-column", "complexity-too-many"];
+         "complexity-low", "complexity-max", "complexity-base", "complexity-calculation", "complexity-kind", "complexity-line", "complexity-column", "complexity-weight", "complexity-too-many"];
 
     [Theory]
     [MemberData(nameof(InvalidCode))]
@@ -424,9 +424,12 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         "snippet-length" => CriticalA with { Line = 1, Snippet = new CodeSnippet(1, new string('x', CodeSnippet.MaxLength + 1)) },
         "complexity-low" => CriticalA with { Complexity = new ComplexityBreakdown(0, 15, []) },
         "complexity-max" => CriticalA with { Complexity = new ComplexityBreakdown(2, -1, [new("if", 1)]) },
+        "complexity-base" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1)], Base: 2) },
+        "complexity-calculation" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1)], Calculation: " ") },
         "complexity-kind" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new(" ", 1)]) },
         "complexity-line" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 0)]) },
         "complexity-column" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 0)]) },
+        "complexity-weight" => CriticalA with { Complexity = new ComplexityBreakdown(2, 1, [new("if", 1, 1, 0)]) },
         "complexity-too-many" => CriticalA with
         {
             Complexity = new ComplexityBreakdown(

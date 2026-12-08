@@ -9,7 +9,7 @@ namespace Lydius.Rules.CSharp.Tests;
 
 public sealed class CyclomaticComplexityTests
 {
-    private const string RuleId = "csharp/cyclomatic-complexity";
+    private const string RuleId = ComplexityRule.RuleId;
 
     [Theory]
     [InlineData("", 1)]
@@ -52,7 +52,7 @@ public sealed class CyclomaticComplexityTests
 
         Assert.Equal(Severity.Low, finding.Severity);
         Assert.Equal("'M' has a cyclomatic complexity of 5, above the maximum of 3. Split it into smaller methods.", finding.Message);
-        Assert.Equal(new Uri("https://en.wikipedia.org/wiki/Cyclomatic_complexity"), finding.HelpUri);
+        Assert.Equal(new Uri("https://en.wikipedia.org/wiki/Programming_complexity"), finding.HelpUri);
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public sealed class CyclomaticComplexityTests
     [Fact]
     public void Uses_the_default_maximum_when_none_is_given()
     {
-        Assert.Equal(15, CyclomaticComplexityRule.DefaultMaximum);
+        Assert.Equal(15, ComplexityRule.DefaultMaximum);
         Assert.DoesNotContain(Analyze(Branches(14), maximum: null), f => f.RuleId == RuleId);
         Assert.Contains(Analyze(Branches(15), maximum: null), f => f.RuleId == RuleId);
     }
@@ -116,7 +116,7 @@ public sealed class CyclomaticComplexityTests
 
     [Fact]
     public void Rejects_a_negative_maximum() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CyclomaticComplexityRule(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ComplexityRule(-1));
 
     [Fact]
     public void Analyze_records_every_decision_point_in_source_order_with_line_and_column()
@@ -150,6 +150,8 @@ public sealed class CyclomaticComplexityTests
         var breakdown = CyclomaticComplexity.Analyze(method, maximum: 5);
 
         Assert.Equal(5, breakdown.Maximum);
+        Assert.Equal(1, breakdown.Base);
+        Assert.Equal(ComplexityRule.CyclomaticCalculation, breakdown.Calculation);
         Assert.Equal(1 + breakdown.Points.Count, breakdown.Complexity);
         Assert.Equal(
             [
@@ -187,7 +189,7 @@ public sealed class CyclomaticComplexityTests
         Assert.Equal((3, 5), (finding.Location.StartLine, finding.Location.EndLine));
         Assert.Equal(new LineRange(3, 9), finding.SnippetLines);
         Assert.NotNull(finding.Complexity);
-        Assert.Equal((3, 2), (finding.Complexity.Complexity, finding.Complexity.Maximum));
+        Assert.Equal((3, 2, 1, ComplexityRule.CyclomaticCalculation), (finding.Complexity.Complexity, finding.Complexity.Maximum, finding.Complexity.Base, finding.Complexity.Calculation));
         Assert.Equal(
             [new ComplexityPoint("if", 7, 9), new ComplexityPoint("if", 8, 9)],
             finding.Complexity.Points);

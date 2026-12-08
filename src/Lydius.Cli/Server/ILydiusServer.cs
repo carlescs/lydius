@@ -8,8 +8,8 @@ namespace Lydius.Cli.Server;
 internal interface ILydiusServer : IAdvisorySource
 {
     /// <summary>
-    /// The token's project's rule settings: the rules it turned off and its complexity maximum. Nothing is off and the
-    /// maximum is the default when the server predates them.
+    /// The token's project's rule settings: the rules it turned off and its rule parameter values. Nothing is off and
+    /// defaults apply when the server predates them.
     /// </summary>
     Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct);
 

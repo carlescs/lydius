@@ -244,12 +244,22 @@ internal static class IssuesCommand
         if (detail.Complexity is { } complexity)
         {
             output.WriteLine();
+            var hasWeights = complexity.Points.Any(p => p.Weight != 1);
             var parts = complexity.Points
                 .GroupBy(p => p.Kind, StringComparer.Ordinal)
-                .OrderByDescending(g => g.Count())
+                .OrderByDescending(g => g.Sum(p => p.Weight))
                 .ThenBy(g => g.Key, StringComparer.Ordinal)
-                .Select(g => $"{g.Count()} {g.Key}");
-            output.WriteLine($"Complexity: {complexity.Complexity} (max {complexity.Maximum}) = 1 base + {string.Join(" + ", parts)}");
+                .Select(g => hasWeights ? $"{g.Count()} {g.Key} (+{g.Sum(p => p.Weight)})" : $"{g.Count()} {g.Key}")
+                .ToList();
+            if (complexity.Base > 0)
+            {
+                parts.Insert(0, $"{complexity.Base} base");
+            }
+
+            var prefix = string.Equals(complexity.Calculation, "Cognitive", StringComparison.OrdinalIgnoreCase)
+                ? "Cognitive complexity"
+                : "Complexity";
+            output.WriteLine($"{prefix}: {complexity.Complexity} (max {complexity.Maximum}) = {string.Join(" + ", parts)}");
         }
 
         if (detail.DependencyPaths.Count > 0)

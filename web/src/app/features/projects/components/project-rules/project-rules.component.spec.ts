@@ -48,8 +48,12 @@ describe('ProjectRulesComponent', () => {
   }
 
   function complexityInput(): HTMLInputElement {
-    return element.querySelector<HTMLInputElement>(
-      'input[data-param="csharp/cyclomatic-complexity:max"]',
+    return element.querySelector<HTMLInputElement>('input[data-param="csharp/complexity:max"]')!;
+  }
+
+  function calculationSelect(): HTMLSelectElement {
+    return element.querySelector<HTMLSelectElement>(
+      'select[data-param="csharp/complexity:calculation"]',
     )!;
   }
 
@@ -57,6 +61,13 @@ describe('ProjectRulesComponent', () => {
     const input = complexityInput();
     input.value = value;
     input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function selectCalculation(value: string): Promise<void> {
+    const select = calculationSelect();
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
   }
 
@@ -100,12 +111,18 @@ describe('ProjectRulesComponent', () => {
   });
 
   it('builds a field for each rule parameter and saves a new value', async () => {
+    expect(calculationSelect().value).toBe('Cyclomatic');
+    expect([...calculationSelect().options].map((o) => o.value)).toEqual([
+      'Cyclomatic',
+      'Cognitive',
+    ]);
     expect(complexityInput().type).toBe('number');
     expect(complexityInput().min).toBe('1');
     expect(complexityInput().max).toBe('1000');
     expect(element.textContent).toContain('Maximum complexity');
     expect(complexityInput().value).toBe('15');
 
+    await selectCalculation('Cognitive');
     await typeComplexity('25');
     expect(button('Save rules').disabled).toBe(false);
     await click(button('Save rules'));
@@ -113,9 +130,12 @@ describe('ProjectRulesComponent', () => {
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.body).toEqual({
       disabledRules: ['secret/jwt'],
-      ruleSettings: { 'csharp/cyclomatic-complexity': { max: 25 } },
+      ruleSettings: { 'csharp/complexity': { calculation: 'Cognitive', max: 25 } },
     });
-    request.flush({ ...project, ruleSettings: { 'csharp/cyclomatic-complexity': { max: 25 } } });
+    request.flush({
+      ...project,
+      ruleSettings: { 'csharp/complexity': { calculation: 'Cognitive', max: 25 } },
+    });
     await settle();
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
@@ -139,17 +159,20 @@ describe('ProjectRulesComponent', () => {
     expect(button('Save rules').disabled).toBe(false);
   });
 
-  it('resets a parameter to its default, which is not stored', async () => {
+  it('resets parameters to their defaults, which are not stored', async () => {
     fixture.componentRef.setInput('project', {
       ...project,
-      ruleSettings: { 'csharp/cyclomatic-complexity': { max: 25 } },
+      ruleSettings: { 'csharp/complexity': { calculation: 'Cognitive', max: 25 } },
     });
     await fixture.whenStable();
+    expect(calculationSelect().value).toBe('Cognitive');
     expect(complexityInput().value).toBe('25');
 
     await click(
-      element.querySelector<HTMLButtonElement>('[data-reset="csharp/cyclomatic-complexity:max"]')!,
+      element.querySelector<HTMLButtonElement>('[data-reset="csharp/complexity:calculation"]')!,
     );
+    await click(element.querySelector<HTMLButtonElement>('[data-reset="csharp/complexity:max"]')!);
+    expect(calculationSelect().value).toBe('Cyclomatic');
     expect(complexityInput().value).toBe('15');
     await click(button('Save rules'));
 

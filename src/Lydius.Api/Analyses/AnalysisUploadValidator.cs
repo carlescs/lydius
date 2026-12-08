@@ -156,7 +156,7 @@ internal static partial class AnalysisUploadValidator
         {
             errors.Add(
                 $"{field}.complexity",
-                $"Complexity ≥ 1, maximum ≥ 0 and at most {ComplexityBreakdown.MaxPoints} decision points with a kind (≤{ComplexityBreakdown.MaxKindLength}) and 1-based line.");
+                $"Complexity ≥ 1, maximum ≥ 0, base 0 or 1, and at most {ComplexityBreakdown.MaxPoints} points with a kind (≤{ComplexityBreakdown.MaxKindLength}), 1-based line and weight ≥ 1.");
         }
 
         if (f.HelpUri is { } uri && (!uri.IsAbsoluteUri || uri.Scheme is not ("http" or "https") || uri.AbsoluteUri.Length > 2000))
@@ -192,9 +192,11 @@ internal static partial class AnalysisUploadValidator
     private static bool ValidComplexity(ComplexityBreakdown complexity) =>
         complexity.Complexity >= 1
         && complexity.Maximum >= 0
+        && complexity.Base is >= 0 and <= 1
+        && (complexity.Calculation is null || (complexity.Calculation.Length <= ComplexityBreakdown.MaxKindLength && !string.IsNullOrWhiteSpace(complexity.Calculation)))
         && complexity.Points is { Count: <= ComplexityBreakdown.MaxPoints } points
         && points.All(p =>
-            p is { Kind: { Length: > 0 and <= ComplexityBreakdown.MaxKindLength } kind, Line: >= 1, Column: null or >= 1 }
+            p is { Kind: { Length: > 0 and <= ComplexityBreakdown.MaxKindLength } kind, Line: >= 1, Column: null or >= 1, Weight: >= 1 }
             && !string.IsNullOrWhiteSpace(kind));
 
     /// <summary>Errors by field, at most <see cref="MaxErrors"/> in all.</summary>
