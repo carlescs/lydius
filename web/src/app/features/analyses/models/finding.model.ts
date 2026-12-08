@@ -112,7 +112,7 @@ export interface FindingDetail {
 
 /**
  * `GET /api/analyses/{id}/fixed/{findingId}`: a finding of the baseline that the analysis fixed, with
- * the code as it was and what stands in its place now (ADR 0040).
+ * the code as it was and what stands in its place now (ADR 0041).
  */
 export interface FixedFindingDetail {
   /** The baseline's finding. */

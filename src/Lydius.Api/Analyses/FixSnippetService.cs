@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Analyses;
 
 /// <summary>
-/// Stores the code that fixed the baseline's findings, as the CLI found it after the upload (ADR 0040). Only findings
+/// Stores the code that fixed the baseline's findings, as the CLI found it after the upload (ADR 0041). Only findings
 /// of the analysis's baseline that the analysis no longer reports, and whose code the baseline has, take a fix;
 /// secrets never do.
 /// Uploading a finding's fix again replaces it.

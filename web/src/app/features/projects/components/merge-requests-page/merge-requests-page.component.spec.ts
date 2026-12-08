@@ -17,7 +17,7 @@ describe('MergeRequestsPageComponent', () => {
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
     disabledRules: [],
-    maxCyclomaticComplexity: 15,
+    ruleSettings: {},
   };
 
   const list: MergeRequestList = {

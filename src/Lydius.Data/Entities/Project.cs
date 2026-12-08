@@ -19,11 +19,11 @@ public sealed class Project
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Catalog ids of the rules turned off for this project (<c>RuleCatalog</c>); every other rule is on, new ones included.</summary>
+    /// <summary>Ids of the rules turned off for this project (<see cref="RuleCatalog"/>); every other rule is on, new ones included.</summary>
     public List<string> DisabledRules { get; set; } = [];
 
-    /// <summary>The highest cyclomatic complexity a method may have before <c>csharp/cyclomatic-complexity</c> reports it (<see cref="ComplexityLimits"/>).</summary>
-    public int MaxCyclomaticComplexity { get; set; } = ComplexityLimits.Default;
+    /// <summary>The project's values for rule parameters, checked against the plugins' parameter definitions when set (ADR 0040).</summary>
+    public RuleSettings RuleSettings { get; set; } = [];
 
     /// <summary>
     /// Optional per-project override for how many days a branch or merge request stays visible in the default list

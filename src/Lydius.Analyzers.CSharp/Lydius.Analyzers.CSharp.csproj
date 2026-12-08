@@ -5,8 +5,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lydius.Core\Lydius.Core.csproj" />
+    <ProjectReference Include="..\Lydius.Plugins\Lydius.Plugins.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Lydius.Analyzers.CSharp.Tests" />
+    <InternalsVisibleTo Include="Lydius.Rules.CSharp.Tests" />
   </ItemGroup>
 </Project>

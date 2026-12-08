@@ -1,5 +1,6 @@
 import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.model';
 import { FindingKind } from '../../analyses/models/finding.model';
+import { RuleSettings } from '../../rules/models/rule.model';
 
 /** One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. */
 export interface ProjectTrendPoint {
@@ -64,17 +65,13 @@ export interface ProjectDetail {
   readonly branches: readonly BranchSummary[];
   /** Ids of the rules turned off for this project (`GET /api/rules`); every other rule runs. */
   readonly disabledRules: readonly string[];
-  /** The highest cyclomatic complexity a method may have before `csharp/cyclomatic-complexity` reports it. */
-  readonly maxCyclomaticComplexity: number;
+  /** The project's rule parameter values (rule id → parameter → value); missing ones take the default. */
+  readonly ruleSettings: RuleSettings;
   readonly totalBranchCount?: number;
   readonly activeBranchWindowDays?: number | null;
   readonly effectiveBranchWindowDays?: number;
   readonly defaultBranchWindowDays?: number;
 }
-
-/** Limits of `maxCyclomaticComplexity`, as the server enforces them. */
-export const MIN_CYCLOMATIC_COMPLEXITY = 1;
-export const MAX_CYCLOMATIC_COMPLEXITY = 1000;
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
 export const MIN_BRANCH_WINDOW_DAYS = 0;
@@ -90,15 +87,15 @@ export interface CreateProjectRequest {
 
 /**
  * Body of `PATCH /api/admin/projects/{id}`: fields left out keep their value; `repoUrl: ''` removes it,
- * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `maxCyclomaticComplexity`
- * sets the highest complexity a method may have (1 to 1000).
+ * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `ruleSettings` replaces the
+ * rule parameter values, checked against the parameters the plugins declare.
  */
 export interface UpdateProjectRequest {
   readonly name?: string;
   readonly repoUrl?: string;
   readonly mainBranch?: string;
   readonly disabledRules?: readonly string[];
-  readonly maxCyclomaticComplexity?: number;
+  readonly ruleSettings?: RuleSettings;
   readonly activeBranchWindowDays?: number;
   readonly clearActiveBranchWindowDays?: boolean;
 }
@@ -110,7 +107,7 @@ export interface ProjectSettings {
   readonly repoUrl: string | null;
   readonly mainBranch: string;
   readonly disabledRules: readonly string[];
-  readonly maxCyclomaticComplexity: number;
+  readonly ruleSettings: RuleSettings;
   readonly activeBranchWindowDays?: number | null;
 }
 

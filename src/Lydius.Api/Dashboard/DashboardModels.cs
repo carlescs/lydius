@@ -1,3 +1,4 @@
+using Lydius.Core.Rules;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
@@ -78,7 +79,7 @@ public sealed record ProjectDetail(
     DateTimeOffset CreatedAt,
     IReadOnlyList<BranchSummary> Branches,
     IReadOnlyList<string> DisabledRules,
-    int MaxCyclomaticComplexity,
+    RuleSettings RuleSettings,
     int TotalBranchCount = 0,
     int? ActiveBranchWindowDays = null,
     int EffectiveBranchWindowDays = BranchWindowLimits.DefaultDays,
@@ -124,7 +125,7 @@ public sealed record FindingDetail(
     ComplexityBreakdown? Complexity = null);
 
 /// <summary>
-/// A finding of the baseline that an analysis fixed, with the code as it was and the code that fixed it (ADR 0040).
+/// A finding of the baseline that an analysis fixed, with the code as it was and the code that fixed it (ADR 0041).
 /// </summary>
 /// <param name="Finding">The baseline's finding.</param>
 /// <param name="Before">The code around the finding in the baseline; null when that scan uploaded none.</param>

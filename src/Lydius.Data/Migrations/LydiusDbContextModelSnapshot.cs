@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208091427_AddFixSnippets";
+    public override string LastMigrationId => "20261208092926_AddFixSnippets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -499,11 +499,6 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)");
 
-                b.Property<int>("MaxCyclomaticComplexity")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValue(15);
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -512,6 +507,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("RepoUrl")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
+
+                b.Property<string>("RuleSettings")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()

@@ -15,11 +15,10 @@ namespace Lydius.Analyzers.CSharp;
 /// <param name="Problems">Loading issues, for warnings.</param>
 public sealed record CSharpResult(IReadOnlyList<Finding> Findings, LoadMode Mode, int ProjectCount, int FileCount, int Allowed, IReadOnlyList<string> Problems);
 
-/// <summary>Roslyn-based checks for C# code (see <see cref="Rules"/>).</summary>
+/// <summary>Runs C# rules (<see cref="ICSharpRule"/>, shipped in plugins) on a project or solution loaded with Roslyn.</summary>
+/// <param name="rules">The rules to run.</param>
 /// <param name="solutionPath">Solution or project to load, relative to the workspace root. Null to discover.</param>
-/// <param name="rules">The rules to run; <see cref="DefaultRules"/> when null.</param>
-/// <param name="maxCyclomaticComplexity">The project's maximum for <see cref="CyclomaticComplexityRule"/>; null keeps the rule's own.</param>
-public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<ICSharpRule>? rules = null, int? maxCyclomaticComplexity = null) : IAnalyzer
+public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? solutionPath = null) : IAnalyzer
 {
     /// <summary>A comment containing this, on the finding's first line or the line above, suppresses it.</summary>
     public const string AllowMarker = "lydius:allow";
@@ -27,45 +26,10 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
     /// <summary>The rule whose findings the CLI drops where the secrets analyzer reported the same line.</summary>
     public const string HardcodedCredentialRuleId = "csharp/hardcoded-credential";
 
-    public static IReadOnlyList<ICSharpRule> DefaultRules { get; } =
-    [
-        new SqlInjectionRule(),
-        new HardcodedCredentialRule(),
-        new WeakHashRule(),
-        new InsecureDeserializationRule(),
-        new TlsValidationRule(),
-        new CommandInjectionRule(),
-        new WeakCipherRule(),
-        new XmlExternalEntityRule(),
-        new InsecureRandomRule(),
-        new JwtValidationRule(),
-        new RegexDosRule(),
-        new NullDereferenceRule(),
-        new AsyncVoidRule(),
-        new XssRule(),
-        new CsrfDisabledRule(),
-        new PathTraversalRule(),
-        new CodeInjectionRule(),
-        new UnrestrictedFileUploadRule(),
-        new UnboundedStackallocRule(),
-        new InputValidationDisabledRule(),
-        new PermissiveCorsRule(),
-        new SensitiveDataExposureRule(),
-        new SsrfRule(),
-        new RequestSizeLimitDisabledRule(),
-        new InsecureTempFileRule(),
-        new CyclomaticComplexityRule(),
-        new NestedTernaryRule(),
-        new SyncOverAsyncRule(),
-        new UnobservedTaskRule(),
-        new UndisposedLocalRule(),
-        new UndisposedFieldRule(),
-    ];
+    private readonly IReadOnlyList<ICSharpRule> rules = rules ?? throw new ArgumentNullException(nameof(rules));
 
-    private readonly IReadOnlyList<ICSharpRule> rules =
-    [
-        .. (rules ?? DefaultRules).Select(r => r is CyclomaticComplexityRule && maxCyclomaticComplexity is { } max ? new CyclomaticComplexityRule(max) : r),
-    ];
+    /// <summary>The rules this analyzer runs.</summary>
+    public IReadOnlyList<ICSharpRule> Rules => rules;
 
     public string Id => "csharp";
 
@@ -130,18 +94,19 @@ public sealed class CSharpAnalyzer(string? solutionPath = null, IReadOnlyList<IC
     {
         foreach (var rule in rules)
         {
+            var id = rule.Id;
             foreach (var match in rule.Analyze(root, model, ct))
             {
                 var span = match.Node.GetLocation().GetLineSpan();
                 var snippetSpan = match.SnippetNode?.GetLocation().GetLineSpan();
                 yield return new Finding
                 {
-                    RuleId = rule.Id,
+                    RuleId = id,
                     Kind = FindingKind.Sast,
                     Severity = match.Severity ?? rule.Severity,
                     Message = match.Message,
                     Location = new SourceLocation(path, span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1),
-                    Fingerprint = Fingerprint.Compute(rule.Id, path, EnclosingSymbol(match.Node, model, ct), match.Node.ToString()),
+                    Fingerprint = Fingerprint.Compute(id, path, EnclosingSymbol(match.Node, model, ct), match.Node.ToString()),
                     HelpUri = rule.HelpUri,
                     SnippetLines = snippetSpan is { } s ? new LineRange(s.StartLinePosition.Line + 1, s.EndLinePosition.Line + 1) : null,
                     Complexity = match.Complexity,

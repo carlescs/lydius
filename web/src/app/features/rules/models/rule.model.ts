@@ -3,7 +3,30 @@ import { Severity } from '../../../models/analysis.model';
 /** The family of analyzer a rule belongs to. */
 export type RuleKind = 'Sast' | 'Secret' | 'Sca';
 
-/** A rule as listed by `GET /api/rules`. Projects turn rules off by id (ADR 0020). */
+/** The kind of value a rule parameter takes; the form control is built from it (ADR 0040). */
+export type RuleParameterType = 'Integer' | 'Number' | 'Boolean' | 'String' | 'Choice';
+
+export type RuleParameterValue = number | boolean | string;
+
+/** A setting a plugin declares for one of its rules; each project may change it. */
+export interface RuleParameterDefinition {
+  /** Key of the value in `RuleSettings`. */
+  readonly name: string;
+  readonly type: RuleParameterType;
+  readonly label: string;
+  readonly description: string;
+  /** Value of a project that never set one. */
+  readonly default: RuleParameterValue | null;
+  readonly minimum: number | null;
+  readonly maximum: number | null;
+  /** Values a `Choice` parameter accepts. */
+  readonly options: readonly string[] | null;
+}
+
+/**
+ * A rule as listed by `GET /api/rules`. Rules come from plugins, which describe them (ADR 0040);
+ * projects turn rules off by id (ADR 0020) and set their parameters.
+ */
 export interface RuleDefinition {
   readonly id: string;
   readonly kind: RuleKind;
@@ -12,28 +35,120 @@ export interface RuleDefinition {
   /** Default severity; null for dependency advisories, which each carry their own. */
   readonly severity: Severity | null;
   readonly helpUri: string | null;
+  /** The plugin the rule comes from; null for the built-in dependency advisories. */
+  readonly pluginId: string | null;
+  readonly pluginName: string | null;
+  readonly parameters: readonly RuleParameterDefinition[];
 }
 
-/** Rules of one kind, in catalog order. */
+/** A project's parameter values: rule id → parameter name → value. Missing values take the default. */
+export type RuleSettings = Readonly<Record<string, Readonly<Record<string, RuleParameterValue>>>>;
+
+/** Rules of one plugin (or the built-in dependency advisories), in the server's order. */
 export interface RuleGroup {
-  readonly kind: RuleKind;
+  /** The plugin id, or `builtin` for the dependency advisories. */
+  readonly key: string;
   readonly label: string;
   readonly rules: readonly RuleDefinition[];
 }
 
-const KIND_LABELS: Record<RuleKind, string> = {
-  Sast: 'Code (C#)',
-  Secret: 'Secrets',
-  Sca: 'Dependencies',
-};
+const BUILT_IN = 'builtin';
 
-const KIND_ORDER: readonly RuleKind[] = ['Sast', 'Secret', 'Sca'];
-
-/** Groups rules by kind: code, secrets, then dependencies. Empty groups are left out. */
+/** Groups rules by plugin, in the order the server lists them; the built-in dependency advisories come last. */
 export function groupRules(rules: readonly RuleDefinition[]): RuleGroup[] {
-  return KIND_ORDER.map((kind) => ({
-    kind,
-    label: KIND_LABELS[kind],
-    rules: rules.filter((rule) => rule.kind === kind),
-  })).filter((group) => group.rules.length > 0);
+  const groups = new Map<string, { label: string; rules: RuleDefinition[] }>();
+  for (const rule of rules) {
+    const key = rule.pluginId ?? BUILT_IN;
+    const group = groups.get(key) ?? { label: rule.pluginName ?? 'Dependencies', rules: [] };
+    group.rules.push(rule);
+    groups.set(key, group);
+  }
+  const ordered = [...groups.entries()].sort(
+    ([a], [b]) => Number(a === BUILT_IN) - Number(b === BUILT_IN),
+  );
+  return ordered.map(([key, group]) => ({ key, label: group.label, rules: group.rules }));
+}
+
+/** Why `value` is not valid for `parameter`, or null when it is; the server checks the same. */
+export function parameterError(
+  parameter: RuleParameterDefinition,
+  value: RuleParameterValue | null | undefined,
+): string | null {
+  switch (parameter.type) {
+    case 'Integer':
+      return typeof value === 'number' && Number.isInteger(value)
+        ? rangeError(parameter, value)
+        : 'Enter a whole number.';
+    case 'Number':
+      return typeof value === 'number' && Number.isFinite(value)
+        ? rangeError(parameter, value)
+        : 'Enter a number.';
+    case 'Boolean':
+      return typeof value === 'boolean' ? null : 'Choose on or off.';
+    case 'String':
+      return typeof value === 'string' ? null : 'Enter a value.';
+    case 'Choice':
+      return typeof value === 'string' && (parameter.options ?? []).includes(value)
+        ? null
+        : `Choose one of: ${(parameter.options ?? []).join(', ')}.`;
+  }
+}
+
+function rangeError(parameter: RuleParameterDefinition, value: number): string | null {
+  const { minimum: min, maximum: max } = parameter;
+  if ((min !== null && value < min) || (max !== null && value > max)) {
+    if (min !== null && max !== null) {
+      return `Enter a value from ${min} to ${max}.`;
+    }
+    return min !== null ? `Enter at least ${min}.` : `Enter at most ${max}.`;
+  }
+  return null;
+}
+
+/** The value in effect for a parameter: the project's, else the default. */
+export function parameterValue(
+  settings: RuleSettings,
+  rule: RuleDefinition,
+  parameter: RuleParameterDefinition,
+): RuleParameterValue | null {
+  return settings[rule.id]?.[parameter.name] ?? parameter.default;
+}
+
+/**
+ * The settings to save: for every rule shown, the values that differ from the default; settings of rules
+ * that are not listed (a plugin that is not loaded) are kept as they were.
+ */
+export function settingsToSave(
+  rules: readonly RuleDefinition[],
+  current: RuleSettings,
+  edited: RuleSettings,
+): RuleSettings {
+  const known = new Set(rules.map((rule) => rule.id));
+  const result: Record<string, Record<string, RuleParameterValue>> = {};
+  for (const [ruleId, values] of Object.entries(current)) {
+    if (!known.has(ruleId)) {
+      result[ruleId] = { ...values };
+    }
+  }
+  for (const rule of rules) {
+    for (const parameter of rule.parameters) {
+      const value = edited[rule.id]?.[parameter.name];
+      if (value !== undefined && value !== parameter.default) {
+        (result[rule.id] ??= {})[parameter.name] = value;
+      }
+    }
+  }
+  return result;
+}
+
+/** Whether two settings hold the same values (ignoring key order). */
+export function sameSettings(a: RuleSettings, b: RuleSettings): boolean {
+  const flatten = (settings: RuleSettings) =>
+    Object.entries(settings)
+      .flatMap(([rule, values]) =>
+        Object.entries(values).map(([name, value]) => `${rule}\u0000${name}\u0000${String(value)}`),
+      )
+      .sort((x, y) => x.localeCompare(y));
+  const [left, right] = [flatten(a), flatten(b)];
+  return left.length === right.length && left.every((entry, i) => entry === right[i]);
 }

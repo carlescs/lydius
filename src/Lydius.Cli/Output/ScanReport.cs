@@ -4,6 +4,7 @@ using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Plugins;
 
 namespace Lydius.Cli.Output;
 
@@ -36,6 +37,14 @@ internal static class ScanReport
         output.WriteLine(
             $"Analyzed {result.FileCount} C# file(s), {how}"
             + (result.Allowed > 0 ? $" ({result.Allowed} finding(s) allowed by {CSharpAnalyzer.AllowMarker})." : "."));
+    }
+
+    public static void WritePlugins(TextWriter output, TextWriter error, PluginCatalog catalog)
+    {
+        WriteProblems(error, catalog.Problems.Select(p => $"plugin {p.Path}: {p.Message}"));
+        output.WriteLine(catalog.Plugins.Count == 0
+            ? "No rule plugins found: only dependencies are checked."
+            : $"Rule plugins: {string.Join(", ", catalog.Plugins.Select(p => $"{p.Name} {p.Version} ({p.Rules.Count} rules)"))}");
     }
 
     public static void WriteProblems(TextWriter error, IEnumerable<string> problems)

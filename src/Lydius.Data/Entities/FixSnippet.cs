@@ -2,7 +2,7 @@ namespace Lydius.Data.Entities;
 
 /// <summary>
 /// The code that fixed a finding of the baseline: what the fixing analysis's scan found where the finding's code was
-/// (ADR 0040). One per fixing analysis and baseline finding.
+/// (ADR 0041). One per fixing analysis and baseline finding.
 /// </summary>
 public sealed class FixSnippet
 {

@@ -8,7 +8,7 @@
 
 Lydius is a self-hostable code quality and security platform, combining SonarQube-style static analysis (SAST) with Snyk-style dependency scanning (SCA) and secrets detection.
 
-Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build: by default the CLI uploads only a few lines around each finding (and around the code that fixed one; ADR 0040), with secrets masked, and `--no-snippets` turns even that off (ADR 0018).
+Analysis runs **client-side** in the developer's CI through a CLI. The server stores results, tracks issues across commits, evaluates quality gates and reports back to pull requests. Source code never has to leave the customer's build: by default the CLI uploads only a few lines around each finding (and around the code that fixed one; ADR 0041), with secrets masked, and `--no-snippets` turns even that off (ADR 0018).
 
 ## MVP scope (v0.1)
 
@@ -44,6 +44,7 @@ Key rules:
 - Every analyzer implements one interface: `Task<IReadOnlyList<Finding>> AnalyzeAsync(Workspace workspace, AnalyzerOptions options, CancellationToken ct)`.
 - Fingerprint = hash of rule id + normalized file path + enclosing symbol + normalized code snippet. **Never** include line numbers.
 - Findings serialize to a SARIF-compatible JSON shape so third-party tool output can be imported later.
+- Rules come from plugin assemblies in the plugins folder, each describing its rules and settings with attributes; the CLI loads and unloads them, the server only reads their metadata (ADR 0040).
 
 ## Tech stack
 
@@ -66,8 +67,11 @@ Key rules:
 ├─ src/
 │  ├─ Lydius.Core/               # domain: Finding, Fingerprint, Severity, IAnalyzer, SARIF models
 │  ├─ Lydius.Analyzers.Sca/      # lockfile parsers + advisory matching
-│  ├─ Lydius.Analyzers.Secrets/  # secret rules + entropy
-│  ├─ Lydius.Analyzers.CSharp/   # Roslyn-based SAST rules
+│  ├─ Lydius.Analyzers.Secrets/  # secrets host: entropy, allow-list, redaction
+│  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
+│  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
+│  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
+│  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
 │  ├─ Lydius.Api/                # ASP.NET Core API
 │  ├─ Lydius.Worker/             # OSV advisory sync
@@ -76,6 +80,7 @@ Key rules:
 ├─ tests/                        # one test project per src project
 │  └─ fixtures/                  # small sample repos with known issues
 ├─ rules/                        # declarative rule definitions (YAML)
+├─ build/                        # shared MSBuild targets (Plugins.targets ships plugins to plugins/<name>/)
 ├─ deploy/                      # docker-compose.yml + Dockerfiles
 ├─ scripts/                     # release (versioning, commit lint) and CI helpers, plain Node
 ├─ lefthook.yml                 # git hooks (commit-msg lint), installed by `npm install` in web/ (ADR 0025)
@@ -91,13 +96,13 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, MaxCyclomaticComplexity | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); the highest cyclomatic complexity a method may have, 15 by default (ADR 0036) |
+| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040) |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, DependencySnapshotId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033); links to deduplicated dependency snapshot (ADR 0037) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, SnippetHash, DependencyPathsHash, ComplexityHash | Snapshot of one scan; large snippet, dependency paths and complexity payloads live in `ContentBlob` by SHA-256 (ADR 0018, 0019, 0036, 0037); default rule URLs are omitted and resolved on read |
 | ContentBlob | Hash, Content | Content-addressed (`lz4`-compressed) snippets, dependency paths and complexity payloads shared across scans (ADR 0037) |
 | DependencySnapshot | Id, Hash, DependenciesJson | Content-addressed (`lz4`-compressed) canonical dependency graph from lockfiles / NuGet assets files, shared across scans with identical dependencies (ADR 0021, 0037) |
-| FixSnippet | AnalysisId, FindingId, SnippetStartLine, SnippetHash, FileRemoved | The code that fixed a baseline finding, as the fixing scan found it; snippet in `ContentBlob` (ADR 0040) |
+| FixSnippet | AnalysisId, FindingId, SnippetStartLine, SnippetHash, FileRemoved | The code that fixed a baseline finding, as the fixing scan found it; snippet in `ContentBlob` (ADR 0041) |
 | Issue | Id, ProjectId, BranchId, Fingerprint, Status, FirstSeen/LastSeen/FixedInAnalysisId, DismissedAt, DismissedBy, DismissalComment | Lifecycle across scans, per branch; Status = Open, Fixed, FalsePositive, WontFix; the last two are dismissals, set by users for a fingerprint on every branch of the project at once (ADR 0032, 0033) |
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
@@ -134,7 +139,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Projects list, analysis history per branch (`/projects`, `/projects/:id?branch=…`)
 - [x] Findings table with filters (severity, rule, new only), kept in the URL (`/analyses/:id?severity=…&ruleId=…&newOnly=true`; see ADR 0006)
 - [x] Fixed issues of an analysis in their own tab (`/analyses/:id?tab=fixed`, from `GET /api/analyses/{id}/fixed`): the baseline's findings it no longer reports, each linked to the baseline's finding page so the code shows as it was
-- [x] The fix of each fixed issue (`/analyses/:id/fixed/:findingId`): the code as it was next to the code that replaced it, in Monaco's diff editor. The upload response sends back the fixed findings' code, and the CLI uploads, masked, what now stands in its place (`POST /api/analyses/{id}/fixes`); never for secrets (see ADR 0040)
+- [x] The fix of each fixed issue (`/analyses/:id/fixed/:findingId`): the code as it was next to the code that replaced it, in Monaco's diff editor. The upload response sends back the fixed findings' code, and the CLI uploads, masked, what now stands in its place (`POST /api/analyses/{id}/fixes`); never for secrets (see ADR 0041)
 - [x] Finding details with the affected code (`/analyses/:id/findings/:findingId`), shown read-only with the Monaco editor; the CLI uploads masked snippets (see ADR 0018)
 - [x] Dependencies of a project in their own tab (`/projects/:id/dependencies?branch=…&view=tree`, next to the analyses tab), as a grid or as a tree, with the advisories affecting each package; the CLI uploads the links between packages (see ADR 0021). Split by ecosystem (npm, NuGet), and the tree's top level holds only direct dependencies (see ADR 0023)
 - [x] Overview home page (`/?days=30`, from `GET /api/overview`): quality gates, open issues on main branches by severity and kind, their trend, scans per day, projects and recent analyses at a glance; a project's issues over its latest analyses (`GET /api/branches/{id}/trend`) and an analysis's findings by severity, drawn by our own SVG chart components (see ADR 0028)
@@ -158,6 +163,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: `Path.GetTempFileName()` is insecure (use `Path.GetRandomFileName()`), and a cyclomatic complexity rule (`CyclomaticComplexity` calculation) whose maximum each project sets on its Rules tab, 15 by default (ADR 0036)
 - [x] Rule: nested ternary (`?:`) expressions, including chained ternaries (ADR 0038)
 - [x] Rules: blocking on tasks, unobserved tasks, and undisposed locals and fields (ADR 0039)
+- [x] Rules as self-describing plugins (built-in C# and secrets rules included), loaded from a plugins folder by CLI and server, with per-project settings built from each rule's parameters (ADR 0040)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)

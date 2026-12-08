@@ -7,7 +7,7 @@ using Lydius.Testing;
 
 namespace Lydius.Api.Tests;
 
-/// <summary>The code that fixed an issue: sent back with the upload, uploaded by the CLI, shown by the dashboard (ADR 0040).</summary>
+/// <summary>The code that fixed an issue: sent back with the upload, uploaded by the CLI, shown by the dashboard (ADR 0041).</summary>
 public sealed class FixSnippetTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

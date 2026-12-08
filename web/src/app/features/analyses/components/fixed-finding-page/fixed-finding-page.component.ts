@@ -8,7 +8,7 @@ import { AnalysesService } from '../../services/analyses.service';
 
 /**
  * `/analyses/:analysisId/fixed/:findingId`: a finding of the baseline that the analysis no longer
- * reports, with the code as it was next to the code that fixed it (ADR 0040). The "after" side is
+ * reports, with the code as it was next to the code that fixed it (ADR 0041). The "after" side is
  * what the fixing scan found where the finding's code was; scans that did not upload it (older
  * CLIs, `--no-snippets`, secrets) show the code as it was alone.
  */

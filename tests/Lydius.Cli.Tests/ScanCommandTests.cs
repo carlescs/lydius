@@ -147,7 +147,7 @@ public sealed class ScanCommandTests
         var rules = await client.GetProjectRulesAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(rules.DisabledRules);
-        Assert.Equal(ComplexityLimits.Default, rules.MaxCyclomaticComplexity);
+        Assert.Null(rules.RuleSettings);
         Assert.Equal(["/api/project/rules"], handler.Requests);
     }
 

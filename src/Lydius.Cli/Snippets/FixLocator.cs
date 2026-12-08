@@ -1,7 +1,7 @@
 namespace Lydius.Cli.Snippets;
 
 /// <summary>
-/// Finds where a fixed finding's code is in the current version of its file (ADR 0040). The baseline's snippet (a few
+/// Finds where a fixed finding's code is in the current version of its file (ADR 0041). The baseline's snippet (a few
 /// lines of context around the finding) usually survives the fix in part: the lines around it stay, the lines of the
 /// finding change. Lines that mean something (letters or digits, not just braces or blank lines) vote for where the
 /// snippet moved to; then a line-by-line comparison near that place finds the first and last lines that are still

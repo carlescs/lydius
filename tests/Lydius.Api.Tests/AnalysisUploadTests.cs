@@ -305,7 +305,7 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         Assert.NotNull(firstSca.DependencyPathsHash);
         Assert.Equal(firstSca.DependencyPathsHash, secondSca.DependencyPathsHash);
 
-        // HelpUri is still returned to callers via RuleCatalog defaults
+        // HelpUri is still returned to callers from the rules plugins describe
         using var client = server.CreateClient(token);
         var listed = await client.GetFromJsonAsync<ProjectIssuesResponse>("/api/project/issues", TestContext.Current.CancellationToken);
         var listedSast = Assert.Single(listed!.Items, i => i.RuleId == "csharp/sql-injection");

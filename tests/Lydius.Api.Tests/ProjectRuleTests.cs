@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Lydius.Api.Dashboard;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Lydius.Testing;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +15,16 @@ namespace Lydius.Api.Tests;
 /// <summary>The rule catalog and the rules a project turns off (ADR 0020).</summary>
 public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
 {
+    private const string ComplexityRule = "csharp/cyclomatic-complexity";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static Dictionary<string, Dictionary<string, int>> MaxSetting(int max) => new() { [ComplexityRule] = new() { ["max"] = max } };
+
+    private static object Settings(int max) => new { ruleSettings = MaxSetting(max) };
+
+    private static int? MaxOf(RuleSettings? settings) =>
+        settings?.For(ComplexityRule) is { } values && values.TryGetValue("max", out var max) ? max.GetInt32() : null;
 
     private static readonly UploadedFinding WeakHash = Finding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "Hash.cs");
     private static readonly UploadedFinding SqlInjection = Finding("csharp/sql-injection", FindingKind.Sast, Severity.High, "Orders.cs");
@@ -28,9 +39,12 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         var rules = (await reader.GetFromJsonAsync<List<RuleDefinition>>("/api/rules", Ct))!;
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/rules", UriKind.Relative), Ct)).StatusCode);
-        Assert.Equal(RuleCatalog.All.Select(r => r.Id), rules.Select(r => r.Id));
+        Assert.Equal(RuleCatalog.VulnerableDependencyId, rules[0].Id);
+        Assert.Equal(46, rules.Count); // the built-in advisories plus the first-party plugins' 31 C# and 14 secret rules
         var weakHash = rules.Single(r => r.Id == "csharp/weak-hash");
-        Assert.Equal((FindingKind.Sast, Severity.Medium), (weakHash.Kind, weakHash.Severity));
+        Assert.Equal((FindingKind.Sast, Severity.Medium, "lydius.csharp"), (weakHash.Kind, weakHash.Severity, weakHash.PluginId));
+        var complexity = Assert.Single(rules.Single(r => r.Id == ComplexityRule).Parameters);
+        Assert.Equal(("max", RuleParameterType.Integer, 15), (complexity.Name, complexity.Type, complexity.Default!.Value.GetInt32()));
     }
 
     [Fact]
@@ -69,7 +83,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     [Fact]
-    public async Task Projects_start_with_the_default_cyclomatic_complexity_maximum()
+    public async Task Projects_start_without_rule_settings()
     {
         var (id, token) = await server.CreateProjectAsync();
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
@@ -78,47 +92,76 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         var detail = await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct);
         var forCli = await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct);
 
-        Assert.Equal(ComplexityLimits.Default, detail!.MaxCyclomaticComplexity);
-        Assert.Equal(ComplexityLimits.Default, forCli!.MaxCyclomaticComplexity);
+        Assert.Empty(detail!.RuleSettings);
+        Assert.Empty(forCli!.RuleSettings!);
     }
 
     [Fact]
-    public async Task Admins_set_the_cyclomatic_complexity_maximum_per_project()
+    public async Task Admins_set_rule_parameters_per_project()
     {
         var (id, token) = await server.CreateProjectAsync();
-        var (otherId, otherToken) = await server.CreateProjectAsync();
+        var (_, otherToken) = await server.CreateProjectAsync();
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
 
-        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { maxCyclomaticComplexity = 25 }, Ct);
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", Settings(25), Ct);
         using var cli = server.CreateClient(token);
         using var otherCli = server.CreateClient(otherToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(25, (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.MaxCyclomaticComplexity);
-        Assert.Equal(25, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
-        Assert.Equal(ComplexityLimits.Default, (await otherCli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
-        Assert.NotEqual(otherId, id);
+        Assert.Equal(25, MaxOf((await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.RuleSettings));
+        Assert.Equal(25, MaxOf((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
+        Assert.Null(MaxOf((await otherCli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
 
-        // Other fields leave it alone.
+        // Other fields leave them alone; a value equal to the default is not stored.
         await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = (string[])["secret/jwt"] }, Ct);
-        Assert.Equal(25, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
+        Assert.Equal(25, MaxOf((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", Settings(15), Ct);
+        Assert.Empty((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings!);
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-3)]
-    [InlineData(ComplexityLimits.Maximum + 1)]
-    public async Task Out_of_range_cyclomatic_complexity_maximums_are_rejected(int maximum)
+    [InlineData(ComplexityRule, "max", "0", "Must be between 1 and 1000.")]
+    [InlineData(ComplexityRule, "max", "1001", "Must be between 1 and 1000.")]
+    [InlineData(ComplexityRule, "max", "\"high\"", "Must be a whole number.")]
+    [InlineData(ComplexityRule, "other", "3", "Unknown parameter.")]
+    [InlineData("csharp/no-such-rule", "max", "3", "Unknown rule.")]
+    public async Task Invalid_rule_parameters_are_rejected(string rule, string parameter, string json, string error)
     {
         var (id, token) = await server.CreateProjectAsync();
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
 
-        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { maxCyclomaticComplexity = maximum }, Ct);
+        var response = await admin.PatchAsJsonAsync(
+            $"/api/admin/projects/{id}",
+            new { ruleSettings = new Dictionary<string, Dictionary<string, JsonElement>> { [rule] = new() { [parameter] = JsonElement.Parse(json) } } },
+            Ct);
         using var cli = server.CreateClient(token);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("maxCyclomaticComplexity", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
-        Assert.Equal(ComplexityLimits.Default, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.MaxCyclomaticComplexity);
+        Assert.Contains(error, await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Empty((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings!);
+    }
+
+    [Fact]
+    public async Task Settings_and_disabled_rules_of_plugins_that_are_not_loaded_are_kept()
+    {
+        var (id, _) = await server.CreateProjectAsync();
+        await using (var db = server.Database.CreateDbContext())
+        {
+            var project = await db.Projects.SingleAsync(p => p.Id == id, Ct);
+            project.DisabledRules = ["gone/rule"];
+            project.RuleSettings = new RuleSettings { ["gone/rule"] = new() { ["level"] = JsonElement.Parse("2") } };
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var response = await admin.PatchAsJsonAsync(
+            $"/api/admin/projects/{id}", new { disabledRules = (string[])["gone/rule", "secret/jwt"], ruleSettings = MaxSetting(20) }, Ct);
+        var detail = (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["gone/rule", "secret/jwt"], detail.DisabledRules);
+        Assert.Equal(2, detail.RuleSettings["gone/rule"]["level"].GetInt32());
+        Assert.Equal(20, MaxOf(detail.RuleSettings));
     }
 
     [Fact]

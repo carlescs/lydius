@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A first-party plugin (ADR 0040): hosts load it from plugins/Lydius.Rules.CSharp/. The analyzer, plugin contract and
+       Roslyn come from the host, so they are referenced but not copied. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lydius.Analyzers.CSharp\Lydius.Analyzers.CSharp.csproj" Private="false" />
+    <ProjectReference Include="..\Lydius.Plugins\Lydius.Plugins.csproj" Private="false" />
+    <ProjectReference Include="..\Lydius.Core\Lydius.Core.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Lydius.Rules.CSharp.Tests" />
+  </ItemGroup>
+</Project>

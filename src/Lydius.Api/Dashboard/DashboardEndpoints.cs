@@ -9,6 +9,7 @@ using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Dashboard;
@@ -135,7 +136,7 @@ internal static class DashboardEndpoints
         });
 
         // The rules a scan can run; projects turn them off one by one (ADR 0020).
-        api.MapGet("/rules", () => RuleCatalog.All);
+        api.MapGet("/rules", (IRuleRegistry rules) => rules.All);
 
         api.MapGet("/projects/{id:guid}", async (
             Guid id,
@@ -200,7 +201,7 @@ internal static class DashboardEndpoints
                 project.CreatedAt,
                 ordered,
                 project.DisabledRules,
-                project.MaxCyclomaticComplexity,
+                project.RuleSettings,
                 totalBranchCount,
                 project.ActiveBranchWindowDays,
                 effectiveWindowDays,
@@ -363,6 +364,7 @@ internal static class DashboardEndpoints
             Guid id,
             [AsParameters] FindingFilter filter,
             LydiusDbContext db,
+            IRuleRegistry rules,
             CancellationToken ct) =>
         {
             if (!await db.Analyses.AnyAsync(a => a.Id == id, ct))
@@ -394,7 +396,7 @@ internal static class DashboardEndpoints
                 .ToListAsync(ct);
             var items = rows.Select(r => r.Item with
             {
-                HelpUri = r.Item.HelpUri ?? RuleCatalog.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
+                HelpUri = r.Item.HelpUri ?? rules.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
                 Dismissal = r.Dismissal?.ToContract(),
             }).ToList();
             var total = await all.CountAsync(ct);
@@ -414,9 +416,9 @@ internal static class DashboardEndpoints
         });
 
         // Findings of the baseline whose fingerprint this analysis no longer reports: what it fixed. They belong
-        // to the baseline analysis; their fix pages show the code as it was and as it is now (ADR 0040). Rules the project turned off are left
+        // to the baseline analysis; their fix pages show the code as it was and as it is now (ADR 0041). Rules the project turned off are left
         // out, as the upload left them out of the fixed count (ADR 0020).
-        api.MapGet("/analyses/{id:guid}/fixed", async (Guid id, int? page, int? pageSize, LydiusDbContext db, CancellationToken ct) =>
+        api.MapGet("/analyses/{id:guid}/fixed", async (Guid id, int? page, int? pageSize, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
         {
             var analysis = await db.Analyses
                 .AsNoTracking()
@@ -441,7 +443,7 @@ internal static class DashboardEndpoints
                     .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                     .ToListAsync(ct))
                 .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
-                .Select(f => f with { HelpUri = f.HelpUri ?? RuleCatalog.DefaultHelpUri(f.Kind, f.RuleId) })
+                .Select(f => f with { HelpUri = f.HelpUri ?? rules.DefaultHelpUri(f.Kind, f.RuleId) })
                 .OrderByDescending(f => f.Severity)
                 .ThenBy(f => f.FilePath, StringComparer.Ordinal)
                 .ThenBy(f => f.RuleId, StringComparer.Ordinal)
@@ -452,8 +454,8 @@ internal static class DashboardEndpoints
                 [.. fixedFindings.Skip((pageNumber - 1) * size).Take(size)], fixedFindings.Count, pageNumber, size));
         });
 
-        // One fixed finding: the code as the baseline's scan saw it, and what the fixing scan found in its place (ADR 0040).
-        api.MapGet("/analyses/{id:guid}/fixed/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, CancellationToken ct) =>
+        // One fixed finding: the code as the baseline's scan saw it, and what the fixing scan found in its place (ADR 0041).
+        api.MapGet("/analyses/{id:guid}/fixed/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
         {
             var detail = await db.Analyses
                 .AsNoTracking()
@@ -487,7 +489,7 @@ internal static class DashboardEndpoints
                 .SingleOrDefaultAsync(ct);
 
             return Results.Ok(new FixedFindingDetail(
-                detail.Item with { HelpUri = detail.Item.HelpUri ?? RuleCatalog.DefaultHelpUri(detail.Item.Kind, detail.Item.RuleId) },
+                detail.Item with { HelpUri = detail.Item.HelpUri ?? rules.DefaultHelpUri(detail.Item.Kind, detail.Item.RuleId) },
                 detail.EndLine,
                 detail is { Before: { } before, SnippetStartLine: { } start } ? new CodeSnippet(start, before) : null,
                 fix is { After: { } after, SnippetStartLine: { } afterStart } ? new CodeSnippet(afterStart, after) : null,
@@ -499,7 +501,7 @@ internal static class DashboardEndpoints
                 detail.ProjectName));
         });
 
-        api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, CancellationToken ct) =>
+        api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", async (Guid id, long findingId, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
         {
             var detail = await db.Findings
                 .AsNoTracking()
@@ -537,7 +539,7 @@ internal static class DashboardEndpoints
                 : Results.Ok(new FindingDetail(
                     detail.Item with
                     {
-                        HelpUri = detail.Item.HelpUri ?? RuleCatalog.DefaultHelpUri(detail.Item.Kind, detail.Item.RuleId),
+                        HelpUri = detail.Item.HelpUri ?? rules.DefaultHelpUri(detail.Item.Kind, detail.Item.RuleId),
                         Dismissal = detail.Dismissal?.ToContract(),
                     },
                     detail.EndLine,

@@ -3,6 +3,7 @@ using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Analyses;
@@ -14,7 +15,7 @@ namespace Lydius.Api.Analyses;
 /// analysis; for a branch's first analysis, the latest analysis of the project's main branch; none for the
 /// project's very first analysis on main.
 /// </summary>
-internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
+internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRuleRegistry rules)
 {
     private const int MaxMessageLength = 4000;
 
@@ -136,7 +137,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
                 .Select(f => new { f.Fingerprint, Issue = new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message) })
                 .ToListAsync(ct);
 
-        // The code of what was fixed goes back to the CLI, which finds where that code is now and uploads it (ADR 0040).
+        // The code of what was fixed goes back to the CLI, which finds where that code is now and uploads it (ADR 0041).
         // Not for secrets: what replaced a secret is not worth the risk of uploading part of it.
         var fixedCode = baseline is null || fixedCount == 0
             ? []
@@ -341,14 +342,14 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         return insertedIds.Single();
     }
 
-    private static string? StoredHelpUri(UploadedFinding finding)
+    private string? StoredHelpUri(UploadedFinding finding)
     {
         if (finding.HelpUri is null)
         {
             return null;
         }
 
-        var defaultUri = RuleCatalog.DefaultHelpUri(finding.Kind, finding.RuleId);
+        var defaultUri = rules.DefaultHelpUri(finding.Kind, finding.RuleId);
         return string.Equals(finding.HelpUri.AbsoluteUri, defaultUri, StringComparison.Ordinal)
             ? null
             : finding.HelpUri.AbsoluteUri;

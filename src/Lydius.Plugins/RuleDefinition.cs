@@ -1,0 +1,27 @@
+using Lydius.Core.Findings;
+
+namespace Lydius.Plugins;
+
+/// <summary>A rule as listed by the server and turned off or configured per project, read from its <see cref="LydiusRuleAttribute"/>.</summary>
+/// <param name="Id">The rule id findings carry; for dependency advisories, <c>RuleCatalog.VulnerableDependencyId</c>.</param>
+/// <param name="Name">Short title, for the dashboard.</param>
+/// <param name="Description">What it finds.</param>
+/// <param name="Severity">Default severity; null when each finding has its own (advisories).</param>
+/// <param name="HelpUri">Background, usually the CWE entry.</param>
+public sealed record RuleDefinition(
+    string Id,
+    FindingKind Kind,
+    string Name,
+    string Description,
+    Severity? Severity,
+    Uri? HelpUri = null)
+{
+    /// <summary>The plugin the rule comes from; null for the built-in dependency advisories.</summary>
+    public string? PluginId { get; init; }
+
+    /// <summary>The title of the plugin the rule comes from; null for the built-in dependency advisories.</summary>
+    public string? PluginName { get; init; }
+
+    /// <summary>Settings each project may change (<see cref="RuleParameterAttribute"/>).</summary>
+    public IReadOnlyList<RuleParameterDefinition> Parameters { get; init; } = [];
+}

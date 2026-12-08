@@ -8,8 +8,10 @@ using Lydius.Api.Endpoints;
 using Lydius.Api.Issues;
 using Lydius.Api.Mcp;
 using Lydius.Api.Notifications;
+using Lydius.Api.Rules;
 using Lydius.Api.Users;
 using Lydius.Data;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -19,6 +21,8 @@ builder.Services.AddLydiusData(builder.Configuration.GetConnectionString(DataSer
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLydiusAuthentication(builder.Configuration);
 builder.Services.AddScoped<AdvisoryQueryService>();
+builder.Services.AddSingleton<PluginRuleRegistry>();
+builder.Services.AddSingleton<IRuleRegistry>(services => services.GetRequiredService<PluginRuleRegistry>());
 builder.Services.AddScoped<AnalysisService>();
 builder.Services.AddScoped<FixSnippetService>();
 builder.Services.AddScoped<IssueQueryService>();
@@ -85,7 +89,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
 app.MapLydiusMcp();
 app.MapWebApp();
 

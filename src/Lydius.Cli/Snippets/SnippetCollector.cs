@@ -25,9 +25,10 @@ internal static partial class SnippetCollector
     /// <summary>Larger files (bundles, generated code) get no snippets.</summary>
     public const int MaxFileBytes = 1024 * 1024;
 
+    /// <param name="secretRules">The rules whose matches are masked: every loaded secret rule, including ones the project turned off.</param>
     /// <returns>A snippet per finding, by reference; findings without a line or a readable file have none.</returns>
     public static async Task<IReadOnlyDictionary<Finding, CodeSnippet>> CollectAsync(
-        string rootPath, IEnumerable<Finding> findings, CancellationToken ct)
+        string rootPath, IEnumerable<Finding> findings, IReadOnlyList<ISecretRule> secretRules, CancellationToken ct)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
         var snippets = new Dictionary<Finding, CodeSnippet>(ReferenceEqualityComparer.Instance);
@@ -35,7 +36,7 @@ internal static partial class SnippetCollector
         foreach (var file in findings.Where(f => f.Location.StartLine is > 0).GroupBy(f => f.Location.FilePath, StringComparer.Ordinal))
         {
             ct.ThrowIfCancellationRequested();
-            if (await ReadLinesAsync(root, file.Key, ct) is not { } lines)
+            if (await ReadLinesAsync(root, file.Key, secretRules, ct) is not { } lines)
             {
                 continue;
             }
@@ -107,7 +108,7 @@ internal static partial class SnippetCollector
     }
 
     /// <summary>
-    /// Where the code of each fixed finding is now (ADR 0040): the region of its file that replaced the baseline's
+    /// Where the code of each fixed finding is now (ADR 0041): the region of its file that replaced the baseline's
     /// snippet, masked as <see cref="CollectAsync"/> masks snippets. The region of a fixed hard-coded credential has
     /// every string literal masked too: whatever made the rule stop matching, the value may still be there. A finding
     /// whose file is gone is reported as removed; one whose code is nowhere to be found, or whose file cannot be read,
@@ -115,7 +116,7 @@ internal static partial class SnippetCollector
     /// </summary>
     /// <param name="findings">This scan's findings, whose credential lines are masked in every region.</param>
     public static async Task<IReadOnlyList<UploadedFix>> CollectFixesAsync(
-        string rootPath, IReadOnlyList<FixedFindingCode> fixedCode, IEnumerable<Finding> findings, CancellationToken ct)
+        string rootPath, IReadOnlyList<FixedFindingCode> fixedCode, IEnumerable<Finding> findings, IReadOnlyList<ISecretRule> secretRules, CancellationToken ct)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
         var findingsByFile = findings.ToLookup(f => f.Location.FilePath, StringComparer.Ordinal);
@@ -136,7 +137,7 @@ internal static partial class SnippetCollector
                 continue;
             }
 
-            if (await ReadLinesAsync(root, file.Key, ct) is not { } lines)
+            if (await ReadLinesAsync(root, file.Key, secretRules, ct) is not { } lines)
             {
                 continue;
             }
@@ -197,7 +198,7 @@ internal static partial class SnippetCollector
 
     /// <returns>The file's lines with secrets masked, or null when it is outside the root, unreadable, binary,
     /// too large or could not be fully checked for secrets.</returns>
-    private static async Task<List<string>?> ReadLinesAsync(string root, string relativePath, CancellationToken ct)
+    private static async Task<List<string>?> ReadLinesAsync(string root, string relativePath, IReadOnlyList<ISecretRule> secretRules, CancellationToken ct)
     {
         var path = Path.GetFullPath(Path.Combine(root, relativePath));
         if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
@@ -220,7 +221,7 @@ internal static partial class SnippetCollector
             }
 
             using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            var redacted = SecretRedactor.Redact(await reader.ReadToEndAsync(ct));
+            var redacted = SecretRedactor.Redact(await reader.ReadToEndAsync(ct), secretRules);
             if (redacted is null)
             {
                 return null;

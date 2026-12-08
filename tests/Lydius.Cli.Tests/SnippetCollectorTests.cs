@@ -1,3 +1,4 @@
+using Lydius.Analyzers.Secrets;
 using Lydius.Cli.Snippets;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
@@ -74,7 +75,7 @@ public sealed class SnippetCollectorTests : IDisposable
         var credential = Finding(start: 2, path: "A.cs") with { RuleId = "csharp/hardcoded-credential" };
         var hash = Finding(start: 4, path: "A.cs");
 
-        var snippets = await SnippetCollector.CollectAsync(root, [credential, hash], TestContext.Current.CancellationToken);
+        var snippets = await SnippetCollector.CollectAsync(root, [credential, hash], [], TestContext.Current.CancellationToken);
 
         const string Expected = "var user = \"svc\";\nvar pwd = \"****\" + '*' + `*`;\nvar next = \"kept\";\nvar hash = MD5(\"x\");";
         Assert.Equal(Expected, snippets[credential].Text);
@@ -88,7 +89,7 @@ public sealed class SnippetCollectorTests : IDisposable
         var inside = Finding(start: 2, path: "a.txt");
         Finding[] skipped = [Finding(start: null, path: "a.txt"), Finding(start: 1, path: "../outside.txt"), Finding(start: 1, path: "missing.txt")];
 
-        var snippets = await SnippetCollector.CollectAsync(root, [inside, .. skipped], TestContext.Current.CancellationToken);
+        var snippets = await SnippetCollector.CollectAsync(root, [inside, .. skipped], [], TestContext.Current.CancellationToken);
 
         Assert.Equal((1, "one\ntwo"), Pair(Assert.Single(snippets, s => ReferenceEquals(s.Key, inside)).Value));
         Assert.Single(snippets);
@@ -104,7 +105,7 @@ public sealed class SnippetCollectorTests : IDisposable
         var before = new CodeSnippet(1, "class A\n{\n    byte[] Hash(byte[] b) => MD5.HashData(b);\n    int Size => 32;\n}");
 
         var fixes = await SnippetCollector.CollectFixesAsync(
-            root, [new FixedFindingCode(7, "csharp/weak-hash", "A.cs", 3, null, before)], [], TestContext.Current.CancellationToken);
+            root, [new FixedFindingCode(7, "csharp/weak-hash", "A.cs", 3, null, before)], [], [], TestContext.Current.CancellationToken);
 
         var fix = Assert.Single(fixes);
         Assert.Equal((7L, false), (fix.FindingId, fix.FileRemoved));
@@ -126,6 +127,7 @@ public sealed class SnippetCollectorTests : IDisposable
                 new FixedFindingCode(3, "csharp/weak-hash", "../Outside.cs", 3, null, before),
             ],
             [],
+            [],
             TestContext.Current.CancellationToken);
 
         var fix = Assert.Single(fixes);
@@ -143,7 +145,7 @@ public sealed class SnippetCollectorTests : IDisposable
         var before = new CodeSnippet(1, "class C\n{\n    const string Password = \"*******\";\n    string Name => \"c\";\n}");
 
         var fixes = await SnippetCollector.CollectFixesAsync(
-            root, [new FixedFindingCode(4, "csharp/hardcoded-credential", "C.cs", 3, null, before)], [], TestContext.Current.CancellationToken);
+            root, [new FixedFindingCode(4, "csharp/hardcoded-credential", "C.cs", 3, null, before)], [], [], TestContext.Current.CancellationToken);
 
         Assert.Equal(
             "class C\n{\n    const string Secret = \"****\" + \"***\";\n    string Name => \"*\";\n}",
@@ -162,12 +164,16 @@ public sealed class SnippetCollectorTests : IDisposable
         var credential = Finding(start: 3, path: "D.cs") with { RuleId = "csharp/hardcoded-credential" };
 
         var fixes = await SnippetCollector.CollectFixesAsync(
-            root, [new FixedFindingCode(5, "csharp/weak-hash", "D.cs", 3, null, before)], [credential], TestContext.Current.CancellationToken);
+            root, [new FixedFindingCode(5, "csharp/weak-hash", "D.cs", 3, null, before)], [credential], [StripeKey], TestContext.Current.CancellationToken);
 
         var text = Assert.Single(fixes).Snippet!.Text;
         Assert.DoesNotContain(key, text, StringComparison.Ordinal);
         Assert.Contains("const string Pwd = \"***\";", text, StringComparison.Ordinal);
     }
+
+    /// <summary>A stand-in for the Stripe rule (this project does not reference the rule plugins).</summary>
+    private static readonly SecretRule StripeKey = new(
+        "secret/stripe-secret-key", "Stripe secret key", Severity.Critical, new("(?<secret>" + "sk_" + "live_[0-9a-zA-Z]{24,})"), ["sk_" + "live_"]);
 
     public void Dispose() => Directory.Delete(root, recursive: true);
 
