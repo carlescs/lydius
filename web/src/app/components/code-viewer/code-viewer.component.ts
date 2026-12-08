@@ -39,6 +39,15 @@ export interface CodeLineBadge {
   readonly active?: boolean;
 }
 
+/** A badge shown in the editor gutter next to a line's number (e.g. `+2` complexity points). */
+export interface CodeGutterBadge {
+  readonly line: number;
+  readonly text: string;
+  readonly tooltip?: string;
+  readonly overLimit?: boolean;
+  readonly active?: boolean;
+}
+
 /**
  * Read-only code, shown with the Monaco editor: syntax colouring picked from the file name, line
  * numbers that start at `firstLine` (for an excerpt of a larger file) and highlighted lines.
@@ -61,6 +70,7 @@ export class CodeViewerComponent {
   readonly highlight = input<LineRange | null>(null);
   readonly annotations = input<readonly CodeAnnotation[]>([]);
   readonly lineBadges = input<readonly CodeLineBadge[]>([]);
+  readonly gutterBadges = input<readonly CodeGutterBadge[]>([]);
   readonly focusLine = input<{ readonly line: number; readonly nonce: number } | null>(null);
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('editor');
@@ -69,6 +79,7 @@ export class CodeViewerComponent {
   private monaco?: Monaco;
   private editor?: editor.IStandaloneCodeEditor;
   private decorations?: editor.IEditorDecorationsCollection;
+  private glyphWidgets: editor.IGlyphMarginWidget[] = [];
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -99,6 +110,7 @@ export class CodeViewerComponent {
         this.highlight(),
         this.annotations(),
         this.lineBadges(),
+        this.gutterBadges(),
       );
     });
 
@@ -113,6 +125,10 @@ export class CodeViewerComponent {
     });
 
     destroyRef.onDestroy(() => {
+      for (const widget of this.glyphWidgets) {
+        this.editor?.removeGlyphMarginWidget(widget);
+      }
+      this.glyphWidgets = [];
       this.editor?.getModel()?.dispose();
       this.editor?.dispose();
     });
@@ -125,6 +141,7 @@ export class CodeViewerComponent {
     highlight: LineRange | null,
     annotations: readonly CodeAnnotation[],
     lineBadges: readonly CodeLineBadge[],
+    gutterBadges: readonly CodeGutterBadge[],
   ) {
     const monaco = this.monaco!;
     const language = languageFor(monaco, fileName);
@@ -141,6 +158,7 @@ export class CodeViewerComponent {
         renderLineHighlight: 'none',
         contextmenu: false,
         folding: false,
+        glyphMargin: false,
         fontSize: 13,
         padding: { top: 8, bottom: 8 },
       });
@@ -154,9 +172,26 @@ export class CodeViewerComponent {
     const currentModel = this.editor.getModel()!;
     const lineCount = currentModel.getLineCount();
     const lastLine = firstLine + lineCount - 1;
+    const visibleGutterBadges = gutterBadges
+      .map((badge) => ({ badge, rel: badge.line - firstLine + 1 }))
+      .filter(({ rel }) => rel >= 1 && rel <= lineCount);
+
     this.editor.updateOptions({
+      glyphMargin: visibleGutterBadges.length > 0,
       lineNumbers: (n) => String(n + firstLine - 1),
-      lineNumbersMinChars: Math.max(3, String(lastLine).length + 1),
+      lineNumbersMinChars: Math.max(
+        visibleGutterBadges.length > 0 ? 4 : 3,
+        String(lastLine).length + (visibleGutterBadges.length > 0 ? 2 : 1),
+      ),
+    });
+
+    for (const widget of this.glyphWidgets) {
+      this.editor.removeGlyphMarginWidget(widget);
+    }
+    this.glyphWidgets = visibleGutterBadges.map(({ badge, rel }, index) => {
+      const widget = this.createGutterWidget(monaco, rel, index, badge);
+      this.editor!.addGlyphMarginWidget(widget);
+      return widget;
     });
 
     const nextDecorations: editor.IModelDeltaDecoration[] = [];
@@ -266,6 +301,44 @@ export class CodeViewerComponent {
   private fitHeight() {
     const element = this.host().nativeElement;
     element.style.height = `${this.editor!.getContentHeight()}px`;
+  }
+
+  private createGutterWidget(
+    monaco: Monaco,
+    relLine: number,
+    index: number,
+    badge: CodeGutterBadge,
+  ): editor.IGlyphMarginWidget {
+    const slot = document.createElement('div');
+    slot.className = 'code-viewer-gutter-slot';
+
+    const inner = document.createElement('div');
+    inner.className = 'code-viewer-gutter-inner';
+
+    const pill = document.createElement('span');
+    pill.className = badge.active
+      ? 'code-viewer-gutter-badge code-viewer-gutter-badge-active'
+      : badge.overLimit
+        ? 'code-viewer-gutter-badge code-viewer-gutter-badge-over'
+        : 'code-viewer-gutter-badge';
+    pill.textContent = badge.text;
+    if (badge.tooltip) {
+      pill.title = badge.tooltip;
+      pill.setAttribute('aria-label', badge.tooltip);
+    }
+
+    inner.appendChild(pill);
+    slot.appendChild(inner);
+
+    return {
+      getId: () => `code-viewer-gutter-${relLine}-${index}`,
+      getDomNode: () => slot,
+      getPosition: () => ({
+        lane: monaco.editor.GlyphMarginLane.Center,
+        zIndex: 1,
+        range: new monaco.Range(relLine, 1, relLine, 1),
+      }),
+    };
   }
 }
 

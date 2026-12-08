@@ -1,12 +1,20 @@
 import { Provider } from '@angular/core';
 import { Monaco, MonacoLoaderService } from '../services/monaco-loader.service';
 
+/** A glyph margin widget registered on a {@link FakeEditor}. */
+export interface FakeGlyphWidget {
+  id: string;
+  domNode: HTMLElement;
+  position: { lane: number; zIndex: number; range: FakeRange };
+}
+
 /** What a spec can check about the editor the code viewer created. */
 export interface FakeEditor {
   value: string;
   language: string;
   options: Record<string, unknown>;
   decorations: { range: FakeRange; options: Record<string, unknown> }[];
+  glyphWidgets: FakeGlyphWidget[];
   revealedLines: number[];
   theme: string;
   disposed: boolean;
@@ -27,6 +35,12 @@ class FakeRange {
     readonly endLineNumber: number,
     readonly endColumn: number,
   ) {}
+}
+
+interface GlyphWidgetLike {
+  getId(): string;
+  getDomNode(): HTMLElement;
+  getPosition(): FakeGlyphWidget['position'];
 }
 
 /**
@@ -64,6 +78,17 @@ export function provideFakeMonaco(options: { fail?: boolean } = {}): {
         set: (decorations: FakeEditor['decorations']) => (state.decorations = decorations),
         clear: () => (state.decorations = []),
       }),
+      addGlyphMarginWidget: (widget: GlyphWidgetLike) => {
+        state.glyphWidgets.push({
+          id: widget.getId(),
+          domNode: widget.getDomNode(),
+          position: widget.getPosition(),
+        });
+      },
+      removeGlyphMarginWidget: (widget: GlyphWidgetLike) => {
+        const id = widget.getId();
+        state.glyphWidgets = state.glyphWidgets.filter((w) => w.id !== id);
+      },
       onDidContentSizeChange: () => undefined,
       getContentHeight: () => 100,
       revealLinesInCenterIfOutsideViewport: () => undefined,
@@ -85,6 +110,7 @@ export function provideFakeMonaco(options: { fail?: boolean } = {}): {
       },
       options: { ...editorOptions },
       decorations: [],
+      glyphWidgets: [],
       revealedLines: [],
       theme,
       disposed: false,
@@ -101,6 +127,7 @@ export function provideFakeMonaco(options: { fail?: boolean } = {}): {
       ],
     },
     editor: {
+      GlyphMarginLane: { Left: 1, Center: 2, Right: 3 },
       setTheme: (name: string) => {
         theme = name;
         editors.forEach((e) => (e.theme = name));

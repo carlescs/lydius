@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   CodeAnnotation,
+  CodeGutterBadge,
   CodeLineBadge,
   CodeViewerComponent,
 } from '../../../../components/code-viewer/code-viewer.component';
@@ -107,13 +108,11 @@ export class FindingPageComponent {
     });
   });
 
-  protected readonly lineBadges = computed<readonly CodeLineBadge[]>(() => {
-    const d = this.detail.value();
-    const complexity = d?.complexity;
-    if (!d || !complexity) return [];
+  private readonly complexityLines = computed(() => {
+    const complexity = this.detail.value()?.complexity;
+    if (!complexity) return [];
     const activeKind = this.activeKind();
     const selectedLine = this.focusLine()?.line ?? null;
-    const baseLine = d.finding.line ?? d.snippet?.startLine ?? null;
 
     const byLine = new Map<number, { kinds: string[]; running: number; active: boolean }>();
     complexity.points.forEach((p, index) => {
@@ -131,8 +130,35 @@ export class FindingPageComponent {
       }
     });
 
+    return [...byLine.entries()].map(([line, group]) => ({
+      line,
+      kinds: group.kinds,
+      running: group.running,
+      overLimit: complexity.maximum > 0 && group.running > complexity.maximum,
+      active: group.active,
+    }));
+  });
+
+  protected readonly gutterBadges = computed<readonly CodeGutterBadge[]>(() =>
+    this.complexityLines().map((group) => ({
+      line: group.line,
+      text: `+${group.kinds.length}`,
+      tooltip: `+${group.kinds.length} (${group.kinds.join(', ')}) · sum ${group.running}`,
+      overLimit: group.overLimit,
+      active: group.active,
+    })),
+  );
+
+  protected readonly lineBadges = computed<readonly CodeLineBadge[]>(() => {
+    const d = this.detail.value();
+    const complexity = d?.complexity;
+    if (!d || !complexity) return [];
+    const selectedLine = this.focusLine()?.line ?? null;
+    const baseLine = d.finding.line ?? d.snippet?.startLine ?? null;
+    const groups = this.complexityLines();
+
     const badges: CodeLineBadge[] = [];
-    if (baseLine !== null && !byLine.has(baseLine)) {
+    if (baseLine !== null && !groups.some((group) => group.line === baseLine)) {
       badges.push({
         line: baseLine,
         text: '  · 1 (base)',
@@ -141,13 +167,13 @@ export class FindingPageComponent {
       });
     }
 
-    for (const [line, group] of byLine) {
+    for (const group of groups) {
       const labels = group.kinds.join(', ');
-      const prefix = line === baseLine ? '1 (base) + ' : '+';
+      const prefix = group.line === baseLine ? '1 (base) + ' : '+';
       badges.push({
-        line,
+        line: group.line,
         text: `  · ${prefix}${group.kinds.length} (${labels}) · sum ${group.running}`,
-        overLimit: complexity.maximum > 0 && group.running > complexity.maximum,
+        overLimit: group.overLimit,
         active: group.active,
       });
     }

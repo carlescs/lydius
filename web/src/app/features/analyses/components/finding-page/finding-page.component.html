@@ -132,8 +132,10 @@
       @if (d.complexity; as complexity) {
         @if (d.snippet; as snippet) {
           <p class="sub -mt-2">
-            Lines {{ snippet.startLine }}–{{ snippetEndLine(snippet) }} · Inline running sums shown;
-            lines above the maximum ({{ complexity.maximum }}) highlighted in red.
+            Lines {{ snippet.startLine }}–{{ snippetEndLine(snippet) }} · Gutter badges show points
+            added per line, with running sums inline; lines above the maximum ({{
+              complexity.maximum
+            }}) highlighted in red.
           </p>
         }
       }
@@ -145,6 +147,7 @@
           [highlight]="highlight()"
           [annotations]="annotations()"
           [lineBadges]="lineBadges()"
+          [gutterBadges]="gutterBadges()"
           [focusLine]="focusLine()"
         />
       } @else if (f.line) {
