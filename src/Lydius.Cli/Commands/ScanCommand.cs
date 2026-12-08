@@ -244,9 +244,10 @@ internal static class ScanCommand
         {
             if (github.Token is null)
             {
-                output.WriteLine(
-                    "GitHub Actions: set GITHUB_TOKEN on this step (env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}) "
-                    + "to report the gate as a check run and a pull request comment.");
+                await output.WriteLineAsync(
+                    ("GitHub Actions: set GITHUB_TOKEN on this step (env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}) "
+                    + "to report the gate as a check run and a pull request comment.").AsMemory(),
+                    ct);
             }
             else
             {
@@ -259,9 +260,10 @@ internal static class ScanCommand
         {
             if (gitlab.Token is null)
             {
-                output.WriteLine(
-                    $"GitLab CI: set ${GitLabContext.TokenVariable} (a project access token with the api scope, as a masked CI/CD variable) "
-                    + "to report the gate as a commit status and comment on merge requests.");
+                await output.WriteLineAsync(
+                    ($"GitLab CI: set ${GitLabContext.TokenVariable} (a project access token with the api scope, as a masked CI/CD variable) "
+                    + "to report the gate as a commit status and comment on merge requests.").AsMemory(),
+                    ct);
             }
             else
             {
@@ -274,9 +276,10 @@ internal static class ScanCommand
         {
             if (azure.Token is null)
             {
-                output.WriteLine(
-                    "Azure Pipelines: map the build token into this step (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) "
-                    + "to report the gate as a status and comment on pull requests.");
+                await output.WriteLineAsync(
+                    ("Azure Pipelines: map the build token into this step (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) "
+                    + "to report the gate as a status and comment on pull requests.").AsMemory(),
+                    ct);
             }
             else
             {
