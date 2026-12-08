@@ -219,18 +219,48 @@ describe('ProjectPageComponent', () => {
       .flush({ items: [], total: 0, page: 1, pageSize: 20 });
   }
 
-  it('links the issue panels to the latest analysis issues', async () => {
+  it('links the issue panels to the branch issues and the latest analysis fixed ones', async () => {
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
 
     const href = (label: string) =>
       [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')]
-        .find((a) => a.textContent?.includes(label))
+        .find((a) => a.getAttribute('aria-label')?.includes(label.toLowerCase()))
         ?.getAttribute('href');
-    expect(href('New issues')).toBe('/analyses/a3?newOnly=true');
-    expect(href('Existing issues')).toBe('/analyses/a3');
+    expect(href('New issues')).toBe('/projects/p1/issues?branch=feature%2Fx&newOnly=true');
+    expect(href('Existing issues')).toBe('/projects/p1/issues?branch=feature%2Fx');
     expect(href('Fixed issues')).toBe('/analyses/a3?tab=fixed');
+    const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Open analysis'),
+    );
+    expect(open?.getAttribute('href')).toBe('/analyses/a3');
+  });
+
+  it('splits the latest analysis by severity, each part opening the issues tab', async () => {
+    const trend: TrendPoint[] = [
+      {
+        analysis: analysisSummary({ id: 'a2' }),
+        severities: [
+          { severity: 'High', count: 2 },
+          { severity: 'Low', count: 1 },
+        ],
+      },
+    ];
+    const fixture = await render(undefined, trend);
+    flushHistory();
+    await fixture.whenStable();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const high = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label^="High: 2"]',
+    );
+    high?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'issues'], {
+      queryParams: { branch: null, severity: 'High' },
+    });
   });
 
   it('links admins to the settings page', async () => {
@@ -245,7 +275,7 @@ describe('ProjectPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
 
-  it('has tabs for analyses, merge requests, and dependencies, keeping the branch on branch-scoped tabs', async () => {
+  it('has tabs for analyses, issues, merge requests, and dependencies, keeping the branch on branch-scoped tabs', async () => {
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
@@ -261,6 +291,7 @@ describe('ProjectPageComponent', () => {
     const tabs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')];
     expect(tabs.map((a) => a.textContent?.trim())).toEqual([
       'Analyses',
+      'Issues',
       'Merge requests',
       'Dependencies',
     ]);

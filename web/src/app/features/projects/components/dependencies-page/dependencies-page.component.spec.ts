@@ -103,6 +103,7 @@ describe('DependenciesPageComponent', () => {
     const tabs = [...element(fixture).querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
     expect(tabs).toEqual([
       '/projects/p1',
+      '/projects/p1/issues',
       '/projects/p1/merge-requests',
       '/projects/p1/dependencies',
     ]);
