@@ -13,7 +13,7 @@ public sealed class SecretRedactorTests
             Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
                 .Select(f => FakeSecrets.Fill(File.ReadAllText(f))));
 
-        var redacted = SecretRedactor.Redact(text);
+        var redacted = SecretRedactor.Redact(text, TestRules.All);
 
         Assert.NotNull(redacted);
         foreach (var part in FakeSecrets.All.Values.SelectMany(v => v.Split('\n')).Where(v => v.Length >= 8 && !v.StartsWith("-----", StringComparison.Ordinal)))
@@ -30,7 +30,7 @@ public sealed class SecretRedactorTests
     public void Masks_weak_values_that_are_not_reported()
     {
         // The generic rule reports no value without a digit, but the redactor masks it all the same.
-        var redacted = SecretRedactor.Redact("db_password = \"letmein-please\"\nother = 1");
+        var redacted = SecretRedactor.Redact("db_password = \"letmein-please\"\nother = 1", TestRules.All);
 
         Assert.Equal("db_password = \"**************\"\nother = 1", redacted);
     }
@@ -40,6 +40,6 @@ public sealed class SecretRedactorTests
     {
         const string Code = "var total = items.Sum(i => i.Price);\n";
 
-        Assert.Same(Code, SecretRedactor.Redact(Code));
+        Assert.Same(Code, SecretRedactor.Redact(Code, TestRules.All));
     }
 }

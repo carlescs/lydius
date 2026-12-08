@@ -3,6 +3,7 @@ using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Analyses;
@@ -14,7 +15,7 @@ namespace Lydius.Api.Analyses;
 /// analysis; for a branch's first analysis, the latest analysis of the project's main branch; none for the
 /// project's very first analysis on main.
 /// </summary>
-internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
+internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRuleRegistry rules)
 {
     private const int MaxMessageLength = 4000;
 
@@ -356,14 +357,14 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time)
         return insertedIds.Single();
     }
 
-    private static string? StoredHelpUri(UploadedFinding finding)
+    private string? StoredHelpUri(UploadedFinding finding)
     {
         if (finding.HelpUri is null)
         {
             return null;
         }
 
-        var defaultUri = RuleCatalog.DefaultHelpUri(finding.Kind, finding.RuleId);
+        var defaultUri = rules.DefaultHelpUri(finding.Kind, finding.RuleId);
         return string.Equals(finding.HelpUri.AbsoluteUri, defaultUri, StringComparison.Ordinal)
             ? null
             : finding.HelpUri.AbsoluteUri;

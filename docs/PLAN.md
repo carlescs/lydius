@@ -44,6 +44,7 @@ Key rules:
 - Every analyzer implements one interface: `Task<IReadOnlyList<Finding>> AnalyzeAsync(Workspace workspace, AnalyzerOptions options, CancellationToken ct)`.
 - Fingerprint = hash of rule id + normalized file path + enclosing symbol + normalized code snippet. **Never** include line numbers.
 - Findings serialize to a SARIF-compatible JSON shape so third-party tool output can be imported later.
+- Rules come from plugin assemblies in the plugins folder, each describing its rules and settings with attributes; the CLI loads and unloads them, the server only reads their metadata (ADR 0040).
 
 ## Tech stack
 
@@ -66,8 +67,11 @@ Key rules:
 ├─ src/
 │  ├─ Lydius.Core/               # domain: Finding, Fingerprint, Severity, IAnalyzer, SARIF models
 │  ├─ Lydius.Analyzers.Sca/      # lockfile parsers + advisory matching
-│  ├─ Lydius.Analyzers.Secrets/  # secret rules + entropy
-│  ├─ Lydius.Analyzers.CSharp/   # Roslyn-based SAST rules
+│  ├─ Lydius.Analyzers.Secrets/  # secrets host: entropy, allow-list, redaction
+│  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
+│  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
+│  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
+│  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
 │  ├─ Lydius.Api/                # ASP.NET Core API
 │  ├─ Lydius.Worker/             # OSV advisory sync
@@ -76,6 +80,7 @@ Key rules:
 ├─ tests/                        # one test project per src project
 │  └─ fixtures/                  # small sample repos with known issues
 ├─ rules/                        # declarative rule definitions (YAML)
+├─ build/                        # shared MSBuild targets (Plugins.targets ships plugins to plugins/<name>/)
 ├─ deploy/                      # docker-compose.yml + Dockerfiles
 ├─ scripts/                     # release (versioning, commit lint) and CI helpers, plain Node
 ├─ lefthook.yml                 # git hooks (commit-msg lint), installed by `npm install` in web/ (ADR 0025)
@@ -91,7 +96,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, MaxCyclomaticComplexity | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); the highest cyclomatic complexity a method may have, 15 by default (ADR 0036) |
+| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040) |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, DependencySnapshotId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033); links to deduplicated dependency snapshot (ADR 0037) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, SnippetHash, DependencyPathsHash, ComplexityHash | Snapshot of one scan; large snippet, dependency paths and complexity payloads live in `ContentBlob` by SHA-256 (ADR 0018, 0019, 0036, 0037); default rule URLs are omitted and resolved on read |
@@ -156,6 +161,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: `Path.GetTempFileName()` is insecure (use `Path.GetRandomFileName()`), and a cyclomatic complexity rule (`CyclomaticComplexity` calculation) whose maximum each project sets on its Rules tab, 15 by default (ADR 0036)
 - [x] Rule: nested ternary (`?:`) expressions, including chained ternaries (ADR 0038)
 - [x] Rules: blocking on tasks, unobserved tasks, and undisposed locals and fields (ADR 0039)
+- [x] Rules as self-describing plugins (built-in C# and secrets rules included), loaded from a plugins folder by CLI and server, with per-project settings built from each rule's parameters (ADR 0040)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)

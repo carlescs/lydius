@@ -1,10 +1,12 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Rules;
 using Lydius.Api.Settings;
 using Lydius.Api.Users;
 using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Endpoints;
@@ -17,7 +19,8 @@ internal static class AdminEndpoints
     /// <summary>
     /// Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.
     /// <c>DisabledRules</c> replaces the list of rules turned off (catalog ids); an empty list turns every rule on.
-    /// <c>MaxCyclomaticComplexity</c> is the highest complexity a method may have before it is reported (<see cref="ComplexityLimits"/>).
+    /// <c>RuleSettings</c> replaces the values of rule parameters (rule id → parameter → value), checked against the plugins'
+    /// parameter definitions; values equal to a default are not stored (ADR 0040).
     /// <c>ActiveBranchWindowDays</c> overrides the global window (<c>0</c> shows all); <c>ClearActiveBranchWindowDays</c> resets to the global default.
     /// </summary>
     public sealed record UpdateProjectRequest(
@@ -25,7 +28,7 @@ internal static class AdminEndpoints
         string? RepoUrl,
         string? MainBranch,
         IReadOnlyList<string>? DisabledRules = null,
-        int? MaxCyclomaticComplexity = null,
+        RuleSettings? RuleSettings = null,
         int? ActiveBranchWindowDays = null,
         bool ClearActiveBranchWindowDays = false);
 
@@ -38,7 +41,7 @@ internal static class AdminEndpoints
         string? RepoUrl,
         string MainBranch,
         IReadOnlyList<string> DisabledRules,
-        int MaxCyclomaticComplexity,
+        RuleSettings RuleSettings,
         int? ActiveBranchWindowDays);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
@@ -76,7 +79,7 @@ internal static class AdminEndpoints
             return Results.Created($"/api/projects/{project.Id}", new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
         });
 
-        admin.MapPatch("/projects/{id:guid}", async (Guid id, UpdateProjectRequest request, LydiusDbContext db, CancellationToken ct) =>
+        admin.MapPatch("/projects/{id:guid}", async (Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
         {
             var project = await db.Projects.FindAsync([id], ct);
             if (project is null)
@@ -92,20 +95,20 @@ internal static class AdminEndpoints
                 return Results.ValidationProblem(errors);
             }
 
-            if (request.DisabledRules?.Where(r => r is null || RuleCatalog.Find(r) is null).ToList() is { Count: > 0 } unknown)
+            if (request.DisabledRules is not null
+                && RuleSettingsValidator.ValidateDisabledRules(rules, request.DisabledRules!, project.DisabledRules) is { } ruleErrors)
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["disabledRules"] = [$"Unknown rules: {string.Join(", ", unknown.Select(r => r ?? "null"))}."],
-                });
+                return Results.ValidationProblem(ruleErrors);
             }
 
-            if (request.MaxCyclomaticComplexity is { } maxComplexity && !ComplexityLimits.IsValid(maxComplexity))
+            RuleSettings? ruleSettings = null;
+            if (request.RuleSettings is not null)
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
+                (ruleSettings, var settingErrors) = RuleSettingsValidator.ValidateSettings(rules, request.RuleSettings, project.RuleSettings);
+                if (settingErrors is not null)
                 {
-                    ["maxCyclomaticComplexity"] = [$"Must be between {ComplexityLimits.Minimum} and {ComplexityLimits.Maximum}."],
-                });
+                    return Results.ValidationProblem(settingErrors);
+                }
             }
 
             if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
@@ -138,9 +141,9 @@ internal static class AdminEndpoints
                 project.DisabledRules = [.. request.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             }
 
-            if (request.MaxCyclomaticComplexity is { } complexity)
+            if (ruleSettings is not null)
             {
-                project.MaxCyclomaticComplexity = complexity;
+                project.RuleSettings = ruleSettings;
             }
 
             if (request.ClearActiveBranchWindowDays)
@@ -161,7 +164,7 @@ internal static class AdminEndpoints
                 project.RepoUrl,
                 project.MainBranch,
                 project.DisabledRules,
-                project.MaxCyclomaticComplexity,
+                project.RuleSettings,
                 project.ActiveBranchWindowDays));
         });
 

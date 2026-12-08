@@ -18,7 +18,7 @@ describe('ProjectSettingsPageComponent', () => {
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
     disabledRules: [],
-    maxCyclomaticComplexity: 15,
+    ruleSettings: {},
   };
 
   beforeEach(() => {
@@ -83,7 +83,7 @@ describe('ProjectSettingsPageComponent', () => {
     const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
     expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
     expect(element.querySelector('app-project-settings')).toBeNull();
-    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(4);
+    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(5);
   });
 
   it('reloads the project after saving', async () => {

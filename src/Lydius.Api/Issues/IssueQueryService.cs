@@ -4,6 +4,7 @@ using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Issues;
@@ -26,7 +27,7 @@ internal sealed record IssueQuery(
 /// less those dismissed as false positive or won't fix (ADR 0032). Callers check that the caller may read the project:
 /// the project token endpoints and the MCP tools (ADR 0030, ADR 0031).
 /// </summary>
-internal sealed class IssueQueryService(LydiusDbContext db)
+internal sealed class IssueQueryService(LydiusDbContext db, IRuleRegistry rules)
 {
     /// <summary>The branch's open issues; null when the project or the branch has no analysis yet.</summary>
     public async Task<ProjectIssuesResponse?> ListAsync(Guid projectId, IssueQuery query, Uri dashboardUrl, CancellationToken ct)
@@ -60,7 +61,7 @@ internal sealed class IssueQueryService(LydiusDbContext db)
             .Skip((page - 1) * size).Take(size)
             .Select(f => new ProjectIssue(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.EndLine, f.Message, f.HelpUri, f.IsNew))
             .ToListAsync(ct);
-        var items = rows.Select(i => i with { HelpUri = i.HelpUri ?? RuleCatalog.DefaultHelpUri(i.Kind, i.RuleId) }).ToList();
+        var items = rows.Select(i => i with { HelpUri = i.HelpUri ?? rules.DefaultHelpUri(i.Kind, i.RuleId) }).ToList();
 
         return new ProjectIssuesResponse(analysis.ToContract(dashboardUrl), items, await findings.CountAsync(ct), page, size);
     }
@@ -93,7 +94,7 @@ internal sealed class IssueQueryService(LydiusDbContext db)
         return detail is null
             ? null
             : new ProjectIssueDetail(
-                detail.Issue with { HelpUri = detail.Issue.HelpUri ?? RuleCatalog.DefaultHelpUri(detail.Issue.Kind, detail.Issue.RuleId) },
+                detail.Issue with { HelpUri = detail.Issue.HelpUri ?? rules.DefaultHelpUri(detail.Issue.Kind, detail.Issue.RuleId) },
                 detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
                 DependencyPathsJson.Deserialize(detail.DependencyPaths),
                 detail.Analysis.ToContract(dashboardUrl),

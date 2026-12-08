@@ -1,3 +1,4 @@
+using Lydius.Core.Rules;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
@@ -78,7 +79,7 @@ public sealed record ProjectDetail(
     DateTimeOffset CreatedAt,
     IReadOnlyList<BranchSummary> Branches,
     IReadOnlyList<string> DisabledRules,
-    int MaxCyclomaticComplexity,
+    RuleSettings RuleSettings,
     int TotalBranchCount = 0,
     int? ActiveBranchWindowDays = null,
     int EffectiveBranchWindowDays = BranchWindowLimits.DefaultDays,

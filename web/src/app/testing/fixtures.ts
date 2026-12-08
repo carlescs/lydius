@@ -56,6 +56,7 @@ export function dependency(overrides: Partial<DependencyItem> = {}): DependencyI
 
 /** A small rule catalog for specs, as `GET /api/rules` lists it. */
 export function ruleDefinitions(): RuleDefinition[] {
+  const csharp = { pluginId: 'lydius.csharp', pluginName: 'C# rules', parameters: [] };
   return [
     {
       id: 'sca/vulnerable-dependency',
@@ -64,8 +65,12 @@ export function ruleDefinitions(): RuleDefinition[] {
       description: 'Packages with a known advisory.',
       severity: null,
       helpUri: 'https://osv.dev/',
+      pluginId: null,
+      pluginName: null,
+      parameters: [],
     },
     {
+      ...csharp,
       id: 'csharp/sql-injection',
       kind: 'Sast',
       name: 'SQL injection',
@@ -74,6 +79,7 @@ export function ruleDefinitions(): RuleDefinition[] {
       helpUri: 'https://cwe.mitre.org/data/definitions/89.html',
     },
     {
+      ...csharp,
       id: 'csharp/weak-hash',
       kind: 'Sast',
       name: 'Weak hash algorithm',
@@ -82,12 +88,36 @@ export function ruleDefinitions(): RuleDefinition[] {
       helpUri: null,
     },
     {
+      ...csharp,
+      id: 'csharp/cyclomatic-complexity',
+      kind: 'Sast',
+      name: 'Cyclomatic complexity',
+      description: 'Methods with too many paths.',
+      severity: 'Low',
+      helpUri: null,
+      parameters: [
+        {
+          name: 'max',
+          type: 'Integer',
+          label: 'Maximum complexity',
+          description: 'The highest complexity a method may have.',
+          default: 15,
+          minimum: 1,
+          maximum: 1000,
+          options: null,
+        },
+      ],
+    },
+    {
       id: 'secret/jwt',
       kind: 'Secret',
       name: 'JSON Web Token',
       description: 'Signed JSON Web Tokens.',
       severity: 'Medium',
       helpUri: null,
+      pluginId: 'lydius.secrets',
+      pluginName: 'Secrets',
+      parameters: [],
     },
   ];
 }

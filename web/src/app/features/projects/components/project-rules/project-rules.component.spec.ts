@@ -18,7 +18,7 @@ describe('ProjectRulesComponent', () => {
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
     disabledRules: ['secret/jwt'],
-    maxCyclomaticComplexity: 15,
+    ruleSettings: {},
   };
 
   beforeEach(async () => {
@@ -48,7 +48,9 @@ describe('ProjectRulesComponent', () => {
   }
 
   function complexityInput(): HTMLInputElement {
-    return element.querySelector<HTMLInputElement>('input[data-test="max-complexity"]')!;
+    return element.querySelector<HTMLInputElement>(
+      'input[data-param="csharp/cyclomatic-complexity:max"]',
+    )!;
   }
 
   async function typeComplexity(value: string): Promise<void> {
@@ -72,7 +74,7 @@ describe('ProjectRulesComponent', () => {
     expect(checkbox('csharp/weak-hash').checked).toBe(true);
     expect(checkbox('secret/jwt').checked).toBe(false);
     expect(checkbox('sca/vulnerable-dependency').checked).toBe(true);
-    expect(element.textContent).toContain('3 of 4 rules run on this project');
+    expect(element.textContent).toContain('4 of 5 rules run on this project');
     expect(button('Save rules').disabled).toBe(true);
   });
 
@@ -88,7 +90,7 @@ describe('ProjectRulesComponent', () => {
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({
       disabledRules: ['csharp/weak-hash'],
-      maxCyclomaticComplexity: 15,
+      ruleSettings: {},
     });
     request.flush({ ...project, disabledRules: ['csharp/weak-hash'] });
     await settle();
@@ -97,7 +99,11 @@ describe('ProjectRulesComponent', () => {
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
   });
 
-  it('shows the maximum cyclomatic complexity and saves a new one', async () => {
+  it('builds a field for each rule parameter and saves a new value', async () => {
+    expect(complexityInput().type).toBe('number');
+    expect(complexityInput().min).toBe('1');
+    expect(complexityInput().max).toBe('1000');
+    expect(element.textContent).toContain('Maximum complexity');
     expect(complexityInput().value).toBe('15');
 
     await typeComplexity('25');
@@ -107,25 +113,66 @@ describe('ProjectRulesComponent', () => {
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.body).toEqual({
       disabledRules: ['secret/jwt'],
-      maxCyclomaticComplexity: 25,
+      ruleSettings: { 'csharp/cyclomatic-complexity': { max: 25 } },
     });
-    request.flush({ ...project, maxCyclomaticComplexity: 25 });
+    request.flush({ ...project, ruleSettings: { 'csharp/cyclomatic-complexity': { max: 25 } } });
     await settle();
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
   });
 
-  it('does not save a maximum outside 1 to 1000', async () => {
-    for (const value of ['0', '1001', '', '2.5']) {
+  it('does not save a value the parameter does not accept', async () => {
+    for (const [value, message] of [
+      ['0', 'from 1 to 1000'],
+      ['1001', 'from 1 to 1000'],
+      ['', 'whole number'],
+      ['2.5', 'whole number'],
+    ]) {
       await typeComplexity(value);
 
-      expect(element.querySelector('.field-error')?.textContent).toContain('from 1 to 1000');
+      expect(element.querySelector('.field-error')?.textContent).toContain(message);
       expect(button('Save rules').disabled).toBe(true);
     }
 
     await typeComplexity('1000');
     expect(element.querySelector('.field-error')).toBeNull();
     expect(button('Save rules').disabled).toBe(false);
+  });
+
+  it('resets a parameter to its default, which is not stored', async () => {
+    fixture.componentRef.setInput('project', {
+      ...project,
+      ruleSettings: { 'csharp/cyclomatic-complexity': { max: 25 } },
+    });
+    await fixture.whenStable();
+    expect(complexityInput().value).toBe('25');
+
+    await click(
+      element.querySelector<HTMLButtonElement>('[data-reset="csharp/cyclomatic-complexity:max"]')!,
+    );
+    expect(complexityInput().value).toBe('15');
+    await click(button('Save rules'));
+
+    const request = http.expectOne('/api/admin/projects/p1');
+    expect(request.request.body).toEqual({ disabledRules: ['secret/jwt'], ruleSettings: {} });
+    request.flush(project);
+    await settle();
+  });
+
+  it('keeps settings of rules no loaded plugin lists', async () => {
+    fixture.componentRef.setInput('project', {
+      ...project,
+      ruleSettings: { 'gone/rule': { level: 2 } },
+    });
+    await fixture.whenStable();
+
+    await click(checkbox('csharp/weak-hash'));
+    await click(button('Save rules'));
+
+    const request = http.expectOne('/api/admin/projects/p1');
+    expect(request.request.body.ruleSettings).toEqual({ 'gone/rule': { level: 2 } });
+    request.flush(project);
+    await settle();
   });
 
   it('discards an edited maximum', async () => {
@@ -137,14 +184,14 @@ describe('ProjectRulesComponent', () => {
   });
 
   it('turns a whole group off and discards changes', async () => {
-    const code = element.querySelector<HTMLElement>('[role="group"][aria-label="Code (C#)"]')!;
+    const code = element.querySelector<HTMLElement>('[role="group"][aria-label="C# rules"]')!;
     await click(
       [...code.querySelectorAll('button')].find((b) => b.textContent?.includes('All off'))!,
     );
 
     expect(checkbox('csharp/sql-injection').checked).toBe(false);
     expect(checkbox('csharp/weak-hash').checked).toBe(false);
-    expect(code.querySelector('h3')?.textContent).toContain('0 of 2 on');
+    expect(code.querySelector('h3')?.textContent).toContain('0 of 3 on');
     expect(button('Save rules').disabled).toBe(false);
 
     await click(button('Discard changes'));

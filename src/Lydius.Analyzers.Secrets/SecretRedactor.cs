@@ -13,12 +13,13 @@ public static class SecretRedactor
 
     /// <returns>The text with each secret's characters replaced by <see cref="Mask"/> (line breaks kept, so
     /// line numbers stay right), or null when a rule timed out and the text could not be fully checked.</returns>
-    public static string? Redact(string text, IReadOnlyList<SecretRule>? rules = null)
+    public static string? Redact(string text, IReadOnlyList<ISecretRule> rules)
     {
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(rules);
 
         char[]? masked = null;
-        foreach (var rule in rules ?? SecretRules.All)
+        foreach (var rule in rules)
         {
             if (!rule.Keywords.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase)))
             {

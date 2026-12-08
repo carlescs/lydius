@@ -1,0 +1,79 @@
+@let definition = parameter();
+<div class="field">
+  @if (definition.type === 'Boolean') {
+    <label class="flex cursor-pointer items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        class="size-4 accent-primary"
+        [id]="inputId()"
+        [attr.data-param]="key()"
+        [checked]="value() === true"
+        [disabled]="disabled()"
+        (change)="onCheck($event.target)"
+      />
+      <span class="field-label">{{ definition.label }}</span>
+    </label>
+  } @else {
+    <label class="field-label" [for]="inputId()">{{ definition.label }}</label>
+    <div class="flex flex-wrap items-center gap-2">
+      @switch (definition.type) {
+        @case ('Choice') {
+          <select
+            class="input w-auto"
+            [id]="inputId()"
+            [attr.data-param]="key()"
+            [disabled]="disabled()"
+            [attr.aria-invalid]="error() !== null"
+            (change)="onText($event.target)"
+          >
+            @for (option of definition.options ?? []; track option) {
+              <option [value]="option" [selected]="option === value()">{{ option }}</option>
+            }
+          </select>
+        }
+        @case ('String') {
+          <input
+            class="input w-64"
+            type="text"
+            [id]="inputId()"
+            [attr.data-param]="key()"
+            [value]="value() ?? ''"
+            [disabled]="disabled()"
+            [attr.aria-invalid]="error() !== null"
+            (input)="onText($event.target)"
+          />
+        }
+        @default {
+          <input
+            class="input w-32"
+            type="number"
+            [id]="inputId()"
+            [attr.data-param]="key()"
+            [step]="step()"
+            [attr.min]="definition.minimum"
+            [attr.max]="definition.maximum"
+            [value]="value() ?? ''"
+            [disabled]="disabled()"
+            [attr.aria-invalid]="error() !== null"
+            (input)="onNumber($event.target)"
+          />
+        }
+      }
+      @if (!isDefault() && definition.default !== null) {
+        <button
+          type="button"
+          class="btn"
+          [disabled]="disabled()"
+          [attr.data-reset]="key()"
+          (click)="resetToDefault()"
+        >
+          Reset to {{ definition.default }}
+        </button>
+      }
+    </div>
+  }
+  @if (error(); as message) {
+    <span class="field-error" role="alert">{{ message }}</span>
+  }
+  <span class="sub">{{ definition.description }}</span>
+</div>

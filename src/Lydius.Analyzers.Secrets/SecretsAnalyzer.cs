@@ -12,7 +12,7 @@ namespace Lydius.Analyzers.Secrets;
 public sealed record SecretsResult(IReadOnlyList<Finding> Findings, int FilesScanned, int Allowed, IReadOnlyList<string> Problems);
 
 /// <summary>
-/// Finds hard-coded secrets in the workspace's text files with <see cref="SecretRules"/>. The secret
+/// Finds hard-coded secrets in the workspace's text files with <see cref="ISecretRule"/>s, shipped in plugins. The secret
 /// itself never leaves this class: messages name the kind of secret (and, for generic matches, the
 /// variable), and the fingerprint is a hash.
 /// </summary>
@@ -31,8 +31,6 @@ public sealed class SecretsAnalyzer : IAnalyzer
     private static readonly string[] PlaceholderMarkers =
         ["example", "placeholder", "changeme", "change_me", "dummy", "xxxxxx", "******", "${", "{{", "<", ">", "%("];
 
-    private const string GenericRuleId = "secret/generic";
-
     private static readonly HashSet<string> PlaceholderValues = new(StringComparer.OrdinalIgnoreCase)
     {
         "password", "passwd", "secret", "token", "pass", "pwd",
@@ -45,9 +43,17 @@ public sealed class SecretsAnalyzer : IAnalyzer
         "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==",
     };
 
-    private readonly IReadOnlyList<SecretRule> rules;
+    private readonly IReadOnlyList<ISecretRule> rules;
 
-    public SecretsAnalyzer(IReadOnlyList<SecretRule>? rules = null) => this.rules = rules ?? SecretRules.All;
+    /// <param name="rules">The rules to run; specific ones run first, then generic ones, each in id order.</param>
+    public SecretsAnalyzer(IReadOnlyList<ISecretRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        this.rules = [.. rules.OrderBy(r => r.IsGeneric).ThenBy(r => r.Id, StringComparer.Ordinal)];
+    }
+
+    /// <summary>The rules this analyzer runs, in the order it runs them.</summary>
+    public IReadOnlyList<ISecretRule> Rules => rules;
 
     public string Id => "secrets";
 
@@ -122,7 +128,7 @@ public sealed class SecretsAnalyzer : IAnalyzer
         var seen = new HashSet<(string RuleId, string Secret)>();
         var results = new List<(int Index, Finding Finding, bool InlineAllowed)>();
 
-        foreach (var rule in rules.OrderBy(r => r.IsGeneric))
+        foreach (var rule in rules)
         {
             if (!rule.Keywords.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase)))
             {
@@ -181,12 +187,12 @@ public sealed class SecretsAnalyzer : IAnalyzer
         return results.OrderBy(r => r.Index).Select(r => (r.Finding, r.InlineAllowed));
     }
 
-    private static string Describe(SecretRule rule, string? variable)
+    private static string Describe(ISecretRule rule, string? variable)
     {
         const string Advice = "Revoke it, remove it from the code and load it from a secret store or the environment.";
         return variable is not null
-            ? $"{rule.Name} assigned to '{variable}'. If it is a real credential: {char.ToLowerInvariant(Advice[0])}{Advice[1..]}"
-            : $"{rule.Name} found. {Advice}";
+            ? $"{rule.Subject} assigned to '{variable}'. If it is a real credential: {char.ToLowerInvariant(Advice[0])}{Advice[1..]}"
+            : $"{rule.Subject} found. {Advice}";
     }
 
     /// <summary>The "key" group plus the name characters right before it ("Db" + "Password").</summary>
@@ -207,22 +213,11 @@ public sealed class SecretsAnalyzer : IAnalyzer
         return text[start..(key.Index + key.Length)];
     }
 
-    private static bool IsPlaceholder(string secret, SecretRule rule)
-    {
-        if (PublicValues.Contains(secret) || PlaceholderValues.Contains(secret) || PlaceholderMarkers.Any(m => secret.Contains(m, StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-
-        // Generic matches: URLs, paths and variable references are configuration, and values without a
-        // digit are names or selectors ("LYDIUS_TOKEN", "[type=password]"), not random secrets.
-        return rule.Id == GenericRuleId
-            && (!secret.Any(char.IsAsciiDigit)
-                || secret.Contains("://", StringComparison.Ordinal)
-                || secret.StartsWith('/') || secret.StartsWith('$') || secret.StartsWith('%')
-                || secret.StartsWith("./", StringComparison.Ordinal) || secret.StartsWith("../", StringComparison.Ordinal)
-                || secret.StartsWith("~/", StringComparison.Ordinal));
-    }
+    private static bool IsPlaceholder(string secret, ISecretRule rule) =>
+        PublicValues.Contains(secret)
+        || PlaceholderValues.Contains(secret)
+        || PlaceholderMarkers.Any(m => secret.Contains(m, StringComparison.OrdinalIgnoreCase))
+        || rule.IsNotSecret(secret);
 
     /// <returns>The file's text, or null when it is binary or too large.</returns>
     private static async Task<string?> ReadTextAsync(string path, CancellationToken ct)

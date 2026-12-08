@@ -7,9 +7,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Lydius.Core\Lydius.Core.csproj" />
     <ProjectReference Include="..\Lydius.Data\Lydius.Data.csproj" />
+    <ProjectReference Include="..\Lydius.Plugins\Lydius.Plugins.csproj" />
     <ProjectReference Include="..\Lydius.Analyzers.Sca\Lydius.Analyzers.Sca.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Lydius.Api.Tests" />
   </ItemGroup>
+  <Import Project="..\..\build\Plugins.targets" />
 </Project>

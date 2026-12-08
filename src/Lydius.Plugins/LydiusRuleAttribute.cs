@@ -1,0 +1,26 @@
+using Lydius.Core.Findings;
+
+namespace Lydius.Plugins;
+
+/// <summary>Describes a rule: the only place its id, title, description, severity and help link are written.</summary>
+/// <param name="id">Stable id, part of the fingerprint: never rename one.</param>
+/// <param name="kind">What the rule finds; it also says which analyzer runs it.</param>
+/// <param name="name">Short title, for the dashboard.</param>
+/// <param name="severity">Default severity; a finding may override it.</param>
+/// <param name="description">What it finds.</param>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class LydiusRuleAttribute(string id, FindingKind kind, string name, Severity severity, string description) : Attribute
+{
+    public string Id { get; } = id;
+
+    public FindingKind Kind { get; } = kind;
+
+    public string Name { get; } = name;
+
+    public Severity Severity { get; } = severity;
+
+    public string Description { get; } = description;
+
+    /// <summary>Background, usually the CWE entry (an absolute URL).</summary>
+    public string? HelpUri { get; init; }
+}

@@ -18,7 +18,7 @@ describe('ProjectSettingsComponent', () => {
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
     disabledRules: [],
-    maxCyclomaticComplexity: 15,
+    ruleSettings: {},
   };
 
   beforeEach(async () => {
@@ -143,7 +143,7 @@ describe('ProjectSettingsComponent', () => {
       repoUrl: 'https://github.com/acme/alpha',
       mainBranch: 'main',
       disabledRules: [],
-      maxCyclomaticComplexity: 15,
+      ruleSettings: {},
       activeBranchWindowDays: 7,
     });
     await settle();
@@ -165,7 +165,7 @@ describe('ProjectSettingsComponent', () => {
       repoUrl: 'https://github.com/acme/alpha',
       mainBranch: 'main',
       disabledRules: [],
-      maxCyclomaticComplexity: 15,
+      ruleSettings: {},
       activeBranchWindowDays: null,
     });
     await settle();
