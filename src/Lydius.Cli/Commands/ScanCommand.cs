@@ -288,7 +288,7 @@ internal static class ScanCommand
         IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
         if (collectSnippets && secretRules.Count == 0)
         {
-            error.WriteLine("warning: no secret rules are loaded, so code snippets could not be masked and are not uploaded.");
+            await error.WriteLineAsync("warning: no secret rules are loaded, so code snippets could not be masked and are not uploaded.".AsMemory(), ct);
         }
         else if (collectSnippets)
         {

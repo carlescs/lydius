@@ -148,7 +148,7 @@ export function sameSettings(a: RuleSettings, b: RuleSettings): boolean {
       .flatMap(([rule, values]) =>
         Object.entries(values).map(([name, value]) => `${rule}\u0000${name}\u0000${String(value)}`),
       )
-      .sort();
+      .sort((x, y) => x.localeCompare(y));
   const [left, right] = [flatten(a), flatten(b)];
   return left.length === right.length && left.every((entry, i) => entry === right[i]);
 }
