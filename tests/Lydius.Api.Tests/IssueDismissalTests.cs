@@ -57,7 +57,7 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         Assert.Null(reopened!.Finding.Dismissal);
         await using var after = server.Database.CreateDbContext();
         var issue = await after.Issues.SingleAsync(i => i.Fingerprint == SqlInjection.Fingerprint && i.FirstSeenAnalysisId == analysis.AnalysisId, Ct);
-        Assert.Equal((IssueStatus.Open, null, null), (issue.Status, issue.DismissedBy, issue.DismissalComment));
+        Assert.Equal((IssueStatus.Open, null, null, null), (issue.Status, issue.DismissedBy, issue.DismissalComment, issue.DismissedInAnalysisId));
     }
 
     [Fact]
@@ -79,8 +79,54 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         Assert.Equal(GateStatus.Passed, rescan.Gate);
         Assert.Equal(GateStatus.Passed, merged.Gate);
         Assert.Equal((0, 1, 1), (merged.NewIssues, merged.ExistingIssues, merged.DismissedIssues));
-        var onMain = await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{merged.AnalysisId}/findings?dismissed=true", Ct);
+
+        // Dismissed from the feature branch's analysis: main's analysis page does not list it, main's issues do.
+        var onMainRun = await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{merged.AnalysisId}/findings?dismissed=true", Ct);
+        var onMain = await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{merged.AnalysisId}/findings?dismissed=true&scope=Branch", Ct);
+        Assert.Empty(onMainRun!.Items);
         Assert.Equal(DismissalReason.WontFix, onMain!.Items.Single().Dismissal?.Reason);
+        await using var db = server.Database.CreateDbContext();
+        Assert.All(
+            await db.Issues.Where(i => i.Fingerprint == SqlInjection.Fingerprint && i.LastSeenAnalysisId == merged.AnalysisId).ToListAsync(Ct),
+            i => Assert.Equal(feature.AnalysisId, i.DismissedInAnalysisId));
+    }
+
+    [Fact]
+    public async Task An_analysis_lists_the_dismissals_made_from_it_and_its_branch_lists_them_all()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var first = await UploadAsync(token, "main", "a1a1a1a", WeakHash, SqlInjection);
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        await admin.PutAsJsonAsync(DismissalUrl(first.AnalysisId, await FindingIdAsync(admin, first.AnalysisId, SqlInjection.RuleId)), new { reason = "FalsePositive" }, Ct);
+        var second = await UploadAsync(token, "main", "b2b2b2b", WeakHash, SqlInjection);
+        await admin.PutAsJsonAsync(DismissalUrl(second.AnalysisId, await FindingIdAsync(admin, second.AnalysisId, WeakHash.RuleId)), new { reason = "WontFix" }, Ct);
+        // The weak hash is gone from the latest scan, but stays dismissed.
+        var third = await UploadAsync(token, "main", "c3c3c3c", SqlInjection);
+
+        async Task<FindingsPage> FindingsAsync(Guid analysisId, string query) =>
+            (await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{analysisId}/findings?{query}", Ct))!;
+
+        var firstRun = await FindingsAsync(first.AnalysisId, "dismissed=true");
+        var secondRun = await FindingsAsync(second.AnalysisId, "dismissed=true");
+        var thirdRun = await FindingsAsync(third.AnalysisId, "");
+        var branchDismissed = await FindingsAsync(third.AnalysisId, "dismissed=true&scope=Branch");
+        var branchAll = await FindingsAsync(third.AnalysisId, "scope=Branch");
+        var branchOpen = await FindingsAsync(third.AnalysisId, "dismissed=false&scope=Branch");
+        var branchNew = await FindingsAsync(third.AnalysisId, "newOnly=true&scope=Branch");
+
+        Assert.Equal([SqlInjection.RuleId], firstRun.Items.Select(f => f.RuleId));
+        Assert.Equal([WeakHash.RuleId], secondRun.Items.Select(f => f.RuleId));
+        Assert.Empty(thirdRun.Items);
+        Assert.Equal((0, 0), (thirdRun.Facets.Total, thirdRun.Facets.DismissedCount));
+        Assert.Equal((1, 1), (secondRun.Facets.Total, secondRun.Facets.DismissedCount));
+
+        Assert.Equal([SqlInjection.RuleId, WeakHash.RuleId], branchDismissed.Items.Select(f => f.RuleId));
+        Assert.Equal([null, second.AnalysisId], branchDismissed.Items.Select(f => f.AnalysisId));
+        Assert.All(branchDismissed.Items, f => Assert.False(f.IsNew));
+        Assert.All(branchDismissed.Items, f => Assert.NotNull(f.Dismissal));
+        Assert.Equal((2, 2, 2), (branchAll.Items.Count, branchAll.Facets.Total, branchAll.Facets.DismissedCount));
+        Assert.Empty(branchOpen.Items);
+        Assert.Empty(branchNew.Items);
     }
 
     [Fact]
@@ -193,14 +239,20 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         Assert.Equal(IssueStatus.Open, await db.Issues.Where(i => i.LastSeenAnalysisId == analysis.AnalysisId).Select(i => i.Status).SingleAsync(Ct));
     }
 
-    /// <summary>The dismissal of the SQL injection finding in each analysis.</summary>
-    private static async Task<List<IssueDismissal?>> DismissalsAsync(HttpClient client, params Guid[] analysisIds)
+    /// <summary>The dismissal of the SQL injection finding in each analysis, as its finding page shows it.</summary>
+    private async Task<List<IssueDismissal?>> DismissalsAsync(HttpClient client, params Guid[] analysisIds)
     {
         var dismissals = new List<IssueDismissal?>();
         foreach (var id in analysisIds)
         {
-            var page = await client.GetFromJsonAsync<FindingsPage>($"/api/analyses/{id}/findings", Ct);
-            dismissals.Add(page!.Items.Single(f => f.RuleId == SqlInjection.RuleId).Dismissal);
+            long findingId;
+            await using (var db = server.Database.CreateDbContext())
+            {
+                findingId = await db.Findings.Where(f => f.AnalysisId == id && f.Fingerprint == SqlInjection.Fingerprint).Select(f => f.Id).SingleAsync(Ct);
+            }
+
+            var detail = await client.GetFromJsonAsync<FindingDetail>($"/api/analyses/{id}/findings/{findingId}", Ct);
+            dismissals.Add(detail!.Finding.Dismissal);
         }
 
         return dismissals;

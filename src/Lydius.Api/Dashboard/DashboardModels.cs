@@ -96,6 +96,10 @@ public sealed record AnalysisDetail(
     string? BaselineCommitSha);
 
 /// <param name="Dismissal">Set when the finding's issue is dismissed as a false positive or won't fix (ADR 0032).</param>
+/// <param name="AnalysisId">
+/// Set when the finding belongs to another analysis than the one listed: a dismissed issue of the branch that the
+/// listed analysis no longer reports, at the last analysis that did (ADR 0045).
+/// </param>
 public sealed record FindingItem(
     long Id,
     string Fingerprint,
@@ -107,7 +111,8 @@ public sealed record FindingItem(
     string Message,
     string? HelpUri,
     bool IsNew,
-    IssueDismissal? Dismissal = null);
+    IssueDismissal? Dismissal = null,
+    Guid? AnalysisId = null);
 
 /// <summary>One finding with the code around it, for its page in the dashboard.</summary>
 /// <param name="EndLine">Last line when the finding spans several.</param>

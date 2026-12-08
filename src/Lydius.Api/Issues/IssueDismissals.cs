@@ -58,6 +58,7 @@ internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
             issue.DismissedAt = now.AddTicks(-(now.Ticks % 10));
             issue.DismissedBy = actor.Length > 200 ? actor[..200] : actor;
             issue.DismissalComment = comment;
+            issue.DismissedInAnalysisId = issues.AnalysisId;
         }
 
         await SaveAndRecountAsync(issues, ct);
@@ -100,6 +101,7 @@ internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
             issue.DismissedAt = null;
             issue.DismissedBy = null;
             issue.DismissalComment = null;
+            issue.DismissedInAnalysisId = null;
         }
 
         await SaveAndRecountAsync(issues, ct);
@@ -107,8 +109,11 @@ internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
         return DismissalOutcome.Done;
     }
 
-    /// <summary>The issue of a finding, and the issues of every branch of its project with the same fingerprint.</summary>
-    private sealed record IssueSet(Issue Own, Guid ProjectId, string Fingerprint, List<Issue> All);
+    /// <summary>
+    /// The issue of a finding, the analysis that reported the finding, and the issues of every branch of its project
+    /// with the same fingerprint.
+    /// </summary>
+    private sealed record IssueSet(Issue Own, Guid AnalysisId, Guid ProjectId, string Fingerprint, List<Issue> All);
 
     /// <summary>
     /// Finds the finding's issue and locks every branch of its project the way uploads do, so no upload counts or
@@ -118,8 +123,8 @@ internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
     {
         var own = await db.Findings
             .Where(f => f.Id == findingId)
-            .Join(db.Analyses, f => f.AnalysisId, a => a.Id, (f, a) => new { f.Fingerprint, a.BranchId })
-            .Join(db.Issues, x => new { x.BranchId, x.Fingerprint }, i => new { i.BranchId, i.Fingerprint }, (_, i) => new { i.Id, i.ProjectId, i.Fingerprint })
+            .Join(db.Analyses, f => f.AnalysisId, a => a.Id, (f, a) => new { f.Fingerprint, f.AnalysisId, a.BranchId })
+            .Join(db.Issues, x => new { x.BranchId, x.Fingerprint }, i => new { i.BranchId, i.Fingerprint }, (x, i) => new { i.Id, x.AnalysisId, i.ProjectId, i.Fingerprint })
             .Where(i => projectId == null || i.ProjectId == projectId)
             .SingleOrDefaultAsync(ct);
         if (own is null)
@@ -134,7 +139,7 @@ internal sealed class IssueDismissals(LydiusDbContext db, TimeProvider time)
         }
 
         var all = await db.Issues.Where(i => i.ProjectId == own.ProjectId && i.Fingerprint == own.Fingerprint).ToListAsync(ct);
-        return new IssueSet(all.Single(i => i.Id == own.Id), own.ProjectId, own.Fingerprint, all);
+        return new IssueSet(all.Single(i => i.Id == own.Id), own.AnalysisId, own.ProjectId, own.Fingerprint, all);
     }
 
     private async Task SaveAndRecountAsync(IssueSet issues, CancellationToken ct)

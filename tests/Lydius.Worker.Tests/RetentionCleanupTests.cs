@@ -211,6 +211,47 @@ public sealed class RetentionCleanupTests(PostgresDatabase database) : IClassFix
         Assert.Empty(await cleanupDb.FixSnippets.ToListAsync(Ct));
     }
 
+    [Fact]
+    public async Task Keeps_the_last_analysis_of_a_dismissed_issue()
+    {
+        var projectId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var expiredId = Guid.NewGuid();
+        var dismissedLastSeenId = Guid.NewGuid();
+        var latestId = Guid.NewGuid();
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ServerSettings.Add(new ServerSettings { AnalysisRetentionDays = 30 });
+            db.Projects.Add(new Project { Id = projectId, Name = "dismissed-retention", MainBranch = "main", TokenHash = "hash", CreatedAt = Now.AddDays(-200) });
+            db.Branches.Add(new Branch { Id = branchId, ProjectId = projectId, Name = "main", IsMain = true, CreatedAt = Now.AddDays(-200) });
+            db.Analyses.AddRange(
+                new Analysis { Id = expiredId, BranchId = branchId, CommitSha = "1111111", CreatedAt = Now.AddDays(-90), GateReason = "old" },
+                new Analysis { Id = dismissedLastSeenId, BranchId = branchId, CommitSha = "2222222", CreatedAt = Now.AddDays(-60), GateReason = "dismissed" },
+                new Analysis { Id = latestId, BranchId = branchId, CommitSha = "3333333", CreatedAt = Now.AddDays(-1), GateReason = "latest" });
+            db.Issues.Add(new Issue
+            {
+                Id = Guid.NewGuid(),
+                ProjectId = projectId,
+                BranchId = branchId,
+                Fingerprint = "fp-dismissed",
+                Status = IssueStatus.WontFix,
+                FirstSeenAnalysisId = dismissedLastSeenId,
+                LastSeenAnalysisId = dismissedLastSeenId,
+                DismissedAt = Now.AddDays(-50),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var cleanupDb = database.CreateDbContext();
+        var result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+
+        Assert.Equal(1, result.DeletedAnalyses);
+        Assert.Equal(
+            new[] { dismissedLastSeenId, latestId }.Order(),
+            (await cleanupDb.Analyses.Select(a => a.Id).ToListAsync(Ct)).Order());
+    }
+
     private static FindingRecord Finding(Guid analysisId, string fingerprint, string snippetHash) => new()
     {
         AnalysisId = analysisId,

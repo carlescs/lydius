@@ -28,7 +28,8 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
 /**
  * `/projects/:projectId/issues?branch=…&severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: the
  * issues tab of a project: the findings of the latest analysis of a branch (the main branch by default),
- * filtered as on the analysis page. All page state lives in the query string.
+ * filtered as on the analysis page. Its dismissed filter shows every dismissed issue of the branch, also
+ * those the latest analysis no longer reports. All page state lives in the query string.
  */
 @Component({
   selector: 'app-issues-page',
@@ -88,9 +89,11 @@ export class IssuesPageComponent {
     return !!(f.severity || f.ruleId || f.newOnly || f.dismissed);
   });
 
+  /** Open issues of the latest analysis, and every dismissed issue of the branch (ADR 0045). */
   protected readonly findings = this.analyses.findings(
     computed(() => this.analysis()?.id),
     this.filter,
+    'branch',
   );
 
   /** The analysis's open issues by severity, whatever the filter (from the facets). */

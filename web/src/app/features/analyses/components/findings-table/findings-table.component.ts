@@ -15,6 +15,7 @@ import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FindingsTableComponent {
+  /** The listed analysis; a finding of another analysis (`FindingItem.analysisId`) links to its own. */
   readonly analysisId = input.required<string>();
   readonly findings = input.required<readonly FindingItem[]>();
   /**

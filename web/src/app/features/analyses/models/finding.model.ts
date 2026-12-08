@@ -17,6 +17,12 @@ export interface IssueDismissal {
 /** Whether the findings list shows dismissed findings: none (default), all of them, or only those. */
 export type DismissedFilter = 'show' | 'only';
 
+/**
+ * Which dismissed findings a list shows: those dismissed from the analysis's own findings (its page), or
+ * every dismissed issue of its branch, also those it no longer reports (the project's issues tab).
+ */
+export type FindingScope = 'analysis' | 'branch';
+
 /** One finding of an analysis. `isNew` means it was not in the baseline. */
 export interface FindingItem {
   readonly id: number;
@@ -31,6 +37,11 @@ export interface FindingItem {
   readonly isNew: boolean;
   /** Set when the finding's issue is dismissed on the analysis's branch. */
   readonly dismissal?: IssueDismissal | null;
+  /**
+   * Set when the finding belongs to another analysis than the one listed: a dismissed issue of the branch
+   * that the listed analysis no longer reports, at the last analysis that did.
+   */
+  readonly analysisId?: string | null;
 }
 
 /**

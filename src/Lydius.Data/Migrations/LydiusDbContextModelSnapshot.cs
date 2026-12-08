@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208150929_AddQualityGateSettings";
+    public override string LastMigrationId => "20261208184012_AddIssueDismissedInAnalysis";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -376,6 +376,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("DismissedBy")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<Guid?>("DismissedInAnalysisId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Fingerprint")
                     .IsRequired()

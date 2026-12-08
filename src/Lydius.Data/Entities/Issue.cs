@@ -33,6 +33,12 @@ public sealed class Issue
     /// <summary>Who dismissed it: a user name, or <c>admin key</c>; kept when the user is deleted.</summary>
     public string? DismissedBy { get; set; }
 
+    /// <summary>
+    /// The analysis whose finding was dismissed: that analysis's page lists the dismissal (ADR 0045). Null while the
+    /// issue is not dismissed, and for dismissals made before it was recorded.
+    /// </summary>
+    public Guid? DismissedInAnalysisId { get; set; }
+
     /// <summary>Why, in the dismisser's words.</summary>
     public string? DismissalComment { get; set; }
 
