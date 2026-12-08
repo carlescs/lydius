@@ -89,6 +89,7 @@ public sealed class RetentionCleanupService(LydiusDbContext db, TimeProvider tim
             WHERE NOT EXISTS (SELECT 1 FROM findings f WHERE f."SnippetHash" = b."Hash")
               AND NOT EXISTS (SELECT 1 FROM findings f WHERE f."DependencyPathsHash" = b."Hash")
               AND NOT EXISTS (SELECT 1 FROM findings f WHERE f."ComplexityHash" = b."Hash")
+              AND NOT EXISTS (SELECT 1 FROM fix_snippets x WHERE x."SnippetHash" = b."Hash")
             """,
             ct);
 

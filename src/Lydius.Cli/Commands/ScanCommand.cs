@@ -185,6 +185,11 @@ internal static class ScanCommand
                         mergeRequest),
                     ct);
 
+                if (!parseResult.GetValue(noSnippetsOption) && result.FixedCode is { Count: > 0 } fixedCode)
+                {
+                    await UploadFixesAsync(lydius, workspace.RootPath, result.AnalysisId, fixedCode, findings, output, error, ct);
+                }
+
                 ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
                 ScanReport.WriteResult(output, result);
 
@@ -243,6 +248,37 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    /// <summary>
+    /// Finds where the code of each fixed finding is now and uploads it, so the dashboard can show the fix (ADR 0040).
+    /// The analysis is already stored: a failure here is a warning, not a failed scan.
+    /// </summary>
+    private static async Task UploadFixesAsync(
+        ILydiusServer lydius,
+        string rootPath,
+        Guid analysisId,
+        IReadOnlyList<FixedFindingCode> fixedCode,
+        IReadOnlyList<Finding> findings,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        var fixes = await SnippetCollector.CollectFixesAsync(rootPath, fixedCode, findings, ct);
+        if (fixes.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await lydius.UploadFixesAsync(analysisId, new FixesUploadRequest(fixes), ct);
+            output.WriteLine($"Uploaded the code that fixed {fixes.Count} issue(s).");
+        }
+        catch (LydiusServerException ex)
+        {
+            error.WriteLine($"warning: could not upload the code that fixed issues: {ex.Message}");
+        }
     }
 
     /// <summary>

@@ -1,5 +1,7 @@
 using Lydius.Cli.Snippets;
+using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
 
@@ -92,9 +94,84 @@ public sealed class SnippetCollectorTests : IDisposable
         Assert.Single(snippets);
     }
 
+    [Fact]
+    public async Task Collects_the_code_that_now_stands_where_a_fixed_finding_was()
+    {
+        await File.WriteAllTextAsync(
+            Path.Combine(root, "A.cs"),
+            "class A\n{\n    // header\n    byte[] Hash(byte[] b) => SHA256.HashData(b);\n    int Size => 32;\n}\n",
+            TestContext.Current.CancellationToken);
+        var before = new CodeSnippet(1, "class A\n{\n    byte[] Hash(byte[] b) => MD5.HashData(b);\n    int Size => 32;\n}");
+
+        var fixes = await SnippetCollector.CollectFixesAsync(
+            root, [new FixedFindingCode(7, "csharp/weak-hash", "A.cs", 3, null, before)], [], TestContext.Current.CancellationToken);
+
+        var fix = Assert.Single(fixes);
+        Assert.Equal((7L, false), (fix.FindingId, fix.FileRemoved));
+        Assert.Equal(1, fix.Snippet!.StartLine);
+        Assert.Equal("class A\n{\n    // header\n    byte[] Hash(byte[] b) => SHA256.HashData(b);\n    int Size => 32;\n}", fix.Snippet.Text);
+    }
+
+    [Fact]
+    public async Task Reports_a_removed_file_and_skips_code_that_is_gone()
+    {
+        await File.WriteAllTextAsync(Path.Combine(root, "B.cs"), "namespace Other;\n", TestContext.Current.CancellationToken);
+        var before = new CodeSnippet(1, "class A\n{\n    byte[] Hash(byte[] b) => MD5.HashData(b);\n}");
+
+        var fixes = await SnippetCollector.CollectFixesAsync(
+            root,
+            [
+                new FixedFindingCode(1, "csharp/weak-hash", "Gone.cs", 3, null, before),
+                new FixedFindingCode(2, "csharp/weak-hash", "B.cs", 3, null, before),
+                new FixedFindingCode(3, "csharp/weak-hash", "../Outside.cs", 3, null, before),
+            ],
+            [],
+            TestContext.Current.CancellationToken);
+
+        var fix = Assert.Single(fixes);
+        Assert.Equal((1L, null, true), (fix.FindingId, fix.Snippet, fix.FileRemoved));
+    }
+
+    [Fact]
+    public async Task Masks_string_literals_where_a_hard_coded_credential_was_fixed()
+    {
+        // Renaming the constant silences the rule; the value is still there and must not be uploaded.
+        await File.WriteAllTextAsync(
+            Path.Combine(root, "C.cs"),
+            "class C\n{\n    const string Secret = \"hunt\" + \"er2\";\n    string Name => \"c\";\n}\n",
+            TestContext.Current.CancellationToken);
+        var before = new CodeSnippet(1, "class C\n{\n    const string Password = \"*******\";\n    string Name => \"c\";\n}");
+
+        var fixes = await SnippetCollector.CollectFixesAsync(
+            root, [new FixedFindingCode(4, "csharp/hardcoded-credential", "C.cs", 3, null, before)], [], TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "class C\n{\n    const string Secret = \"****\" + \"***\";\n    string Name => \"*\";\n}",
+            Assert.Single(fixes).Snippet!.Text);
+    }
+
+    [Fact]
+    public async Task Masks_secrets_and_this_scans_credential_lines_in_fix_code()
+    {
+        var key = FakeSecrets.Get("stripe-secret-key");
+        await File.WriteAllTextAsync(
+            Path.Combine(root, "D.cs"),
+            $"class D\n{{\n    const string Pwd = \"abc\";\n    byte[] Hash(byte[] b) => SHA256.HashData(b);\n    const string Key = \"{key}\";\n}}\n",
+            TestContext.Current.CancellationToken);
+        var before = new CodeSnippet(1, "class D\n{\n    const string Pwd = \"***\";\n    byte[] Hash(byte[] b) => MD5.HashData(b);\n    const string Key = \"x\";\n}");
+        var credential = Finding(start: 3, path: "D.cs") with { RuleId = "csharp/hardcoded-credential" };
+
+        var fixes = await SnippetCollector.CollectFixesAsync(
+            root, [new FixedFindingCode(5, "csharp/weak-hash", "D.cs", 3, null, before)], [credential], TestContext.Current.CancellationToken);
+
+        var text = Assert.Single(fixes).Snippet!.Text;
+        Assert.DoesNotContain(key, text, StringComparison.Ordinal);
+        Assert.Contains("const string Pwd = \"***\";", text, StringComparison.Ordinal);
+    }
+
     public void Dispose() => Directory.Delete(root, recursive: true);
 
-    private static (int, string) Pair(Lydius.Core.Contracts.CodeSnippet? snippet) => (snippet!.StartLine, snippet.Text);
+    private static (int, string) Pair(CodeSnippet? snippet) => (snippet!.StartLine, snippet.Text);
 
     private static Finding Finding(int? start, int? end = null, string path = "src/A.cs") => new()
     {

@@ -12,4 +12,12 @@ export const ANALYSES_ROUTES: Routes = [
       ),
     title: 'Finding · Lydius',
   },
+  {
+    path: ':analysisId/fixed/:findingId',
+    loadComponent: () =>
+      import('./components/fixed-finding-page/fixed-finding-page.component').then(
+        (m) => m.FixedFindingPageComponent,
+      ),
+    title: 'Fixed issue · Lydius',
+  },
 ];

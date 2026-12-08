@@ -1,0 +1,109 @@
+<section class="flex flex-col gap-4">
+  @if (detail.error()) {
+    <p class="message-error" role="alert">Could not load this fixed issue.</p>
+  } @else if (detail.value(); as d) {
+    @let f = d.finding;
+    @let a = d.analysis;
+    <div>
+      <p class="breadcrumb break-words">
+        <a routerLink="/projects">Projects</a> /
+        <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
+        <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
+          a.branchName
+        }}</a>
+        /
+        <a [routerLink]="['/analyses', a.id]" [queryParams]="{ tab: 'fixed' }"
+          ><code>{{ a.commitSha | shortSha }}</code></a
+        >
+      </p>
+      <header class="page-header items-start">
+        <div class="min-w-0">
+          <h1 class="flex flex-wrap items-center gap-2">
+            <app-severity-badge [severity]="f.severity" />
+            <span
+              class="inline-block rounded-full border border-line px-2 text-xs font-semibold text-fg-muted uppercase"
+              >Fixed</span
+            >
+            <span class="break-words">{{ f.ruleId }}</span>
+          </h1>
+          <p class="mt-2 break-words">{{ f.message }}</p>
+        </div>
+      </header>
+    </div>
+
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm [&_dt]:text-fg-muted">
+      <dt>Kind</dt>
+      <dd>{{ f.kind }}</dd>
+      <dt>Location</dt>
+      <dd class="[overflow-wrap:anywhere]">
+        <code>{{ location() }}</code>
+      </dd>
+      <dt>Found by</dt>
+      <dd>
+        <a [routerLink]="['/analyses', d.baselineAnalysisId, 'findings', f.id]">the baseline</a>
+      </dd>
+      <dt>Fixed in</dt>
+      <dd>
+        <a [routerLink]="['/analyses', a.id]"
+          ><code>{{ a.commitSha | shortSha }}</code></a
+        >
+      </dd>
+      @if (f.helpUri) {
+        <dt>Learn more</dt>
+        <dd class="[overflow-wrap:anywhere]">
+          <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.helpUri }}</a>
+        </dd>
+      }
+    </dl>
+
+    <h2 class="mt-2">The fix</h2>
+    @if (d.before && d.after) {
+      <p class="sub -mt-2">
+        The code as the baseline had it, and what stands in its place in this analysis.
+      </p>
+      <app-code-diff
+        [original]="d.before.text"
+        [modified]="d.after.text"
+        [fileName]="f.filePath"
+        [originalFirstLine]="d.before.startLine"
+        [modifiedFirstLine]="d.after.startLine"
+        [highlight]="highlight()"
+      />
+    } @else {
+      @if (d.fileRemoved) {
+        <p class="message" data-testid="file-removed">
+          The fix deleted <code>{{ f.filePath }}</code>. The code as it was:
+        </p>
+      } @else if (!d.before) {
+        <p class="message">
+          @if (f.line) {
+            The scan that found this issue did not upload code, so there is nothing to compare.
+          } @else {
+            This issue is not tied to a line of code.
+          }
+        </p>
+      } @else if (f.kind === 'Secret') {
+        <p class="message">
+          Lydius does not upload the code that replaced a secret. The code as it was, with the
+          secret masked:
+        </p>
+      } @else {
+        <p class="message" data-testid="no-fix">
+          The scan that fixed this issue did not upload the code that replaced it: it ran with
+          <code>--no-snippets</code> or an older Lydius CLI, or the code was no longer in the file.
+          The code as it was:
+        </p>
+      }
+      @if (d.before; as before) {
+        <app-code-viewer
+          [code]="before.text"
+          [fileName]="f.filePath"
+          [firstLine]="before.startLine"
+          [highlight]="highlight()"
+        />
+      }
+    }
+  } @else {
+    <p class="message">Loading…</p>
+  }
+</section>

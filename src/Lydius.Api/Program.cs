@@ -20,6 +20,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLydiusAuthentication(builder.Configuration);
 builder.Services.AddScoped<AdvisoryQueryService>();
 builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<FixSnippetService>();
 builder.Services.AddScoped<IssueQueryService>();
 builder.Services.AddScoped<IssueDismissals>();
 builder.Services.AddLydiusMcp();

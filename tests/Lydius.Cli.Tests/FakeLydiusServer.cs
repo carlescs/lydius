@@ -80,7 +80,28 @@ internal sealed class FakeLydiusServer : ILydiusServer
             baseline is null ? 0 : baseline.Count(fp => !current.Contains(fp)),
             newOnes,
             new Uri("https://lydius.test/analyses/1"),
-            $"### Lydius summary\n\n{newOnes.Count} new issue(s)."));
+            $"### Lydius summary\n\n{newOnes.Count} new issue(s).",
+            0,
+            FixedCode.Count > 0 ? [.. FixedCode] : null));
+    }
+
+    /// <summary>What the upload answers in <see cref="AnalysisUploadResponse.FixedCode"/>.</summary>
+    public List<FixedFindingCode> FixedCode { get; } = [];
+
+    public List<(Guid AnalysisId, FixesUploadRequest Request)> FixUploads { get; } = [];
+
+    /// <summary>Thrown by <see cref="UploadFixesAsync"/> when set.</summary>
+    public LydiusServerException? FixUploadError { get; set; }
+
+    public Task UploadFixesAsync(Guid analysisId, FixesUploadRequest fixes, CancellationToken ct)
+    {
+        if (FixUploadError is not null)
+        {
+            throw FixUploadError;
+        }
+
+        FixUploads.Add((analysisId, fixes));
+        return Task.CompletedTask;
     }
 
     /// <summary>The analysis <see cref="GetIssuesAsync"/> reports.</summary>

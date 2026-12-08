@@ -15,6 +15,9 @@ internal interface ILydiusServer : IAdvisorySource
 
     Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct);
 
+    /// <summary>Uploads the code that fixed the baseline's findings, after the analysis (ADR 0040).</summary>
+    Task UploadFixesAsync(Guid analysisId, FixesUploadRequest fixes, CancellationToken ct);
+
     /// <summary>One page of the open issues of the token's project (ADR 0030).</summary>
     Task<ProjectIssuesResponse> GetIssuesAsync(IssueListQuery query, CancellationToken ct);
 

@@ -130,6 +130,10 @@ public enum GateStatus
 /// <param name="AnalysisUrl">The analysis in the dashboard.</param>
 /// <param name="Summary">GitHub-flavored Markdown summary (gate, new and fixed issues), for pull request comments and check runs.</param>
 /// <param name="DismissedIssues">Issues this scan reports that are dismissed as false positive or won't fix; absent from older servers.</param>
+/// <param name="FixedCode">
+/// The baseline's findings this scan fixed that have code, with that code, so the CLI can upload what fixed them
+/// (ADR 0040); at most <see cref="FixedFindingCode.MaxFixes"/>. Null from older servers.
+/// </param>
 public sealed record AnalysisUploadResponse(
     Guid AnalysisId,
     string Project,
@@ -145,4 +149,5 @@ public sealed record AnalysisUploadResponse(
     IReadOnlyList<string> NewFingerprints,
     Uri? AnalysisUrl,
     string Summary,
-    int DismissedIssues = 0);
+    int DismissedIssues = 0,
+    IReadOnlyList<FixedFindingCode>? FixedCode = null);

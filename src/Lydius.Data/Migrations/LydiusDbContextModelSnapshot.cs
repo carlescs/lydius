@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207193038_AddAnalysisRetentionSetting";
+    public override string LastMigrationId => "20261208091427_AddFixSnippets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -327,6 +327,34 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AnalysisId", "Fingerprint");
 
                 b.ToTable("findings");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.FixSnippet", b =>
+            {
+                b.Property<Guid>("AnalysisId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("FindingId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("FileRemoved")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("SnippetHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int?>("SnippetStartLine")
+                    .HasColumnType("integer");
+
+                b.HasKey("AnalysisId", "FindingId");
+
+                b.HasIndex("FindingId");
+
+                b.HasIndex("SnippetHash")
+                    .HasFilter("\"SnippetHash\" IS NOT NULL");
+
+                b.ToTable("fix_snippets");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.Issue", b =>
@@ -817,6 +845,28 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ComplexityBlob");
 
                 b.Navigation("DependencyPathsBlob");
+
+                b.Navigation("SnippetBlob");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.FixSnippet", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.Analysis", null)
+                    .WithMany()
+                    .HasForeignKey("AnalysisId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Lydius.Data.Entities.FindingRecord", null)
+                    .WithMany()
+                    .HasForeignKey("FindingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Lydius.Data.Entities.ContentBlob", "SnippetBlob")
+                    .WithMany()
+                    .HasForeignKey("SnippetHash")
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 b.Navigation("SnippetBlob");
             });

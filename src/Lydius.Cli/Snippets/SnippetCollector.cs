@@ -81,6 +81,12 @@ internal static partial class SnippetCollector
             to = Math.Min(Math.Min(lines.Count, end + ContextLines), from + MaxLines - 1);
         }
 
+        return Cut(lines, from, to);
+    }
+
+    /// <summary>Lines <paramref name="from"/> to <paramref name="to"/> (1-based, inclusive), long lines cut; null when too long.</summary>
+    private static CodeSnippet? Cut(IReadOnlyList<string> lines, int from, int to)
+    {
         var text = new StringBuilder();
         for (var number = from; number <= to; number++)
         {
@@ -98,6 +104,73 @@ internal static partial class SnippetCollector
         }
 
         return text.Length <= CodeSnippet.MaxLength ? new CodeSnippet(from, text.ToString()) : null;
+    }
+
+    /// <summary>
+    /// Where the code of each fixed finding is now (ADR 0040): the region of its file that replaced the baseline's
+    /// snippet, masked as <see cref="CollectAsync"/> masks snippets. The region of a fixed hard-coded credential has
+    /// every string literal masked too: whatever made the rule stop matching, the value may still be there. A finding
+    /// whose file is gone is reported as removed; one whose code is nowhere to be found, or whose file cannot be read,
+    /// gets nothing.
+    /// </summary>
+    /// <param name="findings">This scan's findings, whose credential lines are masked in every region.</param>
+    public static async Task<IReadOnlyList<UploadedFix>> CollectFixesAsync(
+        string rootPath, IReadOnlyList<FixedFindingCode> fixedCode, IEnumerable<Finding> findings, CancellationToken ct)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
+        var findingsByFile = findings.ToLookup(f => f.Location.FilePath, StringComparer.Ordinal);
+        var fixes = new List<UploadedFix>();
+
+        foreach (var file in fixedCode.GroupBy(f => f.FilePath, StringComparer.Ordinal))
+        {
+            ct.ThrowIfCancellationRequested();
+            var path = Path.GetFullPath(Path.Combine(root, file.Key));
+            if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!File.Exists(path) && !Directory.Exists(path))
+            {
+                fixes.AddRange(file.Select(f => new UploadedFix(f.FindingId, null, FileRemoved: true)));
+                continue;
+            }
+
+            if (await ReadLinesAsync(root, file.Key, ct) is not { } lines)
+            {
+                continue;
+            }
+
+            MaskCredentialLines(lines, findingsByFile[file.Key]);
+
+            foreach (var fixedFinding in file)
+            {
+                var before = fixedFinding.Snippet.Text.Split('\n');
+                if (FixLocator.Locate(before, fixedFinding.Snippet.StartLine, lines) is not var (start, end))
+                {
+                    continue;
+                }
+
+                IReadOnlyList<string> region = lines;
+                if (fixedFinding.RuleId == CSharpAnalyzer.HardcodedCredentialRuleId)
+                {
+                    var masked = lines.ToList();
+                    for (var number = start; number <= end; number++)
+                    {
+                        masked[number - 1] = MaskStringLiterals(masked[number - 1]);
+                    }
+
+                    region = masked;
+                }
+
+                if (Cut(region, start, end) is { } snippet)
+                {
+                    fixes.Add(new UploadedFix(fixedFinding.FindingId, snippet));
+                }
+            }
+        }
+
+        return fixes;
     }
 
     /// <summary>

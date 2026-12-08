@@ -109,3 +109,25 @@ export interface FindingDetail {
   /** For cyclomatic complexity findings, how the score was calculated. */
   readonly complexity?: ComplexityBreakdown | null;
 }
+
+/**
+ * `GET /api/analyses/{id}/fixed/{findingId}`: a finding of the baseline that the analysis fixed, with
+ * the code as it was and what stands in its place now (ADR 0040).
+ */
+export interface FixedFindingDetail {
+  /** The baseline's finding. */
+  readonly finding: FindingItem;
+  readonly endLine: number | null;
+  /** The code around the finding in the baseline; null when that scan uploaded none. */
+  readonly before: CodeSnippet | null;
+  /** What stands where that code was; null when the fixing scan uploaded none, or the file is gone. */
+  readonly after: CodeSnippet | null;
+  /** The fixing scan uploaded where the code is now, or that the file is gone. */
+  readonly fixUploaded: boolean;
+  readonly fileRemoved: boolean;
+  /** The fixing analysis. */
+  readonly analysis: AnalysisSummary;
+  readonly baselineAnalysisId: string;
+  readonly projectId: string;
+  readonly projectName: string;
+}

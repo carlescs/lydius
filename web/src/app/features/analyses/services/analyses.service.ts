@@ -10,6 +10,7 @@ import {
   FindingFilter,
   FindingItem,
   FindingsPage,
+  FixedFindingDetail,
   IssueDismissal,
 } from '../models/finding.model';
 
@@ -71,6 +72,19 @@ export class AnalysesService {
       return analysis && finding
         ? this.api.url(
             `/analyses/${encodeURIComponent(analysis)}/findings/${encodeURIComponent(finding)}`,
+          )
+        : undefined;
+    });
+  }
+
+  /** A finding of the baseline that the analysis fixed, with the code before and after the fix. */
+  fixedFinding(analysisId: Signal<string | undefined>, findingId: Signal<string | undefined>) {
+    return httpResource<FixedFindingDetail>(() => {
+      const analysis = analysisId();
+      const finding = findingId();
+      return analysis && finding
+        ? this.api.url(
+            `/analyses/${encodeURIComponent(analysis)}/fixed/${encodeURIComponent(finding)}`,
           )
         : undefined;
     });
