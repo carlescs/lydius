@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 [DbContext(typeof(LydiusDbContext))]
-[Migration("20261208114246_AddQualityGateSettings")]
-partial class _20261208114246_AddQualityGateSettings
+[Migration("20261208144644_AddHiddenOverviewProjects")]
+partial class _20261208144644_AddHiddenOverviewProjects
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -502,9 +502,6 @@ partial class _20261208114246_AddQualityGateSettings
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
-                b.Property<string>("QualityGate")
-                    .HasColumnType("jsonb");
-
                 b.Property<string>("RepoUrl")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
@@ -594,12 +591,6 @@ partial class _20261208114246_AddQualityGateSettings
                 b.Property<bool>("McpEnabled")
                     .HasColumnType("boolean");
 
-                b.Property<string>("QualityGate")
-                    .IsRequired()
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("jsonb")
-                    .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb");
-
                 b.HasKey("Id");
 
                 b.ToTable("server_settings");
@@ -635,6 +626,12 @@ partial class _20261208114246_AddQualityGateSettings
                 b.Property<string>("DisplayName")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<List<Guid>>("HiddenOverviewProjectIds")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid[]")
+                    .HasDefaultValueSql("'{}'::uuid[]");
 
                 b.Property<bool>("IsAdmin")
                     .HasColumnType("boolean");

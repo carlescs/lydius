@@ -1,4 +1,4 @@
-# 0042 — Configurable global and per-project quality gate
+# 0043 — Configurable global and per-project quality gate
 
 Status: accepted (extends ADR 0005 and ADR 0018)
 
