@@ -1,7 +1,7 @@
 <Project>
   <!--
     TreeSitter.DotNet ships the native libraries of 28 grammars for every platform (about 600 MB). Lydius parses
-    TypeScript, TSX and JavaScript only (ADR 0042), so every project that gets the package, directly or not, keeps
+    TypeScript, TSX and JavaScript only (ADR 0043), so every project that gets the package, directly or not, keeps
     the tree-sitter runtime and those three grammars: about 3.6 MB per platform in the CLI tool package.
     Imported for every project by Directory.Build.targets; it does nothing where the package is not referenced.
   -->

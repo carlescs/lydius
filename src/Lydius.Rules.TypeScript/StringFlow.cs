@@ -140,6 +140,26 @@ internal static class StringFlow
         return [];
     }
 
+    /// <summary>Whether a name is a parameter of the innermost function that declares it: its value comes from the caller.</summary>
+    public static bool IsParameter(TsNode identifier)
+    {
+        var name = identifier.Text;
+        foreach (var scope in identifier.Ancestors().Where(IsScope))
+        {
+            if (IsParameter(scope, name))
+            {
+                return true;
+            }
+
+            if (scope.Descendants("variable_declarator").Any(d => d.Field("name") is { Kind: "identifier" } n && n.Text == name))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsParameter(TsNode scope, string name) =>
         scope.Field("parameters") is { } parameters
             && parameters.Descendants().Any(p => p.Kind is "identifier" && p.Text == name && p.Parent?.Kind is "required_parameter" or "optional_parameter" or "formal_parameters" or "assignment_pattern")

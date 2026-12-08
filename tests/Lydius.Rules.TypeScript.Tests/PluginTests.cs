@@ -13,7 +13,9 @@ public sealed class PluginTests : PluginContractTests
 
     protected override IReadOnlyList<string> KnownIds { get; } =
     [
-        "typescript/code-injection", "typescript/command-injection", "typescript/hardcoded-credential", "typescript/xss",
+        "typescript/code-injection", "typescript/command-injection", "typescript/hardcoded-credential", "typescript/insecure-random",
+        "typescript/path-traversal", "typescript/prototype-pollution", "typescript/regex-dos", "typescript/sql-injection",
+        "typescript/tls-validation-disabled", "typescript/weak-hash", "typescript/xss",
     ];
 
     protected override IEnumerable<object> CreatedRules => TestRules.All;

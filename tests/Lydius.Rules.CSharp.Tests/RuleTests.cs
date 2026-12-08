@@ -448,36 +448,6 @@ public sealed class RuleTests
     public void Severities_follow_the_risk(string code, Severity severity) =>
         Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
 
-    [Theory]
-    [InlineData("GenerateApiKey", true)]
-    [InlineData("CSRFToken", true)]
-    [InlineData("reset_code", true)]
-    [InlineData("sessionId", true)]
-    [InlineData("NewSalt", true)]
-    [InlineData("cacheKey", false)]
-    [InlineData("monkey", false)]
-    [InlineData("tokenizer", false)]
-    [InlineData("zipCode", false)]
-    [InlineData("pivot", false)]
-    public void Secret_names_are_matched_by_word(string name, bool expected) =>
-        Assert.Equal(expected, InsecureRandomRule.IsSecretName(name));
-
-    [Theory]
-    [InlineData(@"(a+)+", "(a+)")]
-    [InlineData(@"^(\w+\s?)*$", @"(\w+\s?)")]
-    [InlineData(@"((ab)*c?)+", "((ab)*c?)")]
-    [InlineData(@"(?:\d+|x)*y", @"(?:\d+|x)")]
-    [InlineData(@"(.*){2,}", "(.*)")]
-    [InlineData(@"([a-z]+\.)+com", null)]
-    [InlineData(@"(\d+)?", null)]
-    [InlineData(@"(?=a+)+", null)]
-    [InlineData(@"[(a+)+]", null)]
-    [InlineData(@"\(a+\)+", null)]
-    [InlineData(@"(\p{L}+,)*", null)]
-    [InlineData(@"(a+", null)]
-    public void Nested_quantifiers_are_found(string pattern, string? expected) =>
-        Assert.Equal(expected, RegexPattern.NestedQuantifier(pattern));
-
     [Fact]
     public void Null_dereferences_are_found_when_the_project_turns_nullable_analysis_off()
     {

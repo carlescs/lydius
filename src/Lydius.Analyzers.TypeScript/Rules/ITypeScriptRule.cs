@@ -5,7 +5,7 @@ using Lydius.Plugins;
 namespace Lydius.Analyzers.TypeScript.Rules;
 
 /// <summary>
-/// One TypeScript/JavaScript check, shipped in a plugin (ADR 0040, ADR 0042). Rules see one file at a time, as a
+/// One TypeScript/JavaScript check, shipped in a plugin (ADR 0040, ADR 0043). Rules see one file at a time, as a
 /// tree-sitter syntax tree: there are no types, so a rule finds what a name refers to through
 /// <see cref="TsSyntaxTree.Resolve"/> (imports and <c>require</c>) and the code around it. A rule class carries a
 /// <see cref="LydiusRuleAttribute"/> with kind <see cref="FindingKind.Sast"/>, which gives its id, severity and help

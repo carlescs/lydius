@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using Lydius.Analyzers.CSharp.Rules;
+using Lydius.Core.Analysis;
 using Lydius.Core.Findings;
 using Lydius.Plugins;
 using Microsoft.CodeAnalysis;
@@ -20,27 +20,11 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "System.Random used to make tokens, passwords, keys, salts or codes.",
     HelpUri = "https://cwe.mitre.org/data/definitions/338.html")]
-public sealed partial class InsecureRandomRule : ICSharpRule
+public sealed class InsecureRandomRule : ICSharpRule
 {
     private static readonly HashSet<string> RandomMethods = new(StringComparer.Ordinal)
     {
         "Next", "NextBytes", "NextInt64", "NextDouble", "NextSingle", "GetItems", "GetString", "GetHexString", "Shuffle",
-    };
-
-    /// <summary>A word that names a secret on its own.</summary>
-    private static readonly HashSet<string> SecretWords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "token", "tokens", "password", "passwords", "passwd", "pwd", "passphrase", "passcode", "secret", "secrets", "salt", "nonce",
-        "otp", "totp", "hotp", "csrf", "xsrf", "apikey", "iv",
-    };
-
-    /// <summary>Words that name a secret next to another word: an api key, a reset code, a session id.</summary>
-    private static readonly Dictionary<string, string[]> QualifiedWords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["key"] = ["api", "secret", "private", "encryption", "signing", "access", "aes", "hmac", "crypto"],
-        ["code"] = ["verification", "verify", "reset", "confirmation", "confirm", "activation", "auth", "login", "recovery", "security", "pin", "mfa", "invite"],
-        ["id"] = ["session"],
-        ["pin"] = [string.Empty],
     };
 
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)
@@ -53,7 +37,7 @@ public sealed partial class InsecureRandomRule : ICSharpRule
                 continue;
             }
 
-            if (TargetName(invocation) is { } target && IsSecretName(target) || EnclosingMemberName(invocation) is { } member && IsSecretName(member))
+            if (TargetName(invocation) is { } target && SecretNames.IsSecretName(target) || EnclosingMemberName(invocation) is { } member && SecretNames.IsSecretName(member))
             {
                 yield return new RuleMatch(
                     invocation,
@@ -92,30 +76,4 @@ public sealed partial class InsecureRandomRule : ICSharpRule
             PropertyDeclarationSyntax p => p.Identifier.ValueText,
             _ => null,
         };
-
-    internal static bool IsSecretName(string name)
-    {
-        var words = Words(name);
-        for (var i = 0; i < words.Count; i++)
-        {
-            if (SecretWords.Contains(words[i]))
-            {
-                return true;
-            }
-
-            if (QualifiedWords.TryGetValue(words[i], out var qualifiers)
-                && (qualifiers.Contains(string.Empty) || (i > 0 && qualifiers.Contains(words[i - 1], StringComparer.OrdinalIgnoreCase))))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary><c>GenerateApiKey</c> → Generate, Api, Key; <c>reset_code</c> → reset, code; <c>CSRFToken</c> → CSRF, Token.</summary>
-    private static List<string> Words(string name) => [.. WordPattern().Matches(name).Select(m => m.Value)];
-
-    [GeneratedRegex("[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")]
-    private static partial Regex WordPattern();
 }
