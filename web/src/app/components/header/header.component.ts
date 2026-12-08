@@ -1,6 +1,7 @@
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import {
   ChangeDetectionStrategy,
+  computed,
   Component,
   DestroyRef,
   effect,
@@ -21,10 +22,24 @@ const POSITIONS: ConnectedPosition[] = [
   { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
 ];
 
+/** Up to two initials for a user badge: first and last word ("Ada Lovelace" → "AL", "ada" → "A"). */
+export function initialsOf(name: string): string {
+  const words = name
+    .trim()
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  if (words.length === 0) {
+    return '?';
+  }
+  const first = [...words[0]][0];
+  const last = words.length > 1 ? [...words[words.length - 1]][0] : '';
+  return (first + last).toUpperCase();
+}
+
 /**
  * The app's top bar for signed-in users: on smaller screens it holds the navigation drawer toggle
- * and brand; on every screen size it right-aligns the user menu (with account settings) and
- * sign-out button.
+ * and brand; on every screen size it right-aligns the user badge (opening a menu with account
+ * settings) and sign-out button.
  */
 @Component({
   selector: 'app-header',
@@ -42,6 +57,10 @@ export class HeaderComponent {
 
   protected readonly user = this.auth.user;
   protected readonly drawerOpen = this.sidebar.drawerOpen;
+  protected readonly initials = computed(() => {
+    const user = this.user();
+    return user ? initialsOf(user.displayName || user.userName) : '';
+  });
   protected readonly menuOpen = signal(false);
   protected readonly positions = POSITIONS;
 
