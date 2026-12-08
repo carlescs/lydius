@@ -24,7 +24,7 @@ public sealed record ImportedName(string Module, string Name)
 }
 
 /// <summary>
-/// One parsed TypeScript or JavaScript file (tree-sitter: syntax only, no types; ADR 0042). Rules resolve what a name
+/// One parsed TypeScript or JavaScript file (tree-sitter: syntax only, no types; ADR 0043). Rules resolve what a name
 /// refers to with <see cref="Resolve"/>, which follows the file's imports and <c>require</c> calls.
 /// </summary>
 public sealed class TsSyntaxTree : IDisposable

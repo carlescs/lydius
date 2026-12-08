@@ -15,7 +15,7 @@ public sealed record TypeScriptResult(IReadOnlyList<Finding> Findings, int FileC
 /// <summary>
 /// Runs TypeScript/JavaScript rules (<see cref="ITypeScriptRule"/>, shipped in plugins) on every <c>.ts</c>, <c>.tsx</c>,
 /// <c>.js</c>, <c>.jsx</c>, <c>.mjs</c>, <c>.cjs</c>, <c>.mts</c> and <c>.cts</c> file of the workspace, parsed with
-/// tree-sitter (ADR 0042).
+/// tree-sitter (ADR 0043).
 /// </summary>
 /// <param name="rules">The rules to run.</param>
 public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : IAnalyzer

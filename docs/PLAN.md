@@ -17,7 +17,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 27.
-- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8).
+- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 11.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
@@ -70,7 +70,7 @@ Key rules:
 │  ├─ Lydius.Analyzers.Sca/      # lockfile parsers + advisory matching
 │  ├─ Lydius.Analyzers.Secrets/  # secrets host: entropy, allow-list, redaction
 │  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
-│  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0042)
+│  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0043)
 │  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
 │  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
@@ -195,9 +195,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] The overview's "open issues by project" chart shows projects without open issues too, and each user picks the projects it shows (saved on the server; ADR 0042)
 
 ### M8 — TypeScript and JavaScript
-- [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0042)
-- [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0042)
-- [ ] More rules: SQL built by concatenation, path traversal, weak hashing and `Math.random()` for secrets, prototype pollution, regex DoS, disabled TLS validation
+- [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0043)
+- [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0043)
+- [x] More rules: SQL built by concatenation, path traversal from request data, weak hashing, `Math.random()` for secrets, prototype pollution in recursive merges, regex DoS and disabled TLS validation (ADR 0043)
 - [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
 
 ## Working agreements

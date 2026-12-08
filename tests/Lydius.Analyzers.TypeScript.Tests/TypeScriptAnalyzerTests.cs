@@ -16,9 +16,17 @@ public sealed class TypeScriptAnalyzerTests : IDisposable
     private static readonly (string File, int Line, string Rule, Severity Severity)[] Expected =
     [
         ("src/config/database.ts", 4, "typescript/hardcoded-credential", Severity.High),
+        ("src/server/files.ts", 8, "typescript/sql-injection", Severity.High),
+        ("src/server/files.ts", 17, "typescript/path-traversal", Severity.High),
+        ("src/server/files.ts", 25, "typescript/tls-validation-disabled", Severity.High),
         ("src/server/legacy.js", 5, "typescript/command-injection", Severity.High),
         ("src/server/legacy.js", 9, "typescript/code-injection", Severity.High),
         ("src/server/tools.ts", 5, "typescript/command-injection", Severity.High),
+        ("src/server/util.js", 3, "typescript/weak-hash", Severity.Medium),
+        ("src/server/util.js", 6, "typescript/insecure-random", Severity.Medium),
+        ("src/server/util.js", 9, "typescript/regex-dos", Severity.Medium),
+        ("src/server/util.js", 10, "typescript/regex-dos", Severity.Medium),
+        ("src/server/util.js", 14, "typescript/prototype-pollution", Severity.High),
         ("src/web/Profile.tsx", 4, "typescript/xss", Severity.Medium),
         ("src/web/render.ts", 4, "typescript/xss", Severity.High),
         ("src/web/render.ts", 8, "typescript/xss", Severity.Medium),
@@ -36,7 +44,7 @@ public sealed class TypeScriptAnalyzerTests : IDisposable
         Assert.Empty(result.Problems);
         Assert.Equal(Expected, result.Findings.Select(f => (f.Location.FilePath, f.Location.StartLine ?? 0, f.RuleId, f.Severity)));
         Assert.Equal(1, result.Allowed);
-        Assert.Equal(5, result.FileCount);
+        Assert.Equal(7, result.FileCount);
         Assert.Equal(2, result.Skipped); // types.d.ts, helper.min.js
         Assert.All(result.Findings, f => Assert.Equal(FindingKind.Sast, f.Kind));
     }
@@ -52,7 +60,7 @@ public sealed class TypeScriptAnalyzerTests : IDisposable
         var result = await ScanAsync();
 
         Assert.DoesNotContain(result.Findings, f => f.Location.FilePath.StartsWith("src/server/", StringComparison.Ordinal) || f.Location.FilePath.Contains("node_modules", StringComparison.Ordinal));
-        Assert.Equal(Expected.Length - 3, result.Findings.Count);
+        Assert.Equal(Expected.Count(e => !e.File.StartsWith("src/server/", StringComparison.Ordinal)), result.Findings.Count);
         Assert.Equal(3, result.FileCount); // node_modules files are not even counted
     }
 
@@ -113,7 +121,7 @@ public sealed class TypeScriptAnalyzerTests : IDisposable
         var result = await new TypeScriptAnalyzer([]).ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Findings);
-        Assert.Equal(5, result.FileCount);
+        Assert.Equal(7, result.FileCount);
     }
 
     public void Dispose() => Directory.Delete(root, recursive: true);

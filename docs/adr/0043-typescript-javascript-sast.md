@@ -1,4 +1,4 @@
-# 0042 — TypeScript/JavaScript SAST with tree-sitter
+# 0043 — TypeScript/JavaScript SAST with tree-sitter
 
 Status: accepted (M8)
 
@@ -53,6 +53,28 @@ a little JavaScript may have none. The options were:
   - `typescript/hardcoded-credential` (High; Low for local connection strings, CWE-798): the C# rule's heuristics for
     variables, assigned properties, class fields and object keys, plus fetch's credential modes (`'include'`,
     `'same-origin'`…) and CSS selectors as non-credentials.
+  - `typescript/sql-injection` (High, CWE-89): SQL built from runtime values and run by `query`, `execute`, `exec`,
+    `raw`, `prepare`, `run`, `all` or Prisma's `$queryRawUnsafe`/`$executeRawUnsafe`. Without types the method name is
+    not enough, so the string must also read as SQL (`SELECT … FROM`, `INSERT INTO`, `WHERE x =`…). Tagged templates
+    (`` sql`…` ``) are parameterised and not reported.
+  - `typescript/path-traversal` (High, CWE-22): paths holding request data (`req.params`, `req.query`, `req.body`,
+    headers and cookies, also through local and destructured variables and `path.join`) passed to `fs` and its
+    variants, `res.sendFile` (without a `root` option) or `res.download`. Another call (`path.basename`) or a
+    `startsWith` check in the function hides the value.
+  - `typescript/weak-hash` (Medium, CWE-327): MD5, MD4 and SHA-1 in `createHash`, `createHmac` and
+    `crypto.subtle.digest`.
+  - `typescript/insecure-random` (Medium, CWE-338): `Math.random()` stored in, passed to, or returned by something
+    named like a secret (the C# rule's word list, now `SecretNames` in Lydius.Core).
+  - `typescript/prototype-pollution` (High, CWE-1321): recursive merges, the shape behind most real reports: a function
+    that writes `target[key]` for every key of another object (`for…in`, `Object.keys`/`entries`) and calls itself on
+    `target[key]`. Deep clones into a fresh object, walks that write back into the object they read, and functions
+    that mention `__proto__`, `constructor` or `prototype` are not reported.
+  - `typescript/regex-dos` (Medium, CWE-1333): nested quantifiers in regex literals and constant patterns (the C#
+    rule's `RegexPattern`, now in Lydius.Core), and `new RegExp` with a pattern built from a parameter or request data
+    and not escaped. Patterns built from the function's own values (keyword lists) and counts in braces are left out:
+    libraries build many.
+  - `typescript/tls-validation-disabled` (High, CWE-295): `rejectUnauthorized: false`, `strictSSL: false`, a
+    `checkServerIdentity` that accepts any host, and `NODE_TLS_REJECT_UNAUTHORIZED = '0'`.
 - **Fingerprint.** `Fingerprint.Compute(ruleId, path, symbol, nodeText)`. The symbol is the chain of enclosing
   named declarations: classes, functions, methods, namespaces, and functions assigned to a variable or an object key
   (`Shop.find`, `handler`, `Admin.run`); null at the top level. No line numbers.
@@ -69,7 +91,8 @@ a little JavaScript may have none. The options were:
   `exec` is not reported; XSS sinks are found by their DOM names (`innerHTML`), whatever the object, and values of
   unknown origin are reported as Medium. A one-off precision check on third-party code (the analyzer run directly
   on `web/node_modules`; scans never include it) found mostly deliberate code generation (ajv, tapable, vitest) and
-  HTML rendering in libraries.
+  HTML rendering in libraries; for the second set of rules, recursive merges (monaco's `mixin`) and nested quantifiers
+  in tokenizers and Markdown parsers.
 - The CLI tool package grows by about 15 MB (native grammars for nine platforms).
 - Data flow is local to a function. Vue and Svelte single-file components, and HTML templates, are not analyzed.
 - yarn and pnpm lockfiles are the next step for JavaScript SCA (M8).
