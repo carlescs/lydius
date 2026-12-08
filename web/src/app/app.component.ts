@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { BrandComponent } from './components/brand/brand.component';
+import { HeaderComponent } from './components/header/header.component';
 import { IconComponent } from './components/icon/icon.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { AppUpdateService } from './services/app-update.service';
@@ -10,7 +11,7 @@ import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, BrandComponent, IconComponent, SidebarComponent],
+  imports: [RouterOutlet, BrandComponent, HeaderComponent, IconComponent, SidebarComponent],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-h-dvh' },
