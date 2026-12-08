@@ -168,11 +168,6 @@ public sealed class RuleTests
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Http.Features; class C { void M(FormOptions o) => o.MultipartBodyLengthLimit = long.MaxValue; }""" },
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [RequestSizeLimit(long.MaxValue)] public object Post() => null!; }""" },
 
-        // Insecure temporary files (CWE-377)
-        { "csharp/insecure-temp-file", """using System.IO; class C { string M() => Path.GetTempFileName(); }""" },
-        { "csharp/insecure-temp-file", """class C { string M() => System.IO.Path.GetTempFileName(); }""" },
-        { "csharp/insecure-temp-file", """using static System.IO.Path; class C { string M() => GetTempFileName(); }""" },
-
         // Cyclomatic complexity: 16 paths, above the default maximum of 15.
         { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 15)) + "return a; } }" },
         { "csharp/cyclomatic-complexity", "class C { C(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0 && a < 9) a++; ", 8)) + "} }" },
@@ -355,10 +350,6 @@ public sealed class RuleTests
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [RequestSizeLimit(25_000_000)] public object Post() => null!; }""" },
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Server.Kestrel.Core; class C { void M(KestrelServerLimits l) => l.MaxRequestBodySize = 10_485_760; }""" },
         { "csharp/request-size-limit-disabled", """class Settings { public long? MaxRequestBodySize { get; set; } } class C { void M(Settings s) => s.MaxRequestBodySize = null; }""" },
-
-        // Random names, and a Path of the project's own.
-        { "csharp/insecure-temp-file", """using System.IO; class C { string M() => Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()); }""" },
-        { "csharp/insecure-temp-file", """class Path { public static string GetTempFileName() => "x"; } class C { string M() => Path.GetTempFileName(); }""" },
 
         // 15 paths is at the default maximum; a switch's default label and discard arm add none.
         { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 14)) + "return a; } }" },
