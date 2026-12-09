@@ -13,7 +13,7 @@ internal static class InfoEndpoints
             var version = typeof(InfoEndpoints).Assembly
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
             return new ServerInfo("Lydius", version);
-        });
+        }).AllowAnonymous();
 
         return api;
     }

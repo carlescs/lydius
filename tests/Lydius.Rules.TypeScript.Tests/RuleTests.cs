@@ -80,6 +80,79 @@ public sealed class RuleTests
             "import fs from 'fs'; function h(req: any) { return fs.promises.readFile(req.query.path); }",
         ]),
 
+        // Empty catch
+        ("typescript/empty-catch",
+        [
+            "function f() { try { run(); } catch (e) {} }",
+            "function f() { try { run(); } catch {} }",
+            "fetch(url).then(r => r.json()).catch(() => {});",
+            "load().catch(function () {});",
+        ]),
+
+        // Insecure cookies
+        ("typescript/insecure-cookie",
+        [
+            "app.post('/login', (req, res) => { res.cookie('session', id); });",
+            "app.post('/login', (req, res) => { res.cookie('auth_token', token, { httpOnly: true }); });",
+            "app.post('/login', (req, res) => { res.cookie('theme', theme, { httpOnly: false }); });",
+            "app.post('/login', (req, res) => { const opts = { secure: false, httpOnly: true }; res.cookie('prefs', p, opts); });",
+            "import session from 'express-session'; app.use(session({ secret: s, cookie: { secure: false } }));",
+            "const cookieSession = require('cookie-session'); app.use(cookieSession({ name: 'sess', keys, httpOnly: false }));",
+        ]),
+
+        // JWT validation disabled
+        ("typescript/jwt-validation-disabled",
+        [
+            "import jwt from 'jsonwebtoken'; function f(t: string) { return jwt.verify(t, key, { algorithms: ['HS256', 'none'] }); }",
+            "import { sign } from 'jsonwebtoken'; function f(user: User) { return sign({ sub: user.id }, '', { algorithm: 'none' }); }",
+            "const jwt = require('jsonwebtoken'); function f(t) { return jwt.verify(t, key, { ignoreExpiration: true }); }",
+            "import * as jwt from 'jsonwebtoken'; function user(req: Request) { const claims = jwt.decode(req.headers.authorization); return claims.sub; }",
+        ]),
+
+        // NoSQL injection
+        ("typescript/nosql-injection",
+        [
+            "app.post('/login', async (req, res) => { const user = await User.findOne({ name: req.body.name, password: req.body.password }); });",
+            "app.post('/login', async (req, res) => { const { email } = req.body; await users.findOne({ email }); });",
+            "app.get('/items', async (req, res) => { res.json(await db.collection('items').find(req.query).toArray()); });",
+            "app.get('/s', async (req, res) => { await Post.find({ author: { name: req.query.author } }); });",
+            "app.get('/s', async (req, res) => { await db.collection('u').find({ $where: `this.name == '${req.query.name}'` }); });",
+            "app.delete('/c', async (req, res) => { await Comment.deleteMany({ owner: req.params.owner }); });",
+        ]),
+
+        // SSRF
+        ("typescript/ssrf",
+        [
+            "app.get('/proxy', async (req, res) => { const r = await fetch(req.query.url as string); res.send(await r.text()); });",
+            "import axios from 'axios'; app.post('/hook', async (req, res) => { await axios.post(req.body.callback, { ok: true }); });",
+            "import axios from 'axios'; app.get('/p', async (req, res) => { await axios({ method: 'get', url: req.query.target }); });",
+            "import got from 'got'; app.get('/p', async (req, res) => { await got(`https://${req.query.host}/status`); });",
+            "import https from 'https'; app.get('/p', (req, res) => { const { target } = req.query; https.get(target, r => r.pipe(res)); });",
+        ]),
+
+        // Weak cipher
+        ("typescript/weak-cipher",
+        [
+            "import crypto from 'crypto'; crypto.createCipheriv('des-cbc', key, iv);",
+            "import { createCipheriv } from 'node:crypto'; createCipheriv('aes-256-ecb', key, null);",
+            "const crypto = require('crypto'); const ALG = 'des-ede3-cbc'; crypto.createDecipheriv(ALG, key, iv);",
+            "import crypto from 'crypto'; crypto.createCipher('aes192', password);",
+            "import * as crypto from 'crypto'; crypto.createCipheriv('RC4', key, '');",
+        ]),
+
+        // Open redirect
+        ("typescript/open-redirect",
+        [
+            "app.get('/login', (req, res) => { res.redirect(req.query.next as string); });",
+            "app.get('/go', (req, res) => { res.redirect(302, req.query.to); });",
+            "app.get('/go', (req, res) => { const { url } = req.query; res.location(url).sendStatus(302); });",
+            "app.get('/go', (req, res) => { res.redirect(`https://${req.params.host}/home`); });",
+            "app.get('/go', (req, res) => { res.redirect('/' + req.query.path); });",
+            "router.get('/go', async (ctx) => { ctx.redirect(ctx.query.returnTo); });",
+            "function h(req, res) { res.writeHead(302, { Location: req.headers.referer }); res.end(); }",
+            "function h(req, res) { res.setHeader('Location', req.body.next); res.statusCode = 303; res.end(); }",
+        ]),
+
         // Weak hash
         ("typescript/weak-hash",
         [
@@ -240,6 +313,87 @@ public sealed class RuleTests
             "import fs from 'fs'; function f(name: string) { return fs.readFileSync('data/' + name); }",
             "function f(cache: Map<string, string>, req: any) { return cache.get(req.params.id); }",
             "import fs from 'fs'; function f(request: { path: string }) { fs.stat(request.path, () => {}); }",
+        ]),
+
+        // Empty catch: handled errors, comments, handlers that do something
+        ("typescript/empty-catch",
+        [
+            "function f() { try { run(); } catch (e) { console.error(e); } }",
+            "function f() { try { run(); } catch { /* optional feature */ } }",
+            "function f() { try { run(); } catch {\n  // localStorage is unavailable in private mode\n} }",
+            "load().catch(err => log.warn(err));",
+            "load().catch(() => fallback);",
+            "load().catch(() => undefined);",
+            "load().catch(() => { /* best effort */ });",
+            "function catchAll(handler: () => void) { return handler; }",
+        ]),
+
+        // Insecure cookies: both flags, computed flags, other cookies, options out of sight, other session settings
+        ("typescript/insecure-cookie",
+        [
+            "app.post('/login', (req, res) => { res.cookie('session', id, { httpOnly: true, secure: true, sameSite: 'lax' }); });",
+            "app.post('/login', (req, res) => { res.cookie('session', id, { httpOnly: true, secure: process.env.NODE_ENV === 'production' }); });",
+            "app.post('/x', (req, res) => { res.cookie('theme', 'dark'); });",
+            "app.post('/login', (req, res) => { res.cookie('session', id, cookieOptions); });",
+            "app.post('/login', (req, res) => { res.cookie('session', id, { ...defaults, maxAge: 3600 }); });",
+            "import session from 'express-session'; app.use(session({ secret: s, cookie: { secure: true, maxAge: 60000 } }));",
+            "function f(jar: Jar) { jar.cookie('session'); }",
+        ]),
+
+        // JWT validation: listed algorithms, decode next to verify, other modules
+        ("typescript/jwt-validation-disabled",
+        [
+            "import jwt from 'jsonwebtoken'; function f(t: string) { return jwt.verify(t, key, { algorithms: ['RS256'] }); }",
+            "import jwt from 'jsonwebtoken'; function f(t: string) { return jwt.verify(t, key, { ignoreExpiration: false, clockTolerance: 5 }); }",
+            "import jwt from 'jsonwebtoken'; async function f(t: string) { const { header } = jwt.decode(t, { complete: true }); const key = await keys.get(header.kid); return jwt.verify(t, key); }",
+            "import { jwtDecode } from 'jwt-decode'; function exp(t: string) { return jwtDecode(t).exp; }",
+            "function f(codec: Codec, t: string) { return codec.decode(t); }",
+        ]),
+
+        // NoSQL injection: converted values, constants, arrays' find, sanitized whole filters
+        ("typescript/nosql-injection",
+        [
+            "app.post('/login', async (req, res) => { await User.findOne({ name: String(req.body.name) }); });",
+            "app.post('/login', async (req, res) => { await User.findOne({ name: `${req.body.name}` }); });",
+            "app.get('/i', async (req, res) => { await Item.find({ status: 'open' }); });",
+            "app.get('/i', (req, res) => { res.json(items.find(i => i.id === req.params.id)); });",
+            "app.get('/i', async (req, res) => { const filter = schema.parse(req.query); await Item.find(filter); });",
+            "async function byName(name: string) { return User.findOne({ name }); }",
+            "app.get('/s', async (req, res) => { await db.collection('u').find({ $where: 'this.age > 18' }); });",
+        ]),
+
+        // SSRF: fixed hosts, checked hosts, constants, client-side code without request data
+        ("typescript/ssrf",
+        [
+            "app.get('/u', async (req, res) => { await fetch(`https://api.example.com/users/${req.params.id}`); });",
+            "import axios from 'axios'; app.get('/u', async (req, res) => { await axios.get('https://api.example.com/items/' + req.query.id); });",
+            "app.get('/p', async (req, res) => { const url = new URL(req.query.url as string); if (!allowedHosts.includes(url.hostname)) return res.sendStatus(400); await fetch(url); });",
+            "app.get('/p', async (req, res) => { await fetch('https://status.example.com/health'); });",
+            "async function load(url: string) { return (await fetch(url)).json(); }",
+            "import axios from 'axios'; app.get('/p', async (req, res) => { await axios.get('/api/items', { params: { q: req.query.q } }); });",
+        ]),
+
+        // Weak cipher: modern algorithms, unknown algorithms, other modules
+        ("typescript/weak-cipher",
+        [
+            "import crypto from 'crypto'; crypto.createCipheriv('aes-256-gcm', key, iv);",
+            "import crypto from 'crypto'; crypto.createCipheriv('chacha20-poly1305', key, iv, { authTagLength: 16 });",
+            "import crypto from 'crypto'; function f(alg: string) { return crypto.createCipheriv(alg, key, iv); }",
+            "import { createCipheriv } from 'browserify-cipher'; createCipheriv('des-cbc', key, iv);",
+            "import crypto from 'crypto'; crypto.createHash('sha256');",
+        ]),
+
+        // Open redirect: fixed paths and hosts, checked URLs, constants, values not from the request
+        ("typescript/open-redirect",
+        [
+            "app.get('/o', (req, res) => { res.redirect(`/orders/${req.params.id}`); });",
+            "app.get('/o', (req, res) => { res.redirect('https://shop.example.com/orders/' + req.params.id); });",
+            "app.get('/login', (req, res) => { const next = req.query.next as string; if (!next.startsWith('/') || next.startsWith('//')) return res.redirect('/'); res.redirect(next); });",
+            "app.get('/go', (req, res) => { const url = new URL(req.query.to as string); if (url.hostname !== 'docs.example.com') return res.sendStatus(400); res.redirect(url.href); });",
+            "app.get('/go', (req, res) => { const to = req.query.to as string; if (!allowed.has(to)) return res.sendStatus(400); res.redirect(to); });",
+            "app.get('/home', (req, res) => { res.redirect(301, '/dashboard'); });",
+            "function go(res: Response, target: string) { res.redirect(target); }",
+            "function h(req, res) { res.setHeader('Content-Type', req.query.type); res.end(); }",
         ]),
 
         // Weak hash: strong algorithms, algorithms of unknown origin, other createHash functions

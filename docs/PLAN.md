@@ -16,9 +16,9 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
-- C# SAST using Roslyn, starting with 5 rules (see M5), now 27.
-- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 13.
-- HTML and CSS rules using tree-sitter: 5 HTML and 3 CSS rules (see M9).
+- C# SAST using Roslyn, starting with 5 rules (see M5), now 36.
+- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
+- HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 12 HTML and 6 CSS.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
@@ -205,11 +205,13 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0043)
 - [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0043)
 - [x] More rules: SQL built by concatenation, path traversal from request data, weak hashing, `Math.random()` for secrets, prototype pollution in recursive merges, regex DoS and disabled TLS validation (ADR 0043)
+- [x] Rules for OWASP Top 10 gaps: open redirects, SSRF, NoSQL injection, insecure cookies, JWT validation, weak ciphers and empty catches (ADR 0049; C# open redirects, cookies, Json.NET `TypeNameHandling` and empty catches too), and C# endpoints without authorization, which honor fallback policies and global filters (ADR 0050)
 - [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
 
 ### M9 — HTML and CSS
 - [x] tree-sitter host for `.html`, `.htm` and `.css` files and the CSS of `<style>` elements, skipping minified, bundled and generated files; template bindings (`[src]`, `:src`) told apart from attributes (ADR 0047)
 - [x] HTML rules: resources and forms on plain HTTP, third-party scripts and stylesheets without Subresource Integrity, `target="_blank"` without `rel="noopener"`, images without `alt`, pages without `lang`; CSS rules: `@import` and `url()` on plain HTTP, duplicate properties, empty rules (ADR 0047)
+- [x] More rules: passwords in GET forms, `javascript:` URLs, sandboxes that can escape, form fields without labels, frames without titles, positive `tabindex`, disabled zoom; CSS `:focus` without an outline, invalid hex colors, unknown units (ADR 0048)
 - [ ] SCSS and Less, inline `style` attributes, more accessibility checks
 
 ## Working agreements

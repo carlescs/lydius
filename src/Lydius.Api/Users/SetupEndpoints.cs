@@ -48,7 +48,7 @@ internal static class SetupEndpoints
 
             await SessionValidator.SignInAsync(context, user);
             return Results.Created("/api/auth/session", UserAccounts.ToCurrentUser(user));
-        }).RequireRateLimiting(AuthEndpoints.SignInRateLimit);
+        }).AllowAnonymous().RequireRateLimiting(AuthEndpoints.SignInRateLimit);
 
         return api;
     }

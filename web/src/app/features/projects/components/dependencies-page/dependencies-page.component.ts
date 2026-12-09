@@ -213,7 +213,9 @@ export class DependenciesPageComponent {
         this.document.fullscreenElement === panelEl &&
         typeof this.document.exitFullscreen === 'function'
       ) {
-        void this.document.exitFullscreen().catch(() => {});
+        void this.document.exitFullscreen().catch(() => {
+          // The page is going away: failing to leave fullscreen changes nothing.
+        });
       }
     });
 
