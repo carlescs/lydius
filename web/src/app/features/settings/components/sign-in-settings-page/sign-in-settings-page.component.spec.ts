@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { clickDialogButton, openDialog } from '../../../../testing/dialogs';
 import { OidcProvider, OidcProviders } from '../../models/oidc-provider.model';
+import { ServerSettings } from '../../models/server-settings.model';
 import { SignInSettingsPageComponent } from './sign-in-settings-page.component';
 
 describe('SignInSettingsPageComponent', () => {
@@ -24,13 +25,24 @@ describe('SignInSettingsPageComponent', () => {
   };
   const redirectUri = 'https://lydius.example.test/api/auth/oidc/callback';
 
-  async function render(providers: OidcProvider[]): Promise<void> {
+  async function render(providers: OidcProvider[], passkeysEnabled = true): Promise<void> {
     fixture = TestBed.createComponent(SignInSettingsPageComponent);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/admin/oidc-providers').flush({ redirectUri, providers } as OidcProviders);
+    http.expectOne('/api/admin/settings').flush(settings(passkeysEnabled));
     await fixture.whenStable();
+  }
+
+  function settings(passkeysEnabled: boolean): Partial<ServerSettings> {
+    return { mcpEnabled: false, passkeysEnabled };
+  }
+
+  function passkeysCheckbox(): HTMLInputElement {
+    return element.querySelector<HTMLInputElement>(
+      'section[aria-labelledby="passkeys-title"] input',
+    )!;
   }
 
   function button(text: string): HTMLButtonElement {
@@ -57,6 +69,34 @@ describe('SignInSettingsPageComponent', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('turns passkeys off only after confirmation, and on again', async () => {
+    await render([]);
+    expect(passkeysCheckbox().checked).toBe(true);
+
+    passkeysCheckbox().click();
+    await clickDialogButton('Cancel');
+    http.expectNone({ method: 'PATCH' });
+    expect(passkeysCheckbox().checked).toBe(true);
+
+    passkeysCheckbox().click();
+    await clickDialogButton('Turn passkeys off');
+    const off = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(off.request.body).toEqual({ passkeysEnabled: false });
+    off.flush(settings(false));
+    await settle();
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Passkeys are off');
+    expect(element.textContent).toContain('sign in with passwords.');
+
+    passkeysCheckbox().click();
+    await settle();
+    const on = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(on.request.body).toEqual({ passkeysEnabled: true });
+    on.flush(settings(true));
+    await settle();
+    expect(passkeysCheckbox().checked).toBe(true);
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Passkeys are on');
+  });
 
   it('shows the redirect URI and the providers', async () => {
     await render([corp]);

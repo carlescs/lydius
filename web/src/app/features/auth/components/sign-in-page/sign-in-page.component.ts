@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -17,6 +18,7 @@ import { AuthService } from '../../../../services/auth.service';
 import { passkeyErrorMessage, WebAuthnService } from '../../../../services/webauthn.service';
 import { oidcErrorMessage, OidcProviderButton } from '../../models/external-login.model';
 import { ExternalLoginsService } from '../../services/external-logins.service';
+import { PasskeysService } from '../../services/passkeys.service';
 
 /** Renews the autofill request a minute before the server's challenge (`Passkeys.CeremonyLifetime`) expires. */
 const AUTOFILL_RENEWAL_MS = 4 * 60 * 1000;
@@ -44,7 +46,13 @@ export class SignInPageComponent {
 
   protected readonly providers = this.externalLogins.providers();
 
-  protected readonly passkeysSupported = this.webAuthn.supported();
+  private readonly passkeyStatus = inject(PasskeysService).status();
+  /** Whether the server offers passkeys (ADR 0054); false until it says so. */
+  protected readonly passkeysEnabled = computed(() => this.passkeyStatus.value()?.enabled === true);
+  /** Whether to show the passkey button: the server offers passkeys and this browser can use them. */
+  protected readonly offerPasskeys = computed(
+    () => this.passkeysEnabled() && this.webAuthn.supported(),
+  );
   /** Which sign-in is running, if any. */
   protected readonly busy = signal<'password' | 'passkey' | 'provider' | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -67,7 +75,12 @@ export class SignInPageComponent {
       document.removeEventListener('visibilitychange', this.renewIfStale);
     });
     document.addEventListener('visibilitychange', this.renewIfStale);
-    afterNextRender(() => void this.offerPasskeysInAutofill());
+    // Once the server says passkeys are on (and the user name field is rendered).
+    afterRenderEffect(() => {
+      if (this.passkeysEnabled()) {
+        untracked(() => void this.offerPasskeysInAutofill());
+      }
+    });
   }
 
   protected async signIn(): Promise<void> {
@@ -129,7 +142,12 @@ export class SignInPageComponent {
    */
   private async offerPasskeysInAutofill(): Promise<void> {
     this.stopAutofill();
-    if (!(await this.webAuthn.autofillSupported()) || this.destroyed || this.busy() !== null) {
+    if (
+      !this.passkeysEnabled() ||
+      !(await this.webAuthn.autofillSupported()) ||
+      this.destroyed ||
+      this.busy() !== null
+    ) {
       return;
     }
     this.stopAutofill(); // another call may have started one while this one waited

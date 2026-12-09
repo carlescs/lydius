@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { passkeyErrorMessage } from '../../../../services/webauthn.service';
@@ -7,7 +7,10 @@ import { DialogService } from '../../../../services/dialog.service';
 import { MAX_PASSKEY_NAME_LENGTH, Passkey } from '../../models/passkey.model';
 import { PasskeysService } from '../../services/passkeys.service';
 
-/** The signed-in user's passkeys on the account page: list, add, remove (ADR 0017). */
+/**
+ * The signed-in user's passkeys on the account page: list, add, remove (ADR 0017). While an admin
+ * has turned passkeys off (ADR 0054), only removing is offered.
+ */
 @Component({
   selector: 'app-passkeys-card',
   imports: [DatePipe, ReactiveFormsModule, IconComponent],
@@ -20,6 +23,9 @@ export class PasskeysCardComponent {
 
   protected readonly unavailableReason = this.service.unavailableReason();
   protected readonly passkeys = this.service.passkeys();
+  private readonly status = this.service.status();
+  /** True only once the server said passkeys are off, so the form does not flicker while loading. */
+  protected readonly turnedOff = computed(() => this.status.value()?.enabled === false);
   protected readonly maxNameLength = MAX_PASSKEY_NAME_LENGTH;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
