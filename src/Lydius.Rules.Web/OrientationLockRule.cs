@@ -19,7 +19,8 @@ namespace Lydius.Rules.Web;
     "Display orientation locked",
     Severity.Low,
     "Quarter-turn rotations inside @media (orientation) queries, which lock the page in one orientation (WCAG 1.3.4).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html",
+    Group = "Accessibility")]
 public sealed partial class OrientationLockRule : ICssRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

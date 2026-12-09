@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Unknown ARIA role",
     Severity.Low,
     "role attributes with no valid WAI-ARIA role (WCAG 4.1.2).",
-    HelpUri = "https://www.w3.org/TR/wai-aria-1.2/#role_definitions")]
+    HelpUri = "https://www.w3.org/TR/wai-aria-1.2/#role_definitions",
+    Group = "Accessibility")]
 public sealed class InvalidAriaRoleRule : IHtmlRule
 {
     private static readonly HashSet<string> Roles = new(StringComparer.OrdinalIgnoreCase)

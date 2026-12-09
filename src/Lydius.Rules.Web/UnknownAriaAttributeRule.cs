@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Unknown ARIA attribute",
     Severity.Low,
     "aria-* attributes that WAI-ARIA does not define, such as aria-labeledby (WCAG 4.1.2).",
-    HelpUri = "https://www.w3.org/TR/wai-aria-1.2/#state_prop_def")]
+    HelpUri = "https://www.w3.org/TR/wai-aria-1.2/#state_prop_def",
+    Group = "Accessibility")]
 public sealed class UnknownAriaAttributeRule : IHtmlRule
 {
     private static readonly HashSet<string> Attributes = new(StringComparer.OrdinalIgnoreCase)

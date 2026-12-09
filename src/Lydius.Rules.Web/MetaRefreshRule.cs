@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Timed refresh",
     Severity.Low,
     "<meta http-equiv=\"refresh\"> that reloads or redirects the page after a delay (WCAG 2.2.1, 3.2.5).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html",
+    Group = "Accessibility")]
 public sealed class MetaRefreshRule : IHtmlRule
 {
     private const double MaxDelaySeconds = 72000;

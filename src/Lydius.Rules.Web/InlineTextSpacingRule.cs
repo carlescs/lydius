@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Text spacing locked inline",
     Severity.Low,
     "style attributes with line-height, letter-spacing or word-spacing marked !important (WCAG 1.4.12).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
+    Group = "Accessibility")]
 public sealed class InlineTextSpacingRule : IHtmlRule
 {
     private static readonly HashSet<string> SpacingProperties = new(StringComparer.OrdinalIgnoreCase) { "line-height", "letter-spacing", "word-spacing" };
