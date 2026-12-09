@@ -32,28 +32,17 @@ internal static class RuleSettingsValidator
         var overrides = new SeverityOverrides();
         foreach (var (ruleId, severity) in requested)
         {
-            if (!Enum.IsDefined(severity))
+            if (SeverityOverrideError(registry, ruleId, severity, current) is { } error)
             {
-                errors[$"severityOverrides.{ruleId}"] = ["Unknown severity."];
+                errors[$"severityOverrides.{ruleId}"] = [error];
             }
-            else if (!SeverityOverrides.CanOverride(ruleId))
+            else if (registry.Find(ruleId) is not { } rule)
             {
-                errors[$"severityOverrides.{ruleId}"] = ["Dependency advisories keep the severity of each advisory."];
+                overrides[ruleId] = current[ruleId]; // a rule of a plugin that is not loaded: keep what it had
             }
-            else if (registry.Find(ruleId) is { } rule)
+            else if (!dropDefaults || rule.Severity != severity)
             {
-                if (!dropDefaults || rule.Severity != severity)
-                {
-                    overrides[ruleId] = severity;
-                }
-            }
-            else if (current.TryGetValue(ruleId, out var kept))
-            {
-                overrides[ruleId] = kept; // a rule of a plugin that is not loaded: keep what it had
-            }
-            else
-            {
-                errors[$"severityOverrides.{ruleId}"] = ["Unknown rule."];
+                overrides[ruleId] = severity;
             }
         }
 
@@ -66,6 +55,23 @@ internal static class RuleSettingsValidator
         }
 
         return errors.Count > 0 ? (null, errors) : (overrides, null);
+    }
+
+    /// <summary>Why one requested override cannot be stored, or null when it can.</summary>
+    private static string? SeverityOverrideError(
+        IRuleRegistry registry, string ruleId, Severity severity, IReadOnlyDictionary<string, Severity> current)
+    {
+        if (!Enum.IsDefined(severity))
+        {
+            return "Unknown severity.";
+        }
+
+        if (!SeverityOverrides.CanOverride(ruleId))
+        {
+            return "Dependency advisories keep the severity of each advisory.";
+        }
+
+        return registry.Find(ruleId) is null && !current.ContainsKey(ruleId) ? "Unknown rule." : null;
     }
 
     /// <returns>The settings to store, or the errors by field (<c>ruleSettings.&lt;rule&gt;.&lt;parameter&gt;</c>).</returns>
