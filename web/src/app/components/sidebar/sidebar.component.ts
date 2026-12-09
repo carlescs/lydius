@@ -1,8 +1,17 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, take } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { BrandComponent } from '../brand/brand.component';
@@ -47,6 +56,11 @@ export class SidebarComponent {
   protected readonly menus = this.sidebar.menus;
   /** Which menu is shown: -1 for the main menu, else an index of `menus`. */
   protected readonly shownLevel = this.sidebar.shownLevel;
+  /**
+   * Whether switching menus slides. Not until the first page is shown: opening a page straight
+   * away shows its menu, not the main menu sliding out of the way.
+   */
+  protected readonly animated = signal(false);
 
   /** Where the menu at `level` sits: off to the left before the shown one, to the right after it. */
   protected panelClass(level: number): string {
@@ -70,5 +84,24 @@ export class SidebarComponent {
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => this.sidebar.close());
     inject(DestroyRef).onDestroy(() => navigations.unsubscribe());
+
+    const injector = inject(Injector);
+    const startAnimating = () =>
+      afterNextRender(
+        // Two frames: the first page's menus are styled before transitions are turned on.
+        () => requestAnimationFrame(() => requestAnimationFrame(() => this.animated.set(true))),
+        { injector },
+      );
+    if (this.router.navigated) {
+      startAnimating();
+    } else {
+      const first = this.router.events
+        .pipe(
+          filter((event) => event instanceof NavigationEnd),
+          take(1),
+        )
+        .subscribe(startAnimating);
+      inject(DestroyRef).onDestroy(() => first.unsubscribe());
+    }
   }
 }

@@ -65,19 +65,13 @@ describe('ProjectSettingsPageComponent', () => {
     expect(element.querySelector('app-project-settings')).toBeTruthy();
   });
 
-  it('opens General by default and gives the sidebar a menu of the sections', async () => {
+  it("opens General by default and names the project's settings menu", async () => {
+    const setTitle = vi.spyOn(TestBed.inject(SidebarService), 'setTitle');
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('nav')).toBeNull();
-    const menu = TestBed.inject(SidebarService).menu()!;
-    expect(menu.scope).toBe('/settings/projects/p1');
-    expect(menu.title).toBe('alpha');
-    expect(menu.items.map((i) => [i.label, i.link])).toEqual([
-      ['General', ['/settings/projects', 'p1']],
-      ['Rules', ['/settings/projects', 'p1', 'rules']],
-      ['Quality gate', ['/settings/projects', 'p1', 'quality-gate']],
-    ]);
+    expect(setTitle).toHaveBeenCalledWith('/settings/projects/p1', 'alpha');
     expect(element.querySelector('app-project-settings')).toBeTruthy();
     expect(element.querySelector('app-project-rules')).toBeNull();
     expect(element.querySelector('app-project-quality-gate')).toBeNull();

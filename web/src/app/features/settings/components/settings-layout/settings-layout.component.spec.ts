@@ -2,7 +2,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { SidebarService } from '../../../../services/sidebar.service';
+import { SIDEBAR_MENU, SidebarService } from '../../../../services/sidebar.service';
+import { settingsMenu } from '../../settings.routes';
 import { SettingsLayoutComponent } from './settings-layout.component';
 
 @Component({ template: '<p>section page</p>' })
@@ -16,6 +17,7 @@ describe('SettingsLayoutComponent', () => {
           {
             path: 'settings',
             component: SettingsLayoutComponent,
+            data: { [SIDEBAR_MENU]: settingsMenu },
             children: [
               { path: 'projects', component: SectionPage },
               { path: 'users', component: SectionPage },
@@ -31,7 +33,7 @@ describe('SettingsLayoutComponent', () => {
     return harness.routeNativeElement!;
   }
 
-  it('gives the sidebar a menu of the sections', async () => {
+  it('shows the heading, and the route declares a menu of the sections', async () => {
     const element = await render('/settings/users');
 
     expect(element.querySelector('h1')?.textContent).toContain('Settings');

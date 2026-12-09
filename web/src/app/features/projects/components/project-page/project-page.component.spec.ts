@@ -276,20 +276,13 @@ describe('ProjectPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
 
-  it('gives the sidebar a menu of the project pages, keeping the branch on branch-scoped ones', async () => {
+  it("names the project's menu in the sidebar", async () => {
+    const setTitle = vi.spyOn(TestBed.inject(SidebarService), 'setTitle');
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
 
-    const menu = TestBed.inject(SidebarService).menu()!;
-    expect(menu.scope).toBe('/projects/p1');
-    expect(menu.title).toBe('alpha');
-    expect(menu.items.map((i) => [i.label, i.link, i.queryParams])).toEqual([
-      ['Analyses', ['/projects', 'p1'], { branch: 'feature/x' }],
-      ['Issues', ['/projects', 'p1', 'issues'], { branch: 'feature/x' }],
-      ['Merge requests', ['/projects', 'p1', 'merge-requests'], null],
-      ['Dependencies', ['/projects', 'p1', 'dependencies'], { branch: 'feature/x' }],
-    ]);
+    expect(setTitle).toHaveBeenCalledWith('/projects/p1', 'alpha');
     expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
   });
 
