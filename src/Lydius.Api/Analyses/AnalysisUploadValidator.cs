@@ -51,6 +51,11 @@ internal static partial class AnalysisUploadValidator
             ValidateDependency(dependencies[i], $"dependencies[{i}]", errors);
         }
 
+        if (request.Coverage is { } coverage)
+        {
+            ValidateCoverage(coverage, errors);
+        }
+
         return errors.ToDictionary();
     }
 
@@ -176,6 +181,76 @@ internal static partial class AnalysisUploadValidator
         {
             errors.Add($"{field}.dependsOn", $"At most {UploadedDependency.MaxDependsOn} packages, each with a name (≤300) and a version (≤200).");
         }
+    }
+
+    /// <summary>Files with unique paths, each line sorted, unique, 1-based, with sane counts (ADR 0048).</summary>
+    private static void ValidateCoverage(UploadedCoverage coverage, Errors errors)
+    {
+        if (coverage.ChangesSince is { } since && !CommitSha().IsMatch(since.Trim()))
+        {
+            errors.Add("coverage.changesSince", "A commit SHA of 7 to 64 hex characters.");
+        }
+
+        var files = coverage.Files ?? [];
+        if (files.Count > UploadedCoverage.MaxFiles)
+        {
+            errors.Add("coverage.files", $"At most {UploadedCoverage.MaxFiles} files.");
+            return;
+        }
+
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        long lines = 0;
+        for (var i = 0; i < files.Count; i++)
+        {
+            var field = $"coverage.files[{i}]";
+            if (files[i] is not { } file)
+            {
+                errors.Add(field, "Must not be null.");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(file.Path) || file.Path.Length > UploadedCoverage.MaxPathLength || file.Path.Any(char.IsControl))
+            {
+                errors.Add($"{field}.path", $"1 to {UploadedCoverage.MaxPathLength} characters.");
+            }
+            else if (!paths.Add(file.Path))
+            {
+                errors.Add($"{field}.path", "Listed twice.");
+            }
+
+            lines += file.Lines?.Count ?? 0;
+            if (file.Lines is null || !ValidCoverageLines(file.Lines))
+            {
+                errors.Add($"{field}.lines", "Sorted, unique [line, hits] or [line, hits, branches, coveredBranches], 1-based, no negative counts, covered branches ≤ branches.");
+            }
+
+            if (file.ChangedLines is { } changed && !changed.All(l => l >= 1))
+            {
+                errors.Add($"{field}.changedLines", "Lines are 1-based.");
+            }
+        }
+
+        if (lines > UploadedCoverage.MaxLines)
+        {
+            errors.Add("coverage.files", $"At most {UploadedCoverage.MaxLines} coverable lines in all.");
+        }
+    }
+
+    private static bool ValidCoverageLines(IReadOnlyList<int[]> lines)
+    {
+        var previous = 0;
+        foreach (var line in lines)
+        {
+            if (line is null || line.Length is not (2 or 4) || line[0] <= previous || line[1] < 0
+                || line.Length == 4 && (line[2] < 0 || line[3] < 0 || line[3] > line[2]))
+            {
+                return false;
+            }
+
+            previous = line[0];
+        }
+
+        return true;
     }
 
     private static bool IsPackage(string? name, string? version) =>

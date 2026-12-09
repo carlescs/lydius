@@ -9,7 +9,10 @@ namespace Lydius.Api.Analyses;
 /// <summary>An issue as the summary lists it.</summary>
 internal sealed record SummaryIssue(Severity Severity, string RuleId, string FilePath, int? Line, string Message);
 
-/// <summary>What the summary describes: the gate, the comparison and the top new and fixed issues.</summary>
+/// <summary>A file with coverable lines that changed and are not covered, and which (as ranges, "12–18, 40").</summary>
+internal sealed record UncoveredNewCode(string FilePath, int Lines, string Ranges);
+
+/// <summary>What the summary describes: the gate, the comparison, the top new and fixed issues and the coverage.</summary>
 internal sealed record SummaryInput(
     GateStatus Gate,
     string GateReason,
@@ -21,7 +24,9 @@ internal sealed record SummaryInput(
     int DismissedIssues,
     IReadOnlyList<SummaryIssue> TopNew,
     IReadOnlyList<SummaryIssue> TopFixed,
-    Uri? AnalysisUrl);
+    Uri? AnalysisUrl,
+    CoverageTotals? Coverage = null,
+    IReadOnlyList<UncoveredNewCode>? UncoveredNewCode = null);
 
 /// <summary>
 /// The Markdown summary of an analysis, for a pull request comment or check run (GitHub-flavored).
@@ -52,12 +57,56 @@ internal static class AnalysisSummary
             AppendTable(md, "Fixed issues", input.TopFixed, input.FixedIssues, collapsed: true);
         }
 
+        if (input.Coverage is { } coverage)
+        {
+            AppendCoverage(md, coverage, input.UncoveredNewCode ?? []);
+        }
+
         if (input.AnalysisUrl is not null)
         {
             md.Append(CultureInfo.InvariantCulture, $"\n[Open the analysis in Lydius]({input.AnalysisUrl.AbsoluteUri})\n");
         }
 
         return md.ToString();
+    }
+
+    /// <summary>Overall and new-code coverage, and the files whose changed lines are not covered (ADR 0048).</summary>
+    private static void AppendCoverage(StringBuilder md, CoverageTotals coverage, IReadOnlyList<UncoveredNewCode> uncovered)
+    {
+        md.Append(CultureInfo.InvariantCulture,
+            $"\nCoverage: **{CoverageTotals.Format(coverage.LinePercent)}** of {coverage.CoverableLines:N0} lines");
+        if (coverage.Branches > 0)
+        {
+            md.Append(CultureInfo.InvariantCulture, $", {CoverageTotals.Format(coverage.BranchPercent)} of {coverage.Branches:N0} branches");
+        }
+
+        if (coverage.NewCoverableLines is { } newLines)
+        {
+            md.Append(newLines == 0
+                ? "; no coverable lines changed"
+                : string.Create(CultureInfo.InvariantCulture, $"; new code: **{CoverageTotals.Format(coverage.NewLinePercent)}** of {newLines:N0} lines"));
+        }
+
+        md.Append(".\n");
+        var total = uncovered.Sum(u => u.Lines);
+        if (total == 0)
+        {
+            return;
+        }
+
+        md.Append(CultureInfo.InvariantCulture, $"\n<details><summary>Changed lines not covered by tests ({total})</summary>\n\n");
+        md.Append("| File | Lines |\n| --- | --- |\n");
+        foreach (var file in uncovered.Take(MaxRows))
+        {
+            md.Append(CultureInfo.InvariantCulture, $"| {Code(file.FilePath)} | {Escape(file.Ranges)} |\n");
+        }
+
+        if (uncovered.Count > MaxRows)
+        {
+            md.Append(CultureInfo.InvariantCulture, $"\n_…and {uncovered.Count - MaxRows} more files._\n");
+        }
+
+        md.Append("\n</details>\n");
     }
 
     /// <summary>Dismissed issues are not counted as new or existing (ADR 0033); the summary says how many there are.</summary>

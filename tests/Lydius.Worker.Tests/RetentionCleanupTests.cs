@@ -212,6 +212,36 @@ public sealed class RetentionCleanupTests(PostgresDatabase database) : IClassFix
     }
 
     [Fact]
+    public async Task Keeps_coverage_blobs_while_their_analysis_exists()
+    {
+        var projectId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var analysisId = Guid.NewGuid();
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ServerSettings.Add(new ServerSettings { AnalysisRetentionDays = 0 });
+            db.ContentBlobs.Add(new ContentBlob { Hash = new string('f', 64), Content = "[]" });
+            db.Projects.Add(new Project { Id = projectId, Name = "coverage", MainBranch = "main", TokenHash = "h4", CreatedAt = Now.AddDays(-10) });
+            db.Branches.Add(new Branch { Id = branchId, ProjectId = projectId, Name = "main", IsMain = true, CreatedAt = Now.AddDays(-10) });
+            db.Analyses.Add(new Analysis
+            {
+                Id = analysisId, BranchId = branchId, CommitSha = "ccccccc", CreatedAt = Now.AddDays(-1), GateStatus = GateStatus.Passed,
+                GateReason = "ok", CoverableLines = 1, CoveredLines = 1, CoverageHash = new string('f', 64),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var cleanupDb = database.CreateDbContext();
+        var result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+        Assert.Equal(0, result.DeletedContentBlobs);
+
+        await cleanupDb.Analyses.Where(a => a.Id == analysisId).ExecuteDeleteAsync(Ct);
+        result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+        Assert.Equal(1, result.DeletedContentBlobs);
+    }
+
+    [Fact]
     public async Task Keeps_the_last_analysis_of_a_dismissed_issue()
     {
         var projectId = Guid.NewGuid();

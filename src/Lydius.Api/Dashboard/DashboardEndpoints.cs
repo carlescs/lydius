@@ -27,7 +27,9 @@ internal static class DashboardEndpoints
     internal static readonly Expression<Func<Analysis, AnalysisSummary>> ToSummary = a => new AnalysisSummary(
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-        a.MergeRequestTitle, a.MergeRequestUrl);
+        a.MergeRequestTitle, a.MergeRequestUrl,
+        a.CoverableLines == null ? null : new CoverageTotals(
+            a.CoverableLines.Value, a.CoveredLines ?? 0, a.CoverableBranches ?? 0, a.CoveredBranches ?? 0, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches));
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -63,6 +65,9 @@ internal static class DashboardEndpoints
         api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", GetFindingAsync);
 
         api.MapGet("/analyses/{id:guid}/dependencies", ListDependenciesAsync);
+
+        // The analysis's code coverage: totals, files and lines (ADR 0048).
+        api.MapCoverageEndpoints();
 
         api.MapOverviewEndpoints();
 
@@ -383,7 +388,9 @@ internal static class DashboardEndpoints
                 Summary = new AnalysisSummary(
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                    a.MergeRequestTitle, a.MergeRequestUrl),
+                    a.MergeRequestTitle, a.MergeRequestUrl,
+                    a.CoverableLines == null ? null : new CoverageTotals(
+                        a.CoverableLines.Value, a.CoveredLines ?? 0, a.CoverableBranches ?? 0, a.CoveredBranches ?? 0, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
                 Baseline = db.Analyses
@@ -535,7 +542,9 @@ internal static class DashboardEndpoints
                 Summary = new AnalysisSummary(
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                    a.MergeRequestTitle, a.MergeRequestUrl),
+                    a.MergeRequestTitle, a.MergeRequestUrl,
+                    a.CoverableLines == null ? null : new CoverageTotals(
+                        a.CoverableLines.Value, a.CoveredLines ?? 0, a.CoverableBranches ?? 0, a.CoveredBranches ?? 0, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
                 BaselineId = a.BaselineAnalysisId!.Value,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
@@ -591,7 +600,9 @@ internal static class DashboardEndpoints
                         Summary = new AnalysisSummary(
                             a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                             a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                            a.MergeRequestTitle, a.MergeRequestUrl),
+                            a.MergeRequestTitle, a.MergeRequestUrl,
+                            a.CoverableLines == null ? null : new CoverageTotals(
+                                a.CoverableLines.Value, a.CoveredLines ?? 0, a.CoverableBranches ?? 0, a.CoveredBranches ?? 0, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
                         a.Branch.ProjectId,
                         ProjectName = a.Branch.Project!.Name,
                     })

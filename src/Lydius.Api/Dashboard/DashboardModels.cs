@@ -14,6 +14,7 @@ namespace Lydius.Api.Dashboard;
 /// <param name="DismissedIssues">Issues the analysis reports that are dismissed as false positive or won't fix.</param>
 /// <param name="MergeRequestTitle">The merge (pull) request's title, when sent by the CLI.</param>
 /// <param name="MergeRequestUrl">The merge (pull) request's web URL, when sent by the CLI.</param>
+/// <param name="Coverage">The scan's coverage counts; null when it uploaded no coverage (ADR 0048).</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -30,7 +31,8 @@ public sealed record AnalysisSummary(
     string? TargetBranch = null,
     int DismissedIssues = 0,
     string? MergeRequestTitle = null,
-    string? MergeRequestUrl = null);
+    string? MergeRequestUrl = null,
+    CoverageTotals? Coverage = null);
 
 /// <summary>One recent main-branch analysis of a project, for the projects list's gate strip and sparkline.</summary>
 public sealed record ProjectTrendPoint(
@@ -220,3 +222,31 @@ public sealed record Overview(
 
 /// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its findings per severity.</summary>
 public sealed record TrendPoint(AnalysisSummary Analysis, IReadOnlyList<SeverityCount> Severities);
+
+/// <summary>One file of an analysis's coverage (ADR 0048).</summary>
+/// <param name="NewCoverableLines">Coverable lines that changed since the baseline; 0 when none did or it is unknown.</param>
+public sealed record CoverageFileItem(
+    string Path,
+    int CoverableLines,
+    int CoveredLines,
+    int Branches,
+    int CoveredBranches,
+    int NewCoverableLines,
+    int NewCoveredLines)
+{
+    public double? LinePercent => CoverageTotals.Percent(CoveredLines, CoverableLines);
+
+    public double? NewLinePercent => CoverageTotals.Percent(NewCoveredLines, NewCoverableLines);
+}
+
+/// <summary><c>GET /api/analyses/{id}/coverage</c>: the analysis's coverage and a page of its files.</summary>
+/// <param name="Coverage">Null when the analysis uploaded no coverage; then there are no files.</param>
+/// <param name="NewCodeKnown">Whether the scan told which lines changed since its baseline.</param>
+public sealed record CoverageFilesPage(
+    CoverageTotals? Coverage, bool NewCodeKnown, IReadOnlyList<CoverageFileItem> Items, int Total, int Page, int PageSize);
+
+/// <summary><c>GET /api/analyses/{id}/coverage/file?path=</c>: one file's coverable lines.</summary>
+/// <param name="Lines"><c>[line, hits]</c> or <c>[line, hits, branches, coveredBranches]</c>, sorted.</param>
+/// <param name="ChangedLines">Coverable lines that changed since the baseline.</param>
+/// <param name="Uncovered">Uncovered lines as ranges ("12–18, 40"), empty when all are covered.</param>
+public sealed record CoverageFileDetail(CoverageFileItem File, IReadOnlyList<int[]> Lines, IReadOnlyList<int> ChangedLines, string Uncovered);

@@ -94,6 +94,13 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
         }).ToList();
 
+        // Coverage on new code needs a baseline to be new against (ADR 0048).
+        var coverage = request.Coverage is { } uploaded
+            ? baseline is null ? uploaded with { ChangesSince = null } : uploaded
+            : null;
+        var coverageTotals = coverage is null ? null : CoverageTotals.Of(coverage);
+        var coverageHash = coverage is null ? null : InternBlob(CoverageJson.Serialize(coverage));
+
         await ContentBlobs.EnsureAsync(db, blobsByHash, ct);
         var dependencySnapshotId = await EnsureDependencySnapshotAsync(request.Dependencies, ct);
 
@@ -112,7 +119,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             FixedIssues = fixedCount,
             DependencySnapshotId = dependencySnapshotId,
             Findings = findingRecords,
+            CoverageHash = coverageHash,
         };
+        AnalysisCoverage.Store(analysis, coverageTotals);
         db.Analyses.Add(analysis);
 
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
@@ -122,7 +131,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         analysis.ExistingIssues = counts.Existing;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
-        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts, qualityGate);
+        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
         var counted = newFingerprints.Where(fp => !dismissed.Contains(fp)).ToHashSet(StringComparer.Ordinal);
 
         IReadOnlyList<SummaryIssue> topFixed = [];
@@ -152,7 +161,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
                 .Take(AnalysisSummary.MaxRows)
                 .Select(f => new SummaryIssue(f.Severity, f.RuleId, f.FilePath, f.Line, f.Message))],
             topFixed,
-            analysisUrl));
+            analysisUrl,
+            coverageTotals,
+            coverage is null ? null : AnalysisCoverage.UncoveredNewCode(coverage)));
 
         return new AnalysisUploadResponse(
             analysis.Id,
@@ -170,7 +181,22 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             analysisUrl,
             summary,
             analysis.DismissedIssues,
-            fixedCode);
+            fixedCode,
+            coverageTotals);
+    }
+
+    /// <summary>
+    /// The analysis an upload for <paramref name="branchName"/> (into <paramref name="targetBranch"/> for a merge request)
+    /// would be compared with now; null when there is none (ADR 0048).
+    /// </summary>
+    public async Task<ProjectBaselineResponse?> BaselineForAsync(Guid projectId, string branchName, string? targetBranch, CancellationToken ct)
+    {
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
+        var name = branchName.Trim();
+        var branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.ProjectId == projectId && b.Name == name, ct)
+            ?? new Branch { Id = Guid.Empty, ProjectId = projectId, Name = name, IsMain = string.Equals(name, project.MainBranch, StringComparison.Ordinal) };
+        var baseline = await FindBaselineAsync(project, branch, string.IsNullOrWhiteSpace(targetBranch) ? null : targetBranch.Trim(), ct);
+        return baseline is null ? null : new ProjectBaselineResponse(baseline.Id, baseline.BranchName, baseline.CommitSha);
     }
 
     /// <summary>The fingerprints of the baseline's findings, leaving out rules the project turned off.</summary>

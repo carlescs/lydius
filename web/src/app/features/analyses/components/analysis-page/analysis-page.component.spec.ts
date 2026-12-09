@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { analysisSummary } from '../../../../testing/fixtures';
+import { analysisSummary, coverageTotals } from '../../../../testing/fixtures';
 import { AnalysisDetail } from '../../models/analysis-detail.model';
 import { FindingItem, FindingsPage } from '../../models/finding.model';
 import { AnalysisPageComponent } from './analysis-page.component';
@@ -378,5 +378,62 @@ describe('AnalysisPageComponent', () => {
       .nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('No findings match these filters.');
+  });
+
+  it('shows coverage in the stats and in its own tab', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('tab', 'coverage');
+    fixture.componentRef.setInput('file', 'calc');
+    fixture.componentRef.setInput('sort', 'Bogus');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: { ...detail.analysis, coverage: coverageTotals() },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/coverage');
+    expect(request.request.params.get('path')).toBe('calc');
+    expect(request.request.params.get('sort')).toBe('Uncovered');
+    request.flush({
+      coverage: coverageTotals(),
+      newCodeKnown: true,
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 50,
+    });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const stats = element.querySelector('dl')!.textContent!.replace(/\s+/g, ' ');
+    expect(stats).toContain('Coverage80%');
+    expect(stats).toContain('New code60%');
+    const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
+    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Findings 4',
+      'Fixed 0',
+      'Coverage 80%',
+    ]);
+    expect(tabs[2].getAttribute('aria-current')).toBe('page');
+    expect(element.querySelector('app-coverage-tab')).not.toBeNull();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const sort = element.querySelector<HTMLSelectElement>('app-coverage-tab select')!;
+    sort.value = 'Coverage';
+    sort.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { tab: 'coverage', file: 'calc', newOnly: null, sort: 'Coverage', page: null },
+    });
+  });
+
+  it('hides the coverage tab when the analysis has no coverage', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll('nav a.tab')].map((t) => t.textContent);
+    expect(tabs.some((t) => t?.includes('Coverage'))).toBe(false);
+    expect(element.querySelector('dl')?.textContent).not.toContain('Coverage');
   });
 });

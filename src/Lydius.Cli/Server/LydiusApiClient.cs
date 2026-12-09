@@ -27,6 +27,14 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
         return body is null ? new ProjectRulesResponse([]) : body with { DisabledRules = body.DisabledRules ?? [] };
     }
 
+    public Task<ProjectBaselineResponse?> GetBaselineAsync(string branch, string? targetBranch, CancellationToken ct)
+    {
+        var query = "branch=" + Uri.EscapeDataString(branch)
+            + (string.IsNullOrWhiteSpace(targetBranch) ? string.Empty : "&targetBranch=" + Uri.EscapeDataString(targetBranch));
+        return SendAsync<ProjectBaselineResponse>(
+            () => http.GetAsync(new Uri("api/project/baseline?" + query, UriKind.Relative), ct), "the baseline request", ct, notFoundIsEmpty: true);
+    }
+
     public Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct) =>
         PostAsync<AnalysisUploadResponse>("api/analyses", analysis, "the analysis upload", ct);
 
@@ -85,6 +93,11 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
                 throw new LydiusServerException(
                     $"The Lydius server answered {(int)response.StatusCode} {response.ReasonPhrase} to {what}."
                     + (string.IsNullOrWhiteSpace(detail) ? string.Empty : $" {detail}"));
+            }
+
+            if (response.StatusCode == HttpStatusCode.NoContent)
+            {
+                return default;
             }
 
             return await response.Content.ReadFromJsonAsync<T>(ct)

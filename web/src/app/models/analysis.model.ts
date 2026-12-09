@@ -31,6 +31,26 @@ export interface AnalysisSummary {
   readonly mergeRequestTitle: string | null;
   /** The merge (pull) request's web URL, when provided by the CLI. */
   readonly mergeRequestUrl: string | null;
+  /** The scan's code coverage; null or missing when it uploaded none (ADR 0048). */
+  readonly coverage?: CoverageTotals | null;
+}
+
+/** Coverage counts of an analysis, overall and on the lines changed since its baseline. */
+export interface CoverageTotals {
+  readonly coverableLines: number;
+  readonly coveredLines: number;
+  readonly branches: number;
+  readonly coveredBranches: number;
+  /** Null when the scan could not tell which lines changed (or had no baseline). */
+  readonly newCoverableLines: number | null;
+  readonly newCoveredLines: number | null;
+  readonly newBranches: number | null;
+  readonly newCoveredBranches: number | null;
+  /** Percentages, one decimal; null when there is nothing to cover. */
+  readonly linePercent: number | null;
+  readonly branchPercent: number | null;
+  readonly newLinePercent: number | null;
+  readonly newBranchPercent: number | null;
 }
 
 /** A page of results: `GET …?page=2&pageSize=50`. Pages start at 1. */

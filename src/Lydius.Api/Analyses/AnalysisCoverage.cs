@@ -1,0 +1,52 @@
+using Lydius.Core.Contracts;
+using Lydius.Data.Entities;
+
+namespace Lydius.Api.Analyses;
+
+/// <summary>Moves an analysis's coverage counts between <see cref="CoverageTotals"/> and its columns (ADR 0048).</summary>
+internal static class AnalysisCoverage
+{
+    public static void Store(Analysis analysis, CoverageTotals? totals)
+    {
+        analysis.CoverableLines = totals?.CoverableLines;
+        analysis.CoveredLines = totals?.CoveredLines;
+        analysis.CoverableBranches = totals?.Branches;
+        analysis.CoveredBranches = totals?.CoveredBranches;
+        analysis.NewCoverableLines = totals?.NewCoverableLines;
+        analysis.NewCoveredLines = totals?.NewCoveredLines;
+        analysis.NewCoverableBranches = totals?.NewBranches;
+        analysis.NewCoveredBranches = totals?.NewCoveredBranches;
+    }
+
+    public static CoverageTotals? Totals(Analysis analysis) => analysis.CoverableLines is { } lines
+        ? new CoverageTotals(
+            lines,
+            analysis.CoveredLines ?? 0,
+            analysis.CoverableBranches ?? 0,
+            analysis.CoveredBranches ?? 0,
+            analysis.NewCoverableLines,
+            analysis.NewCoveredLines,
+            analysis.NewCoverableBranches,
+            analysis.NewCoveredBranches)
+        : null;
+
+    /// <summary>The files whose changed coverable lines are not covered, most such lines first.</summary>
+    public static IReadOnlyList<UncoveredNewCode> UncoveredNewCode(UploadedCoverage coverage)
+    {
+        if (coverage.ChangesSince is null)
+        {
+            return [];
+        }
+
+        return [.. coverage.Files
+            .Select(f =>
+            {
+                var changed = f.ChangedLines?.ToHashSet() ?? [];
+                var uncovered = f.Lines.Where(l => l[1] == 0 && changed.Contains(l[0])).Select(l => l[0]).ToList();
+                return (f.Path, Uncovered: uncovered);
+            })
+            .Where(f => f.Uncovered.Count > 0)
+            .OrderByDescending(f => f.Uncovered.Count).ThenBy(f => f.Path, StringComparer.Ordinal)
+            .Select(f => new UncoveredNewCode(f.Path, f.Uncovered.Count, LineRanges.Format(f.Uncovered)))];
+    }
+}

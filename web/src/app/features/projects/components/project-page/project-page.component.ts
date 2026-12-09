@@ -22,6 +22,7 @@ import {
   SEVERITY_SERIES,
   severityParts,
 } from '../../../../models/chart.model';
+import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
@@ -41,6 +42,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
     GateBadgeComponent,
     PagerComponent,
     ShortShaPipe,
+    CoveragePercentPipe,
     ProjectHeaderComponent,
   ],
   templateUrl: './project-page.component.html',

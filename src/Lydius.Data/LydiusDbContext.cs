@@ -110,6 +110,9 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.HasIndex(a => new { a.BranchId, a.CreatedAt });
             analysis.HasIndex(a => a.MergeRequestId);
             analysis.HasIndex(a => a.DependencySnapshotId).HasFilter("\"DependencySnapshotId\" IS NOT NULL");
+            analysis.Property(a => a.CoverageHash).HasMaxLength(64);
+            analysis.HasOne(a => a.CoverageBlob).WithMany().HasForeignKey(a => a.CoverageHash).OnDelete(DeleteBehavior.Restrict);
+            analysis.HasIndex(a => a.CoverageHash).HasFilter("\"CoverageHash\" IS NOT NULL");
             analysis.HasMany(a => a.Findings).WithOne().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
         });
 

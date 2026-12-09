@@ -75,6 +75,17 @@ internal sealed class FakeLydiusServer : ILydiusServer
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>
         advisories.QueryAsync(packages, ct);
 
+    /// <summary>What <see cref="GetBaselineAsync"/> answers; null for none (the first analysis).</summary>
+    public ProjectBaselineResponse? Baseline { get; set; }
+
+    public List<(string Branch, string? TargetBranch)> BaselineRequests { get; } = [];
+
+    public Task<ProjectBaselineResponse?> GetBaselineAsync(string branch, string? targetBranch, CancellationToken ct)
+    {
+        BaselineRequests.Add((branch, targetBranch));
+        return Task.FromResult(Baseline);
+    }
+
     public Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct)
     {
         Uploads.Add(analysis);
@@ -98,7 +109,8 @@ internal sealed class FakeLydiusServer : ILydiusServer
             new Uri("https://lydius.test/analyses/1"),
             $"### Lydius summary\n\n{newOnes.Count} new issue(s).",
             0,
-            FixedCode.Count > 0 ? [.. FixedCode] : null));
+            FixedCode.Count > 0 ? [.. FixedCode] : null,
+            analysis.Coverage is null ? null : CoverageTotals.Of(analysis.Coverage)));
     }
 
     /// <summary>What the upload answers in <see cref="AnalysisUploadResponse.FixedCode"/>.</summary>

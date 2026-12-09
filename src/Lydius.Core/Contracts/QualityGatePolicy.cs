@@ -32,15 +32,49 @@ public sealed record QualityGateCondition(
     QualityGateSeverityMatch Match,
     int MaxIssues);
 
+/// <summary>Which code a coverage condition measures (ADR 0048).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CoverageScope>))]
+public enum CoverageScope
+{
+    /// <summary>Every coverable line (or branch) of the analysis.</summary>
+    Overall = 0,
+
+    /// <summary>Coverable lines added or changed since the baseline analysis.</summary>
+    New = 1,
+}
+
+/// <summary>What a coverage condition counts.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CoverageMetric>))]
+public enum CoverageMetric
+{
+    Lines = 0,
+    Branches = 1,
+}
+
+/// <summary>A minimum coverage in a <see cref="QualityGatePolicy"/>: fails when coverage is below <paramref name="MinPercent"/>.</summary>
+/// <param name="MinPercent">0–100, at most one decimal.</param>
+public sealed record CoverageCondition(CoverageScope Scope, CoverageMetric Metric, double MinPercent);
+
 /// <summary>
 /// Configurable quality gate: a list of conditions that must all hold for an analysis to pass.
 /// An empty list always passes.
 /// </summary>
-public sealed record QualityGatePolicy(IReadOnlyList<QualityGateCondition> Conditions)
+/// <param name="Coverage">
+/// Minimum coverage conditions (ADR 0048); null or empty for none. A condition on coverage the analysis did not measure
+/// (no report, nothing coverable, no new code) passes.
+/// </param>
+public sealed record QualityGatePolicy(IReadOnlyList<QualityGateCondition> Conditions, IReadOnlyList<CoverageCondition>? Coverage = null)
 {
     public const int MaxConditions = 50;
     public const int MinMaxIssues = 0;
     public const int MaxMaxIssues = 1_000_000;
+
+    /// <summary>One per scope and metric.</summary>
+    public const int MaxCoverageConditions = 4;
+
+    /// <summary>The coverage conditions, never null.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<CoverageCondition> CoverageConditions => Coverage ?? [];
 
     /// <summary>Default gate: no new critical or high issues.</summary>
     public static QualityGatePolicy Default { get; } = new(
@@ -74,7 +108,50 @@ public static class QualityGatePolicyValidator
             ValidateCondition(policy.Conditions[i], $"{prefix}.conditions[{i}]", errors, seen);
         }
 
+        ValidateCoverage(policy.Coverage, prefix, errors);
         return errors.Count > 0 ? errors : null;
+    }
+
+    private static void ValidateCoverage(IReadOnlyList<CoverageCondition>? conditions, string prefix, Dictionary<string, string[]> errors)
+    {
+        if (conditions is null)
+        {
+            return;
+        }
+
+        if (conditions.Count > QualityGatePolicy.MaxCoverageConditions)
+        {
+            errors[$"{prefix}.coverage"] = [$"At most {QualityGatePolicy.MaxCoverageConditions} coverage conditions are allowed."];
+        }
+
+        var seen = new HashSet<(CoverageScope, CoverageMetric)>();
+        for (var i = 0; i < conditions.Count; i++)
+        {
+            var key = $"{prefix}.coverage[{i}]";
+            if (conditions[i] is not { } condition)
+            {
+                errors[key] = ["Condition cannot be null."];
+                continue;
+            }
+
+            if (!Enum.IsDefined(condition.Scope))
+            {
+                errors[$"{key}.scope"] = ["Invalid scope."];
+            }
+            else if (!Enum.IsDefined(condition.Metric))
+            {
+                errors[$"{key}.metric"] = ["Invalid metric."];
+            }
+            else if (!seen.Add((condition.Scope, condition.Metric)))
+            {
+                errors[key] = ["Duplicate coverage condition for the same scope and metric."];
+            }
+
+            if (!double.IsFinite(condition.MinPercent) || condition.MinPercent is < 0 or > 100)
+            {
+                errors[$"{key}.minPercent"] = ["Must be between 0 and 100."];
+            }
+        }
     }
 
     private static void ValidateCondition(
@@ -143,6 +220,10 @@ public static class QualityGatePolicyValidator
     public static QualityGatePolicy Normalize(QualityGatePolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
-        return new QualityGatePolicy([.. policy.Conditions]);
+        return new QualityGatePolicy(
+            [.. policy.Conditions],
+            policy.Coverage is { Count: > 0 } coverage
+                ? [.. coverage.Select(c => c with { MinPercent = Math.Round(c.MinPercent, 1) })]
+                : null);
     }
 }

@@ -167,6 +167,7 @@
                     <th scope="col" class="numeric">New</th>
                     <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
                     <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
+                    <th scope="col" class="numeric hidden md:table-cell">Coverage</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -203,6 +204,9 @@
                       <td class="numeric">{{ a.newIssues }}</td>
                       <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
                       <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
+                      <td class="numeric hidden md:table-cell">
+                        {{ a.coverage?.linePercent | coveragePercent }}
+                      </td>
                     </tr>
                   }
                 </tbody>

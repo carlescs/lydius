@@ -1,6 +1,7 @@
 extern alias cli;
 
 using System.CommandLine;
+using System.Net.Http.Json;
 using cli::Lydius.Cli;
 using cli::Lydius.Cli.GitHub;
 using cli::Lydius.Cli.Reporting;
@@ -176,6 +177,75 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         Assert.False(fix.FileRemoved);
         Assert.Contains("SHA256.HashData(b);", fix.SnippetBlob!.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("MD5", fix.SnippetBlob.Content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Coverage_of_new_code_fails_a_merge_request_that_leaves_changed_lines_untested()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (projectId, token) = await server.CreateProjectAsync();
+        using (var admin = server.CreateClient(LydiusTestServer.AdminKey))
+        {
+            var gate = new Lydius.Core.Contracts.QualityGatePolicy(
+                [], [new(Lydius.Core.Contracts.CoverageScope.New, Lydius.Core.Contracts.CoverageMetric.Lines, 80)]);
+            var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{projectId}", new { qualityGate = gate }, ct);
+            response.EnsureSuccessStatusCode();
+        }
+
+        // main: the coverage fixture, its reports written elsewhere (as CI would) and named with --coverage.
+        foreach (var file in Directory.EnumerateFiles(TestPaths.Fixture("coverage", "repo"), "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(workspace, Path.GetRelativePath(TestPaths.Fixture("coverage", "repo"), file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
+
+        await GitAsync("init", "--quiet", "--initial-branch", "main");
+        var main = await CommitAsync("init");
+        string[] reports = ["--coverage", TestPaths.Fixture("coverage", "reports", "lcov.info"), TestPaths.Fixture("coverage", "reports", "coverage.cobertura.xml")];
+        var first = await ScanAsync(token, "main", main, extra: reports);
+        Assert.Equal(ExitCodes.Success, first.ExitCode);
+        Assert.Contains("Coverage: 70% of 10 line(s).", first.Output, StringComparison.Ordinal);
+
+        // A merge request changes math.ts lines 6 (covered) and 8 (not covered): 50% of new code is covered.
+        var math = Path.Combine(workspace, "web", "math.ts");
+        var lines = await File.ReadAllLinesAsync(math, ct);
+        lines[5] += " // capped";
+        lines[7] += " // as is";
+        await File.WriteAllLinesAsync(math, lines, ct);
+        var feature = await CommitAsync("change math");
+        var mergeRequest = await ScanAsync(token, "feature/math", feature, extra: [.. reports, "--merge-request", "3", "--target-branch", "main"]);
+
+        Assert.Equal(ExitCodes.GateFailed, mergeRequest.ExitCode);
+        Assert.Contains($"Coverage on new code: lines changed since {main[..7]} (main) in 1 file(s).", mergeRequest.Output, StringComparison.Ordinal);
+        Assert.Contains("Quality gate: FAILED - new-code line coverage 50% (min 80%).", mergeRequest.Output, StringComparison.Ordinal);
+
+        await using var db = server.Database.CreateDbContext();
+        var analysis = await db.Analyses.SingleAsync(a => a.Branch!.ProjectId == projectId && a.MergeRequestId == "3", ct);
+        Assert.Equal((2, 1), (analysis.NewCoverableLines, analysis.NewCoveredLines));
+        Assert.NotNull(analysis.CoverageHash);
+    }
+
+    private async Task<string> CommitAsync(string message)
+    {
+        await GitAsync("add", ".");
+        await GitAsync("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message);
+        return await GitAsync("rev-parse", "HEAD");
+    }
+
+    private async Task<string> GitAsync(params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = workspace, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = await process.StandardOutput.ReadToEndAsync();
+        var error = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return process.ExitCode == 0 ? output.Trim() : throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed: {error}");
     }
 
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(string token, params string[] args)
