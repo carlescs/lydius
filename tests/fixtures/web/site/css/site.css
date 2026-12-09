@@ -29,3 +29,7 @@ body {
 .sidebar {
   width: 16remm;
 }
+
+@media (orientation: portrait) {
+  body { transform: rotate(90deg); }
+}

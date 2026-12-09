@@ -102,6 +102,79 @@ public sealed class RuleTests
             """<meta name="viewport" content="width=device-width; maximum-scale=1.5">""",
         ]),
 
+        ("html/missing-button-name",
+        [
+            """<button type="button"><i class="icon-trash"></i></button>""",
+            """<button (click)="close()"></button>""",
+            """<button><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></button>""",
+            """<button><img src="x.svg"></button>""",
+            """<button><span aria-hidden="true">&times;</span></button>""",
+            """<button title=" ">  </button>""",
+            """<input type="button">""",
+            """<input type="BUTTON" value="">""",
+        ]),
+
+        ("html/missing-link-name",
+        [
+            """<a href="/profile"></a>""",
+            """<a href="https://github.com/example"><i class="fa fa-github"></i></a>""",
+            """<a [href]="url"><img src="logo.png" alt=""></a>""",
+            """<a routerLink="/settings"><svg><use href="#gear"></use></svg></a>""",
+            """<a href="/x"><span aria-hidden="true">→</span></a>""",
+        ]),
+
+        ("html/missing-title",
+        [
+            """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"></head><body></body></html>""",
+            """<html lang="en"><head><title>  </title></head></html>""",
+            """<html lang="en"><body><svg><title>Logo</title></svg></body></html>""",
+        ]),
+
+        ("html/meta-refresh",
+        [
+            """<meta http-equiv="refresh" content="30">""",
+            """<meta http-equiv="Refresh" content="5; url=https://example.com/next">""",
+            """<meta http-equiv="refresh" content="1.5,url=/home">""",
+        ]),
+
+        ("html/distracting-element",
+        [
+            "<marquee>Sale!</marquee>",
+            "<BLINK>New</BLINK>",
+        ]),
+
+        ("html/aria-hidden-focusable",
+        [
+            """<div aria-hidden="true"><a href="/home">Home</a></div>""",
+            """<button aria-hidden="true">Close</button>""",
+            """<div aria-hidden="TRUE"><section><input type="text" aria-label="x"></section></div>""",
+            """<span aria-hidden="true" tabindex="0">★</span>""",
+            """<body aria-hidden="true"><button>Go</button></body>""",
+        ]),
+
+        ("html/invalid-aria-role",
+        [
+            """<div role="buton">Save</div>""",
+            """<div role="widget"></div>""",
+            """<nav role="navgation"></nav>""",
+            """<div role="tabs tablist-x"></div>""",
+        ]),
+
+        ("html/unknown-aria-attribute",
+        [
+            """<div role="dialog" aria-labeledby="title"></div>""",
+            """<button aria-role="button">x</button>""",
+            """<span [attr.aria-hiden]="true"></span>""",
+            """<div :aria-descibedby="hintId"></div>""",
+        ]),
+
+        ("html/inline-text-spacing",
+        [
+            """<p style="line-height: 1.2 !important">Text</p>""",
+            """<p style="color: red; letter-spacing: 0 ! important;">Text</p>""",
+            """<p style="WORD-SPACING:0!IMPORTANT">Text</p>""",
+        ]),
+
         ("html/ineffective-sandbox",
         [
             """<iframe src="/preview.html" sandbox="allow-scripts allow-same-origin"></iframe>""",
@@ -151,6 +224,15 @@ public sealed class RuleTests
             ".a { transition: opacity 1.5sec; }",
             "@media (min-width: 40remm) { .a { color: red; } }",
             "<style>.a { height: 50vhh; }</style>",
+        ]),
+
+        ("css/orientation-lock",
+        [
+            "@media (orientation: portrait) { html { transform: rotate(90deg); } }",
+            "@media screen and (orientation: landscape) { body { transform: translate(-50%) rotate(-90deg); } }",
+            "@media (orientation: portrait) { .app { rotate: 0.25turn; } }",
+            "@media (orientation: portrait) { .app { transform: rotateZ(270deg); } }",
+            "<style>@media (orientation:portrait) { body { transform: rotate(1.5708rad); } }</style>",
         ]),
 
         ("css/focus-outline-removed",
@@ -290,6 +372,100 @@ public sealed class RuleTests
             """<meta name="description" content="user-scalable=no">""",
         ]),
 
+        // Text, interpolation, labels, images with alt, svg titles, custom elements and content set at run time
+        ("html/missing-button-name",
+        [
+            "<button>Save</button>",
+            "<button>{{ 'save' | translate }}</button>",
+            """<button aria-label="Close"><i class="icon-x"></i></button>""",
+            """<button [attr.aria-label]="label"><i class="icon"></i></button>""",
+            """<button title="Delete"><i class="icon-trash"></i></button>""",
+            """<button><img src="trash.svg" alt="Delete"></button>""",
+            """<button><svg><title>Delete</title><path d="M0 0"/></svg></button>""",
+            """<button mat-icon-button><mat-icon>delete</mat-icon></button>""",
+            """<button [innerHTML]="html"></button>""",
+            """<button><span class="sr-only">Menu</span><i aria-hidden="true"></i></button>""",
+            """<button aria-hidden="true" tabindex="-1"></button>""",
+            """<input type="button" value="Go">""",
+            """<input type="submit">""",
+        ]),
+
+        ("html/missing-link-name",
+        [
+            """<a href="/home">Home</a>""",
+            """<a href="/"><img src="logo.png" alt="Lydius home"></a>""",
+            """<a href="/x" aria-label="Settings"><i class="icon"></i></a>""",
+            """<a name="top"></a>""",
+            """<a id="anchor"></a>""",
+            """<a href="/x"><ng-content></ng-content></a>""",
+            """<a routerLink="/x">{{ item.name }}</a>""",
+        ]),
+
+        ("html/missing-title",
+        [
+            """<html lang="en"><head><title>Dashboard</title></head></html>""",
+            """<html lang="en"><head><title>{{ pageTitle }}</title></head></html>""",
+            """<div><title></title></div>""",
+            """<app-root></app-root>""",
+        ]),
+
+        // Immediate redirects, very long delays and other meta elements
+        ("html/meta-refresh",
+        [
+            """<meta http-equiv="refresh" content="0; url=/new">""",
+            """<meta http-equiv="refresh" content="0">""",
+            """<meta http-equiv="refresh" content="86400">""",
+            """<meta name="refresh" content="30">""",
+        ]),
+
+        ("html/distracting-element",
+        [
+            """<div class="marquee">Sale!</div>""",
+            "<app-marquee></app-marquee>",
+        ]),
+
+        // tabindex="-1", disabled, inert, bound tabindex, nothing focusable inside
+        ("html/aria-hidden-focusable",
+        [
+            """<div aria-hidden="true"><a href="/home" tabindex="-1">Home</a></div>""",
+            """<div aria-hidden="true"><button disabled>Go</button></div>""",
+            """<div aria-hidden="true" inert><button>Go</button></div>""",
+            """<div aria-hidden="true"><button [tabindex]="-1">Go</button></div>""",
+            """<div aria-hidden="true"><span class="icon"></span><a>No href</a></div>""",
+            """<div aria-hidden="false"><button>Go</button></div>""",
+            """<div aria-hidden="true"><input type="hidden" name="x"></div>""",
+        ]),
+
+        // Known roles in any case, fallback lists, bound and interpolated values
+        ("html/invalid-aria-role",
+        [
+            """<div role="button">Save</div>""",
+            """<div role="Navigation"></div>""",
+            """<div role="switch checkbox"></div>""",
+            """<div role="doc-chapter"></div>""",
+            """<div [attr.role]="role"></div>""",
+            """<div role="{{ role }}"></div>""",
+        ]),
+
+        // Valid names, bindings to valid names, Angular's i18n markers and properties that are not attributes
+        ("html/unknown-aria-attribute",
+        [
+            """<div role="dialog" aria-labelledby="title" aria-modal="true"></div>""",
+            """<span [attr.aria-hidden]="hidden"></span>""",
+            """<button ARIA-LABEL="Close" i18n-aria-label>x</button>""",
+            """<input [ariaLabel]="label" aria-describedby="hint" aria-errormessage="err">""",
+            """<div aria-description="More" aria-braillelabel="x"></div>""",
+        ]),
+
+        // No !important, other properties, bound styles
+        ("html/inline-text-spacing",
+        [
+            """<p style="line-height: 1.2">Text</p>""",
+            """<p style="color: red !important">Text</p>""",
+            """<p [style.line-height]="lh">Text</p>""",
+            """<p style="line-height: 1.5; font-weight: bold !important">Text</p>""",
+        ]),
+
         // One of the two tokens, other origins, bound src, no sandbox
         ("html/ineffective-sandbox",
         [
@@ -352,6 +528,16 @@ public sealed class RuleTests
             "li:nth-child(2n+1) { color: red; }",
         ]),
 
+        // Other angles, rotations outside orientation queries, other media features
+        ("css/orientation-lock",
+        [
+            "@media (orientation: portrait) { .arrow { transform: rotate(45deg); } }",
+            "@media (orientation: portrait) { .arrow { transform: rotate(180deg); } }",
+            ".chevron { transform: rotate(90deg); }",
+            "@media (min-width: 600px) { .chevron { transform: rotate(90deg); } }",
+            "@media (orientation: landscape) { .grid { display: flex; } }",
+        ]),
+
         // Another focus style, :focus-visible and :focus-within, mouse-only resets, other states
         ("css/focus-outline-removed",
         [
@@ -393,7 +579,7 @@ public sealed class RuleTests
     [Fact]
     public void Css_in_a_style_element_is_reported_on_the_html_files_lines()
     {
-        var finding = Assert.Single(Analyze("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<style>\n  .a {\n    color: red;\n    margin: 0;\n    color: blue;\n  }\n</style>"));
+        var finding = Assert.Single(Analyze("<!DOCTYPE html>\n<html lang=\"en\">\n<head><title>x</title>\n<style>\n  .a {\n    color: red;\n    margin: 0;\n    color: blue;\n  }\n</style>"));
 
         Assert.Equal(("css/duplicate-property", 8), (finding.RuleId, finding.Location.StartLine ?? 0));
     }
