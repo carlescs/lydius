@@ -1,12 +1,20 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { IsActiveMatchOptions, Router, RouterLink } from '@angular/router';
 import { IconComponent, IconName } from '../../../../components/icon/icon.component';
 import { AuthService } from '../../../../services/auth.service';
+import { SidebarService } from '../../../../services/sidebar.service';
 import { BranchSummary, ProjectDetail } from '../../models/project.model';
 
-/** A tab of a project's pages. */
-interface ProjectTab {
+/** One of a project's pages, an entry of its menu in the sidebar. */
+interface ProjectPage {
   readonly label: string;
   /** Path below `/projects/:projectId`; empty for the analyses. */
   readonly path: string;
@@ -29,12 +37,13 @@ const SUBSET_ACTIVE: IsActiveMatchOptions = {
 };
 
 /**
- * The top of a project's pages: breadcrumb, name, branch picker, settings link (admins), and the
- * tabs (analyses, issues, merge requests, dependencies). The branch-scoped tabs keep the selected branch.
+ * The top of a project's pages: breadcrumb, name, branch picker and settings link (admins). It also
+ * gives the sidebar the project's menu (analyses, issues, merge requests, dependencies; ADR 0046),
+ * whose branch-scoped entries keep the selected branch.
  */
 @Component({
   selector: 'app-project-header',
-  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterLink, IconComponent],
   templateUrl: './project-header.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -48,7 +57,7 @@ export class ProjectHeaderComponent {
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
 
-  protected readonly tabs: readonly ProjectTab[] = [
+  private readonly pages: readonly ProjectPage[] = [
     { label: 'Analyses', path: '', icon: 'clock', activeOptions: EXACT_ACTIVE },
     { label: 'Issues', path: 'issues', icon: 'warning', activeOptions: EXACT_ACTIVE },
     {
@@ -73,8 +82,29 @@ export class ProjectHeaderComponent {
   );
 
   /** The main branch is the default, so it stays out of the URL. */
-  protected readonly branchParams = computed(() => {
+  private readonly branchParams = computed(() => {
     const branch = this.selectedBranch();
     return { branch: branch && !branch.isMain ? branch.name : null };
   });
+
+  constructor() {
+    const router = inject(Router);
+    const sidebar = inject(SidebarService);
+    effect(() => {
+      const detail = this.project();
+      const branchParams = this.branchParams();
+      sidebar.setMenu({
+        scope: router.createUrlTree(['/projects', detail.id]).toString(),
+        title: detail.name,
+        icon: 'folder',
+        items: this.pages.map((page) => ({
+          label: page.label,
+          icon: page.icon,
+          link: page.path ? ['/projects', detail.id, page.path] : ['/projects', detail.id],
+          queryParams: page.path === 'merge-requests' ? null : branchParams,
+          activeOptions: page.activeOptions,
+        })),
+      });
+    });
+  }
 }

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
+import { SidebarService } from '../../../../services/sidebar.service';
 import { loadSession } from '../../../../testing/session';
 import { ProjectDetail, TrendPoint } from '../../models/project.model';
 import { ProjectPageComponent } from './project-page.component';
@@ -275,26 +276,21 @@ describe('ProjectPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
 
-  it('has tabs for analyses, issues, merge requests, and dependencies, keeping the branch on branch-scoped tabs', async () => {
+  it('gives the sidebar a menu of the project pages, keeping the branch on branch-scoped ones', async () => {
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
 
-    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
-      (a) => a.textContent?.trim() === 'Dependencies',
-    );
-    expect(link?.getAttribute('href')).toBe('/projects/p1/dependencies?branch=feature%2Fx');
-    const mrTab = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
-      (a) => a.textContent?.trim() === 'Merge requests',
-    );
-    expect(mrTab?.getAttribute('href')).toBe('/projects/p1/merge-requests');
-    const tabs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')];
-    expect(tabs.map((a) => a.textContent?.trim())).toEqual([
-      'Analyses',
-      'Issues',
-      'Merge requests',
-      'Dependencies',
+    const menu = TestBed.inject(SidebarService).menu()!;
+    expect(menu.scope).toBe('/projects/p1');
+    expect(menu.title).toBe('alpha');
+    expect(menu.items.map((i) => [i.label, i.link, i.queryParams])).toEqual([
+      ['Analyses', ['/projects', 'p1'], { branch: 'feature/x' }],
+      ['Issues', ['/projects', 'p1', 'issues'], { branch: 'feature/x' }],
+      ['Merge requests', ['/projects', 'p1', 'merge-requests'], null],
+      ['Dependencies', ['/projects', 'p1', 'dependencies'], { branch: 'feature/x' }],
     ]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
   });
 
   it('shows no settings link to other users', async () => {

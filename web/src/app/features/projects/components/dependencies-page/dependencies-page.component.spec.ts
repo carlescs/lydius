@@ -100,13 +100,6 @@ describe('DependenciesPageComponent', () => {
     const fixture = await render();
 
     expect(element(fixture).querySelector('h1')?.textContent).toContain('alpha');
-    const tabs = [...element(fixture).querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
-    expect(tabs).toEqual([
-      '/projects/p1',
-      '/projects/p1/issues',
-      '/projects/p1/merge-requests',
-      '/projects/p1/dependencies',
-    ]);
     expect(gridNames(fixture)).toEqual(['lodash', 'minimist', 'mkdirp', 'Newtonsoft.Json']);
     expect(element(fixture).textContent).toContain('With advisories');
     const advisory = element(fixture).querySelector('tbody a');
