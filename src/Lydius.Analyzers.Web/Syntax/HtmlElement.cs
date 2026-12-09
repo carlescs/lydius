@@ -45,6 +45,10 @@ public sealed class HtmlElement
     /// <summary>Whether <paramref name="name"/> is written or bound.</summary>
     public bool Has(string name) => Attribute(name) is not null || IsBound(name);
 
+    /// <summary>The elements this one is inside, innermost first.</summary>
+    public IEnumerable<HtmlElement> Ancestors() =>
+        Node.Ancestors().Where(n => n.Kind is "element").Select(Create).OfType<HtmlElement>();
+
     internal static HtmlElement? Create(WebNode node)
     {
         var tag = node.NamedChildren.FirstOrDefault(c => c.Kind is "start_tag" or "self_closing_tag");

@@ -18,7 +18,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 27.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 11.
-- HTML and CSS rules using tree-sitter: 5 HTML and 3 CSS rules (see M9).
+- HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 12 HTML and 6 CSS.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
@@ -210,6 +210,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 ### M9 — HTML and CSS
 - [x] tree-sitter host for `.html`, `.htm` and `.css` files and the CSS of `<style>` elements, skipping minified, bundled and generated files; template bindings (`[src]`, `:src`) told apart from attributes (ADR 0047)
 - [x] HTML rules: resources and forms on plain HTTP, third-party scripts and stylesheets without Subresource Integrity, `target="_blank"` without `rel="noopener"`, images without `alt`, pages without `lang`; CSS rules: `@import` and `url()` on plain HTTP, duplicate properties, empty rules (ADR 0047)
+- [x] More rules: passwords in GET forms, `javascript:` URLs, sandboxes that can escape, form fields without labels, frames without titles, positive `tabindex`, disabled zoom; CSS `:focus` without an outline, invalid hex colors, unknown units (ADR 0048)
 - [ ] SCSS and Less, inline `style` attributes, more accessibility checks
 
 ## Working agreements

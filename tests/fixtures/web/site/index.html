@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8"> <meta name="viewport" content="width=device-width, maximum-scale=1">
   <title>Fixture</title>
   <script src="http://cdn.example.com/analytics.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.js"></script>
@@ -21,5 +21,12 @@
   </form>
   <!-- lydius:allow -->
   <img src="img/tracking-pixel.gif">
+  <form action="/login">
+    <label>User <input name="user"></label>
+    <input type="password" name="pass" placeholder="Password">
+  </form>
+  <a href="javascript:void(0)" tabindex="3">Menu</a>
+  <iframe src="/preview.html" sandbox="allow-scripts allow-same-origin"></iframe>
+  <iframe src="https://maps.example.com/embed" title="Office map" sandbox="allow-scripts allow-same-origin"></iframe>
 </body>
 </html>
