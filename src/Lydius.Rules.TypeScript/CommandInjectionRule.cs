@@ -21,7 +21,8 @@ namespace Lydius.Rules.TypeScript;
     "Command injection",
     Severity.High,
     "Shell commands built from runtime values and run by child_process (exec, or spawn and execFile with shell: true), shelljs or execa.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/78.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/78.html",
+    Group = "Injection")]
 public sealed class CommandInjectionRule : ITypeScriptRule
 {
     private static readonly HashSet<(string Module, string Name)> ShellCommands =

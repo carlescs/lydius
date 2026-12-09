@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Image without alt text",
     Severity.Low,
     "<img> and <input type=\"image\"> elements without an alt attribute (WCAG 1.1.1).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+    Group = "Accessibility")]
 public sealed class MissingAltRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

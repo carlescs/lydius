@@ -75,29 +75,60 @@
           <dd class="text-fg-muted">{{ a.dismissedIssues }}</dd>
         </div>
       }
+      @if (a.coverage; as c) {
+        <div [title]="c.coveredLines + ' of ' + c.coverableLines + ' lines covered by tests'">
+          <dt>Coverage</dt>
+          <dd>{{ c.linePercent | coveragePercent }}</dd>
+        </div>
+        @if (c.newCoverableLines) {
+          <div
+            [title]="
+              c.newCoveredLines + ' of ' + c.newCoverableLines + ' changed lines covered by tests'
+            "
+          >
+            <dt>New code</dt>
+            <dd>{{ c.newLinePercent | coveragePercent }}</dd>
+          </div>
+        }
+      }
     </dl>
 
     <nav class="tabs-scroll mt-2" aria-label="Analysis">
       <ul class="tabs">
         @for (link of tabs; track link.id) {
-          <li>
-            <a
-              class="tab"
-              [class.tab-active]="link.id === currentTab()"
-              [routerLink]="[]"
-              [queryParams]="{ tab: link.id === 'findings' ? null : link.id }"
-              [attr.aria-current]="link.id === currentTab() ? 'page' : null"
-            >
-              {{ link.label }}
-              <span class="tabular-nums opacity-80">{{
-                link.id === 'fixed' ? a.fixedIssues : a.newIssues + a.existingIssues
-              }}</span>
-            </a>
-          </li>
+          @if (link.id !== 'coverage' || a.coverage || currentTab() === 'coverage') {
+            <li>
+              <a
+                class="tab"
+                [class.tab-active]="link.id === currentTab()"
+                [routerLink]="[]"
+                [queryParams]="{ tab: link.id === 'findings' ? null : link.id }"
+                [attr.aria-current]="link.id === currentTab() ? 'page' : null"
+              >
+                {{ link.label }}
+                @if (link.id === 'coverage') {
+                  <span class="tabular-nums opacity-80">{{
+                    a.coverage ? (a.coverage.linePercent | coveragePercent) : '–'
+                  }}</span>
+                } @else {
+                  <span class="tabular-nums opacity-80">{{
+                    link.id === 'fixed' ? a.fixedIssues : a.newIssues + a.existingIssues
+                  }}</span>
+                }
+              </a>
+            </li>
+          }
         }
       </ul>
     </nav>
-    @if (currentTab() === 'fixed') {
+    @if (currentTab() === 'coverage') {
+      <app-coverage-tab
+        [analysisId]="analysisId()"
+        [filter]="coverageFilter()"
+        (filterChange)="applyCoverageFilter($event)"
+        (pageChange)="goToPage($event)"
+      />
+    } @else if (currentTab() === 'fixed') {
       @if (!a.baselineAnalysisId) {
         <p class="message">This is the first analysis: there is nothing it could have fixed.</p>
       } @else if (fixed.error()) {

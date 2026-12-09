@@ -34,7 +34,7 @@ builder.Services.AddScoped<SetupTokens>();
 builder.Services.AddLydiusPasskeys();
 builder.Services.AddScoped<PasskeyCeremonies>();
 builder.Services.AddHostedService<SetupTokenAnnouncer>();
-// Sign-in with OpenID Connect providers set up in the settings (ADR 0051).
+// Sign-in with OpenID Connect providers set up in the settings (ADR 0053).
 builder.Services.AddHttpClient(OidcClient.HttpClientName, client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);

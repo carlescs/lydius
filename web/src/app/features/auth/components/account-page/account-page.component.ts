@@ -41,7 +41,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 export class AccountPageComponent {
   private readonly auth = inject(AuthService);
 
-  /** Set by the API's callback after connecting a provider account (ADR 0051). */
+  /** Set by the API's callback after connecting a provider account (ADR 0053). */
   readonly oidcError = input<string>();
   readonly oidcConnected = input<string>();
 

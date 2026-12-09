@@ -1,4 +1,4 @@
-# 0051 — Sign-in with OpenID Connect providers
+# 0053 — Sign-in with OpenID Connect providers
 
 Status: accepted (amends ADR 0012 and ADR 0017)
 

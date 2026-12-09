@@ -1,5 +1,5 @@
 import { DependencyItem } from '../features/projects/models/dependency.model';
-import { AnalysisSummary } from '../models/analysis.model';
+import { AnalysisSummary, CoverageTotals } from '../models/analysis.model';
 import { RuleDefinition } from '../features/rules/models/rule.model';
 import { CurrentUser } from '../models/session.model';
 
@@ -22,6 +22,25 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
     targetBranch: null,
     mergeRequestTitle: null,
     mergeRequestUrl: null,
+    ...overrides,
+  };
+}
+
+/** Builds coverage totals for specs: 80 of 100 lines, 6 of 10 changed lines. */
+export function coverageTotals(overrides: Partial<CoverageTotals> = {}): CoverageTotals {
+  return {
+    coverableLines: 100,
+    coveredLines: 80,
+    branches: 0,
+    coveredBranches: 0,
+    newCoverableLines: 10,
+    newCoveredLines: 6,
+    newBranches: 0,
+    newCoveredBranches: 0,
+    linePercent: 80,
+    branchPercent: null,
+    newLinePercent: 60,
+    newBranchPercent: null,
     ...overrides,
   };
 }
@@ -69,11 +88,13 @@ export function ruleDefinitions(): RuleDefinition[] {
       helpUri: 'https://osv.dev/',
       pluginId: null,
       pluginName: null,
+      group: null,
       parameters: [],
     },
     {
       ...csharp,
       id: 'csharp/sql-injection',
+      group: 'Injection',
       kind: 'Sast',
       name: 'SQL injection',
       description: 'SQL built from strings.',
@@ -83,6 +104,7 @@ export function ruleDefinitions(): RuleDefinition[] {
     {
       ...csharp,
       id: 'csharp/weak-hash',
+      group: 'Cryptography',
       kind: 'Sast',
       name: 'Weak hash algorithm',
       description: 'MD5 and SHA-1.',
@@ -92,6 +114,7 @@ export function ruleDefinitions(): RuleDefinition[] {
     {
       ...csharp,
       id: 'csharp/cyclomatic-complexity',
+      group: 'Maintainability',
       kind: 'Sast',
       name: 'Cyclomatic complexity',
       description: 'Methods with too many paths.',
@@ -113,6 +136,7 @@ export function ruleDefinitions(): RuleDefinition[] {
     {
       ...csharp,
       id: 'csharp/cognitive-complexity',
+      group: 'Maintainability',
       kind: 'Sast',
       name: 'Cognitive complexity',
       description: 'Methods whose control flow is hard to read.',
@@ -140,6 +164,7 @@ export function ruleDefinitions(): RuleDefinition[] {
       helpUri: null,
       pluginId: 'lydius.secrets',
       pluginName: 'Secrets',
+      group: null,
       parameters: [],
     },
   ];

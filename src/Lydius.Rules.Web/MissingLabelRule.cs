@@ -19,7 +19,8 @@ namespace Lydius.Rules.Web;
     "Form field without a label",
     Severity.Low,
     "<input>, <select> and <textarea> elements without a label, aria-label, aria-labelledby, title or placeholder (WCAG 1.3.1, 4.1.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
+    Group = "Accessibility")]
 public sealed class MissingLabelRule : IHtmlRule
 {
     private static readonly HashSet<string> UnlabelledInputTypes = new(StringComparer.OrdinalIgnoreCase) { "hidden", "submit", "reset", "button", "image" };

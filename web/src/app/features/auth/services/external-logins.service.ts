@@ -10,7 +10,7 @@ interface StartResponse {
 
 /**
  * Sign-in with OpenID Connect providers and the signed-in user's connected provider accounts
- * (ADR 0051). Starting a flow sends the whole page to the provider, which sends it back to the
+ * (ADR 0053). Starting a flow sends the whole page to the provider, which sends it back to the
  * API's callback; the callback redirects to the dashboard.
  */
 @Injectable({ providedIn: 'root' })

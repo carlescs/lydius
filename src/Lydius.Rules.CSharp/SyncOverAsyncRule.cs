@@ -26,7 +26,8 @@ namespace Lydius.Rules.CSharp;
     "Blocking on async code",
     Severity.Medium,
     "Task.Result, Wait(), GetAwaiter().GetResult(), Task.WaitAll/WaitAny on unfinished tasks, and Thread.Sleep in async functions (Low outside async functions).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/833.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/833.html",
+    Group = "Reliability")]
 public sealed class SyncOverAsyncRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

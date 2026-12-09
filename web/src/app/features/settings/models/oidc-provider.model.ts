@@ -1,4 +1,4 @@
-/** An OpenID Connect provider in Settings → Sign-in (`OidcProviderSettings` in the API; ADR 0051). */
+/** An OpenID Connect provider in Settings → Sign-in (`OidcProviderSettings` in the API; ADR 0053). */
 export interface OidcProvider {
   readonly id: string;
   /** Shown on the sign-in button ("Sign in with …"). */

@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
 import { OidcProvider, OidcProviderRequest, OidcProviders } from '../models/oidc-provider.model';
 
-/** OpenID Connect providers, under `/api/admin/oidc-providers` (admins only; ADR 0051). */
+/** OpenID Connect providers, under `/api/admin/oidc-providers` (admins only; ADR 0053). */
 @Injectable({ providedIn: 'root' })
 export class OidcProvidersService {
   private readonly api = inject(ApiService);

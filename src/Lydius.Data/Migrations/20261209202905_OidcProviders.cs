@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Lydius.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261209200646_OidcProviders : Migration
+public partial class _20261209202905_OidcProviders : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -11,7 +11,7 @@ import {
 import { QualityGateEditorComponent } from '../../../../components/quality-gate-editor/quality-gate-editor.component';
 import {
   DEFAULT_QUALITY_GATE_POLICY,
-  describeQualityGateCondition,
+  describeQualityGatePolicy,
   QualityGatePolicy,
   sameQualityGatePolicy,
   validateQualityGatePolicy,
@@ -47,7 +47,7 @@ export class ProjectQualityGateComponent {
     () => this.project().defaultQualityGate ?? DEFAULT_QUALITY_GATE_POLICY,
   );
   protected readonly globalDescriptions = computed(() =>
-    this.globalPolicy().conditions.map(describeQualityGateCondition),
+    describeQualityGatePolicy(this.globalPolicy()),
   );
   protected readonly valid = computed(
     () => !this.overriding() || validateQualityGatePolicy(this.edited()) === null,

@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209200646_OidcProviders";
+    public override string LastMigrationId => "20261209202905_OidcProviders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -124,6 +124,22 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
+                b.Property<int?>("CoverableBranches")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("CoverableLines")
+                    .HasColumnType("integer");
+
+                b.Property<string>("CoverageHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int?>("CoveredBranches")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("CoveredLines")
+                    .HasColumnType("integer");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -159,6 +175,18 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
 
+                b.Property<int?>("NewCoverableBranches")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("NewCoverableLines")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("NewCoveredBranches")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("NewCoveredLines")
+                    .HasColumnType("integer");
+
                 b.Property<int>("NewIssues")
                     .HasColumnType("integer");
 
@@ -169,6 +197,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("BaselineAnalysisId");
+
+                b.HasIndex("CoverageHash")
+                    .HasFilter("\"CoverageHash\" IS NOT NULL");
 
                 b.HasIndex("DependencySnapshotId")
                     .HasFilter("\"DependencySnapshotId\" IS NOT NULL");
@@ -903,12 +934,19 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("Lydius.Data.Entities.ContentBlob", "CoverageBlob")
+                    .WithMany()
+                    .HasForeignKey("CoverageHash")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Lydius.Data.Entities.DependencySnapshot", "DependencySnapshot")
                     .WithMany()
                     .HasForeignKey("DependencySnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.Navigation("Branch");
+
+                b.Navigation("CoverageBlob");
 
                 b.Navigation("DependencySnapshot");
             });

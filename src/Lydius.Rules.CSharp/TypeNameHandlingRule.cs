@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     "Insecure JSON type handling",
     Severity.High,
     "Json.NET TypeNameHandling other than None without a SerializationBinder, and JavaScriptSerializer with a SimpleTypeResolver.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/502.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/502.html",
+    Group = "Deserialization")]
 public sealed class TypeNameHandlingRule : ICSharpRule
 {
     private const string TypeNameHandling = "Newtonsoft.Json.TypeNameHandling";

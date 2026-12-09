@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Positive tabindex",
     Severity.Low,
     "Elements with a tabindex greater than 0, which reorders keyboard focus (WCAG 2.4.3).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+    Group = "Accessibility")]
 public sealed class PositiveTabindexRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

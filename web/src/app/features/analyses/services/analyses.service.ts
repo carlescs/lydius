@@ -3,6 +3,7 @@ import { inject, Injectable, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
+import { CoverageFileDetail, CoverageFilesPage, CoverageFilter } from '../models/coverage.model';
 import { PagedResult } from '../../../models/analysis.model';
 import {
   DismissalReason,
@@ -25,6 +26,7 @@ export class AnalysesService {
   private readonly api = inject(ApiService);
 
   static readonly findingsPageSize = 50;
+  static readonly coveragePageSize = 50;
 
   analysis(id: Signal<string | undefined>) {
     return httpResource<AnalysisDetail>(() => {
@@ -92,6 +94,40 @@ export class AnalysesService {
         ? this.api.url(
             `/analyses/${encodeURIComponent(analysis)}/fixed/${encodeURIComponent(finding)}`,
           )
+        : undefined;
+    });
+  }
+
+  /** The analysis's coverage totals and a page of its files (ADR 0051). */
+  coverage(id: Signal<string | undefined>, filter: Signal<CoverageFilter>) {
+    return httpResource<CoverageFilesPage>(() => {
+      const analysisId = id();
+      if (!analysisId) {
+        return undefined;
+      }
+
+      const { file, newOnly, sort, page } = filter();
+      const params: Record<string, string | number | boolean> = {
+        sort,
+        page,
+        pageSize: AnalysesService.coveragePageSize,
+      };
+      if (file) params['path'] = file;
+      if (newOnly) params['newOnly'] = true;
+      return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage`), params };
+    });
+  }
+
+  /** One file's coverable lines in the analysis; undefined path loads nothing. */
+  coverageFile(id: Signal<string | undefined>, path: Signal<string | undefined>) {
+    return httpResource<CoverageFileDetail>(() => {
+      const analysisId = id();
+      const file = path();
+      return analysisId && file
+        ? {
+            url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage/file`),
+            params: { path: file },
+          }
         : undefined;
     });
   }

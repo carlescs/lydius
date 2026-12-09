@@ -19,7 +19,8 @@ namespace Lydius.Rules.TypeScript;
     "Code injection",
     Severity.High,
     "eval, new Function, string timers and Node's vm module running code that is not a constant.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/95.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/95.html",
+    Group = "Injection")]
 public sealed class CodeInjectionRule : ITypeScriptRule
 {
     private static readonly HashSet<string> Timers = new(StringComparer.Ordinal) { "setTimeout", "setInterval", "setImmediate" };

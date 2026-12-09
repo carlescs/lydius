@@ -12,7 +12,7 @@ export interface CurrentUser {
   readonly notifications: NotificationPreferences;
   /** How they set up the overview page, on every device they sign in on. */
   readonly overview: OverviewPreferences;
-  /** False for users created at their first OpenID Connect sign-in, until they set a password (ADR 0051). */
+  /** False for users created at their first OpenID Connect sign-in, until they set a password (ADR 0053). */
   readonly hasPassword: boolean;
 }
 

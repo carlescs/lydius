@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     "Empty catch block",
     Severity.Low,
     "catch blocks with no statements and no comment, which hide errors.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/390.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/390.html",
+    Group = "Reliability")]
 public sealed class EmptyCatchRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

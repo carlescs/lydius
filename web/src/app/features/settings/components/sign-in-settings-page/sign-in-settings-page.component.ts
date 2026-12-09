@@ -11,7 +11,7 @@ import {
   OidcProviderDialogData,
 } from '../oidc-provider-dialog/oidc-provider-dialog.component';
 
-/** `/settings/sign-in`: the OpenID Connect providers people can sign in with (ADR 0051). */
+/** `/settings/sign-in`: the OpenID Connect providers people can sign in with (ADR 0053). */
 @Component({
   selector: 'app-sign-in-settings-page',
   imports: [IconComponent],

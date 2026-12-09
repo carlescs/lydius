@@ -21,7 +21,8 @@ namespace Lydius.Rules.CSharp;
     "Nested ternary",
     Severity.Low,
     "Conditional (?:) expressions nested inside another conditional expression, including chained ternaries.",
-    HelpUri = "https://en.wikipedia.org/wiki/Ternary_conditional_operator")]
+    HelpUri = "https://en.wikipedia.org/wiki/Ternary_conditional_operator",
+    Group = "Maintainability")]
 public sealed class NestedTernaryRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

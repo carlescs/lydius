@@ -18,7 +18,7 @@ internal sealed record OidcIdentity(string Subject, string? Email, string? Name,
 internal sealed class OidcException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// The relying party's side of the authorization code flow with PKCE (ADR 0051): the provider's discovery document and
+/// The relying party's side of the authorization code flow with PKCE (ADR 0053): the provider's discovery document and
 /// keys (cached per authority, refreshed as the provider rotates keys), the authorization URL, the code exchange and the
 /// ID token's validation. Written against <c>Microsoft.IdentityModel</c> rather than the ASP.NET Core OpenID Connect
 /// handler, whose schemes are fixed at startup: providers here come and go in the settings.

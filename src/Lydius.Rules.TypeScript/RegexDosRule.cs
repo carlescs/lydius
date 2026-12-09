@@ -22,7 +22,8 @@ namespace Lydius.Rules.TypeScript;
     "Regular expression denial of service",
     Severity.Medium,
     "Regexes whose pattern is built from parameters or request data (not escaped) or nests quantifiers, such as (a+)+.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/1333.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/1333.html",
+    Group = "Denial of service")]
 public sealed class RegexDosRule : ITypeScriptRule
 {
     public IEnumerable<TsRuleMatch> Analyze(TsSyntaxTree tree, CancellationToken ct)

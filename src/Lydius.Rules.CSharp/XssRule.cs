@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     "Cross-site scripting",
     Severity.High,
     "HTML built from unencoded runtime values in Html.Raw, HtmlString, MarkupString, Content(..., \"text/html\") or Response.WriteAsync, and unencoded variables rendered raw (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/79.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/79.html",
+    Group = "Injection")]
 public sealed partial class XssRule : ICSharpRule
 {
     private static readonly string[] RawHtmlTypes =

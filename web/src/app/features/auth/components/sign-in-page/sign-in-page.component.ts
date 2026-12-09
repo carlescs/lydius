@@ -23,7 +23,7 @@ const AUTOFILL_RENEWAL_MS = 4 * 60 * 1000;
 
 /**
  * Sign-in with a passkey (button or the user name field's autofill; ADR 0017), an OpenID Connect
- * provider (ADR 0051) or a password.
+ * provider (ADR 0053) or a password.
  */
 @Component({
   selector: 'app-sign-in-page',

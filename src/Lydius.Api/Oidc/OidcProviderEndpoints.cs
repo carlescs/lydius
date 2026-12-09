@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Oidc;
 
 /// <summary>
-/// The OpenID Connect providers admins set up in Settings → Sign-in (ADR 0051), under <c>/api/admin/oidc-providers</c>.
+/// The OpenID Connect providers admins set up in Settings → Sign-in (ADR 0053), under <c>/api/admin/oidc-providers</c>.
 /// Client secrets go in and never come out: answers say only whether one is set.
 /// </summary>
 internal static class OidcProviderEndpoints

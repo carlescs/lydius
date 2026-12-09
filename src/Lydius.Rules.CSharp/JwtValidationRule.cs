@@ -18,7 +18,8 @@ namespace Lydius.Rules.CSharp;
     "JWT validation disabled",
     Severity.High,
     "TokenValidationParameters that accept unsigned tokens or skip the signature, or expired tokens (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/347.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/347.html",
+    Group = "Authentication and sessions")]
 public sealed class JwtValidationRule : ICSharpRule
 {
     private const string Parameters = "Microsoft.IdentityModel.Tokens.TokenValidationParameters";

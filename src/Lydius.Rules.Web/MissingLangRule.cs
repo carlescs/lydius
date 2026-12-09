@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Page without a language",
     Severity.Low,
     "<html> elements without a lang attribute (WCAG 3.1.1).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
+    Group = "Accessibility")]
 public sealed class MissingLangRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

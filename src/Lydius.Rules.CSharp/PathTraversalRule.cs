@@ -22,7 +22,8 @@ namespace Lydius.Rules.CSharp;
     "Path traversal",
     Severity.High,
     "Request inputs reaching File, Directory, FileStream or PhysicalFile without Path.GetFileName or a GetFullPath + StartsWith check, and ZipArchiveEntry.FullName extracted without a boundary check.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/22.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/22.html",
+    Group = "Injection")]
 public sealed class PathTraversalRule : ICSharpRule
 {
     private static readonly HashSet<string> FileSinks = new(StringComparer.Ordinal)

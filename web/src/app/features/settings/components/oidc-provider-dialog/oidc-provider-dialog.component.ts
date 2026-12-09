@@ -16,7 +16,7 @@ export interface OidcProviderDialogData {
 }
 
 /**
- * Adds or edits an OpenID Connect provider (ADR 0051). The server checks the issuer's discovery
+ * Adds or edits an OpenID Connect provider (ADR 0053). The server checks the issuer's discovery
  * document before saving. Closes with the saved provider; errors stay in the dialog.
  */
 @Component({

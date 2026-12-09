@@ -18,7 +18,8 @@ namespace Lydius.Rules.TypeScript;
     "Path traversal",
     Severity.High,
     "File paths built from request data (params, query, body) and passed to fs, res.sendFile or res.download.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/22.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/22.html",
+    Group = "Injection")]
 public sealed class PathTraversalRule : ITypeScriptRule
 {
     private static readonly HashSet<string> FileModules = new(StringComparer.Ordinal) { "fs", "fs/promises", "fs-extra", "graceful-fs" };

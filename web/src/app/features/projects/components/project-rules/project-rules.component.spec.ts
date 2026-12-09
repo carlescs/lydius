@@ -224,6 +224,33 @@ describe('ProjectRulesComponent', () => {
     expect(button('Save rules').disabled).toBe(true);
   });
 
+  it("lists a plugin's rules by group and turns one group off", async () => {
+    const code = element.querySelector<HTMLElement>('[role="group"][aria-label="C# rules"]')!;
+    const headings = [...code.querySelectorAll('h4')].map((h) =>
+      h.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(headings).toEqual([
+      'Cryptography (1 of 1 on)',
+      'Injection (1 of 1 on)',
+      'Maintainability (2 of 2 on)',
+    ]);
+    const secrets = element.querySelector<HTMLElement>('[role="group"][aria-label="Secrets"]')!;
+    expect(secrets.querySelector('h4')).toBeNull();
+
+    const maintainability = code.querySelector<HTMLElement>('[data-section="Maintainability"]')!;
+    await click(
+      [...maintainability.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('All off'),
+      )!,
+    );
+
+    expect(checkbox('csharp/cyclomatic-complexity').checked).toBe(false);
+    expect(checkbox('csharp/cognitive-complexity').checked).toBe(false);
+    expect(checkbox('csharp/sql-injection').checked).toBe(true);
+    expect(maintainability.querySelector('h4')?.textContent).toContain('0 of 2 on');
+    expect(code.querySelector('h3')?.textContent).toContain('2 of 4 on');
+  });
+
   it('shows why saving failed', async () => {
     await click(checkbox('csharp/weak-hash'));
     await click(button('Save rules'));
@@ -239,13 +266,15 @@ describe('ProjectRulesComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Unknown rules');
   });
 
-  function severitySelect(rule: string): HTMLSelectElement {
-    return element.querySelector<HTMLSelectElement>(`select[data-severity="${rule}"]`)!;
+  function severitySelect(rule: string): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>(`button[data-severity="${rule}"]`)!;
   }
 
-  async function choose(select: HTMLSelectElement, value: string): Promise<void> {
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+  /** Opens a rule's severity list and picks `value` ('' for the fallback). */
+  async function choose(trigger: HTMLButtonElement, value: string): Promise<void> {
+    trigger.click();
+    await fixture.whenStable();
+    document.querySelector<HTMLElement>(`[role="option"][data-option="${value}"]`)!.click();
     await fixture.whenStable();
   }
 
@@ -256,11 +285,9 @@ describe('ProjectRulesComponent', () => {
     });
     await fixture.whenStable();
 
-    expect(severitySelect('csharp/weak-hash').selectedOptions[0].textContent).toContain(
-      'Inherit (High)',
-    );
-    expect(severitySelect('csharp/sql-injection').selectedOptions[0].textContent).toContain(
-      'Inherit (High)',
+    expect(severitySelect('csharp/weak-hash').textContent?.replace(/\s+/g, '')).toBe('HighInherit');
+    expect(severitySelect('csharp/sql-injection').textContent?.replace(/\s+/g, '')).toBe(
+      'HighInherit',
     );
     expect(severitySelect('sca/vulnerable-dependency')).toBeNull();
     expect(element.textContent).toContain('Per advisory');
@@ -287,12 +314,12 @@ describe('ProjectRulesComponent', () => {
       severityOverrides: { 'csharp/weak-hash': 'Low', 'csharp/sql-injection': 'Critical' },
     });
     await fixture.whenStable();
-    expect(severitySelect('csharp/weak-hash').value).toBe('Low');
+    expect(severitySelect('csharp/weak-hash').dataset['value']).toBe('Low');
 
     await choose(severitySelect('csharp/sql-injection'), '');
     expect(button('Save rules').disabled).toBe(false);
     await click(button('Inherit all severities'));
-    expect(severitySelect('csharp/weak-hash').value).toBe('');
+    expect(severitySelect('csharp/weak-hash').dataset['value']).toBe('');
     await click(button('Save rules'));
 
     const request = http.expectOne('/api/admin/projects/p1');

@@ -130,48 +130,57 @@
                 <th scope="col" class="hidden md:table-cell">Finds</th>
               </tr>
             </thead>
-            <tbody>
-              @for (rule of group.rules; track rule.id) {
-                <tr>
-                  <td class="min-w-60">
-                    @if (rule.helpUri) {
-                      <a [href]="rule.helpUri" target="_blank" rel="noopener">{{ rule.name }}</a>
-                    } @else {
-                      {{ rule.name }}
-                    }
-                    <div class="sub">
-                      <code class="break-all">{{ rule.id }}</code>
-                    </div>
-                    <div class="sub md:hidden">{{ rule.description }}</div>
-                  </td>
-                  <td>
-                    @if (rule.severity && settings.hasValue()) {
-                      <app-severity-select
-                        [ruleId]="rule.id"
-                        [ruleName]="rule.name"
-                        [value]="overrideOf(rule)"
-                        [fallback]="rule.severity"
-                        fallbackLabel="Default"
-                        [disabled]="saving()"
-                        (valueChange)="setOverride(rule, $event)"
-                      />
-                    } @else if (rule.severity) {
-                      <app-severity-badge [severity]="rule.severity" />
-                    } @else {
-                      <span class="sub whitespace-nowrap">Per advisory</span>
-                    }
-                  </td>
-                  <td class="hidden md:table-cell">
-                    {{ rule.description }}
-                    @for (parameter of rule.parameters; track parameter.name) {
-                      <div class="sub" data-test="parameter">
-                        Setting · {{ describe(parameter) }}
+            @for (section of group.sections; track section.label) {
+              <tbody [attr.data-section]="section.label">
+                @if (section.label) {
+                  <tr>
+                    <th scope="colgroup" colspan="3" class="bg-surface-muted">
+                      {{ section.label }} <span class="muted">({{ section.rules.length }})</span>
+                    </th>
+                  </tr>
+                }
+                @for (rule of section.rules; track rule.id) {
+                  <tr>
+                    <td class="min-w-60">
+                      @if (rule.helpUri) {
+                        <a [href]="rule.helpUri" target="_blank" rel="noopener">{{ rule.name }}</a>
+                      } @else {
+                        {{ rule.name }}
+                      }
+                      <div class="sub">
+                        <code class="break-all">{{ rule.id }}</code>
                       </div>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
+                      <div class="sub md:hidden">{{ rule.description }}</div>
+                    </td>
+                    <td>
+                      @if (rule.severity && settings.hasValue()) {
+                        <app-severity-select
+                          [ruleId]="rule.id"
+                          [ruleName]="rule.name"
+                          [value]="overrideOf(rule)"
+                          [fallback]="rule.severity"
+                          fallbackLabel="Default"
+                          [disabled]="saving()"
+                          (valueChange)="setOverride(rule, $event)"
+                        />
+                      } @else if (rule.severity) {
+                        <app-severity-badge [severity]="rule.severity" />
+                      } @else {
+                        <span class="sub whitespace-nowrap">Per advisory</span>
+                      }
+                    </td>
+                    <td class="hidden md:table-cell">
+                      {{ rule.description }}
+                      @for (parameter of rule.parameters; track parameter.name) {
+                        <div class="sub" data-test="parameter">
+                          Setting · {{ describe(parameter) }}
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
           </table>
         </div>
       </div>

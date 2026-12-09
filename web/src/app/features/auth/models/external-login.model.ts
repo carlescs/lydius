@@ -1,4 +1,4 @@
-/** An OpenID Connect provider offered on the sign-in page (`ProviderButton` in the API; ADR 0051). */
+/** An OpenID Connect provider offered on the sign-in page (`ProviderButton` in the API; ADR 0053). */
 export interface OidcProviderButton {
   readonly id: string;
   readonly name: string;

@@ -17,7 +17,8 @@ namespace Lydius.Rules.TypeScript;
     "Weak cipher",
     Severity.High,
     "crypto.createCipheriv with DES, RC2, RC4 or Blowfish, Triple DES or ECB (Medium), and crypto.createCipher.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/327.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/327.html",
+    Group = "Cryptography")]
 public sealed class WeakCipherRule : ITypeScriptRule
 {
     private static readonly HashSet<string> CryptoModules = new(StringComparer.Ordinal) { "crypto", "node:crypto" };

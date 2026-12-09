@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Users;
 
 /// <summary>The signed-in user as the dashboard sees it.</summary>
-/// <remarks><see cref="HasPassword"/> is false for users created at their first OpenID Connect sign-in until they set one (ADR 0051).</remarks>
+/// <remarks><see cref="HasPassword"/> is false for users created at their first OpenID Connect sign-in until they set one (ADR 0053).</remarks>
 public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, NotificationPreferences Notifications, OverviewPreferences Overview, bool HasPassword);
 
 /// <summary>Which events the user's devices are notified of (ADR 0028).</summary>
@@ -111,7 +111,7 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
         return user;
     }
 
-    /// <summary>A user without a password, created at their first sign-in with an OpenID Connect provider (ADR 0051).</summary>
+    /// <summary>A user without a password, created at their first sign-in with an OpenID Connect provider (ADR 0053).</summary>
     public User NewExternalUser(string userName, string? displayName)
     {
         var now = time.GetUtcNow();

@@ -13,6 +13,12 @@ internal interface ILydiusServer : IAdvisorySource
     /// </summary>
     Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct);
 
+    /// <summary>
+    /// The analysis an upload of <paramref name="branch"/> (into <paramref name="targetBranch"/> for a merge request) would be
+    /// compared with; null when there is none, or the server predates the question (ADR 0051).
+    /// </summary>
+    Task<ProjectBaselineResponse?> GetBaselineAsync(string branch, string? targetBranch, CancellationToken ct);
+
     Task<AnalysisUploadResponse> UploadAnalysisAsync(AnalysisUploadRequest analysis, CancellationToken ct);
 
     /// <summary>Uploads the code that fixed the baseline's findings, after the analysis (ADR 0041).</summary>

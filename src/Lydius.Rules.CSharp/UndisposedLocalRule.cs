@@ -26,7 +26,8 @@ namespace Lydius.Rules.CSharp;
     "Undisposed object",
     Severity.Low,
     "Disposable objects a method creates and never disposes: locals without using that are not returned or passed on, and objects used once and dropped.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/772.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/772.html",
+    Group = "Reliability")]
 public sealed class UndisposedLocalRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

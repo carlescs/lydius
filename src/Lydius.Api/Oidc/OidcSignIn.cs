@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Oidc;
 
 /// <summary>
-/// Signing in with an OpenID Connect provider, and connecting one to the signed-in user (ADR 0051). The browser asks for
+/// Signing in with an OpenID Connect provider, and connecting one to the signed-in user (ADR 0053). The browser asks for
 /// the provider's authorization URL and goes there; the provider sends it back to <c>/api/auth/oidc/callback</c>, which
 /// signs in (or connects) and redirects to the dashboard. A user is only ever connected to a provider account from their
 /// own account page: an email or name the provider sends never connects an existing user.

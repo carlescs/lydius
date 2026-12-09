@@ -20,7 +20,8 @@ namespace Lydius.Rules.TypeScript;
     "SQL injection",
     Severity.High,
     "SQL built from runtime values (templates, +, concat) and run by query, execute, raw, prepare or $queryRawUnsafe.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/89.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/89.html",
+    Group = "Injection")]
 public sealed partial class SqlInjectionRule : ITypeScriptRule
 {
     private const int MaxDepth = 4;

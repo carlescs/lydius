@@ -49,6 +49,13 @@ public sealed class HtmlElement
     public IEnumerable<HtmlElement> Ancestors() =>
         Node.Ancestors().Where(n => n.Kind is "element").Select(Create).OfType<HtmlElement>();
 
+    /// <summary>The elements inside this one, in document order.</summary>
+    public IEnumerable<HtmlElement> Descendants() =>
+        Node.Descendants().Where(n => n.Kind is "element").Select(Create).OfType<HtmlElement>();
+
+    /// <summary>The element an <c>element</c> node is, or null for other nodes (text, comments) and broken tags.</summary>
+    public static HtmlElement? FromNode(WebNode node) => node.Kind is "element" or "script_element" or "style_element" ? Create(node) : null;
+
     internal static HtmlElement? Create(WebNode node)
     {
         var tag = node.NamedChildren.FirstOrDefault(c => c.Kind is "start_tag" or "self_closing_tag");

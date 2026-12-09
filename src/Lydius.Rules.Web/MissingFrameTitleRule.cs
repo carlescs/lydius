@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Frame without a title",
     Severity.Low,
     "<iframe> elements without a title, aria-label or aria-labelledby (WCAG 4.1.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+    Group = "Accessibility")]
 public sealed class MissingFrameTitleRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

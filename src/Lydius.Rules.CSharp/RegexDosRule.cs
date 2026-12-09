@@ -24,7 +24,8 @@ namespace Lydius.Rules.CSharp;
     "Regular expression denial of service",
     Severity.Medium,
     "Regexes without a match timeout whose pattern is built from runtime values (not escaped) or nests quantifiers, such as (a+)+.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/1333.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/1333.html",
+    Group = "Denial of service")]
 public sealed class RegexDosRule : ICSharpRule
 {
     private const string Regex = "System.Text.RegularExpressions.Regex";

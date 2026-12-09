@@ -23,4 +23,10 @@ public sealed class LydiusRuleAttribute(string id, FindingKind kind, string name
 
     /// <summary>Background, usually the CWE entry (an absolute URL).</summary>
     public string? HelpUri { get; init; }
+
+    /// <summary>
+    /// The group the rule belongs to within its plugin, such as <c>Injection</c> or <c>Accessibility</c>, so the dashboard
+    /// lists related rules together; rules without one are listed after the groups (ADR 0051).
+    /// </summary>
+    public string? Group { get; init; }
 }

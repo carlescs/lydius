@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CoverageSession>
+  <Summary numSequencePoints="4" visitedSequencePoints="3" numBranchPoints="2" visitedBranchPoints="2" />
+  <Modules>
+    <Module hash="AAAA" skippedDueTo="Filter">
+      <ModuleName>Calc.Tests</ModuleName>
+      <Files>
+        <File uid="1" fullPath="C:\agent\_work\1\s\tests\CalcTests.cs" />
+      </Files>
+      <Classes>
+        <Class>
+          <Methods>
+            <Method>
+              <SequencePoints>
+                <SequencePoint vc="1" sl="1" el="1" fileid="1" />
+              </SequencePoints>
+            </Method>
+          </Methods>
+        </Class>
+      </Classes>
+    </Module>
+    <Module hash="BBBB">
+      <ModuleName>Calc</ModuleName>
+      <Files>
+        <File uid="1" fullPath="C:\agent\_work\1\s\src\Calc\Calculator.cs" />
+      </Files>
+      <Classes>
+        <Class>
+          <FullName>Calc.Calculator</FullName>
+          <Methods>
+            <Method>
+              <Name>System.Int32 Calc.Calculator::Add(System.Int32,System.Int32)</Name>
+              <FileRef uid="1" />
+              <SequencePoints>
+                <SequencePoint vc="1" uspid="1" ordinal="0" sl="7" sc="5" el="7" ec="40" bec="0" bev="0" fileid="1" />
+              </SequencePoints>
+              <BranchPoints />
+            </Method>
+            <Method>
+              <Name>System.Int32 Calc.Calculator::Distance(System.Int32,System.Int32)</Name>
+              <FileRef uid="1" />
+              <SequencePoints>
+                <SequencePoint vc="1" uspid="2" ordinal="0" sl="12" sc="9" el="12" ec="19" bec="2" bev="2" fileid="1" />
+                <SequencePoint vc="1" uspid="3" ordinal="1" sl="15" sc="9" el="15" ec="22" bec="0" bev="0" fileid="1" />
+              </SequencePoints>
+              <BranchPoints>
+                <BranchPoint vc="1" uspid="4" ordinal="0" path="0" offset="1" sl="12" fileid="1" />
+                <BranchPoint vc="1" uspid="5" ordinal="1" path="1" offset="1" sl="12" fileid="1" />
+              </BranchPoints>
+            </Method>
+            <Method skippedDueTo="Attribute">
+              <Name>System.Int32 Calc.Calculator::Ignored()</Name>
+              <SequencePoints>
+                <SequencePoint vc="0" sl="2" fileid="1" />
+              </SequencePoints>
+            </Method>
+            <Method>
+              <Name>System.Int32 Calc.Calculator::Never()</Name>
+              <FileRef uid="1" />
+              <SequencePoints>
+                <SequencePoint vc="0" uspid="6" ordinal="0" sl="20" sc="5" el="20" ec="30" bec="0" bev="0" />
+              </SequencePoints>
+            </Method>
+          </Methods>
+        </Class>
+      </Classes>
+    </Module>
+  </Modules>
+</CoverageSession>

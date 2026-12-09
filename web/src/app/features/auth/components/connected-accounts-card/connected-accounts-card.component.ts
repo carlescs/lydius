@@ -11,7 +11,7 @@ import {
 import { ExternalLoginsService } from '../../services/external-logins.service';
 
 /**
- * The signed-in user's accounts at OpenID Connect providers (ADR 0051): connect one, so it signs
+ * The signed-in user's accounts at OpenID Connect providers (ADR 0053): connect one, so it signs
  * in as this user, or disconnect it. Shown only while an admin has set up a provider or the user
  * has a connection.
  */

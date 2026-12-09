@@ -20,7 +20,8 @@ namespace Lydius.Rules.TypeScript;
     "Prototype pollution",
     Severity.High,
     "Recursive merges or deep copies that write every key of a source object without skipping __proto__, constructor and prototype.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/1321.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/1321.html",
+    Group = "Injection")]
 public sealed class PrototypePollutionRule : ITypeScriptRule
 {
     private static readonly HashSet<string> GuardKeys = new(StringComparer.Ordinal) { "__proto__", "constructor", "prototype" };

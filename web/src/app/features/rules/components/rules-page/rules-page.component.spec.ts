@@ -71,13 +71,15 @@ describe('RulesPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function severitySelect(element: HTMLElement, rule: string): HTMLSelectElement {
-    return element.querySelector<HTMLSelectElement>(`select[data-severity="${rule}"]`)!;
+  function severitySelect(element: HTMLElement, rule: string): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>(`button[data-severity="${rule}"]`)!;
   }
 
-  async function choose(select: HTMLSelectElement, value: string): Promise<void> {
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+  /** Opens a rule's severity list and picks `value` ('' for the fallback). */
+  async function choose(trigger: HTMLButtonElement, value: string): Promise<void> {
+    trigger.click();
+    await fixture.whenStable();
+    document.querySelector<HTMLElement>(`[role="option"][data-option="${value}"]`)!.click();
     await fixture.whenStable();
   }
 
@@ -96,21 +98,26 @@ describe('RulesPageComponent', () => {
       'Secrets (1)',
       'Dependencies (1)',
     ]);
-    const rows = [...element.querySelectorAll('tbody tr')];
+    const sections = [...element.querySelectorAll('tbody th[scope="colgroup"]')].map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(sections).toEqual(['Cryptography (1)', 'Injection (1)', 'Maintainability (2)']);
+    const rows = [...element.querySelectorAll('tbody tr')].filter((row) => row.querySelector('td'));
     expect(rows.map((row) => row.querySelector('code')?.textContent)).toEqual([
-      'csharp/sql-injection',
       'csharp/weak-hash',
+      'csharp/sql-injection',
       'csharp/cyclomatic-complexity',
       'csharp/cognitive-complexity',
       'secret/jwt',
       'sca/vulnerable-dependency',
     ]);
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
+    expect(rows[1].querySelector('a')?.getAttribute('href')).toBe(
       'https://cwe.mitre.org/data/definitions/89.html',
     );
     const severity = severitySelect(element, 'csharp/sql-injection');
-    expect(severity.value).toBe('');
-    expect(severity.selectedOptions[0].textContent).toContain('Default (High)');
+    expect(severity.dataset['value']).toBe('');
+    expect(severity.textContent).toContain('High');
+    expect(severity.textContent).toContain('Default');
     const parameters = [...rows[2].querySelectorAll('[data-test="parameter"]')].map((el) =>
       el.textContent?.trim(),
     );
@@ -183,10 +190,10 @@ describe('RulesPageComponent', () => {
       200,
       serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Low', 'gone/rule': 'High' } }),
     );
-    expect(severitySelect(element, 'csharp/weak-hash').value).toBe('Low');
+    expect(severitySelect(element, 'csharp/weak-hash').dataset['value']).toBe('Low');
 
     await click(button(element, 'Reset all to defaults'));
-    expect(severitySelect(element, 'csharp/weak-hash').value).toBe('');
+    expect(severitySelect(element, 'csharp/weak-hash').dataset['value']).toBe('');
     await click(button(element, 'Save severities'));
 
     // Overrides of rules no loaded plugin lists are kept.

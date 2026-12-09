@@ -18,7 +18,8 @@ namespace Lydius.Rules.CSharp;
     "Unbounded stackalloc",
     Severity.Medium,
     "stackalloc inside a loop, over 8,192 elements, or with an unbounded runtime length, risking an uncatchable StackOverflowException.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/121.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/121.html",
+    Group = "Denial of service")]
 public sealed class UnboundedStackallocRule : ICSharpRule
 {
     private const long MaxSafeElements = 8192;

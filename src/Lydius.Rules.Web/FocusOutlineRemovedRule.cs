@@ -25,7 +25,8 @@ namespace Lydius.Rules.Web;
     "Focus outline removed",
     Severity.Low,
     ":focus rules that remove the outline without another focus style (WCAG 2.4.7).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
+    Group = "Accessibility")]
 public sealed partial class FocusOutlineRemovedRule : ICssRule
 {
     private static readonly string[] ReplacementPrefixes = ["box-shadow", "border", "background", "text-decoration"];
