@@ -28,6 +28,7 @@ with positive and near-miss cases in `tests/Lydius.Rules.TypeScript.Tests/RuleTe
 | `typescript/weak-cipher` | High (Medium for Triple DES and ECB) | DES, RC2, RC4, Blowfish, Triple DES and ECB in `createCipheriv`, and the removed `createCipher` |
 | `typescript/empty-catch` | Low | `catch` blocks and `.catch(() => {})` handlers with nothing in them, not even a comment |
 | `typescript/prefer-const` | Low | `var` or `let` declarations (including `for…of`/`for…in`) that are initialized and never reassigned |
+| `typescript/no-explicit-any` | Low | Types written as `any` (annotations, `as any`, type arguments and parameters); not in `declare` blocks. `ignoreRestArgs` leaves `...args: any[]` alone |
 
 `StringFlow` decides whether a string is built at run time (templates, `+`, `concat`/`join`, through local
 variables), `RequestData` whether a value comes from an HTTP request, `Urls` whether a URL's start fixes where it points, and `Calls` names calls and functions; sinks are found through `TsSyntaxTree.Resolve`, so only `child_process`'s `exec` counts as a command.

@@ -17,7 +17,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 36.
-- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 19.
+- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 12 HTML and 6 CSS.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.

@@ -216,6 +216,29 @@ public sealed class RuleTests
             "let x = 1; function inner(x: number) { x = 2; } return x;",
             "let x = 1; { let x = 2; x = 3; } return x;",
             "export let version = '1.0.0';",
+        ]),
+
+        // No explicit any
+        ("typescript/no-explicit-any",
+        [
+            "function f(x: any) { return x; }",
+            "function f(x?: any) { return x; }",
+            "function f(...args: any[]) { return args; }",
+            "function f(): any { return 1; }",
+            "const f = (): Promise<any> => fetch(url);",
+            "let value: any = 1;",
+            "class C { private cache: any; }",
+            "interface I { data: any; }",
+            "interface I { [key: string]: any; }",
+            "type Json = Record<string, any>;",
+            "const x = input as any;",
+            "const x = <any>input;",
+            "const x = input as unknown as any;",
+            "const items = new Map<string, any>();",
+            "const r = parse<any>(text);",
+            "function f<T = any>(x: T) { return x; }",
+            "class C implements Handler<any> {}",
+            "try { run(); } catch (e: any) { log(e.message); }",
         ]));
 
     public static TheoryData<string, string> NearMisses => Cases(
@@ -455,6 +478,23 @@ public sealed class RuleTests
             "function f(c: boolean) { if (c) var x = 1; }",
             "function f(x: number) { var x = 1; return x; }",
             "for (var x of items) {} console.log(x);",
+        ]),
+
+        // No explicit any: unknown, other types, names containing any, ambient declarations, plain JavaScript
+        ("typescript/no-explicit-any",
+        [
+            "function f(x: unknown) { return x; }",
+            "let value: number = 1;",
+            "type Company = { anyThing: string };",
+            "function f(any: string) { return any; }",
+            "const many: Many = load();",
+            "const anyValue = items.some(x => x.any);",
+            "declare const legacy: any;",
+            "declare module 'untyped' { const value: any; export default value; }",
+            "declare global { interface Window { analytics: any } }",
+            "try { run(); } catch (e: unknown) { log(e); }",
+            "// x: any\nconst x = 1;",
+            "const s = 'as any';",
         ]));
 
     [Theory]
