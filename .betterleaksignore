@@ -3,3 +3,5 @@
 # removed since but still in the history the CI scan reads.
 32ea1718c9d96767d4b36b6951ec241ed088004d:src/Lydius.Core/Rules/RuleCatalog.cs:generic-credential-uri:62
 4c669f2313ac827d6d288014deab58049188f2ea:.betterleaksignore:generic-credential-uri:2
+# A button label ('Set password' after `hasPassword() ?`) in PR #89's first commit, reworded since.
+88ee0bb20fbc676f15bb86167b47e6ba1c0302f0:web/src/app/features/auth/components/account-page/account-page.component.html:generic-password:142

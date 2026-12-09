@@ -139,7 +139,11 @@
 
         <div class="actions">
           <button type="submit" class="btn btn-primary w-full sm:w-auto" [disabled]="submitting()">
-            {{ hasPassword() ? 'Change password' : 'Set password' }}
+            @if (hasPassword()) {
+              Change password
+            } @else {
+              Choose a password
+            }
           </button>
         </div>
       </form>
