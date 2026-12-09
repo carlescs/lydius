@@ -154,7 +154,40 @@ describe('SidebarComponent', () => {
       button('Main menu').click();
       await fixture.whenStable();
       element.querySelector<HTMLAnchorElement>('a[href="/settings"]')!.click();
-      expect(sidebar.menuShown()).toBe(true);
+      expect(sidebar.shownLevel()).toBe(0);
+    });
+
+    it('nests a menu within the scope of another, with ways back and forth', async () => {
+      await render(true);
+      await TestBed.inject(Router).navigateByUrl('/settings/projects/p1/rules');
+      const sidebar = TestBed.inject(SidebarService);
+      sidebar.setMenu({ ...projectMenu, scope: '/settings', title: 'Settings' });
+      sidebar.setMenu({ ...projectMenu, scope: '/settings/projects/p1' });
+      await fixture.whenStable();
+
+      const settingsNav = () => element.querySelector('nav[aria-label="Settings"]')!;
+      expect(mainNav().hasAttribute('inert')).toBe(true);
+      expect(settingsNav().hasAttribute('inert')).toBe(true);
+      expect(pageNav()!.hasAttribute('inert')).toBe(false);
+
+      // Back from the project's settings goes to the settings, not the main menu.
+      pageNav()!.querySelector('button')!.click();
+      await fixture.whenStable();
+      expect(pageNav()!.querySelector('button')!.textContent).toContain('Settings');
+      expect(settingsNav().hasAttribute('inert')).toBe(false);
+
+      // The settings menu leads forward to the project's settings again.
+      [...settingsNav().querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('alpha'))!
+        .click();
+      await fixture.whenStable();
+      expect(pageNav()!.hasAttribute('inert')).toBe(false);
+
+      // Leaving the project's settings for another section keeps the settings menu, now shown.
+      await TestBed.inject(Router).navigateByUrl('/settings/users');
+      await fixture.whenStable();
+      expect(pageNav()).toBeNull();
+      expect(settingsNav().hasAttribute('inert')).toBe(false);
     });
 
     it('shows the menu of another scope right away', async () => {

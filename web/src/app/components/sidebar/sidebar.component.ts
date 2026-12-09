@@ -1,4 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
@@ -17,12 +18,19 @@ interface NavItem {
 /**
  * The app's navigation. From the `lg` breakpoint a sidebar beside the page, collapsible to icons;
  * below it a drawer over the page opened from the top bar. Shown to signed-in users only (see
- * AppComponent). A page with its own menu (a project's pages) slides it in over the main menu,
- * with a way back to each.
+ * AppComponent). A page with its own menu (a project's pages) slides it in over the main menu (and
+ * a nested one over that), with a way back and forth between them.
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, CdkTrapFocus, BrandComponent, IconComponent],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    RouterLinkActive,
+    CdkTrapFocus,
+    BrandComponent,
+    IconComponent,
+  ],
   templateUrl: './sidebar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'sidebar.close()' },
@@ -35,9 +43,20 @@ export class SidebarComponent {
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly compact = this.sidebar.compact;
   protected readonly drawerOpen = this.sidebar.drawerOpen;
-  /** The page's own menu, shown in place of the main one while `menuShown` (ADR 0046). */
-  protected readonly menu = this.sidebar.menu;
-  protected readonly menuShown = computed(() => !!this.menu() && this.sidebar.menuShown());
+  /** The page's own menus, each shown in place of the one before it (ADR 0046). */
+  protected readonly menus = this.sidebar.menus;
+  /** Which menu is shown: -1 for the main menu, else an index of `menus`. */
+  protected readonly shownLevel = this.sidebar.shownLevel;
+
+  /** Where the menu at `level` sits: off to the left before the shown one, to the right after it. */
+  protected panelClass(level: number): string {
+    const shown = this.shownLevel();
+    return level < shown
+      ? '-translate-x-full opacity-0'
+      : level > shown
+        ? 'translate-x-full opacity-0'
+        : '';
+  }
   /** A closed drawer is off screen: keep it out of the tab order and the accessibility tree. */
   protected readonly offscreen = computed(() => !this.sidebar.isDesktop() && !this.drawerOpen());
 

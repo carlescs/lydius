@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { SidebarService } from '../../../../services/sidebar.service';
 import { clickDialogButton } from '../../../../testing/dialogs';
 import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ProjectDetail } from '../../models/project.model';
@@ -37,7 +38,7 @@ describe('ProjectSettingsPageComponent', () => {
   async function render(tab?: string): Promise<ComponentFixture<ProjectSettingsPageComponent>> {
     const fixture = TestBed.createComponent(ProjectSettingsPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
-    fixture.componentRef.setInput('tab', tab);
+    if (tab) fixture.componentRef.setInput('section', tab);
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/projects/p1').flush(detail);
@@ -64,36 +65,36 @@ describe('ProjectSettingsPageComponent', () => {
     expect(element.querySelector('app-project-settings')).toBeTruthy();
   });
 
-  it('opens the General tab by default and links to Rules and Quality gate tabs', async () => {
+  it('opens General by default and gives the sidebar a menu of the sections', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
-    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['General', 'Rules', 'Quality gate']);
-    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
-    expect(tabs[1].getAttribute('href')).toBe('/?tab=rules');
-    expect(tabs[2].getAttribute('href')).toBe('/?tab=quality-gate');
+    expect(element.querySelector('nav')).toBeNull();
+    const menu = TestBed.inject(SidebarService).menu()!;
+    expect(menu.scope).toBe('/settings/projects/p1');
+    expect(menu.title).toBe('alpha');
+    expect(menu.items.map((i) => [i.label, i.link])).toEqual([
+      ['General', ['/settings/projects', 'p1']],
+      ['Rules', ['/settings/projects', 'p1', 'rules']],
+      ['Quality gate', ['/settings/projects', 'p1', 'quality-gate']],
+    ]);
     expect(element.querySelector('app-project-settings')).toBeTruthy();
     expect(element.querySelector('app-project-rules')).toBeNull();
     expect(element.querySelector('app-project-quality-gate')).toBeNull();
   });
 
-  it('shows the project rules on the Rules tab', async () => {
+  it('shows the project rules in the Rules section', async () => {
     const fixture = await render('rules');
     const element = fixture.nativeElement as HTMLElement;
 
-    const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
-    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
     expect(element.querySelector('app-project-settings')).toBeNull();
     expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(5);
   });
 
-  it('shows the project quality gate on the Quality gate tab', async () => {
+  it('shows the project quality gate in the Quality gate section', async () => {
     const fixture = await render('quality-gate');
     const element = fixture.nativeElement as HTMLElement;
 
-    const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
-    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, null, 'page']);
     expect(element.querySelector('app-project-settings')).toBeNull();
     expect(element.querySelector('app-project-quality-gate')).toBeTruthy();
   });

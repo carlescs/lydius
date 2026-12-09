@@ -49,10 +49,15 @@ export class SidebarService {
   /** Mobile: whether the drawer is open. */
   readonly open = signal(false);
 
-  /** The current page's own menu, if it has one (ADR 0046). */
-  readonly menu = signal<SidebarMenu | null>(null);
-  /** Whether the sidebar shows `menu` (true) or the main menu, which the user can go back to. */
-  readonly menuShown = signal(true);
+  /**
+   * The current page's own menus, outermost first, each within the scope of the one before (the
+   * settings, then a project's settings; ADR 0046).
+   */
+  readonly menus = signal<readonly SidebarMenu[]>([]);
+  /** Which of `menus` the sidebar shows; -1 for the main menu, which the user can go back to. */
+  readonly shownLevel = signal(-1);
+  /** The innermost page menu, if any. */
+  readonly menu = computed(() => this.menus().at(-1) ?? null);
 
   /** Whether the sidebar shows icons only right now (never on mobile, where it is a drawer). */
   readonly compact = computed(() => this.isDesktop() && this.collapsed());
@@ -71,36 +76,49 @@ export class SidebarService {
     const navigations = inject(Router)
       .events.pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event) => {
-        const menu = this.menu();
-        if (menu && !withinScope(event.urlAfterRedirects, menu.scope)) {
-          this.menu.set(null);
-          this.menuShown.set(true);
+        const menus = this.menus();
+        const kept = menus.filter((m) => withinScope(event.urlAfterRedirects, m.scope));
+        if (kept.length !== menus.length) {
+          this.menus.set(kept);
+          this.shownLevel.update((level) => Math.min(level, kept.length - 1));
         }
       });
     inject(DestroyRef).onDestroy(() => navigations.unsubscribe());
   }
 
   /**
-   * Shows a page's own menu instead of the main menu. Setting it again for the same scope (a new
-   * branch, say) updates its entries and keeps whichever menu the user chose.
+   * Shows a page's own menu instead of the main menu, or of the menu whose scope holds it. Setting
+   * it again for the same scope (a new branch, say) updates its entries and keeps whichever menu the
+   * user chose. Menus whose scope does not hold it are dropped.
    */
   setMenu(menu: SidebarMenu): void {
     untracked(() => {
-      if (this.menu()?.scope !== menu.scope) {
-        this.menuShown.set(true);
-      }
-      this.menu.set(menu);
+      const menus = this.menus();
+      const isNew = !menus.some((m) => m.scope === menu.scope);
+      const next = [
+        ...menus.filter((m) => m.scope !== menu.scope && withinScope(menu.scope, m.scope)),
+        menu,
+      ];
+      this.menus.set(next);
+      this.shownLevel.update((level) =>
+        isNew ? next.length - 1 : Math.min(level, next.length - 1),
+      );
     });
   }
 
-  /** Back to the main menu; the page's menu stays one click away. */
-  showMainMenu(): void {
-    this.menuShown.set(false);
+  /** Shows the page menu at `level` of `menus`, or the main menu with -1. */
+  showLevel(level: number): void {
+    this.shownLevel.set(Math.max(-1, Math.min(level, this.menus().length - 1)));
   }
 
-  /** Back to the page's own menu. */
+  /** Back to the main menu; the page's menus stay one click away. */
+  showMainMenu(): void {
+    this.showLevel(-1);
+  }
+
+  /** Back to the innermost page menu. */
   showPageMenu(): void {
-    this.menuShown.set(true);
+    this.showLevel(this.menus().length - 1);
   }
 
   toggleCollapsed(): void {

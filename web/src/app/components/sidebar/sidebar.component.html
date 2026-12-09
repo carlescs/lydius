@@ -31,12 +31,32 @@
     </button>
   </div>
 
-  <!-- The main menu and the page's own menu side by side; the hidden one slides out and is inert. -->
+  <!-- Forward to the next page menu, while still within its scope. -->
+  <ng-template #forward let-level>
+    @if (menus()[level]; as next) {
+      <button
+        type="button"
+        class="mt-3 flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md border border-white/10 px-2.5 text-left text-sm font-medium text-fg-inverse/75 transition-colors hover:bg-white/10 hover:text-fg-inverse"
+        [attr.title]="compact() ? next.title : null"
+        (click)="sidebar.showLevel(level)"
+      >
+        <app-icon [name]="next.icon" />
+        <span
+          class="flex-1 truncate whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
+          [class.opacity-0]="compact()"
+          ><span class="sr-only">Back to </span>{{ next.title }}</span
+        >
+        <app-icon name="chevron-right" class="size-4 shrink-0" [class.hidden]="compact()" />
+      </button>
+    }
+  </ng-template>
+
+  <!-- The main menu and the page menus side by side; the ones not shown slide out and are inert. -->
   <div class="relative flex-1 overflow-hidden">
     <nav
       class="absolute inset-0 overflow-x-hidden overflow-y-auto p-3 transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none"
-      [class]="menuShown() ? '-translate-x-full opacity-0' : ''"
-      [attr.inert]="menuShown() ? '' : null"
+      [class]="panelClass(-1)"
+      [attr.inert]="shownLevel() === -1 ? null : ''"
       aria-label="Main"
     >
       <ul class="flex flex-col gap-1">
@@ -60,43 +80,28 @@
           </li>
         }
       </ul>
-      @if (menu(); as current) {
-        <!-- Back to the page's own menu, while still on that page. -->
-        <button
-          type="button"
-          class="mt-3 flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md border border-white/10 px-2.5 text-left text-sm font-medium text-fg-inverse/75 transition-colors hover:bg-white/10 hover:text-fg-inverse"
-          [attr.title]="compact() ? current.title : null"
-          (click)="sidebar.showPageMenu()"
-        >
-          <app-icon [name]="current.icon" />
-          <span
-            class="flex-1 truncate whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
-            [class.opacity-0]="compact()"
-            ><span class="sr-only">Back to </span>{{ current.title }}</span
-          >
-          <app-icon name="chevron-right" class="size-4 shrink-0" [class.hidden]="compact()" />
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="forward; context: { $implicit: 0 }" />
     </nav>
 
-    @if (menu(); as current) {
+    @for (current of menus(); track current.scope; let level = $index) {
       <nav
         class="absolute inset-0 overflow-x-hidden overflow-y-auto p-3 transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none starting:translate-x-full starting:opacity-0"
-        [class]="menuShown() ? '' : 'translate-x-full opacity-0'"
-        [attr.inert]="menuShown() ? null : ''"
+        [class]="panelClass(level)"
+        [attr.inert]="shownLevel() === level ? null : ''"
         [attr.aria-label]="current.title"
       >
+        @let back = level === 0 ? 'Main menu' : menus()[level - 1].title;
         <button
           type="button"
           class="flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md px-2.5 text-left text-sm text-fg-inverse/60 transition-colors hover:bg-white/10 hover:text-fg-inverse"
-          [attr.title]="compact() ? 'Main menu' : null"
-          (click)="sidebar.showMainMenu()"
+          [attr.title]="compact() ? back : null"
+          (click)="sidebar.showLevel(level - 1)"
         >
           <app-icon name="chevron-left" />
           <span
-            class="whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
+            class="truncate whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
             [class.opacity-0]="compact()"
-            >Main menu</span
+            >{{ back }}</span
           >
         </button>
         <p
@@ -128,6 +133,7 @@
             </li>
           }
         </ul>
+        <ng-container *ngTemplateOutlet="forward; context: { $implicit: level + 1 }" />
       </nav>
     }
   </div>
