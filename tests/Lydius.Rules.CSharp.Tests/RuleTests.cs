@@ -162,6 +162,33 @@ public sealed class RuleTests
         { "csharp/ssrf", """using System.Net.Http; using Microsoft.AspNetCore.Builder; class C { void M(WebApplication app) => app.MapGet("/fetch", (HttpClient http, string host) => http.GetAsync($"https://{host}/status")); }""" },
         { "csharp/ssrf", """using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class ProxyController : ControllerBase { [HttpGet] public Task<HttpResponseMessage> Lookup(HttpClient http, string slug) => http.GetAsync("https://internal.api/items/" + slug); }""" },
 
+        // Open redirects (CWE-601)
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpGet] public IActionResult Login(string returnUrl) => Redirect(returnUrl); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpPost] public IActionResult Done() { var next = Request.Query["next"].ToString(); return RedirectPermanent(next); } }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Builder; using Microsoft.AspNetCore.Http; class C { void M(WebApplication app) => app.MapGet("/go", (string to) => Results.Redirect(to)); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class LinksController : ControllerBase { [HttpGet] public void Go(string host) => Response.Redirect($"https://{host}/welcome"); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class LinksController : ControllerBase { [HttpGet] public IActionResult Go(string path) => new RedirectResult("/" + path); }""" },
+
+        // Insecure cookies (CWE-1004, CWE-614)
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { CookieOptions M() => new CookieOptions { HttpOnly = false, Secure = true }; }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(CookieOptions o) { o.Secure = false; } }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; using Microsoft.AspNetCore.Authentication.Cookies; class C { void M(CookieAuthenticationOptions o) { o.Cookie.SecurePolicy = CookieSecurePolicy.None; } }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Builder; using Microsoft.AspNetCore.CookiePolicy; class C { void M(CookiePolicyOptions o) { o.HttpOnly = HttpOnlyPolicy.None; } }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r, string t) => r.Cookies.Append("session_id", t); }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r, string t) => r.Cookies.Append("AuthToken", t, new CookieOptions { HttpOnly = true }); }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r, string t) { var o = new CookieOptions { Secure = true }; r.Cookies.Append("refresh", t, o); } }""" },
+
+        // Insecure JSON type handling (CWE-502)
+        { "csharp/type-name-handling", """using Newtonsoft.Json; class C { JsonSerializerSettings S = new() { TypeNameHandling = TypeNameHandling.All }; }""" },
+        { "csharp/type-name-handling", """using Newtonsoft.Json; class C { object M(string json) => JsonConvert.DeserializeObject(json, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.Auto })!; }""" },
+        { "csharp/type-name-handling", """using Newtonsoft.Json; class C { void M(JsonSerializer s) { s.TypeNameHandling = TypeNameHandling.Objects; } }""" },
+        { "csharp/type-name-handling", """using System.Web.Script.Serialization; class C { object M(string json) => new JavaScriptSerializer(new SimpleTypeResolver()).DeserializeObject(json); }""" },
+
+        // Empty catch blocks (CWE-390)
+        { "csharp/empty-catch", """class C { void M() { try { System.IO.File.Delete("x"); } catch { } } }""" },
+        { "csharp/empty-catch", """class C { void M() { try { System.IO.File.Delete("x"); } catch (System.IO.IOException) { } } }""" },
+        { "csharp/empty-catch", """class C { void M() { try { System.IO.File.Delete("x"); } catch (System.Exception ex) when (ex is not System.OutOfMemoryException) { } } }""" },
+
         // Request size limit disabled (CWE-770)
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [DisableRequestSizeLimit] public object Post() => null!; }""" },
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Server.Kestrel.Core; class C { void M(KestrelServerLimits l) => l.MaxRequestBodySize = null; }""" },
@@ -349,6 +376,40 @@ public sealed class RuleTests
         { "csharp/ssrf", """using System.Net.Http; using System.Threading.Tasks; class ApiClient { public Task<string> Fetch(HttpClient http, string url) => http.GetStringAsync(url); }""" },
         { "csharp/ssrf", """using System; using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class OrdersController : ControllerBase { [HttpGet] public Task<string> Get(HttpClient http, Guid id, string tag) => http.GetStringAsync($"https://orders.internal/{id}?tag={Uri.EscapeDataString(tag)}"); }""" },
         { "csharp/ssrf", """using System; using System.Net.Http; using System.Threading.Tasks; using Microsoft.AspNetCore.Mvc; class WebhooksController : ControllerBase { [HttpPost] public async Task<string> Send(HttpClient http, string url) { var uri = new Uri(url); if (uri.Host != "hooks.example.com") return ""; return await http.GetStringAsync(uri); } }""" },
+
+        // Fixed targets, LocalRedirect, IsLocalUrl and host checks, code outside handlers
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpGet] public IActionResult Login(string returnUrl) => LocalRedirect(returnUrl); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpGet] public IActionResult Login(string returnUrl) => Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : Redirect("/"); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class AccountController : Controller { [HttpGet] public IActionResult Login(string returnUrl) { if (!Url.IsLocalUrl(returnUrl)) return BadRequest(); return Redirect(returnUrl); } }""" },
+        { "csharp/open-redirect", """using System; using Microsoft.AspNetCore.Mvc; class LinksController : Controller { [HttpGet] public IActionResult Go(string url) { var uri = new Uri(url); if (uri.Host != "docs.example.com") return BadRequest(); return Redirect(url); } }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class OrdersController : Controller { [HttpGet] public IActionResult Show(string id) => Redirect("/orders/" + id); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class OrdersController : Controller { [HttpGet] public IActionResult Show(string id) => Redirect($"https://shop.example.com/orders/{id}"); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class OrdersController : Controller { [HttpGet] public IActionResult Show(int id) => Redirect("https://shop.example.com/" + id); }""" },
+        { "csharp/open-redirect", """class Navigator { public void Redirect(string url) { } void M(string url) => Redirect(url); }""" },
+        { "csharp/open-redirect", """using Microsoft.AspNetCore.Mvc; class HomeController : Controller { [HttpGet] public IActionResult Index() => Redirect("/dashboard"); }""" },
+
+        // Flags on, other types, other cookies, options the rule cannot see
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { CookieOptions M() => new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict }; }""" },
+        { "csharp/insecure-cookie", """class Settings { public bool Secure { get; set; } } class C { void M(Settings s) { s.Secure = false; } }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; using Microsoft.AspNetCore.Authentication.Cookies; class C { void M(CookieAuthenticationOptions o) { o.Cookie.SecurePolicy = CookieSecurePolicy.Always; } }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r, string t) => r.Cookies.Append("session_id", t, new CookieOptions { HttpOnly = true, Secure = true }); }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r, string t) { var o = new CookieOptions { HttpOnly = true }; o.Secure = true; r.Cookies.Append("session_id", t, o); } }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r, string t, CookieOptions o) => r.Cookies.Append("session_id", t, o); }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r) => r.Cookies.Append("theme", "dark"); }""" },
+        { "csharp/insecure-cookie", """using Microsoft.AspNetCore.Http; class C { void M(HttpResponse r) => r.Cookies.Append("consideration", "x"); }""" },
+
+        // None, a binder restricting the types, other enums and serializers
+        { "csharp/type-name-handling", """using Newtonsoft.Json; class C { JsonSerializerSettings S = new() { TypeNameHandling = TypeNameHandling.None }; }""" },
+        { "csharp/type-name-handling", """using Newtonsoft.Json; class C { JsonSerializerSettings S = new() { TypeNameHandling = TypeNameHandling.Auto, SerializationBinder = new KnownTypesBinder() }; }""" },
+        { "csharp/type-name-handling", """using Newtonsoft.Json; class C { JsonSerializerSettings M() { var s = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.Objects }; s.SerializationBinder = new KnownTypesBinder(); return s; } }""" },
+        { "csharp/type-name-handling", """enum TypeNameHandling { None, All } class Options { public TypeNameHandling TypeNameHandling { get; set; } } class C { void M(Options o) { o.TypeNameHandling = TypeNameHandling.All; } }""" },
+        { "csharp/type-name-handling", """using System.Web.Script.Serialization; class C { object M(string json) => new JavaScriptSerializer().DeserializeObject(json); }""" },
+
+        // Statements, comments, cancellation
+        { "csharp/empty-catch", """class C { void M() { try { System.IO.File.Delete("x"); } catch (System.IO.IOException e) { System.Console.Error.WriteLine(e); } } }""" },
+        { "csharp/empty-catch", """class C { void M() { try { System.IO.File.Delete("x"); } catch (System.IO.IOException) { /* already gone */ } } }""" },
+        { "csharp/empty-catch", "class C { void M() { try { System.IO.File.Delete(\"x\"); } catch (System.IO.IOException)\n{\n    // best effort\n} } }" },
+        { "csharp/empty-catch", """using System; using System.Threading.Tasks; class C { async Task M(Task t) { try { await t; } catch (OperationCanceledException) { } } }""" },
 
         // Explicit bounded request limits and unrelated properties.
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [RequestSizeLimit(25_000_000)] public object Post() => null!; }""" },
