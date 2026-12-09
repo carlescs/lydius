@@ -17,7 +17,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 27.
-- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 11.
+- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 13.
 - HTML and CSS rules using tree-sitter: 5 HTML and 3 CSS rules (see M9).
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
