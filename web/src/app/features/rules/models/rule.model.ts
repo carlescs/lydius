@@ -44,6 +44,33 @@ export interface RuleDefinition {
 /** A project's parameter values: rule id → parameter name → value. Missing values take the default. */
 export type RuleSettings = Readonly<Record<string, Readonly<Record<string, RuleParameterValue>>>>;
 
+/**
+ * Severities given to rules in place of their own: rule id → severity (ADR 0048). The server keeps one map for
+ * every project and one per project, which wins; dependency advisories keep each advisory's severity.
+ */
+export type SeverityOverrides = Readonly<Record<string, Severity>>;
+
+/** Whether two override maps hold the same severities (ignoring key order). */
+export function sameOverrides(a: SeverityOverrides, b: SeverityOverrides): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/** `overrides` with `ruleId` set to `severity`, or left out when `severity` is null. */
+export function withOverride(
+  overrides: SeverityOverrides,
+  ruleId: string,
+  severity: Severity | null,
+): SeverityOverrides {
+  const next: Record<string, Severity> = { ...overrides };
+  if (severity === null) {
+    delete next[ruleId];
+  } else {
+    next[ruleId] = severity;
+  }
+  return next;
+}
+
 /** Rules of one plugin (or the built-in dependency advisories), in the server's order. */
 export interface RuleGroup {
   /** The plugin id, or `builtin` for the dependency advisories. */

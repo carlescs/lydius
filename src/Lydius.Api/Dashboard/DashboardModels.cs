@@ -86,7 +86,9 @@ public sealed record ProjectDetail(
     int DefaultBranchWindowDays = BranchWindowLimits.DefaultDays,
     QualityGatePolicy? QualityGate = null,
     QualityGatePolicy? EffectiveQualityGate = null,
-    QualityGatePolicy? DefaultQualityGate = null);
+    QualityGatePolicy? DefaultQualityGate = null,
+    SeverityOverrides? SeverityOverrides = null,
+    SeverityOverrides? DefaultSeverityOverrides = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

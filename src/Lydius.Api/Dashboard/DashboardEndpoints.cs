@@ -244,7 +244,9 @@ internal static class DashboardEndpoints
             defaultWindowDays,
             project.QualityGate,
             effectiveQualityGate,
-            defaultQualityGate));
+            defaultQualityGate,
+            project.SeverityOverrides,
+            serverSettings.SeverityOverrides));
     }
 
     private static async Task<IResult> ListMergeRequestsAsync(

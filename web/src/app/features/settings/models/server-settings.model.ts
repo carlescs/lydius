@@ -1,4 +1,5 @@
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
+import { SeverityOverrides } from '../../rules/models/rule.model';
 
 /** `GET /api/admin/settings`: settings admins change in the dashboard. */
 export interface ServerSettings {
@@ -10,4 +11,9 @@ export interface ServerSettings {
   readonly analysisRetentionDays: number;
   /** Default quality gate policy for projects without an override. */
   readonly qualityGate: QualityGatePolicy;
+  /**
+   * Severities every project gives rules in place of their own (rule id → severity), unless a project overrides
+   * them too (ADR 0048). Sending it replaces the map: a rule left out goes back to its own severity.
+   */
+  readonly severityOverrides: SeverityOverrides;
 }

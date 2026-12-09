@@ -1,26 +1,34 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Rules;
 using Lydius.Core.Contracts;
+using Lydius.Core.Rules;
 using Lydius.Data;
 using Lydius.Data.Entities;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Settings;
 
-/// <summary>Settings admins change in the dashboard (Settings → Server and Settings → Quality gate).</summary>
+/// <summary>Settings admins change in the dashboard (Settings → Server, Settings → Quality gate and the severities of Settings → Rules).</summary>
 internal static class ServerSettingsEndpoints
 {
     public sealed record ServerSettingsResponse(
         bool McpEnabled,
         int ActiveBranchWindowDays,
         int AnalysisRetentionDays,
-        QualityGatePolicy QualityGate);
+        QualityGatePolicy QualityGate,
+        SeverityOverrides SeverityOverrides);
 
-    /// <summary>Fields left out (null) keep their value.</summary>
+    /// <summary>
+    /// Fields left out (null) keep their value. <c>SeverityOverrides</c> replaces the server-wide severity overrides
+    /// (rule id → severity; ADR 0048): a rule left out goes back to its own severity.
+    /// </summary>
     public sealed record UpdateServerSettingsRequest(
         bool? McpEnabled = null,
         int? ActiveBranchWindowDays = null,
         int? AnalysisRetentionDays = null,
-        QualityGatePolicy? QualityGate = null);
+        QualityGatePolicy? QualityGate = null,
+        SeverityOverrides? SeverityOverrides = null);
 
     public static RouteGroupBuilder MapServerSettingsEndpoints(this RouteGroupBuilder admin)
     {
@@ -31,7 +39,8 @@ internal static class ServerSettingsEndpoints
                 settings.McpEnabled,
                 settings.ActiveBranchWindowDays,
                 settings.AnalysisRetentionDays,
-                settings.QualityGate);
+                settings.QualityGate,
+                settings.SeverityOverrides);
         });
 
         admin.MapPatch("/settings", UpdateSettingsAsync);
@@ -39,7 +48,8 @@ internal static class ServerSettingsEndpoints
         return admin;
     }
 
-    private static async Task<IResult> UpdateSettingsAsync(UpdateServerSettingsRequest request, LydiusDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateSettingsAsync(
+        UpdateServerSettingsRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
     {
         if (request.ActiveBranchWindowDays is { } days && !BranchWindowLimits.IsValid(days))
         {
@@ -69,6 +79,18 @@ internal static class ServerSettingsEndpoints
             db.ServerSettings.Add(settings);
         }
 
+        if (request.SeverityOverrides is not null)
+        {
+            var (overrides, overrideErrors) = RuleSettingsValidator.ValidateSeverityOverrides(
+                rules, request.SeverityOverrides, settings.SeverityOverrides, dropDefaults: true);
+            if (overrideErrors is not null)
+            {
+                return Results.ValidationProblem(overrideErrors);
+            }
+
+            settings.SeverityOverrides = overrides!;
+        }
+
         if (request.McpEnabled is { } mcpEnabled)
         {
             settings.McpEnabled = mcpEnabled;
@@ -94,7 +116,8 @@ internal static class ServerSettingsEndpoints
             settings.McpEnabled,
             settings.ActiveBranchWindowDays,
             settings.AnalysisRetentionDays,
-            settings.QualityGate));
+            settings.QualityGate,
+            settings.SeverityOverrides));
     }
 }
 
@@ -118,4 +141,13 @@ internal static class ServerSettingsStore
 
     public static async Task<QualityGatePolicy> QualityGateAsync(LydiusDbContext db, CancellationToken ct) =>
         (await GetAsync(db, ct)).QualityGate;
+
+    /// <summary>The server-wide severity overrides (ADR 0048).</summary>
+    public static async Task<SeverityOverrides> SeverityOverridesAsync(LydiusDbContext db, CancellationToken ct) =>
+        await db.ServerSettings
+            .AsNoTracking()
+            .Where(s => s.Id == ServerSettings.SingletonId)
+            .Select(s => s.SeverityOverrides)
+            .SingleOrDefaultAsync(ct)
+        ?? [];
 }

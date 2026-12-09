@@ -36,7 +36,13 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         // Rules the project turned off count neither way: their findings are dropped (an older CLI may still
         // send them), and their findings in the baseline are not "fixed" (ADR 0020).
         var disabled = project.DisabledRules.ToHashSet(StringComparer.Ordinal);
-        var findings = request.Findings.Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled)).ToList();
+
+        // Severities the server or the project gave rules replace the ones reported (ADR 0048), also from older CLIs.
+        var severities = SeverityOverrides.Merge(await ServerSettingsStore.SeverityOverridesAsync(db, ct), project.SeverityOverrides);
+        var findings = request.Findings
+            .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+            .Select(f => f with { Severity = severities.Apply(f.Kind, f.RuleId, f.Severity) })
+            .ToList();
 
         var targetBranch = request.MergeRequest?.TargetBranch.Trim();
         var baseline = await FindBaselineAsync(project, branch, targetBranch, ct);

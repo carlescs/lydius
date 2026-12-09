@@ -8,9 +8,10 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
+import { Severity } from '../../../../models/analysis.model';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { RuleParameterFieldComponent } from '../../../rules/components/rule-parameter-field/rule-parameter-field.component';
+import { SeveritySelectComponent } from '../../../rules/components/severity-select/severity-select.component';
 import {
   groupRules,
   parameterError,
@@ -20,8 +21,11 @@ import {
   RuleParameterDefinition,
   RuleParameterValue,
   RuleSettings,
+  sameOverrides,
   sameSettings,
   settingsToSave,
+  SeverityOverrides,
+  withOverride,
 } from '../../../rules/models/rule.model';
 import { RulesService } from '../../../rules/services/rules.service';
 import { ProjectDetail } from '../../models/project.model';
@@ -29,12 +33,13 @@ import { ProjectsService } from '../../services/projects.service';
 
 /**
  * Which rules run on a project and how they are set up: one checkbox per rule, grouped by plugin, and a
- * form control for each parameter a rule declares, built from its definition (ADR 0040). Saved together.
+ * form control for each parameter a rule declares, built from its definition (ADR 0040), and the severity
+ * its findings get: inherited from the server-wide settings, or the project's own (ADR 0048). Saved together.
  * Admins only.
  */
 @Component({
   selector: 'app-project-rules',
-  imports: [SeverityBadgeComponent, RuleParameterFieldComponent],
+  imports: [SeveritySelectComponent, RuleParameterFieldComponent],
   templateUrl: './project-rules.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -54,6 +59,12 @@ export class ProjectRulesComponent {
   protected readonly settings = signal<
     Readonly<Record<string, Readonly<Record<string, RuleParameterValue | null>>>>
   >({});
+  /** The project's severity overrides as edited (not saved yet); rules left out inherit. */
+  protected readonly overrides = signal<SeverityOverrides>({});
+  /** How many of the listed rules have a severity the project chose. */
+  protected readonly overrideCount = computed(
+    () => this.rules.value().filter((rule) => rule.id in this.overrides()).length,
+  );
   /** Every parameter holds a valid value. */
   protected readonly settingsValid = computed(() =>
     this.rules
@@ -67,7 +78,8 @@ export class ProjectRulesComponent {
   protected readonly dirty = computed(
     () =>
       !sameIds(this.disabled(), new Set(this.project().disabledRules)) ||
-      !sameSettings(this.toSave(), this.project().ruleSettings),
+      !sameSettings(this.toSave(), this.project().ruleSettings) ||
+      !sameOverrides(this.overrides(), this.project().severityOverrides ?? {}),
   );
   protected readonly enabledCount = computed(
     () => this.rules.value().filter((rule) => !this.disabled().has(rule.id)).length,
@@ -82,7 +94,31 @@ export class ProjectRulesComponent {
     effect(() => {
       this.disabled.set(new Set(this.project().disabledRules));
       this.settings.set(this.project().ruleSettings);
+      this.overrides.set(this.project().severityOverrides ?? {});
     });
+  }
+
+  /** The severity a rule gets without a project override: the server-wide one, else its own. */
+  protected inherited(rule: RuleDefinition): Severity | null {
+    return this.project().defaultSeverityOverrides?.[rule.id] ?? rule.severity;
+  }
+
+  protected overrideOf(rule: RuleDefinition): Severity | null {
+    return this.overrides()[rule.id] ?? null;
+  }
+
+  protected setOverride(rule: RuleDefinition, severity: Severity | null): void {
+    this.overrides.set(withOverride(this.overrides(), rule.id, severity));
+    this.notice.set(null);
+  }
+
+  /** Every listed rule inherits its severity again (saved with the rest). */
+  protected resetOverrides(): void {
+    const listed = new Set(this.rules.value().map((rule) => rule.id));
+    this.overrides.set(
+      Object.fromEntries(Object.entries(this.overrides()).filter(([id]) => !listed.has(id))),
+    );
+    this.notice.set(null);
   }
 
   /** The value a parameter's field shows: as edited, else the project's, else the default. */
@@ -129,6 +165,7 @@ export class ProjectRulesComponent {
   protected reset(): void {
     this.disabled.set(new Set(this.project().disabledRules));
     this.settings.set(this.project().ruleSettings);
+    this.overrides.set(this.project().severityOverrides ?? {});
     this.notice.set(null);
     this.error.set(null);
   }
@@ -142,6 +179,7 @@ export class ProjectRulesComponent {
       await this.projects.update(this.project().id, {
         disabledRules,
         ruleSettings: this.toSave(),
+        severityOverrides: this.overrides(),
       });
       this.notice.set('Rules saved. They apply from the next scan.');
       this.saved.emit();

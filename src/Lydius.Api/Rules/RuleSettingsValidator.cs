@@ -1,3 +1,4 @@
+using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Plugins;
 
@@ -15,6 +16,56 @@ internal static class RuleSettingsValidator
         return unknown.Count == 0
             ? null
             : new() { ["disabledRules"] = [$"Unknown rules: {string.Join(", ", unknown.Select(r => r ?? "null"))}."] };
+    }
+
+    /// <summary>
+    /// Checks severity overrides (rule id → severity; ADR 0048). Rules that are not loaded keep the override they had, even
+    /// when the client leaves them out; dependency advisories cannot be overridden. With <paramref name="dropDefaults"/>, an
+    /// override equal to the rule's own severity is not stored: the server-wide map does that, while a project keeps it,
+    /// since it pins the rule's severity against a server-wide override.
+    /// </summary>
+    /// <returns>The overrides to store, or the errors by field (<c>severityOverrides.&lt;rule&gt;</c>).</returns>
+    public static (SeverityOverrides? Overrides, Dictionary<string, string[]>? Errors) ValidateSeverityOverrides(
+        IRuleRegistry registry, IReadOnlyDictionary<string, Severity> requested, IReadOnlyDictionary<string, Severity> current, bool dropDefaults)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var overrides = new SeverityOverrides();
+        foreach (var (ruleId, severity) in requested)
+        {
+            if (!Enum.IsDefined(severity))
+            {
+                errors[$"severityOverrides.{ruleId}"] = ["Unknown severity."];
+            }
+            else if (!SeverityOverrides.CanOverride(ruleId))
+            {
+                errors[$"severityOverrides.{ruleId}"] = ["Dependency advisories keep the severity of each advisory."];
+            }
+            else if (registry.Find(ruleId) is { } rule)
+            {
+                if (!dropDefaults || rule.Severity != severity)
+                {
+                    overrides[ruleId] = severity;
+                }
+            }
+            else if (current.TryGetValue(ruleId, out var kept))
+            {
+                overrides[ruleId] = kept; // a rule of a plugin that is not loaded: keep what it had
+            }
+            else
+            {
+                errors[$"severityOverrides.{ruleId}"] = ["Unknown rule."];
+            }
+        }
+
+        foreach (var (ruleId, severity) in current)
+        {
+            if (registry.Find(ruleId) is null && !overrides.ContainsKey(ruleId))
+            {
+                overrides[ruleId] = severity;
+            }
+        }
+
+        return errors.Count > 0 ? (null, errors) : (overrides, null);
     }
 
     /// <returns>The settings to store, or the errors by field (<c>ruleSettings.&lt;rule&gt;.&lt;parameter&gt;</c>).</returns>
