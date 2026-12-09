@@ -173,6 +173,32 @@ internal sealed partial class PackageRegistryClient(
         }
 
         var sb = new StringBuilder(Math.Min(raw.Length, PackageMetadata.MaxDescriptionLength));
+        var pendingSpace = CollapseWhitespace(raw, sb);
+
+        if (sb.Length == 0)
+        {
+            return null;
+        }
+
+        if (sb.Length > PackageMetadata.MaxDescriptionLength)
+        {
+            sb.Length = PackageMetadata.MaxDescriptionLength - 1;
+            sb.Append('…');
+        }
+        else if (sb.Length == PackageMetadata.MaxDescriptionLength && pendingSpace)
+        {
+            sb[PackageMetadata.MaxDescriptionLength - 1] = '…';
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Appends <paramref name="raw"/> to <paramref name="sb"/> with runs of whitespace collapsed to one space and leading
+    /// whitespace dropped, stopping at the description limit. Returns whether whitespace was pending when it stopped.
+    /// </summary>
+    private static bool CollapseWhitespace(string raw, StringBuilder sb)
+    {
         var pendingSpace = false;
         foreach (var ch in raw)
         {
@@ -205,22 +231,7 @@ internal sealed partial class PackageRegistryClient(
             sb.Append(ch);
         }
 
-        if (sb.Length == 0)
-        {
-            return null;
-        }
-
-        if (sb.Length > PackageMetadata.MaxDescriptionLength)
-        {
-            sb.Length = PackageMetadata.MaxDescriptionLength - 1;
-            sb.Append('…');
-        }
-        else if (sb.Length == PackageMetadata.MaxDescriptionLength && pendingSpace)
-        {
-            sb[PackageMetadata.MaxDescriptionLength - 1] = '…';
-        }
-
-        return sb.ToString();
+        return pendingSpace;
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Package metadata lookup failed for {Ecosystem} {Name}@{Version}: {Error}")]

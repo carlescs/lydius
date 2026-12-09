@@ -29,29 +29,7 @@ internal static class FixLocator
         var beforeKeys = before.Select(Key).ToArray();
         var currentKeys = current.Select(Key).ToArray();
 
-        var positions = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-        for (var j = 0; j < currentKeys.Length; j++)
-        {
-            if (Significant(currentKeys[j]))
-            {
-                (positions.TryGetValue(currentKeys[j], out var list) ? list : positions[currentKeys[j]] = []).Add(j);
-            }
-        }
-
-        // Each meaningful line of the snippet votes for every place it now stands at: the snippet moved by the
-        // offset most of its lines agree on.
-        var votes = new Dictionary<int, int>();
-        for (var i = 0; i < beforeKeys.Length; i++)
-        {
-            if (positions.TryGetValue(beforeKeys[i], out var at) && at.Count <= MaxOccurrences)
-            {
-                foreach (var j in at)
-                {
-                    votes[j - i] = votes.GetValueOrDefault(j - i) + 1;
-                }
-            }
-        }
-
+        var votes = Votes(beforeKeys, currentKeys);
         if (votes.Count == 0)
         {
             return null;
@@ -80,6 +58,36 @@ internal static class FixLocator
         var end = Math.Min(current.Count - 1, lastCurrent + (before.Count - 1 - lastBefore));
         end = Math.Min(Math.Max(start, end), start + MaxLines - 1);
         return (start + 1, end + 1);
+    }
+
+    /// <summary>
+    /// Each meaningful line of the snippet votes for every place it now stands at: the snippet moved by the offset most
+    /// of its lines agree on. Returns the votes by offset.
+    /// </summary>
+    private static Dictionary<int, int> Votes(string[] beforeKeys, string[] currentKeys)
+    {
+        var positions = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var j = 0; j < currentKeys.Length; j++)
+        {
+            if (Significant(currentKeys[j]))
+            {
+                (positions.TryGetValue(currentKeys[j], out var list) ? list : positions[currentKeys[j]] = []).Add(j);
+            }
+        }
+
+        var votes = new Dictionary<int, int>();
+        for (var i = 0; i < beforeKeys.Length; i++)
+        {
+            if (positions.TryGetValue(beforeKeys[i], out var at) && at.Count <= MaxOccurrences)
+            {
+                foreach (var j in at)
+                {
+                    votes[j - i] = votes.GetValueOrDefault(j - i) + 1;
+                }
+            }
+        }
+
+        return votes;
     }
 
     /// <summary>The pairs of equal lines (indexes in <paramref name="a"/> and <paramref name="b"/>) of a longest common

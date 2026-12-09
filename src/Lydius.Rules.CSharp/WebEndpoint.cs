@@ -180,42 +180,34 @@ internal static class WebEndpoint
     {
         for (var current = node; current is not null and not MemberDeclarationSyntax; current = current.Parent)
         {
-            if (current.Parent is IfStatementSyntax ifStmt)
+            if ((current.Parent is IfStatementSyntax ifStmt && IsGatedBy(ifStmt, node))
+                || (current is BlockSyntax block && FollowsExitingGuard(block, node)))
             {
-                var inThen = ifStmt.Statement.Span.Contains(node.Span);
-                var inElse = ifStmt.Else?.Span.Contains(node.Span) == true;
-                if (inThen && MentionsEnvironmentGate(ifStmt.Condition, negated: false))
-                {
-                    return true;
-                }
-
-                if (inElse && MentionsEnvironmentGate(ifStmt.Condition, negated: true))
-                {
-                    return true;
-                }
-            }
-
-            if (current is BlockSyntax block)
-            {
-                foreach (var statement in block.Statements)
-                {
-                    if (statement.SpanStart >= node.SpanStart)
-                    {
-                        break;
-                    }
-
-                    if (statement is IfStatementSyntax guard
-                        && MentionsEnvironmentGate(guard.Condition, negated: true)
-                        && UnconditionallyExits(guard.Statement))
-                    {
-                        return true;
-                    }
-                }
+                return true;
             }
         }
 
         return false;
     }
+
+    /// <summary>True when <paramref name="node"/> is in the branch of <paramref name="ifStmt"/> that runs in development.</summary>
+    private static bool IsGatedBy(IfStatementSyntax ifStmt, SyntaxNode node)
+    {
+        if (ifStmt.Statement.Span.Contains(node.Span) && MentionsEnvironmentGate(ifStmt.Condition, negated: false))
+        {
+            return true;
+        }
+
+        return ifStmt.Else?.Span.Contains(node.Span) == true && MentionsEnvironmentGate(ifStmt.Condition, negated: true);
+    }
+
+    /// <summary>True when a statement before <paramref name="node"/> in <paramref name="block"/> leaves unless in development.</summary>
+    private static bool FollowsExitingGuard(BlockSyntax block, SyntaxNode node) =>
+        block.Statements
+            .TakeWhile(statement => statement.SpanStart < node.SpanStart)
+            .Any(statement => statement is IfStatementSyntax guard
+                && MentionsEnvironmentGate(guard.Condition, negated: true)
+                && UnconditionallyExits(guard.Statement));
 
     /// <summary>Checks whether a class declaration is an ASP.NET controller or Razor page model.</summary>
     public static bool IsControllerOrPageType(ClassDeclarationSyntax typeDecl, SemanticModel model, CancellationToken ct)

@@ -273,19 +273,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         var issues = await db.Issues.Where(i => i.BranchId == branchId).ToDictionaryAsync(i => i.Fingerprint, StringComparer.Ordinal, ct);
         var triaged = new HashSet<string>(StringComparer.Ordinal);
 
-        // A new issue takes the dismissal of its fingerprint on another branch of the project, so a false positive
-        // dismissed on a merge request stays dismissed on the branch it is merged into (ADR 0032, 0033).
         var unseen = current.Keys.Where(fp => !issues.ContainsKey(fp)).ToArray();
-        var inherited = unseen.Length == 0
-            ? []
-            : (await db.Issues
-                    .AsNoTracking()
-                    .Where(i => i.ProjectId == projectId && i.BranchId != branchId && unseen.Contains(i.Fingerprint)
-                        && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix))
-                    .Select(i => new { i.Fingerprint, i.Status, i.DismissedAt, i.DismissedBy, i.DismissalComment, i.DismissedInAnalysisId })
-                    .ToListAsync(ct))
-                .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
+        var inherited = await DismissalsElsewhereAsync(projectId, branchId, unseen, ct);
 
         foreach (var fingerprint in current.Keys)
         {
@@ -303,22 +292,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             }
             else
             {
-                issue = new Issue
+                issue = NewIssue(projectId, branchId, analysisId, fingerprint, inherited.GetValueOrDefault(fingerprint));
+                if (issue.Status != IssueStatus.Open)
                 {
-                    Id = Guid.CreateVersion7(),
-                    ProjectId = projectId,
-                    BranchId = branchId,
-                    Fingerprint = fingerprint,
-                    Status = IssueStatus.Open,
-                    FirstSeenAnalysisId = analysisId,
-                };
-                if (inherited.TryGetValue(fingerprint, out var dismissal))
-                {
-                    issue.Status = dismissal.Status;
-                    issue.DismissedAt = dismissal.DismissedAt;
-                    issue.DismissedBy = dismissal.DismissedBy;
-                    issue.DismissalComment = dismissal.DismissalComment;
-                    issue.DismissedInAnalysisId = dismissal.DismissedInAnalysisId;
                     triaged.Add(fingerprint);
                 }
 
@@ -338,6 +314,42 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
 
         return triaged;
     }
+
+    /// <summary>
+    /// The latest dismissal of each fingerprint on another branch of the project. A new issue takes it, so a false
+    /// positive dismissed on a merge request stays dismissed on the branch it is merged into (ADR 0032, 0033).
+    /// </summary>
+    private async Task<Dictionary<string, Issue>> DismissalsElsewhereAsync(Guid projectId, Guid branchId, string[] fingerprints, CancellationToken ct)
+    {
+        if (fingerprints.Length == 0)
+        {
+            return [];
+        }
+
+        var dismissed = await db.Issues
+            .AsNoTracking()
+            .Where(i => i.ProjectId == projectId && i.BranchId != branchId && fingerprints.Contains(i.Fingerprint)
+                && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix))
+            .ToListAsync(ct);
+        return dismissed
+            .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
+    }
+
+    /// <summary>A new open issue, or dismissed like <paramref name="dismissal"/> when its fingerprint is dismissed elsewhere.</summary>
+    private static Issue NewIssue(Guid projectId, Guid branchId, Guid analysisId, string fingerprint, Issue? dismissal) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        ProjectId = projectId,
+        BranchId = branchId,
+        Fingerprint = fingerprint,
+        Status = dismissal?.Status ?? IssueStatus.Open,
+        FirstSeenAnalysisId = analysisId,
+        DismissedAt = dismissal?.DismissedAt,
+        DismissedBy = dismissal?.DismissedBy,
+        DismissalComment = dismissal?.DismissalComment,
+        DismissedInAnalysisId = dismissal?.DismissedInAnalysisId,
+    };
 
     private async Task<long?> EnsureDependencySnapshotAsync(IReadOnlyList<UploadedDependency> dependencies, CancellationToken ct)
     {

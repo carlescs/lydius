@@ -75,13 +75,13 @@ public sealed class ComplexityUploadValidationTests
     }
 
     private static UploadedFinding Finding(ComplexityBreakdown complexity) => new(
-        "csharp/complexity",
+        "csharp/cyclomatic-complexity",
         FindingKind.Sast,
         Severity.Low,
         "'M' has a cyclomatic complexity of 3.",
         "src/C.cs",
         Line: 4,
-        Fingerprint.Compute("csharp/complexity", "src/C.cs", "C.M", "(int a)").Value,
+        Fingerprint.Compute("csharp/cyclomatic-complexity", "src/C.cs", "C.M", "(int a)").Value,
         HelpUri: null,
         Complexity: complexity);
 }

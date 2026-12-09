@@ -67,14 +67,9 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
                 continue;
             }
 
-            string text;
-            try
+            var text = await TryReadTextAsync(file, path, problems, ct);
+            if (text is null)
             {
-                text = await File.ReadAllTextAsync(file, ct);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                problems.Add($"{path}: {ex.Message}");
                 continue;
             }
 
@@ -90,23 +85,7 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
                 continue;
             }
 
-            var lines = text.Split('\n');
-            foreach (var finding in Analyze(path, text, dialect, ct))
-            {
-                if (!fingerprints.Add(finding.Fingerprint.Value))
-                {
-                    continue;
-                }
-
-                if (IsAllowed(lines, finding.Location.StartLine ?? 1))
-                {
-                    allowed++;
-                }
-                else
-                {
-                    findings.Add(finding);
-                }
-            }
+            allowed += Keep(Analyze(path, text, dialect, ct), text.Split('\n'), fingerprints, findings);
         }
 
         return new TypeScriptResult(
@@ -115,6 +94,38 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
             skipped,
             allowed,
             problems);
+    }
+
+    /// <summary>Adds the findings not seen before to <paramref name="findings"/>, leaving out those allowed inline; returns how many were allowed.</summary>
+    private static int Keep(IEnumerable<Finding> found, string[] lines, HashSet<string> fingerprints, List<Finding> findings)
+    {
+        var allowed = 0;
+        foreach (var finding in found.Where(f => fingerprints.Add(f.Fingerprint.Value)))
+        {
+            if (IsAllowed(lines, finding.Location.StartLine ?? 1))
+            {
+                allowed++;
+            }
+            else
+            {
+                findings.Add(finding);
+            }
+        }
+
+        return allowed;
+    }
+
+    private static async Task<string?> TryReadTextAsync(string file, string path, List<string> problems, CancellationToken ct)
+    {
+        try
+        {
+            return await File.ReadAllTextAsync(file, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"{path}: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>Runs the rules on one file. <paramref name="path"/> is relative to the workspace root.</summary>

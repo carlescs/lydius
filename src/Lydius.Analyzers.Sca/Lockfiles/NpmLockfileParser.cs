@@ -68,7 +68,13 @@ public static class NpmLockfileParser
     {
         var nodes = new Dictionary<string, int>(StringComparer.Ordinal);
         var links = new Dictionary<string, string>(StringComparer.Ordinal);
+        AddNodes(packages, graph, nodes, links);
+        AddEdges(packages, graph, nodes, links);
+    }
 
+    /// <summary>Adds a node for each install and workspace member, and collects workspace links.</summary>
+    private static void AddNodes(JsonElement packages, DependencyGraph graph, Dictionary<string, int> nodes, Dictionary<string, string> links)
+    {
         foreach (var entry in packages.EnumerateObject())
         {
             var value = entry.Value;
@@ -89,7 +95,11 @@ public static class NpmLockfileParser
 
             AddInstall(entry.Name, value, graph, nodes);
         }
+    }
 
+    /// <summary>Links each install to the installs its dependencies resolve to; the root package's dependencies become roots.</summary>
+    private static void AddEdges(JsonElement packages, DependencyGraph graph, Dictionary<string, int> nodes, Dictionary<string, string> links)
+    {
         foreach (var entry in packages.EnumerateObject())
         {
             var isRootPackage = entry.Name.Length == 0;
@@ -99,13 +109,11 @@ public static class NpmLockfileParser
             }
 
             var isLocal = !entry.Name.Contains(NodeModules, StringComparison.Ordinal);
-            foreach (var dependency in DependencyNames(entry.Value, includeDev: isLocal))
+            var children = DependencyNames(entry.Value, includeDev: isLocal)
+                .Select(dependency => Resolve(nodes, links, entry.Name, dependency))
+                .OfType<int>();
+            foreach (var child in children)
             {
-                if (Resolve(nodes, links, entry.Name, dependency) is not { } child)
-                {
-                    continue;
-                }
-
                 if (isRootPackage)
                 {
                     graph.MarkRoot(child);

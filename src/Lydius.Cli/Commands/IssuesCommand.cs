@@ -85,35 +85,7 @@ internal static class IssuesCommand
             Options = { serverOptions.Server, serverOptions.Token, jsonOption },
         };
 
-        show.SetAction(async (parseResult, ct) =>
-        {
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
-            if (serverOptions.Resolve(parseResult, environment, error) is not var (server, token))
-            {
-                return ExitCodes.Error;
-            }
-
-            try
-            {
-                var detail = await environment.CreateServer(server, token).GetIssueAsync(parseResult.GetValue(idArgument), ct);
-                if (parseResult.GetValue(jsonOption))
-                {
-                    await output.WriteLineAsync(JsonSerializer.Serialize(detail, Json).AsMemory(), ct);
-                }
-                else
-                {
-                    WriteDetail(output, detail);
-                }
-
-                return ExitCodes.Success;
-            }
-            catch (LydiusServerException ex)
-            {
-                await error.WriteLineAsync($"error: {ex.Message}".AsMemory(), ct);
-                return ExitCodes.Error;
-            }
-        });
+        show.SetAction((parseResult, ct) => ShowAsync(parseResult, environment, serverOptions, idArgument, jsonOption, ct));
 
         var command = new Command("issues", "List the open issues of the token's project, from the latest analysis of a branch.")
         {
@@ -167,6 +139,37 @@ internal static class IssuesCommand
         });
 
         return command;
+    }
+
+    private static async Task<int> ShowAsync(
+        ParseResult parseResult, CliEnvironment environment, ServerOptions serverOptions, Argument<long> idArgument, Option<bool> jsonOption, CancellationToken ct)
+    {
+        var output = parseResult.InvocationConfiguration.Output;
+        var error = parseResult.InvocationConfiguration.Error;
+        if (serverOptions.Resolve(parseResult, environment, error) is not var (server, token))
+        {
+            return ExitCodes.Error;
+        }
+
+        try
+        {
+            var detail = await environment.CreateServer(server, token).GetIssueAsync(parseResult.GetValue(idArgument), ct);
+            if (parseResult.GetValue(jsonOption))
+            {
+                await output.WriteLineAsync(JsonSerializer.Serialize(detail, Json).AsMemory(), ct);
+            }
+            else
+            {
+                WriteDetail(output, detail);
+            }
+
+            return ExitCodes.Success;
+        }
+        catch (LydiusServerException ex)
+        {
+            await error.WriteLineAsync($"error: {ex.Message}".AsMemory(), ct);
+            return ExitCodes.Error;
+        }
     }
 
     /// <summary>Reads pages until <paramref name="limit"/> issues or the last page; one response with all of them.</summary>
@@ -229,37 +232,12 @@ internal static class IssuesCommand
 
         if (detail.Snippet is { } snippet)
         {
-            output.WriteLine();
-            var lines = snippet.Text.Split('\n');
-            var width = (snippet.StartLine + lines.Length).ToString(CultureInfo.InvariantCulture).Length;
-            var last = issue.EndLine ?? issue.Line;
-            for (var i = 0; i < lines.Length; i++)
-            {
-                var number = snippet.StartLine + i;
-                var marker = number >= issue.Line && number <= last ? '>' : ' ';
-                output.WriteLine($"{marker} {number.ToString(CultureInfo.InvariantCulture).PadLeft(width)} | {lines[i].TrimEnd('\r')}");
-            }
+            WriteSnippet(output, issue, snippet);
         }
 
         if (detail.Complexity is { } complexity)
         {
-            output.WriteLine();
-            var hasWeights = complexity.Points.Any(p => p.Weight != 1);
-            var parts = complexity.Points
-                .GroupBy(p => p.Kind, StringComparer.Ordinal)
-                .OrderByDescending(g => g.Sum(p => p.Weight))
-                .ThenBy(g => g.Key, StringComparer.Ordinal)
-                .Select(g => hasWeights ? $"{g.Count()} {g.Key} (+{g.Sum(p => p.Weight)})" : $"{g.Count()} {g.Key}")
-                .ToList();
-            if (complexity.Base > 0)
-            {
-                parts.Insert(0, $"{complexity.Base} base");
-            }
-
-            var prefix = string.Equals(complexity.Calculation, "Cognitive", StringComparison.OrdinalIgnoreCase)
-                ? "Cognitive complexity"
-                : "Complexity";
-            output.WriteLine($"{prefix}: {complexity.Complexity} (max {complexity.Maximum}) = {string.Join(" + ", parts)}");
+            WriteComplexity(output, complexity);
         }
 
         if (detail.DependencyPaths.Count > 0)
@@ -279,6 +257,41 @@ internal static class IssuesCommand
         }
 
         output.WriteLine($"Dashboard: {detail.Url.AbsoluteUri}");
+    }
+
+    private static void WriteSnippet(TextWriter output, ProjectIssue issue, CodeSnippet snippet)
+    {
+        output.WriteLine();
+        var lines = snippet.Text.Split('\n');
+        var width = (snippet.StartLine + lines.Length).ToString(CultureInfo.InvariantCulture).Length;
+        var last = issue.EndLine ?? issue.Line;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var number = snippet.StartLine + i;
+            var marker = number >= issue.Line && number <= last ? '>' : ' ';
+            output.WriteLine($"{marker} {number.ToString(CultureInfo.InvariantCulture).PadLeft(width)} | {lines[i].TrimEnd('\r')}");
+        }
+    }
+
+    private static void WriteComplexity(TextWriter output, ComplexityBreakdown complexity)
+    {
+        output.WriteLine();
+        var hasWeights = complexity.Points.Any(p => p.Weight != 1);
+        var parts = complexity.Points
+            .GroupBy(p => p.Kind, StringComparer.Ordinal)
+            .OrderByDescending(g => g.Sum(p => p.Weight))
+            .ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => hasWeights ? $"{g.Count()} {g.Key} (+{g.Sum(p => p.Weight)})" : $"{g.Count()} {g.Key}")
+            .ToList();
+        if (complexity.Base > 0)
+        {
+            parts.Insert(0, $"{complexity.Base} base");
+        }
+
+        var prefix = string.Equals(complexity.Calculation, "Cognitive", StringComparison.OrdinalIgnoreCase)
+            ? "Cognitive complexity"
+            : "Complexity";
+        output.WriteLine($"{prefix}: {complexity.Complexity} (max {complexity.Maximum}) = {string.Join(" + ", parts)}");
     }
 
     private static string Location(ProjectIssue issue) => issue switch
