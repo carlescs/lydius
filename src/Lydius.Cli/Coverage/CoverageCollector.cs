@@ -26,25 +26,9 @@ internal static class CoverageCollector
         TextWriter error,
         CancellationToken ct)
     {
-        IReadOnlyList<string> reports;
-        if (patterns.Count > 0)
-        {
-            reports = CoverageReportFinder.Find(workspace, patterns, out var unmatched);
-            foreach (var pattern in unmatched)
-            {
-                await error.WriteLineAsync($"warning: --coverage {pattern} matched no file.".AsMemory(), ct);
-            }
-        }
-        else
-        {
-            reports = CoverageReportFinder.Discover(workspace, options);
-        }
-
+        var reports = await FindReportsAsync(workspace, options, patterns, output, error, ct);
         if (reports.Count == 0)
         {
-            await output.WriteLineAsync((patterns.Count > 0
-                ? "No coverage report found."
-                : "No coverage report found (pass --coverage to name one).").AsMemory(), ct);
             return null;
         }
 
@@ -54,6 +38,48 @@ internal static class CoverageCollector
             await error.WriteLineAsync($"warning: coverage report {problem}".AsMemory(), ct);
         }
 
+        if (await IsUnusableAsync(result, error, ct))
+        {
+            return null;
+        }
+
+        await output.WriteLineAsync(Describe(result).AsMemory(), ct);
+        var changes = await ChangesAsync(workspace, lydius, branch, mergeRequest, output, error, ct);
+        return new UploadedCoverage([.. result.Files.Select(f => ToUpload(f, changes))], changes?.Since);
+    }
+
+    /// <summary>The reports <c>--coverage</c> names, or the well-known ones; says so when there is none.</summary>
+    private static async Task<IReadOnlyList<string>> FindReportsAsync(
+        Workspace workspace, AnalyzerOptions options, IReadOnlyList<string> patterns, TextWriter output, TextWriter error, CancellationToken ct)
+    {
+        if (patterns.Count == 0)
+        {
+            var found = CoverageReportFinder.Discover(workspace, options);
+            if (found.Count == 0)
+            {
+                await output.WriteLineAsync("No coverage report found (pass --coverage to name one).".AsMemory(), ct);
+            }
+
+            return found;
+        }
+
+        var reports = CoverageReportFinder.Find(workspace, patterns, out var unmatched);
+        foreach (var pattern in unmatched)
+        {
+            await error.WriteLineAsync($"warning: --coverage {pattern} matched no file.".AsMemory(), ct);
+        }
+
+        if (reports.Count == 0)
+        {
+            await output.WriteLineAsync("No coverage report found.".AsMemory(), ct);
+        }
+
+        return reports;
+    }
+
+    /// <summary>True, with a warning, when the reports cover no file of the repository or too much to upload.</summary>
+    private static async Task<bool> IsUnusableAsync(CoverageResult result, TextWriter error, CancellationToken ct)
+    {
         if (result.Files.Count == 0)
         {
             if (result.Reports.Count > 0)
@@ -62,7 +88,7 @@ internal static class CoverageCollector
                     "warning: no file in the coverage reports is a file of this repository, so no coverage is uploaded.".AsMemory(), ct);
             }
 
-            return null;
+            return true;
         }
 
         if (result.Files.Count > UploadedCoverage.MaxFiles || result.CoverableLines > UploadedCoverage.MaxLines)
@@ -71,20 +97,18 @@ internal static class CoverageCollector
                 ($"warning: the coverage reports cover more than {UploadedCoverage.MaxFiles:N0} files or {UploadedCoverage.MaxLines:N0} lines, "
                 + "so no coverage is uploaded; narrow them with --exclude.").AsMemory(),
                 ct);
-            return null;
+            return true;
         }
 
-        await output.WriteLineAsync(Describe(result).AsMemory(), ct);
-        var changes = await ChangesAsync(workspace, lydius, branch, mergeRequest, output, error, ct);
-        return new UploadedCoverage(
-            [.. result.Files.Select(f => new UploadedFileCoverage(
-                f.Path,
-                [.. f.Lines.Select(l => l.Value.Branches > 0
-                    ? new[] { l.Key, l.Value.Hits, l.Value.Branches, l.Value.CoveredBranches }
-                    : [l.Key, l.Value.Hits])],
-                changes?.Lines.TryGetValue(f.Path, out var changed) == true ? [.. changed.Order()] : null))],
-            changes?.Since);
+        return false;
     }
+
+    private static UploadedFileCoverage ToUpload(FileCoverage file, ChangedLines? changes) => new(
+        file.Path,
+        [.. file.Lines.Select(l => l.Value.Branches > 0
+            ? new[] { l.Key, l.Value.Hits, l.Value.Branches, l.Value.CoveredBranches }
+            : [l.Key, l.Value.Hits])],
+        changes?.Lines.TryGetValue(file.Path, out var changed) == true ? [.. changed.Order()] : null);
 
     /// <summary>The lines changed since the baseline's commit; null, with a warning, when that cannot be told.</summary>
     private static async Task<ChangedLines?> ChangesAsync(

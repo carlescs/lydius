@@ -202,38 +202,44 @@ internal static partial class AnalysisUploadValidator
         long lines = 0;
         for (var i = 0; i < files.Count; i++)
         {
-            var field = $"coverage.files[{i}]";
-            if (files[i] is not { } file)
-            {
-                errors.Add(field, "Must not be null.");
-                continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(file.Path) || file.Path.Length > UploadedCoverage.MaxPathLength || file.Path.Any(char.IsControl))
-            {
-                errors.Add($"{field}.path", $"1 to {UploadedCoverage.MaxPathLength} characters.");
-            }
-            else if (!paths.Add(file.Path))
-            {
-                errors.Add($"{field}.path", "Listed twice.");
-            }
-
-            lines += file.Lines?.Count ?? 0;
-            if (file.Lines is null || !ValidCoverageLines(file.Lines))
-            {
-                errors.Add($"{field}.lines", "Sorted, unique [line, hits] or [line, hits, branches, coveredBranches], 1-based, no negative counts, covered branches ≤ branches.");
-            }
-
-            if (file.ChangedLines is { } changed && !changed.All(l => l >= 1))
-            {
-                errors.Add($"{field}.changedLines", "Lines are 1-based.");
-            }
+            lines += ValidateCoverageFile(files[i], $"coverage.files[{i}]", paths, errors);
         }
 
         if (lines > UploadedCoverage.MaxLines)
         {
             errors.Add("coverage.files", $"At most {UploadedCoverage.MaxLines} coverable lines in all.");
         }
+    }
+
+    /// <summary>Checks one file of coverage; returns its number of lines.</summary>
+    private static int ValidateCoverageFile(UploadedFileCoverage? file, string field, HashSet<string> paths, Errors errors)
+    {
+        if (file is null)
+        {
+            errors.Add(field, "Must not be null.");
+            return 0;
+        }
+
+        if (string.IsNullOrWhiteSpace(file.Path) || file.Path.Length > UploadedCoverage.MaxPathLength || file.Path.Any(char.IsControl))
+        {
+            errors.Add($"{field}.path", $"1 to {UploadedCoverage.MaxPathLength} characters.");
+        }
+        else if (!paths.Add(file.Path))
+        {
+            errors.Add($"{field}.path", "Listed twice.");
+        }
+
+        if (file.Lines is null || !ValidCoverageLines(file.Lines))
+        {
+            errors.Add($"{field}.lines", "Sorted, unique [line, hits] or [line, hits, branches, coveredBranches], 1-based, no negative counts, covered branches ≤ branches.");
+        }
+
+        if (file.ChangedLines is { } changed && !changed.All(l => l >= 1))
+        {
+            errors.Add($"{field}.changedLines", "Lines are 1-based.");
+        }
+
+        return file.Lines?.Count ?? 0;
     }
 
     private static bool ValidCoverageLines(IReadOnlyList<int[]> lines)

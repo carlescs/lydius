@@ -9,84 +9,119 @@ internal static class LcovParser
 {
     public static ParsedReport Parse(TextReader text)
     {
-        var files = new Dictionary<string, FileCoverage>(StringComparer.Ordinal);
-        FileCoverage? current = null;
-        var branches = new Dictionary<int, (long Total, long Covered)>();
-        var sawRecord = false;
-
+        var reader = new Reader();
         while (text.ReadLine() is { } raw)
         {
-            var line = raw.Trim();
-            if (line.StartsWith("SF:", StringComparison.Ordinal))
-            {
-                Flush(current, branches);
-                var path = line[3..].Trim();
-                current = path.Length == 0 ? null : new FileCoverage(path);
-                sawRecord = true;
-            }
-            else if (current is null)
-            {
-                continue;
-            }
-            else if (line.StartsWith("DA:", StringComparison.Ordinal))
-            {
-                var parts = line[3..].Split(',');
-                if (parts.Length >= 2 && CoverageXml.Number(parts[0]) is { } number and >= 1 and <= FileCoverage.MaxLine)
-                {
-                    current.Add((int)number, LineCoverage.Of(CoverageXml.Number(parts[1]) ?? 0, 0, 0));
-                }
-            }
-            else if (line.StartsWith("BRDA:", StringComparison.Ordinal))
-            {
-                var parts = line[5..].Split(',');
-                if (parts.Length >= 4 && CoverageXml.Number(parts[0]) is { } number and >= 1 and <= FileCoverage.MaxLine)
-                {
-                    var taken = parts[3] != "-" && (CoverageXml.Number(parts[3]) ?? 0) > 0 ? 1 : 0;
-                    var (total, covered) = branches.GetValueOrDefault((int)number);
-                    branches[(int)number] = (total + 1, covered + taken);
-                }
-            }
-            else if (line == "end_of_record")
-            {
-                Flush(current, branches);
-                files[current.Path] = files.TryGetValue(current.Path, out var existing) ? Merged(existing, current) : current;
-                current = null;
-            }
+            reader.Read(raw.Trim());
         }
 
-        if (current is not null)
-        {
-            // A last record without end_of_record still counts.
-            Flush(current, branches);
-            files[current.Path] = files.TryGetValue(current.Path, out var existing) ? Merged(existing, current) : current;
-        }
+        // A last record without end_of_record still counts.
+        reader.EndRecord();
 
-        if (!sawRecord)
+        if (!reader.SawRecord)
         {
             throw new CoverageFormatException("not an LCOV tracefile (no SF: records).");
         }
 
-        return new ParsedReport(CoverageFormat.Lcov, [], [.. files.Values]);
+        return new ParsedReport(CoverageFormat.Lcov, [], [.. reader.Files.Values]);
     }
 
-    private static FileCoverage Merged(FileCoverage existing, FileCoverage added)
+    private sealed class Reader
     {
-        existing.Add(added);
-        return existing;
-    }
+        private readonly Dictionary<int, (long Total, long Covered)> branches = [];
+        private FileCoverage? current;
 
-    /// <summary>Adds the record's branches to its lines; a branch on a line without <c>DA</c> still makes it coverable.</summary>
-    private static void Flush(FileCoverage? file, Dictionary<int, (long Total, long Covered)> branches)
-    {
-        if (file is not null)
+        public Dictionary<string, FileCoverage> Files { get; } = new(StringComparer.Ordinal);
+
+        public bool SawRecord { get; private set; }
+
+        public void Read(string line)
         {
-            foreach (var (line, (total, covered)) in branches)
+            if (line.StartsWith("SF:", StringComparison.Ordinal))
             {
-                var hits = file.Lines.TryGetValue(line, out var existing) ? existing.Hits : covered > 0 ? 1 : 0;
-                file.Lines[line] = LineCoverage.Of(hits, total, covered);
+                StartRecord(line[3..].Trim());
+            }
+            else if (current is null)
+            {
+                return;
+            }
+            else if (line.StartsWith("DA:", StringComparison.Ordinal))
+            {
+                ReadLine(current, line[3..].Split(','));
+            }
+            else if (line.StartsWith("BRDA:", StringComparison.Ordinal))
+            {
+                ReadBranch(line[5..].Split(','));
+            }
+            else if (line == "end_of_record")
+            {
+                EndRecord();
             }
         }
 
-        branches.Clear();
+        public void EndRecord()
+        {
+            if (current is null)
+            {
+                return;
+            }
+
+            AddBranches(current);
+            if (Files.TryGetValue(current.Path, out var existing))
+            {
+                existing.Add(current);
+            }
+            else
+            {
+                Files[current.Path] = current;
+            }
+
+            current = null;
+        }
+
+        private void StartRecord(string path)
+        {
+            EndRecord();
+            branches.Clear();
+            current = path.Length == 0 ? null : new FileCoverage(path);
+            SawRecord = true;
+        }
+
+        private static void ReadLine(FileCoverage file, string[] parts)
+        {
+            if (parts.Length >= 2 && LineNumber(parts[0]) is { } line)
+            {
+                file.Add(line, LineCoverage.Of(CoverageXml.Number(parts[1]) ?? 0, 0, 0));
+            }
+        }
+
+        private void ReadBranch(string[] parts)
+        {
+            if (parts.Length < 4 || LineNumber(parts[0]) is not { } line)
+            {
+                return;
+            }
+
+            var taken = parts[3] != "-" && (CoverageXml.Number(parts[3]) ?? 0) > 0 ? 1 : 0;
+            var (total, covered) = branches.GetValueOrDefault(line);
+            branches[line] = (total + 1, covered + taken);
+        }
+
+        /// <summary>Adds the record's branches to its lines; a branch on a line without <c>DA</c> still makes it coverable.</summary>
+        private void AddBranches(FileCoverage file)
+        {
+            foreach (var (line, (total, covered)) in branches)
+            {
+                var hits = file.Lines.TryGetValue(line, out var existing) ? existing.Hits : HitsOf(covered);
+                file.Lines[line] = LineCoverage.Of(hits, total, covered);
+            }
+
+            branches.Clear();
+        }
+
+        private static int HitsOf(long coveredBranches) => coveredBranches > 0 ? 1 : 0;
+
+        private static int? LineNumber(string value) =>
+            CoverageXml.Number(value) is { } number and >= 1 and <= FileCoverage.MaxLine ? (int)number : null;
     }
 }

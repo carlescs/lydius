@@ -60,31 +60,50 @@ public sealed record CoverageTotals(
     public static CoverageTotals Of(UploadedCoverage coverage)
     {
         ArgumentNullException.ThrowIfNull(coverage);
-        int lines = 0, covered = 0, branches = 0, coveredBranches = 0;
-        int newLines = 0, newCovered = 0, newBranches = 0, newCoveredBranches = 0;
+        var all = new Tally();
+        var changedLines = new Tally();
         foreach (var file in coverage.Files)
         {
             var changed = file.ChangedLines is { Count: > 0 } c ? c.ToHashSet() : null;
             foreach (var line in file.Lines)
             {
-                var (hit, b, cb) = (line[1] > 0, line.Length >= 4 ? line[2] : 0, line.Length >= 4 ? line[3] : 0);
-                lines++;
-                covered += hit ? 1 : 0;
-                branches += b;
-                coveredBranches += cb;
+                all.Add(line);
                 if (changed?.Contains(line[0]) == true)
                 {
-                    newLines++;
-                    newCovered += hit ? 1 : 0;
-                    newBranches += b;
-                    newCoveredBranches += cb;
+                    changedLines.Add(line);
                 }
             }
         }
 
         var known = coverage.ChangesSince is not null;
         return new(
-            lines, covered, branches, coveredBranches,
-            known ? newLines : null, known ? newCovered : null, known ? newBranches : null, known ? newCoveredBranches : null);
+            all.Lines, all.Covered, all.Branches, all.CoveredBranches,
+            known ? changedLines.Lines : null,
+            known ? changedLines.Covered : null,
+            known ? changedLines.Branches : null,
+            known ? changedLines.CoveredBranches : null);
+    }
+
+    /// <summary>Counts of <c>[line, hits]</c> or <c>[line, hits, branches, covered]</c> entries.</summary>
+    private sealed class Tally
+    {
+        public int Lines { get; private set; }
+
+        public int Covered { get; private set; }
+
+        public int Branches { get; private set; }
+
+        public int CoveredBranches { get; private set; }
+
+        public void Add(int[] line)
+        {
+            Lines++;
+            Covered += line[1] > 0 ? 1 : 0;
+            if (line.Length >= 4)
+            {
+                Branches += line[2];
+                CoveredBranches += line[3];
+            }
+        }
     }
 }

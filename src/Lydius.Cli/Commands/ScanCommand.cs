@@ -182,10 +182,8 @@ internal static class ScanCommand
                     error,
                     ct);
 
-                var coverage = parseResult.GetValue(noCoverageOption)
-                    ? null
-                    : await CoverageCollector.CollectAsync(
-                        workspace, options, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
+                var coverage = await CollectCoverageAsync(
+                    parseResult, coverageOption, noCoverageOption, workspace, options, lydius, branch, mergeRequest, output, error, ct);
 
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(
@@ -221,6 +219,29 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    /// <summary>The coverage to upload, unless <c>--no-coverage</c> (ADR 0048).</summary>
+    private static async Task<UploadedCoverage?> CollectCoverageAsync(
+        ParseResult parseResult,
+        Option<string[]> coverageOption,
+        Option<bool> noCoverageOption,
+        Workspace workspace,
+        AnalyzerOptions options,
+        ILydiusServer lydius,
+        string branch,
+        MergeRequestRef? mergeRequest,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        if (parseResult.GetValue(noCoverageOption))
+        {
+            return null;
+        }
+
+        return await CoverageCollector.CollectAsync(
+            workspace, options, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
     }
 
     /// <summary>The options naming the revision scanned and its merge request.</summary>

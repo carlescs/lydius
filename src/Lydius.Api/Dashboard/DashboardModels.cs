@@ -32,7 +32,18 @@ public sealed record AnalysisSummary(
     int DismissedIssues = 0,
     string? MergeRequestTitle = null,
     string? MergeRequestUrl = null,
-    CoverageTotals? Coverage = null);
+    CoverageTotals? Coverage = null)
+{
+    /// <summary>
+    /// The coverage totals stored on an analysis; null when it uploaded none (ADR 0048). Called in query projections,
+    /// where EF Core runs it on the selected columns.
+    /// </summary>
+    public static CoverageTotals? CoverageOf(
+        int? lines, int? covered, int? branches, int? coveredBranches, int? newLines, int? newCovered, int? newBranches, int? newCoveredBranches) =>
+        lines is { } coverable
+            ? new CoverageTotals(coverable, covered ?? 0, branches ?? 0, coveredBranches ?? 0, newLines, newCovered, newBranches, newCoveredBranches)
+            : null;
+}
 
 /// <summary>One recent main-branch analysis of a project, for the projects list's gate strip and sparkline.</summary>
 public sealed record ProjectTrendPoint(

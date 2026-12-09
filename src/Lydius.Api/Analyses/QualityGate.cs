@@ -35,9 +35,35 @@ internal static class QualityGate
             }
         }
 
-        // Coverage that was not measured (no report, nothing coverable, no new code or no baseline) does not fail.
+        var measured = CheckCoverage(coverage, policy.CoverageConditions, failures);
+        if (failures.Count > 0)
+        {
+            return (GateStatus.Failed, Truncate(string.Join("; ", failures) + "."));
+        }
+
+        if (policy.CoverageConditions.Count > 0)
+        {
+            return (GateStatus.Passed, FormatCoveragePass(evaluatedConditions.Count, measured, policy.CoverageConditions.Count, coverage));
+        }
+
+        if (hasBaseline)
+        {
+            return (GateStatus.Passed, FormatPass(policy.Conditions));
+        }
+
+        return evaluatedConditions.Count == 0
+            ? (GateStatus.Passed, "First analysis: baseline established, no issues are new.")
+            : (GateStatus.Passed, "First analysis: baseline established, all open-issue conditions passed.");
+    }
+
+    /// <summary>
+    /// Adds a failure for each coverage condition below its minimum; returns how many were measured. Coverage that was
+    /// not measured (no report, nothing coverable, no new code or no baseline) does not fail.
+    /// </summary>
+    private static int CheckCoverage(CoverageTotals? coverage, IReadOnlyList<CoverageCondition> conditions, List<string> failures)
+    {
         var measured = 0;
-        foreach (var condition in policy.CoverageConditions)
+        foreach (var condition in conditions)
         {
             if (Measure(coverage, condition) is not { } percent)
             {
@@ -53,36 +79,24 @@ internal static class QualityGate
             }
         }
 
-        if (failures.Count > 0)
-        {
-            return (GateStatus.Failed, Truncate(string.Join("; ", failures) + "."));
-        }
+        return measured;
+    }
 
-        if (policy.CoverageConditions.Count == 0)
-        {
-            if (!hasBaseline)
-            {
-                return evaluatedConditions.Count == 0
-                    ? (GateStatus.Passed, "First analysis: baseline established, no issues are new.")
-                    : (GateStatus.Passed, "First analysis: baseline established, all open-issue conditions passed.");
-            }
-
-            return (GateStatus.Passed, FormatPass(policy.Conditions));
-        }
-
-        var unmeasured = policy.CoverageConditions.Count - measured;
-        var passed = evaluatedConditions.Count + measured;
+    private static string FormatCoveragePass(int issueConditions, int measured, int coverageConditions, CoverageTotals? coverage)
+    {
+        var passed = issueConditions + measured;
         var reason = passed == 0
             ? "No quality gate condition applied."
             : string.Create(CultureInfo.InvariantCulture, $"All {passed} quality gate condition(s) passed.");
-        if (unmeasured > 0)
+        var unmeasured = coverageConditions - measured;
+        if (unmeasured == 0)
         {
-            reason += coverage is null
-                ? " Coverage not measured: no coverage report."
-                : string.Create(CultureInfo.InvariantCulture, $" {unmeasured} coverage condition(s) had nothing to measure.");
+            return reason;
         }
 
-        return (GateStatus.Passed, Truncate(reason));
+        return Truncate(reason + (coverage is null
+            ? " Coverage not measured: no coverage report."
+            : string.Create(CultureInfo.InvariantCulture, $" {unmeasured} coverage condition(s) had nothing to measure.")));
     }
 
     /// <summary>The coverage a condition looks at, in percent; null when there is none to measure.</summary>

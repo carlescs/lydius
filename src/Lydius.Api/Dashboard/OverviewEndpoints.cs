@@ -180,8 +180,7 @@ internal static class OverviewEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    a.CoverableLines == null ? null : new CoverageTotals(
-                        a.CoverableLines.Value, a.CoveredLines ?? 0, a.CoverableBranches ?? 0, a.CoveredBranches ?? 0, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
             })

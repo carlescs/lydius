@@ -34,42 +34,33 @@ internal sealed partial record ChangedLines(string Since, IReadOnlyDictionary<st
     /// <summary>The added lines of each file in a <c>git diff -U0 --no-prefix</c>; deleted files are left out.</summary>
     internal static Dictionary<string, IReadOnlySet<int>> Parse(string diff)
     {
-        var files = new Dictionary<string, IReadOnlySet<int>>(StringComparer.Ordinal);
-        HashSet<int>? current = null;
-        int oldLeft = 0, newLeft = 0, newLine = 0;
+        var reader = new DiffReader();
         foreach (var raw in diff.Split('\n'))
         {
-            var line = raw.TrimEnd('\r');
+            reader.Read(raw.TrimEnd('\r'));
+        }
+
+        return reader.Files.Where(f => f.Value.Count > 0).ToDictionary(f => f.Key, IReadOnlySet<int> (f) => f.Value, StringComparer.Ordinal);
+    }
+
+    private sealed class DiffReader
+    {
+        private HashSet<int>? current;
+        private int oldLeft;
+        private int newLeft;
+        private int newLine;
+
+        public Dictionary<string, HashSet<int>> Files { get; } = new(StringComparer.Ordinal);
+
+        public void Read(string line)
+        {
             if (oldLeft > 0 || newLeft > 0)
             {
-                // Inside a hunk: its header says how many lines follow, so content starting with "+++" is still content.
-                if (line.StartsWith('+') && newLeft > 0)
-                {
-                    current?.Add(newLine++);
-                    newLeft--;
-                }
-                else if (line.StartsWith('-') && oldLeft > 0)
-                {
-                    oldLeft--;
-                }
-                else if (line.StartsWith(' '))
-                {
-                    oldLeft--;
-                    newLeft--;
-                    newLine++;
-                }
-
-                continue;
+                ReadHunkLine(line);
             }
-
-            if (line.StartsWith("+++ ", StringComparison.Ordinal))
+            else if (line.StartsWith("+++ ", StringComparison.Ordinal))
             {
-                var path = Unquote(line[4..].TrimEnd('\t'));
-                current = path == "/dev/null" ? null : new HashSet<int>();
-                if (current is not null)
-                {
-                    files[path] = current;
-                }
+                StartFile(Unquote(line[4..].TrimEnd('\t')));
             }
             else if (HunkHeader().Match(line) is { Success: true } header)
             {
@@ -79,12 +70,37 @@ internal sealed partial record ChangedLines(string Since, IReadOnlyDictionary<st
             }
         }
 
-        foreach (var empty in files.Where(f => f.Value.Count == 0).Select(f => f.Key).ToList())
+        /// <summary>Inside a hunk: its header says how many lines follow, so content starting with "+++" is still content.</summary>
+        private void ReadHunkLine(string line)
         {
-            files.Remove(empty);
+            if (line.StartsWith('+') && newLeft > 0)
+            {
+                current?.Add(newLine++);
+                newLeft--;
+            }
+            else if (line.StartsWith('-') && oldLeft > 0)
+            {
+                oldLeft--;
+            }
+            else if (line.StartsWith(' '))
+            {
+                oldLeft--;
+                newLeft--;
+                newLine++;
+            }
         }
 
-        return files;
+        private void StartFile(string path)
+        {
+            if (path == "/dev/null")
+            {
+                current = null;
+                return;
+            }
+
+            current = [];
+            Files[path] = current;
+        }
     }
 
     private static int Count(Group group) =>

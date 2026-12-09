@@ -13,62 +13,96 @@ internal static partial class CoberturaParser
     public static ParsedReport Parse(Stream stream)
     {
         using var reader = CoverageXml.Open(stream);
-        var sources = new List<string>();
-        var files = new Dictionary<string, FileCoverage>(StringComparer.Ordinal);
-        FileCoverage? current = null;
-        var methodsDepth = -1;
-
         reader.MoveToContent();
         if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "coverage")
         {
             throw new CoverageFormatException($"not a Cobertura report (root element <{reader.LocalName}>).");
         }
 
+        var state = new State();
         while (!reader.EOF)
         {
-            if (reader.NodeType == XmlNodeType.Element)
+            // ReadElementContentAsString (for <source>) already moves past its element.
+            var moved = reader.NodeType switch
             {
-                switch (reader.LocalName)
-                {
-                    case "project" when reader.Depth == 1:
-                        throw new CoverageFormatException("this is a Clover report, which Lydius does not read; use Cobertura, LCOV or OpenCover.");
-                    case "source":
-                        var source = reader.ReadElementContentAsString().Trim();
-                        if (source.Length > 0)
-                        {
-                            sources.Add(source);
-                        }
-
-                        continue; // ReadElementContentAsString moved past the element
-                    case "class":
-                        current = reader.GetAttribute("filename") is { Length: > 0 } name
-                            ? files.TryGetValue(name, out var file) ? file : files[name] = new FileCoverage(name)
-                            : null;
-                        break;
-                    case "methods" when !reader.IsEmptyElement:
-                        methodsDepth = reader.Depth;
-                        break;
-                    case "line" when current is not null && methodsDepth < 0:
-                        AddLine(reader, current);
-                        break;
-                }
-            }
-            else if (reader.NodeType == XmlNodeType.EndElement)
+                XmlNodeType.Element => state.Start(reader),
+                XmlNodeType.EndElement => state.End(reader),
+                _ => false,
+            };
+            if (!moved)
             {
-                if (reader.LocalName == "methods" && reader.Depth == methodsDepth)
-                {
-                    methodsDepth = -1;
-                }
-                else if (reader.LocalName == "class")
-                {
-                    current = null;
-                }
+                reader.Read();
             }
-
-            reader.Read();
         }
 
-        return new ParsedReport(CoverageFormat.Cobertura, sources, [.. files.Values]);
+        return new ParsedReport(CoverageFormat.Cobertura, state.Sources, [.. state.Files.Values]);
+    }
+
+    private sealed class State
+    {
+        private FileCoverage? current;
+        private int methodsDepth = -1;
+
+        public List<string> Sources { get; } = [];
+
+        public Dictionary<string, FileCoverage> Files { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Reads an element's start; true when it moved the reader past it.</summary>
+        public bool Start(XmlReader reader)
+        {
+            switch (reader.LocalName)
+            {
+                case "project" when reader.Depth == 1:
+                    throw new CoverageFormatException("this is a Clover report, which Lydius does not read; use Cobertura, LCOV or OpenCover.");
+                case "source":
+                    AddSource(reader.ReadElementContentAsString());
+                    return true;
+                case "class":
+                    current = reader.GetAttribute("filename") is { Length: > 0 } name ? FileOf(name) : null;
+                    break;
+                case "methods" when !reader.IsEmptyElement:
+                    methodsDepth = reader.Depth;
+                    break;
+                case "line" when current is not null && methodsDepth < 0:
+                    AddLine(reader, current);
+                    break;
+            }
+
+            return false;
+        }
+
+        public bool End(XmlReader reader)
+        {
+            if (reader.LocalName == "methods" && reader.Depth == methodsDepth)
+            {
+                methodsDepth = -1;
+            }
+            else if (reader.LocalName == "class")
+            {
+                current = null;
+            }
+
+            return false;
+        }
+
+        private void AddSource(string source)
+        {
+            if (source.Trim() is { Length: > 0 } trimmed)
+            {
+                Sources.Add(trimmed);
+            }
+        }
+
+        private FileCoverage FileOf(string name)
+        {
+            if (!Files.TryGetValue(name, out var file))
+            {
+                file = new FileCoverage(name);
+                Files[name] = file;
+            }
+
+            return file;
+        }
     }
 
     private static void AddLine(XmlReader reader, FileCoverage file)

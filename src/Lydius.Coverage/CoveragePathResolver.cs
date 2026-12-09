@@ -84,9 +84,8 @@ internal sealed class CoveragePathResolver
         }
 
         var relative = Path.GetRelativePath(root, full).Replace('\\', '/');
-        return relative.StartsWith("../", StringComparison.Ordinal) || relative == ".." || Path.IsPathRooted(relative)
-            ? null
-            : files.Contains(relative) ? relative : null;
+        var outside = relative.StartsWith("../", StringComparison.Ordinal) || relative == ".." || Path.IsPathRooted(relative);
+        return !outside && files.Contains(relative) ? relative : null;
     }
 
     private string? BySuffix(string candidate)

@@ -94,11 +94,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
         }).ToList();
 
-        // Coverage on new code needs a baseline to be new against (ADR 0048).
-        var coverage = request.Coverage is { } uploaded
-            ? baseline is null ? uploaded with { ChangesSince = null } : uploaded
-            : null;
-        var coverageTotals = coverage is null ? null : CoverageTotals.Of(coverage);
+        var coverage = AnalysisCoverage.Against(request.Coverage, hasBaseline: baseline is not null);
+        var coverageTotals = AnalysisCoverage.TotalsOf(coverage);
         var coverageHash = coverage is null ? null : InternBlob(CoverageJson.Serialize(coverage));
 
         await ContentBlobs.EnsureAsync(db, blobsByHash, ct);
@@ -163,7 +160,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             topFixed,
             analysisUrl,
             coverageTotals,
-            coverage is null ? null : AnalysisCoverage.UncoveredNewCode(coverage)));
+            AnalysisCoverage.UncoveredNewCode(coverage)));
 
         return new AnalysisUploadResponse(
             analysis.Id,

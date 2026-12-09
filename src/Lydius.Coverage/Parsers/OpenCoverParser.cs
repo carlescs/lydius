@@ -19,33 +19,60 @@ internal static class OpenCoverParser
             throw new CoverageFormatException($"not an OpenCover report (root element <{reader.LocalName}>).");
         }
 
-        var files = new Dictionary<string, FileCoverage>(StringComparer.Ordinal);
-        var paths = new Dictionary<string, string>(StringComparer.Ordinal); // uid -> path, per module
-        var branches = new Dictionary<(string Path, int Line), (long Total, long Covered)>();
-        var skipDepth = -1;
-        string? methodFile = null;
-
+        var state = new State();
         while (reader.Read())
         {
-            if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == skipDepth)
+            state.Read(reader);
+        }
+
+        return new ParsedReport(CoverageFormat.OpenCover, [], state.Finish());
+    }
+
+    private sealed class State
+    {
+        private readonly Dictionary<string, FileCoverage> files = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> paths = new(StringComparer.Ordinal); // uid -> path, per module
+        private readonly Dictionary<(string Path, int Line), (long Total, long Covered)> branches = [];
+        private int skipDepth = -1;
+        private string? methodFile;
+
+        public void Read(XmlReader reader)
+        {
+            if (skipDepth >= 0)
             {
-                skipDepth = -1;
-                continue;
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == skipDepth)
+                {
+                    skipDepth = -1;
+                }
+
+                return;
             }
 
-            if (reader.NodeType != XmlNodeType.Element || skipDepth >= 0)
+            if (reader.NodeType == XmlNodeType.Element)
             {
-                continue;
+                Start(reader);
+            }
+        }
+
+        /// <summary>The files; branch points add to the line their sequence point already made coverable.</summary>
+        public List<FileCoverage> Finish()
+        {
+            foreach (var ((path, line), (total, covered)) in branches)
+            {
+                var file = FileOf(path);
+                var hits = file.Lines.TryGetValue(line, out var existing) ? existing.Hits : HitsOf(covered);
+                file.Lines[line] = LineCoverage.Of(hits, total, covered);
             }
 
+            return [.. files.Values];
+        }
+
+        private void Start(XmlReader reader)
+        {
             switch (reader.LocalName)
             {
                 case "Module" or "Method" when reader.GetAttribute("skippedDueTo") is { Length: > 0 }:
-                    if (!reader.IsEmptyElement)
-                    {
-                        skipDepth = reader.Depth;
-                    }
-
+                    skipDepth = reader.IsEmptyElement ? -1 : reader.Depth;
                     break;
                 case "Module":
                     paths.Clear();
@@ -60,33 +87,44 @@ internal static class OpenCoverParser
                     methodFile = reader.GetAttribute("uid");
                     break;
                 case "SequencePoint":
-                    if (PointLocation(reader, paths, methodFile) is var (path, line))
-                    {
-                        FileOf(files, path).Add(line, LineCoverage.Of(CoverageXml.Number(reader, "vc") ?? 0, 0, 0));
-                    }
-
+                    AddSequencePoint(reader);
                     break;
                 case "BranchPoint":
-                    if (PointLocation(reader, paths, methodFile) is var (branchPath, branchLine))
-                    {
-                        var taken = (CoverageXml.Number(reader, "vc") ?? 0) > 0 ? 1 : 0;
-                        var (total, covered) = branches.GetValueOrDefault((branchPath, branchLine));
-                        branches[(branchPath, branchLine)] = (total + 1, covered + taken);
-                    }
-
+                    AddBranchPoint(reader);
                     break;
             }
         }
 
-        // Branch points add to the line their sequence point already made coverable.
-        foreach (var ((path, line), (total, covered)) in branches)
+        private void AddSequencePoint(XmlReader reader)
         {
-            var file = FileOf(files, path);
-            var hits = file.Lines.TryGetValue(line, out var existing) ? existing.Hits : covered > 0 ? 1 : 0;
-            file.Lines[line] = LineCoverage.Of(hits, total, covered);
+            if (PointLocation(reader, paths, methodFile) is var (path, line))
+            {
+                FileOf(path).Add(line, LineCoverage.Of(CoverageXml.Number(reader, "vc") ?? 0, 0, 0));
+            }
         }
 
-        return new ParsedReport(CoverageFormat.OpenCover, [], [.. files.Values]);
+        private void AddBranchPoint(XmlReader reader)
+        {
+            if (PointLocation(reader, paths, methodFile) is var (path, line))
+            {
+                var taken = (CoverageXml.Number(reader, "vc") ?? 0) > 0 ? 1 : 0;
+                var (total, covered) = branches.GetValueOrDefault((path, line));
+                branches[(path, line)] = (total + 1, covered + taken);
+            }
+        }
+
+        private FileCoverage FileOf(string path)
+        {
+            if (!files.TryGetValue(path, out var file))
+            {
+                file = new FileCoverage(path);
+                files[path] = file;
+            }
+
+            return file;
+        }
+
+        private static int HitsOf(long coveredBranches) => coveredBranches > 0 ? 1 : 0;
     }
 
     private static (string Path, int Line)? PointLocation(XmlReader reader, Dictionary<string, string> paths, string? methodFile)
@@ -99,7 +137,4 @@ internal static class OpenCoverParser
 
         return CoverageXml.Number(reader, "sl") is { } line and >= 1 and <= FileCoverage.MaxLine ? (path, (int)line) : null;
     }
-
-    private static FileCoverage FileOf(Dictionary<string, FileCoverage> files, string path) =>
-        files.TryGetValue(path, out var file) ? file : files[path] = new FileCoverage(path);
 }

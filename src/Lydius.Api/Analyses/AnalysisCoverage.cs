@@ -30,10 +30,16 @@ internal static class AnalysisCoverage
             analysis.NewCoveredBranches)
         : null;
 
+    /// <summary>The coverage an upload keeps: coverage on new code needs a baseline to be new against (ADR 0048).</summary>
+    public static UploadedCoverage? Against(UploadedCoverage? uploaded, bool hasBaseline) =>
+        uploaded is not null && !hasBaseline ? uploaded with { ChangesSince = null } : uploaded;
+
+    public static CoverageTotals? TotalsOf(UploadedCoverage? coverage) => coverage is null ? null : CoverageTotals.Of(coverage);
+
     /// <summary>The files whose changed coverable lines are not covered, most such lines first.</summary>
-    public static IReadOnlyList<UncoveredNewCode> UncoveredNewCode(UploadedCoverage coverage)
+    public static IReadOnlyList<UncoveredNewCode> UncoveredNewCode(UploadedCoverage? coverage)
     {
-        if (coverage.ChangesSince is null)
+        if (coverage?.ChangesSince is null)
         {
             return [];
         }
