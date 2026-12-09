@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A first-party plugin (ADR 0040, ADR 0047): hosts load it from plugins/Lydius.Rules.Web/. The analyzer, plugin
+       contract and tree-sitter come from the host, so they are referenced but not copied. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lydius.Analyzers.Web\Lydius.Analyzers.Web.csproj" Private="false" />
+    <ProjectReference Include="..\Lydius.Plugins\Lydius.Plugins.csproj" Private="false" />
+    <ProjectReference Include="..\Lydius.Core\Lydius.Core.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Lydius.Rules.Web.Tests" />
+  </ItemGroup>
+</Project>

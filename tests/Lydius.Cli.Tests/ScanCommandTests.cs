@@ -143,6 +143,33 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Uploads_html_and_css_findings()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "index.html"),
+            """
+            <!DOCTYPE html>
+            <html lang="en">
+            <script src="http://cdn.example.com/app.js"></script>
+            <img src="logo.png">
+            </html>
+            """,
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "site.css"), "body { margin: 0; }\n.unused {}\n", TestContext.Current.CancellationToken);
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(
+            [("html/cleartext-url", 3), ("html/missing-integrity", 3), ("html/missing-alt", 4), ("css/empty-rule", 2)],
+            server.Uploads.Single().Findings
+                .Select(f => (f.RuleId, f.Line ?? 0))
+                .OrderBy(f => f.RuleId.StartsWith("css/", StringComparison.Ordinal)).ThenBy(f => f.Item2).ThenBy(f => f.RuleId, StringComparer.Ordinal));
+        Assert.Contains("Analyzed 1 HTML and 1 CSS file(s).", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Leaves_out_the_rules_the_project_turned_off()
     {
         using var repo = await GitRepository.CreateAsync("main");

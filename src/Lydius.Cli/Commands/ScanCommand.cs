@@ -5,6 +5,8 @@ using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.TypeScript.Rules;
+using Lydius.Analyzers.Web;
+using Lydius.Analyzers.Web.Rules;
 using Lydius.Cli.Git;
 using Lydius.Cli.AzureDevOps;
 using Lydius.Cli.GitHub;
@@ -353,10 +355,15 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, typescript.Problems);
         ScanReport.WriteTypeScriptScan(output, typescript);
 
+        var web = await new WebAnalyzer(plugins.CreateRules<IHtmlRule>(ParametersOf), plugins.CreateRules<ICssRule>(ParametersOf))
+            .ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, web.Problems);
+        ScanReport.WriteWebScan(output, web);
+
         var findings = Merge(
             Enabled(sca.Findings, disabled),
             Enabled(secrets.Findings, disabled),
-            Enabled([.. csharp.Findings, .. typescript.Findings], disabled));
+            Enabled([.. csharp.Findings, .. typescript.Findings, .. web.Findings], disabled));
         IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
         if (collectSnippets && secretRules.Count == 0)
         {

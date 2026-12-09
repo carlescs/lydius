@@ -4,6 +4,7 @@
     <Project Path="src/Lydius.Analyzers.Sca/Lydius.Analyzers.Sca.csproj" />
     <Project Path="src/Lydius.Analyzers.Secrets/Lydius.Analyzers.Secrets.csproj" />
     <Project Path="src/Lydius.Analyzers.TypeScript/Lydius.Analyzers.TypeScript.csproj" />
+    <Project Path="src/Lydius.Analyzers.Web/Lydius.Analyzers.Web.csproj" />
     <Project Path="src/Lydius.Api/Lydius.Api.csproj" />
     <Project Path="src/Lydius.Cli/Lydius.Cli.csproj" />
     <Project Path="src/Lydius.Core/Lydius.Core.csproj" />
@@ -12,6 +13,7 @@
     <Project Path="src/Lydius.Rules.CSharp/Lydius.Rules.CSharp.csproj" />
     <Project Path="src/Lydius.Rules.Secrets/Lydius.Rules.Secrets.csproj" />
     <Project Path="src/Lydius.Rules.TypeScript/Lydius.Rules.TypeScript.csproj" />
+    <Project Path="src/Lydius.Rules.Web/Lydius.Rules.Web.csproj" />
     <Project Path="src/Lydius.Worker/Lydius.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -28,6 +30,8 @@
     <Project Path="tests/Lydius.Rules.Secrets.Tests/Lydius.Rules.Secrets.Tests.csproj" />
     <Project Path="tests/Lydius.Rules.TypeScript.Tests/Lydius.Rules.TypeScript.Tests.csproj" />
     <Project Path="tests/Lydius.Analyzers.TypeScript.Tests/Lydius.Analyzers.TypeScript.Tests.csproj" />
+    <Project Path="tests/Lydius.Analyzers.Web.Tests/Lydius.Analyzers.Web.Tests.csproj" />
+    <Project Path="tests/Lydius.Rules.Web.Tests/Lydius.Rules.Web.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />

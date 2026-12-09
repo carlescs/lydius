@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Lydius.Analyzers.Secrets\Lydius.Analyzers.Secrets.csproj" />
     <ProjectReference Include="..\Lydius.Analyzers.CSharp\Lydius.Analyzers.CSharp.csproj" />
     <ProjectReference Include="..\Lydius.Analyzers.TypeScript\Lydius.Analyzers.TypeScript.csproj" />
+    <ProjectReference Include="..\Lydius.Analyzers.Web\Lydius.Analyzers.Web.csproj" />
     <ProjectReference Include="..\Lydius.Plugins\Lydius.Plugins.csproj" />
   </ItemGroup>
   <ItemGroup>

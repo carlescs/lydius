@@ -1,0 +1,20 @@
+@import url("http://fonts.example.com/fonts.css");
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.hero {
+  background: url(http://images.example.com/hero.jpg) center / cover;
+  display: -webkit-box;
+  display: flex;
+}
+
+.legacy {}
+
+.card {
+  padding: 1rem;
+  border: 1px solid #ccc;
+  padding: 2rem;
+}

@@ -18,12 +18,13 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 27.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 11.
+- HTML and CSS rules using tree-sitter: 5 HTML and 3 CSS rules (see M9).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
 
 **Out of scope for now**
-- Languages other than C#, TypeScript and JavaScript; IaC and container scanning.
+- Languages other than C#, TypeScript, JavaScript, HTML and CSS (SCSS, Less, Vue and Svelte files included); IaC and container scanning.
 - Reachability analysis, autofix pull requests.
 - IDE plugin, SSO, multi-tenant billing. (Local users with an admin role came in M7.)
 
@@ -71,10 +72,12 @@ Key rules:
 │  ├─ Lydius.Analyzers.Secrets/  # secrets host: entropy, allow-list, redaction
 │  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
 │  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0043)
+│  ├─ Lydius.Analyzers.Web/      # tree-sitter host for HTML and CSS rules (ADR 0047)
 │  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
 │  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
 │  ├─ Lydius.Rules.TypeScript/   # first-party TypeScript/JavaScript rule plugin
+│  ├─ Lydius.Rules.Web/          # first-party HTML and CSS rule plugin
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
 │  ├─ Lydius.Api/                # ASP.NET Core API
 │  ├─ Lydius.Worker/             # OSV advisory sync
@@ -203,6 +206,11 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0043)
 - [x] More rules: SQL built by concatenation, path traversal from request data, weak hashing, `Math.random()` for secrets, prototype pollution in recursive merges, regex DoS and disabled TLS validation (ADR 0043)
 - [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
+
+### M9 — HTML and CSS
+- [x] tree-sitter host for `.html`, `.htm` and `.css` files and the CSS of `<style>` elements, skipping minified, bundled and generated files; template bindings (`[src]`, `:src`) told apart from attributes (ADR 0047)
+- [x] HTML rules: resources and forms on plain HTTP, third-party scripts and stylesheets without Subresource Integrity, `target="_blank"` without `rel="noopener"`, images without `alt`, pages without `lang`; CSS rules: `@import` and `url()` on plain HTTP, duplicate properties, empty rules (ADR 0047)
+- [ ] SCSS and Less, inline `style` attributes, more accessibility checks
 
 ## Working agreements
 

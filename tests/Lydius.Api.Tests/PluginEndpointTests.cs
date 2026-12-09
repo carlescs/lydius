@@ -19,7 +19,7 @@ public sealed class PluginEndpointTests(LydiusTestServer server) : IClassFixture
 
         Assert.Empty(list.Problems);
         Assert.Equal(
-            [("lydius.csharp", 31), ("lydius.secrets", 14), ("lydius.typescript", 12)],
+            [("lydius.csharp", 31), ("lydius.secrets", 14), ("lydius.typescript", 12), ("lydius.web", 8)],
             list.Plugins.Select(p => (p.Id, p.RuleCount)).OrderBy(p => p.Id, StringComparer.Ordinal));
     }
 
@@ -31,7 +31,7 @@ public sealed class PluginEndpointTests(LydiusTestServer server) : IClassFixture
         var response = await admin.PostAsync(new Uri("/api/admin/plugins/reload", UriKind.Relative), null, Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(3, (await response.Content.ReadFromJsonAsync<PluginEndpoints.PluginList>(Ct))!.Plugins.Count);
+        Assert.Equal(4, (await response.Content.ReadFromJsonAsync<PluginEndpoints.PluginList>(Ct))!.Plugins.Count);
     }
 
     [Fact]
