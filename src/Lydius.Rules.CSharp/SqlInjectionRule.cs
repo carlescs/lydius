@@ -110,27 +110,38 @@ public sealed class SqlInjectionRule : ICSharpRule
             return (null, null);
         }
 
-        if (EfRawMethods.Contains(call.Name))
+        return EfQuery(call, invocation) is { Item2: not null } ef ? ef : DapperQuery(call, invocation);
+    }
+
+    /// <summary>Raw SQL passed to EF Core. Resolved: an EF Core relational extension. Unresolved: trust the distinctive name.</summary>
+    private static (string?, ExpressionSyntax?) EfQuery(CallTarget call, InvocationExpressionSyntax invocation)
+    {
+        if (!EfRawMethods.Contains(call.Name)
+            || (call.Symbol is not null && call.ContainingType is not { Name: "RelationalQueryableExtensions" or "RelationalDatabaseFacadeExtensions" }))
         {
-            // Resolved: an EF Core relational extension. Unresolved: trust the distinctive name.
-            if (call.Symbol is null || call.ContainingType is { Name: "RelationalQueryableExtensions" or "RelationalDatabaseFacadeExtensions" })
-            {
-                var sql = call.Argument(invocation.ArgumentList, "sql", 0);
-                return sql is null ? (null, null) : (call.Name, sql.Expression);
-            }
+            return (null, null);
         }
 
-        if (DapperMethods.Contains(call.Name)
-            && (call.ContainingType is { Name: "SqlMapper" }
+        var sql = call.Argument(invocation.ArgumentList, "sql", 0);
+        return sql is null ? (null, null) : (call.Name, sql.Expression);
+    }
+
+    /// <summary>
+    /// SQL passed to Dapper: extension form conn.Query(sql) or static form SqlMapper.Query(conn, sql); resolved calls go
+    /// by parameter name.
+    /// </summary>
+    private static (string?, ExpressionSyntax?) DapperQuery(CallTarget call, InvocationExpressionSyntax invocation)
+    {
+        if (!DapperMethods.Contains(call.Name)
+            || !(call.ContainingType is { Name: "SqlMapper" }
                 || (call.Symbol is null && call.ReceiverTypes.Any(t => t.Name.EndsWith("Connection", StringComparison.Ordinal)))))
         {
-            // Extension form conn.Query(sql) or static form SqlMapper.Query(conn, sql); resolved calls go by parameter name.
-            var isStaticForm = invocation.Expression is MemberAccessExpressionSyntax { Expression: var target }
-                && TypeRef.FromSyntax(target) is { Name: "SqlMapper" };
-            var sql = call.Argument(invocation.ArgumentList, "sql", isStaticForm ? 1 : 0);
-            return sql is null ? (null, null) : ($"Dapper's {call.Name}", sql.Expression);
+            return (null, null);
         }
 
-        return (null, null);
+        var isStaticForm = invocation.Expression is MemberAccessExpressionSyntax { Expression: var target }
+            && TypeRef.FromSyntax(target) is { Name: "SqlMapper" };
+        var sql = call.Argument(invocation.ArgumentList, "sql", isStaticForm ? 1 : 0);
+        return sql is null ? (null, null) : ($"Dapper's {call.Name}", sql.Expression);
     }
 }

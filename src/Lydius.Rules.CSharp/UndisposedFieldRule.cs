@@ -72,14 +72,11 @@ public sealed class UndisposedFieldRule : ICSharpRule
         foreach (var part in parts)
         {
             var partModel = part.SyntaxTree == root.SyntaxTree ? model : model.Compilation.GetSemanticModel(part.SyntaxTree);
-            foreach (var reference in part.DescendantNodes().OfType<IdentifierNameSyntax>())
+            var references = part.DescendantNodes().OfType<IdentifierNameSyntax>()
+                .Where(reference => reference.Identifier.ValueText == symbol.Name
+                    && SymbolEqualityComparer.Default.Equals(partModel.GetSymbolInfo(reference, ct).Symbol, symbol));
+            foreach (var reference in references)
             {
-                if (reference.Identifier.ValueText != symbol.Name
-                    || !SymbolEqualityComparer.Default.Equals(partModel.GetSymbolInfo(reference, ct).Symbol, symbol))
-                {
-                    continue;
-                }
-
                 switch (Disposables.UseAt(reference))
                 {
                     case Disposables.Use.Assigned:

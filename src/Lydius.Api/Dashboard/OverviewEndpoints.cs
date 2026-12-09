@@ -16,110 +16,7 @@ internal static class OverviewEndpoints
 
     public static RouteGroupBuilder MapOverviewEndpoints(this RouteGroupBuilder api)
     {
-        api.MapGet("/overview", async (int? days, LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
-        {
-            var dayCount = Math.Clamp(days ?? DefaultDays, 7, MaxDays);
-            var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-            var firstDay = today.AddDays(1 - dayCount);
-            var windowStart = new DateTimeOffset(firstDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-
-            var projects = await db.Projects
-                .AsNoTracking()
-                .OrderBy(p => p.Name)
-                .Select(p => new
-                {
-                    p.Id,
-                    p.Name,
-                    Latest = db.Analyses
-                        .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain)
-                        .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                        .Select(DashboardEndpoints.ToSummary)
-                        .FirstOrDefault(),
-                })
-                .ToListAsync(ct);
-
-            // Findings of each project's latest main-branch analysis: what is open now. Dismissed ones do not count (ADR 0033).
-            var latestIds = projects.Where(p => p.Latest is not null).Select(p => p.Latest!.Id).ToList();
-            var counts = await db.Findings
-                .AsNoTracking()
-                .Where(f => latestIds.Contains(f.AnalysisId))
-                .NotDismissed(db)
-                .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind })
-                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, Count = g.Count() })
-                .ToListAsync(ct);
-            var byAnalysis = counts.ToLookup(c => c.AnalysisId);
-
-            var health = projects
-                .Select(p => new ProjectHealth(
-                    p.Id,
-                    p.Name,
-                    p.Latest,
-                    p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Select(c => (c.Severity, c.Count)))))
-                .ToList();
-
-            // Open issues per day: the sum, over projects, of the latest main-branch analysis made by the end of
-            // that day. Analyses before the window give each project its starting point.
-            var mainAnalyses = await db.Analyses
-                .AsNoTracking()
-                .Where(a => a.Branch!.IsMain && a.CreatedAt >= windowStart)
-                .Select(a => new { a.Branch!.ProjectId, a.CreatedAt, Open = a.NewIssues + a.ExistingIssues })
-                .ToListAsync(ct);
-            var before = await db.Projects
-                .AsNoTracking()
-                .Select(p => db.Analyses
-                    .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain && a.CreatedAt < windowStart)
-                    .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                    .Select(a => new { a.Branch!.ProjectId, Open = a.NewIssues + a.ExistingIssues })
-                    .FirstOrDefault())
-                .ToListAsync(ct);
-            var gates = await db.Analyses
-                .AsNoTracking()
-                .Where(a => a.CreatedAt >= windowStart)
-                .Select(a => new { a.CreatedAt, a.GateStatus })
-                .ToListAsync(ct);
-
-            var open = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Open);
-            var mainByDay = mainAnalyses.OrderBy(a => a.CreatedAt).ToLookup(a => Day(a.CreatedAt));
-            var gatesByDay = gates.ToLookup(g => Day(g.CreatedAt));
-            var trend = new List<OverviewDay>(dayCount);
-            for (var day = firstDay; day <= today; day = day.AddDays(1))
-            {
-                foreach (var analysis in mainByDay[day])
-                {
-                    open[analysis.ProjectId] = analysis.Open;
-                }
-
-                var dayGates = gatesByDay[day].ToList();
-                trend.Add(new OverviewDay(
-                    day,
-                    open.Values.Sum(),
-                    dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Passed),
-                    dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Failed)));
-            }
-
-            var recent = await db.Analyses
-                .AsNoTracking()
-                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                .Take(RecentAnalysisCount)
-                .Select(a => new
-                {
-                    Summary = new AnalysisSummary(
-                        a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                        a.MergeRequestTitle, a.MergeRequestUrl),
-                    a.Branch.ProjectId,
-                    ProjectName = a.Branch.Project!.Name,
-                })
-                .ToListAsync(ct);
-
-            return new Overview(
-                dayCount,
-                health,
-                SeverityCounts(counts.Select(c => (c.Severity, c.Count))),
-                [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
-                trend,
-                [.. recent.Select(r => new RecentAnalysis(r.Summary, r.ProjectId, r.ProjectName))]);
-        });
+        api.MapGet("/overview", GetOverviewAsync);
 
         // A branch's latest analyses, oldest first, with their findings per severity: the project page's chart.
         api.MapGet("/branches/{id:guid}/trend", async (Guid id, int? limit, LydiusDbContext db, CancellationToken ct) =>
@@ -190,4 +87,110 @@ internal static class OverviewEndpoints
             .GroupBy(c => c.Severity)
             .OrderByDescending(g => g.Key)
             .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+
+    private static async Task<Overview> GetOverviewAsync(int? days, LydiusDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        var dayCount = Math.Clamp(days ?? DefaultDays, 7, MaxDays);
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var firstDay = today.AddDays(1 - dayCount);
+        var windowStart = new DateTimeOffset(firstDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+        var projects = await db.Projects
+            .AsNoTracking()
+            .OrderBy(p => p.Name)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                Latest = db.Analyses
+                    .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain)
+                    .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                    .Select(DashboardEndpoints.ToSummary)
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+
+        // Findings of each project's latest main-branch analysis: what is open now. Dismissed ones do not count (ADR 0033).
+        var latestIds = projects.Where(p => p.Latest is not null).Select(p => p.Latest!.Id).ToList();
+        var counts = await db.Findings
+            .AsNoTracking()
+            .Where(f => latestIds.Contains(f.AnalysisId))
+            .NotDismissed(db)
+            .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind })
+            .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, Count = g.Count() })
+            .ToListAsync(ct);
+        var byAnalysis = counts.ToLookup(c => c.AnalysisId);
+
+        var health = projects
+            .Select(p => new ProjectHealth(
+                p.Id,
+                p.Name,
+                p.Latest,
+                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Select(c => (c.Severity, c.Count)))))
+            .ToList();
+
+        // Open issues per day: the sum, over projects, of the latest main-branch analysis made by the end of
+        // that day. Analyses before the window give each project its starting point.
+        var mainAnalyses = await db.Analyses
+            .AsNoTracking()
+            .Where(a => a.Branch!.IsMain && a.CreatedAt >= windowStart)
+            .Select(a => new { a.Branch!.ProjectId, a.CreatedAt, Open = a.NewIssues + a.ExistingIssues })
+            .ToListAsync(ct);
+        var before = await db.Projects
+            .AsNoTracking()
+            .Select(p => db.Analyses
+                .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain && a.CreatedAt < windowStart)
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Select(a => new { a.Branch!.ProjectId, Open = a.NewIssues + a.ExistingIssues })
+                .FirstOrDefault())
+            .ToListAsync(ct);
+        var gates = await db.Analyses
+            .AsNoTracking()
+            .Where(a => a.CreatedAt >= windowStart)
+            .Select(a => new { a.CreatedAt, a.GateStatus })
+            .ToListAsync(ct);
+
+        var open = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Open);
+        var mainByDay = mainAnalyses.OrderBy(a => a.CreatedAt).ToLookup(a => Day(a.CreatedAt));
+        var gatesByDay = gates.ToLookup(g => Day(g.CreatedAt));
+        var trend = new List<OverviewDay>(dayCount);
+        for (var day = firstDay; day <= today; day = day.AddDays(1))
+        {
+            foreach (var analysis in mainByDay[day])
+            {
+                open[analysis.ProjectId] = analysis.Open;
+            }
+
+            var dayGates = gatesByDay[day].ToList();
+            trend.Add(new OverviewDay(
+                day,
+                open.Values.Sum(),
+                dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Passed),
+                dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Failed)));
+        }
+
+        var recent = await db.Analyses
+            .AsNoTracking()
+            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+            .Take(RecentAnalysisCount)
+            .Select(a => new
+            {
+                Summary = new AnalysisSummary(
+                    a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
+                    a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+                    a.MergeRequestTitle, a.MergeRequestUrl),
+                a.Branch.ProjectId,
+                ProjectName = a.Branch.Project!.Name,
+            })
+            .ToListAsync(ct);
+
+        return new Overview(
+            dayCount,
+            health,
+            SeverityCounts(counts.Select(c => (c.Severity, c.Count))),
+            [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
+            trend,
+            [.. recent.Select(r => new RecentAnalysis(r.Summary, r.ProjectId, r.ProjectName))]);
+    }
+
 }

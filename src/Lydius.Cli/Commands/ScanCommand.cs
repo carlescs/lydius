@@ -112,6 +112,9 @@ internal static class ScanCommand
             },
         };
 
+        var revisionOptions = new RevisionOptions(
+            branchOption, commitOption, mergeRequestOption, targetBranchOption, mergeRequestTitleOption, mergeRequestUrlOption);
+
         command.SetAction(async (parseResult, ct) =>
         {
             var output = parseResult.InvocationConfiguration.Output;
@@ -129,26 +132,8 @@ internal static class ScanCommand
                 return ExitCodes.Error;
             }
 
-            var (branch, commit) = await Revision.ResolveAsync(
-                parseResult.GetValue(branchOption), parseResult.GetValue(commitOption), environment, directory.FullName, ct);
-            if (branch is null || commit is null)
+            if (await ResolveRevisionAsync(parseResult, environment, directory, revisionOptions, error, ct) is not var (branch, commit, mergeRequest))
             {
-                error.WriteLine("error: could not determine the "
-                    + (branch is null ? "branch" : "commit")
-                    + ". Run inside a git checkout on a branch, or pass --branch and --commit.");
-                return ExitCodes.Error;
-            }
-
-            var (mergeRequest, mergeRequestError) = Revision.ResolveMergeRequest(
-                parseResult.GetValue(mergeRequestOption),
-                parseResult.GetValue(targetBranchOption),
-                parseResult.GetValue(mergeRequestTitleOption),
-                parseResult.GetValue(mergeRequestUrlOption),
-                environment,
-                branch);
-            if (mergeRequestError is not null)
-            {
-                error.WriteLine($"error: {mergeRequestError}");
                 return ExitCodes.Error;
             }
 
@@ -214,6 +199,45 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    /// <summary>The options naming the revision scanned and its merge request.</summary>
+    private sealed record RevisionOptions(
+        Option<string?> Branch,
+        Option<string?> Commit,
+        Option<string?> MergeRequest,
+        Option<string?> TargetBranch,
+        Option<string?> MergeRequestTitle,
+        Option<string?> MergeRequestUrl);
+
+    /// <summary>The branch, commit and merge request scanned; null, with the error written, when one cannot be determined.</summary>
+    private static async Task<(string Branch, string Commit, MergeRequestRef? MergeRequest)?> ResolveRevisionAsync(
+        ParseResult parseResult, CliEnvironment environment, DirectoryInfo directory, RevisionOptions options, TextWriter error, CancellationToken ct)
+    {
+        var (branch, commit) = await Revision.ResolveAsync(
+            parseResult.GetValue(options.Branch), parseResult.GetValue(options.Commit), environment, directory.FullName, ct);
+        if (branch is null || commit is null)
+        {
+            error.WriteLine("error: could not determine the "
+                + (branch is null ? "branch" : "commit")
+                + ". Run inside a git checkout on a branch, or pass --branch and --commit.");
+            return null;
+        }
+
+        var (mergeRequest, mergeRequestError) = Revision.ResolveMergeRequest(
+            parseResult.GetValue(options.MergeRequest),
+            parseResult.GetValue(options.TargetBranch),
+            parseResult.GetValue(options.MergeRequestTitle),
+            parseResult.GetValue(options.MergeRequestUrl),
+            environment,
+            branch);
+        if (mergeRequestError is not null)
+        {
+            error.WriteLine($"error: {mergeRequestError}");
+            return null;
+        }
+
+        return (branch, commit, mergeRequest);
     }
 
     private static string Headline(Workspace workspace, string branch, string commit, MergeRequestRef? mergeRequest)

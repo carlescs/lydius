@@ -32,14 +32,7 @@ public static class SecretRedactor
                 {
                     var group = match.Groups["secret"];
                     var (start, length) = group.Success ? (group.Index, group.Length) : (match.Index, match.Length);
-                    masked ??= text.ToCharArray();
-                    for (var i = start; i < start + length; i++)
-                    {
-                        if (masked[i] is not ('\n' or '\r'))
-                        {
-                            masked[i] = Mask;
-                        }
-                    }
+                    MaskRange(masked ??= text.ToCharArray(), start, length);
                 }
             }
             catch (RegexMatchTimeoutException)
@@ -49,5 +42,17 @@ public static class SecretRedactor
         }
 
         return masked is null ? text : new string(masked);
+    }
+
+    /// <summary>Replaces the characters in the range with <see cref="Mask"/>, keeping line breaks.</summary>
+    private static void MaskRange(char[] masked, int start, int length)
+    {
+        for (var i = start; i < start + length; i++)
+        {
+            if (masked[i] is not ('\n' or '\r'))
+            {
+                masked[i] = Mask;
+            }
+        }
     }
 }

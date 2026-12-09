@@ -109,26 +109,7 @@ internal static class StringFlow
         var name = identifier.Text;
         foreach (var scope in identifier.Ancestors().Where(IsScope))
         {
-            var values = new List<TsNode>();
-            var declared = false;
-            foreach (var node in scope.Descendants())
-            {
-                switch (node.Kind)
-                {
-                    case "variable_declarator" when node.Field("name") is { Kind: "identifier" } declarator && declarator.Text == name:
-                        declared = true;
-                        if (node.Field("value") is { } value)
-                        {
-                            values.Add(value);
-                        }
-
-                        break;
-                    case "assignment_expression" or "augmented_assignment_expression"
-                        when node.Field("left") is { Kind: "identifier" } target && target.Text == name && node.Field("right") is { } assigned:
-                        values.Add(node.Kind == "augmented_assignment_expression" ? node : assigned);
-                        break;
-                }
-            }
+            var (declared, values) = ValuesIn(scope, name);
 
             // A parameter of this function: its value comes from the caller.
             if (declared || IsParameter(scope, name))
@@ -138,6 +119,33 @@ internal static class StringFlow
         }
 
         return [];
+    }
+
+    /// <summary>Whether <paramref name="scope"/> declares the variable, and the values it is given there.</summary>
+    private static (bool Declared, List<TsNode> Values) ValuesIn(TsNode scope, string name)
+    {
+        var values = new List<TsNode>();
+        var declared = false;
+        foreach (var node in scope.Descendants())
+        {
+            switch (node.Kind)
+            {
+                case "variable_declarator" when node.Field("name") is { Kind: "identifier" } declarator && declarator.Text == name:
+                    declared = true;
+                    if (node.Field("value") is { } value)
+                    {
+                        values.Add(value);
+                    }
+
+                    break;
+                case "assignment_expression" or "augmented_assignment_expression"
+                    when node.Field("left") is { Kind: "identifier" } target && target.Text == name && node.Field("right") is { } assigned:
+                    values.Add(node.Kind == "augmented_assignment_expression" ? node : assigned);
+                    break;
+            }
+        }
+
+        return (declared, values);
     }
 
     /// <summary>Whether a name is a parameter of the innermost function that declares it: its value comes from the caller.</summary>

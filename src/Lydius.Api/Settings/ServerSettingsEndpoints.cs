@@ -34,65 +34,67 @@ internal static class ServerSettingsEndpoints
                 settings.QualityGate);
         });
 
-        admin.MapPatch("/settings", async (UpdateServerSettingsRequest request, LydiusDbContext db, CancellationToken ct) =>
-        {
-            if (request.ActiveBranchWindowDays is { } days && !BranchWindowLimits.IsValid(days))
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
-                });
-            }
-
-            if (request.AnalysisRetentionDays is { } retention && !RetentionLimits.IsValid(retention))
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["analysisRetentionDays"] = [$"Must be between {RetentionLimits.MinimumDays} and {RetentionLimits.MaximumDays} days (0 keeps all)."],
-                });
-            }
-
-            if (request.QualityGate is not null && QualityGatePolicyValidator.Validate(request.QualityGate) is { } gateErrors)
-            {
-                return Results.ValidationProblem(gateErrors);
-            }
-
-            var settings = await db.ServerSettings.SingleOrDefaultAsync(ct);
-            if (settings is null)
-            {
-                settings = new ServerSettings();
-                db.ServerSettings.Add(settings);
-            }
-
-            if (request.McpEnabled is { } mcpEnabled)
-            {
-                settings.McpEnabled = mcpEnabled;
-            }
-
-            if (request.ActiveBranchWindowDays is { } windowDays)
-            {
-                settings.ActiveBranchWindowDays = windowDays;
-            }
-
-            if (request.AnalysisRetentionDays is { } analysisRetentionDays)
-            {
-                settings.AnalysisRetentionDays = analysisRetentionDays;
-            }
-
-            if (request.QualityGate is { } qualityGate)
-            {
-                settings.QualityGate = QualityGatePolicyValidator.Normalize(qualityGate);
-            }
-
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new ServerSettingsResponse(
-                settings.McpEnabled,
-                settings.ActiveBranchWindowDays,
-                settings.AnalysisRetentionDays,
-                settings.QualityGate));
-        });
+        admin.MapPatch("/settings", UpdateSettingsAsync);
 
         return admin;
+    }
+
+    private static async Task<IResult> UpdateSettingsAsync(UpdateServerSettingsRequest request, LydiusDbContext db, CancellationToken ct)
+    {
+        if (request.ActiveBranchWindowDays is { } days && !BranchWindowLimits.IsValid(days))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
+            });
+        }
+
+        if (request.AnalysisRetentionDays is { } retention && !RetentionLimits.IsValid(retention))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["analysisRetentionDays"] = [$"Must be between {RetentionLimits.MinimumDays} and {RetentionLimits.MaximumDays} days (0 keeps all)."],
+            });
+        }
+
+        if (request.QualityGate is not null && QualityGatePolicyValidator.Validate(request.QualityGate) is { } gateErrors)
+        {
+            return Results.ValidationProblem(gateErrors);
+        }
+
+        var settings = await db.ServerSettings.SingleOrDefaultAsync(ct);
+        if (settings is null)
+        {
+            settings = new ServerSettings();
+            db.ServerSettings.Add(settings);
+        }
+
+        if (request.McpEnabled is { } mcpEnabled)
+        {
+            settings.McpEnabled = mcpEnabled;
+        }
+
+        if (request.ActiveBranchWindowDays is { } windowDays)
+        {
+            settings.ActiveBranchWindowDays = windowDays;
+        }
+
+        if (request.AnalysisRetentionDays is { } analysisRetentionDays)
+        {
+            settings.AnalysisRetentionDays = analysisRetentionDays;
+        }
+
+        if (request.QualityGate is { } qualityGate)
+        {
+            settings.QualityGate = QualityGatePolicyValidator.Normalize(qualityGate);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new ServerSettingsResponse(
+            settings.McpEnabled,
+            settings.ActiveBranchWindowDays,
+            settings.AnalysisRetentionDays,
+            settings.QualityGate));
     }
 }
 

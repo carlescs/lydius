@@ -128,7 +128,32 @@ internal static class MergeRequestReporter
             .Where(x => x.Line is not null)
             .ToList();
 
-        int created = 0, reopened = 0, resolved = 0, skipped = 0;
+        var (created, reopened, skipped) = await CommentOnLinesAsync(host, mergeRequest, changes, onAddedLines, ours, commit, result, ct);
+        var (resolved, fixedCount) = await ResolveThreadsAsync(host, mergeRequest, ours, isNew, findings, commit, result, ct);
+        var summary =
+            $"{host.Name}: {created} new comment(s) on the changed lines of {host.Describe(mergeRequest)}"
+            + (reopened > 0 ? $", {reopened} reopened" : string.Empty)
+            + (resolved > 0 ? $", {resolved} resolved ({fixedCount} fixed, {resolved - fixedCount} no longer new)" : string.Empty)
+            + (skipped > 0 ? $"; {skipped} more only in the summary" : string.Empty)
+            + ".";
+        await output.WriteLineAsync(summary.AsMemory(), ct);
+    }
+
+    /// <summary>
+    /// Comments on each new finding on an added line, up to <see cref="MaxNewThreads"/>; a finding that already has a
+    /// thread reopens it if it was resolved.
+    /// </summary>
+    private static async Task<(int Created, int Reopened, int Skipped)> CommentOnLinesAsync(
+        IMergeRequestHost host,
+        string mergeRequest,
+        ChangedLines changes,
+        List<(Finding Finding, string Path, int? Line)> onAddedLines,
+        Dictionary<string, HostThread> ours,
+        string commit,
+        AnalysisUploadResponse result,
+        CancellationToken ct)
+    {
+        int created = 0, reopened = 0, skipped = 0;
         foreach (var (finding, path, line) in onAddedLines)
         {
             if (ours.TryGetValue(finding.Fingerprint.Value, out var thread))
@@ -153,27 +178,32 @@ internal static class MergeRequestReporter
             created++;
         }
 
+        return (created, reopened, skipped);
+    }
+
+    /// <summary>Resolves the open threads of findings that are no longer new, saying whether each was fixed.</summary>
+    private static async Task<(int Resolved, int Fixed)> ResolveThreadsAsync(
+        IMergeRequestHost host,
+        string mergeRequest,
+        Dictionary<string, HostThread> ours,
+        HashSet<string> isNew,
+        IReadOnlyList<Finding> findings,
+        string commit,
+        AnalysisUploadResponse result,
+        CancellationToken ct)
+    {
         var found = findings.Select(f => f.Fingerprint.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        int fixedCount = 0;
-        foreach (var (fingerprint, thread) in ours)
+        int resolved = 0, fixedCount = 0;
+        foreach (var (fingerprint, thread) in ours.Where(x => !isNew.Contains(x.Key) && !x.Value.Resolved))
         {
-            if (!isNew.Contains(fingerprint) && !thread.Resolved)
-            {
-                var isFixed = !found.Contains(fingerprint);
-                await host.ReplyToThreadAsync(mergeRequest, thread, ResolvedReply(isFixed, commit, result.AnalysisUrl), ct);
-                await host.SetThreadResolvedAsync(mergeRequest, thread, resolved: true, ct);
-                resolved++;
-                fixedCount += isFixed ? 1 : 0;
-            }
+            var isFixed = !found.Contains(fingerprint);
+            await host.ReplyToThreadAsync(mergeRequest, thread, ResolvedReply(isFixed, commit, result.AnalysisUrl), ct);
+            await host.SetThreadResolvedAsync(mergeRequest, thread, resolved: true, ct);
+            resolved++;
+            fixedCount += isFixed ? 1 : 0;
         }
 
-        var summary =
-            $"{host.Name}: {created} new comment(s) on the changed lines of {host.Describe(mergeRequest)}"
-            + (reopened > 0 ? $", {reopened} reopened" : string.Empty)
-            + (resolved > 0 ? $", {resolved} resolved ({fixedCount} fixed, {resolved - fixedCount} no longer new)" : string.Empty)
-            + (skipped > 0 ? $"; {skipped} more only in the summary" : string.Empty)
-            + ".";
-        await output.WriteLineAsync(summary.AsMemory(), ct);
+        return (resolved, fixedCount);
     }
 
     /// <summary>The first line of the finding that the request adds, if any.</summary>
