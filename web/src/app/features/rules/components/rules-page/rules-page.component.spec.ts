@@ -58,12 +58,13 @@ describe('RulesPageComponent', () => {
     const element = await render(ruleDefinitions());
 
     const headings = [...element.querySelectorAll('h3')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Plugins', 'C# rules (3)', 'Secrets (1)', 'Dependencies (1)']);
+    expect(headings).toEqual(['Plugins', 'C# rules (4)', 'Secrets (1)', 'Dependencies (1)']);
     const rows = [...element.querySelectorAll('tbody tr')];
     expect(rows.map((row) => row.querySelector('code')?.textContent)).toEqual([
       'csharp/sql-injection',
       'csharp/weak-hash',
-      'csharp/complexity',
+      'csharp/cyclomatic-complexity',
+      'csharp/cognitive-complexity',
       'secret/jwt',
       'sca/vulnerable-dependency',
     ]);
@@ -74,11 +75,8 @@ describe('RulesPageComponent', () => {
     const parameters = [...rows[2].querySelectorAll('[data-test="parameter"]')].map((el) =>
       el.textContent?.trim(),
     );
-    expect(parameters).toEqual([
-      'Setting · Calculation: Cyclomatic (Cyclomatic, Cognitive)',
-      'Setting · Maximum complexity: 15 (1 to 1000)',
-    ]);
-    expect(rows[4].textContent).toContain('Per advisory');
+    expect(parameters).toEqual(['Setting · Maximum cyclomatic complexity: 15 (1 to 1000)']);
+    expect(rows[5].textContent).toContain('Per advisory');
   });
 
   it('lists the plugins and the ones left out', async () => {

@@ -167,6 +167,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: nested ternary (`?:`) expressions, including chained ternaries (ADR 0038)
 - [x] Rules: blocking on tasks, unobserved tasks, and undisposed locals and fields (ADR 0039)
 - [x] Rules as self-describing plugins (built-in C# and secrets rules included), loaded from a plugins folder by CLI and server, with per-project settings built from each rule's parameters (ADR 0040)
+- [x] Separate cyclomatic (`csharp/cyclomatic-complexity`) and cognitive (`csharp/cognitive-complexity`) complexity rules, each with its own per-project maximum (ADR 0046)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)

@@ -14,6 +14,9 @@ namespace Lydius.Rules.CSharp;
 /// </summary>
 public static class CognitiveComplexity
 {
+    /// <summary>The <see cref="ComplexityBreakdown.Calculation"/> of breakdowns made here.</summary>
+    public const string Calculation = "Cognitive";
+
     public static int Of(SyntaxNode member, SemanticModel? model = null) => Analyze(member, model: model).Complexity;
 
     /// <summary>Collects every cognitive complexity increment in <paramref name="member"/>, in source order.</summary>
@@ -22,7 +25,7 @@ public static class CognitiveComplexity
         ArgumentNullException.ThrowIfNull(member);
 
         var points = new Walker(member, model).Collect();
-        return new ComplexityBreakdown(points.Sum(p => p.Weight), maximum, points, Base: 0, Calculation: ComplexityRule.CognitiveCalculation);
+        return new ComplexityBreakdown(points.Sum(p => p.Weight), maximum, points, Base: 0, Calculation: Calculation);
     }
 
     private sealed class Walker(SyntaxNode member, SemanticModel? model)

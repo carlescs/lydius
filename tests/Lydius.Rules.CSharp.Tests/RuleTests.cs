@@ -169,8 +169,12 @@ public sealed class RuleTests
         { "csharp/request-size-limit-disabled", """using Microsoft.AspNetCore.Mvc; class UploadController : ControllerBase { [RequestSizeLimit(long.MaxValue)] public object Post() => null!; }""" },
 
         // Cyclomatic complexity: 16 paths, above the default maximum of 15.
-        { "csharp/complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 15)) + "return a; } }" },
-        { "csharp/complexity", "class C { C(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0 && a < 9) a++; ", 8)) + "} }" },
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 15)) + "return a; } }" },
+        { "csharp/cyclomatic-complexity", "class C { C(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0 && a < 9) a++; ", 8)) + "} }" },
+
+        // Cognitive complexity: six nested ifs score 1 + 2 + ... + 6 = 21, above the default maximum of 15.
+        { "csharp/cognitive-complexity", "class C { void M(bool a) { " + string.Concat(Enumerable.Repeat("if (a) { ", 6)) + new string('}', 6) + " } }" },
+        { "csharp/cognitive-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 16)) + "return a; } }" },
 
         // Nested ternary expressions.
         { "csharp/nested-ternary", """class C { int M(bool a, bool b) => a ? (b ? 1 : 2) : 3; }""" },
@@ -352,9 +356,13 @@ public sealed class RuleTests
         { "csharp/request-size-limit-disabled", """class Settings { public long? MaxRequestBodySize { get; set; } } class C { void M(Settings s) => s.MaxRequestBodySize = null; }""" },
 
         // 15 paths is at the default maximum; a switch's default label and discard arm add none.
-        { "csharp/complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 14)) + "return a; } }" },
-        { "csharp/complexity", "class C { int M(int a) { switch (a) { case 1: return 1; default: return 0; } } int N(int a) => a switch { 1 => 1, _ => 0 }; }" },
-        { "csharp/complexity", "class C { int M(int a) => a; }" },
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 14)) + "return a; } }" },
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) { switch (a) { case 1: return 1; default: return 0; } } int N(int a) => a switch { 1 => 1, _ => 0 }; }" },
+        { "csharp/cyclomatic-complexity", "class C { int M(int a) => a; }" },
+
+        // 15 sequential ifs is at the default maximum; a switch scores 1 however many cases it has.
+        { "csharp/cognitive-complexity", "class C { int M(int a) { " + string.Concat(Enumerable.Repeat("if (a > 0) a++; ", 15)) + "return a; } }" },
+        { "csharp/cognitive-complexity", "class C { int M(int a) { switch (a) { " + string.Concat(Enumerable.Range(1, 20).Select(i => $"case {i}: return {i}; ")) + "default: return 0; } } }" },
 
         // Single ternaries, sibling ternaries, lambdas/LINQ query bodies, and null-coalescing / switch alternatives.
         { "csharp/nested-ternary", """class C { int M(bool a) => a ? 1 : 2; }""" },

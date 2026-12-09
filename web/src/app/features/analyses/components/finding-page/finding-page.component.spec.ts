@@ -115,7 +115,7 @@ describe('FindingPageComponent', () => {
       ...detail,
       finding: {
         ...detail.finding,
-        ruleId: 'csharp/complexity',
+        ruleId: 'csharp/cyclomatic-complexity',
         severity: 'Low',
         line: 10,
         message: "'M' has a cyclomatic complexity of 4, above the maximum of 2.",
@@ -190,7 +190,7 @@ describe('FindingPageComponent', () => {
       ...detail,
       finding: {
         ...detail.finding,
-        ruleId: 'csharp/complexity',
+        ruleId: 'csharp/cognitive-complexity',
         severity: 'Low',
         line: 10,
         message: "'M' has a cognitive complexity of 4, above the maximum of 2.",

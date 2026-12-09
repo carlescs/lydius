@@ -14,6 +14,9 @@ namespace Lydius.Rules.CSharp;
 /// </summary>
 public static class CyclomaticComplexity
 {
+    /// <summary>The <see cref="ComplexityBreakdown.Calculation"/> of breakdowns made here.</summary>
+    public const string Calculation = "Cyclomatic";
+
     public static int Of(SyntaxNode member) => Analyze(member).Complexity;
 
     /// <summary>Counts the base path plus every decision point in <paramref name="member"/>, in source order.</summary>
@@ -30,7 +33,7 @@ public static class CyclomaticComplexity
             }
         }
 
-        return new ComplexityBreakdown(1 + points.Count, maximum, points, Base: 1, Calculation: ComplexityRule.CyclomaticCalculation);
+        return new ComplexityBreakdown(1 + points.Count, maximum, points, Base: 1, Calculation: Calculation);
     }
 
     /// <summary>The decision point <paramref name="node"/> is: a branching statement, a case label or an operator.</summary>

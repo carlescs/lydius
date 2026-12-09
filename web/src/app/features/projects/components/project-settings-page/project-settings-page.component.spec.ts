@@ -85,7 +85,7 @@ describe('ProjectSettingsPageComponent', () => {
     const tabs = [...element.querySelectorAll('nav[aria-label="Project settings"] a')];
     expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
     expect(element.querySelector('app-project-settings')).toBeNull();
-    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(5);
+    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(6);
   });
 
   it('shows the project quality gate on the Quality gate tab', async () => {
