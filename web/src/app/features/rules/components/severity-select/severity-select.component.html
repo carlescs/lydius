@@ -1,0 +1,13 @@
+<label class="sr-only" [for]="inputId()">Severity of {{ ruleName() }}</label>
+<select
+  class="input w-auto"
+  [id]="inputId()"
+  [attr.data-severity]="ruleId()"
+  [disabled]="disabled()"
+  (change)="onChange($event.target)"
+>
+  <option value="" [selected]="value() === null">{{ fallbackLabel() }} ({{ fallback() }})</option>
+  @for (severity of severities; track severity) {
+    <option [value]="severity" [selected]="severity === value()">{{ severity }}</option>
+  }
+</select>

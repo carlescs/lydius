@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ruleDefinitions } from '../../../../testing/fixtures';
+import { ServerSettings } from '../../../settings/models/server-settings.model';
 import { PluginList } from '../../models/plugin.model';
 import { RulesPageComponent } from './rules-page.component';
 
@@ -32,6 +33,17 @@ describe('RulesPageComponent', () => {
     problems: [{ path: '/app/plugins/old/Old.dll', message: 'Written for plugin API 2.' }],
   };
 
+  function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings {
+    return {
+      mcpEnabled: false,
+      activeBranchWindowDays: 30,
+      analysisRetentionDays: 0,
+      qualityGate: { conditions: [] },
+      severityOverrides: {},
+      ...overrides,
+    };
+  }
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [RulesPageComponent],
@@ -42,7 +54,11 @@ describe('RulesPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  async function render(response: object | null, status = 200): Promise<HTMLElement> {
+  async function render(
+    response: object | null,
+    status = 200,
+    settings: ServerSettings = serverSettings(),
+  ): Promise<HTMLElement> {
     fixture = TestBed.createComponent(RulesPageComponent);
     fixture.detectChanges();
     TestBed.tick();
@@ -50,15 +66,36 @@ describe('RulesPageComponent', () => {
       .expectOne('/api/rules')
       .flush(response, { status, statusText: status === 200 ? 'OK' : 'Server Error' });
     http.expectOne('/api/admin/plugins').flush(plugins);
+    http.expectOne('/api/admin/settings').flush(settings);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
+  }
+
+  function severitySelect(element: HTMLElement, rule: string): HTMLSelectElement {
+    return element.querySelector<HTMLSelectElement>(`select[data-severity="${rule}"]`)!;
+  }
+
+  async function choose(select: HTMLSelectElement, value: string): Promise<void> {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  function button(element: HTMLElement, text: string): HTMLButtonElement {
+    return [...element.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
   }
 
   it('lists the rules by plugin, then dependencies', async () => {
     const element = await render(ruleDefinitions());
 
     const headings = [...element.querySelectorAll('h3')].map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Plugins', 'C# rules (4)', 'Secrets (1)', 'Dependencies (1)']);
+    expect(headings).toEqual([
+      'Plugins',
+      'Severities',
+      'C# rules (4)',
+      'Secrets (1)',
+      'Dependencies (1)',
+    ]);
     const rows = [...element.querySelectorAll('tbody tr')];
     expect(rows.map((row) => row.querySelector('code')?.textContent)).toEqual([
       'csharp/sql-injection',
@@ -71,7 +108,9 @@ describe('RulesPageComponent', () => {
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
       'https://cwe.mitre.org/data/definitions/89.html',
     );
-    expect(rows[0].querySelector('app-severity-badge')?.textContent).toContain('High');
+    const severity = severitySelect(element, 'csharp/sql-injection');
+    expect(severity.value).toBe('');
+    expect(severity.selectedOptions[0].textContent).toContain('Default (High)');
     const parameters = [...rows[2].querySelectorAll('[data-test="parameter"]')].map((el) =>
       el.textContent?.trim(),
     );
@@ -116,4 +155,50 @@ describe('RulesPageComponent', () => {
     const alerts = [...element.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
     expect(alerts).toContainEqual(expect.stringContaining('Could not load the rules'));
   });
+
+  it('changes the severity of a rule for every project', async () => {
+    const element = await render(ruleDefinitions());
+    expect(button(element, 'Save severities').disabled).toBe(true);
+
+    await choose(severitySelect(element, 'csharp/weak-hash'), 'Critical');
+    // Choosing a rule's own severity is no override.
+    await choose(severitySelect(element, 'csharp/sql-injection'), 'High');
+    await click(button(element, 'Save severities'));
+
+    const request = http.expectOne('/api/admin/settings');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ severityOverrides: { 'csharp/weak-hash': 'Critical' } });
+    request.flush(serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Critical' } }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Severities saved');
+    expect(element.textContent).toContain('1 rule(s) have a severity changed');
+    expect(button(element, 'Save severities').disabled).toBe(true);
+  });
+
+  it('resets every rule to its own severity', async () => {
+    const element = await render(
+      ruleDefinitions(),
+      200,
+      serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Low', 'gone/rule': 'High' } }),
+    );
+    expect(severitySelect(element, 'csharp/weak-hash').value).toBe('Low');
+
+    await click(button(element, 'Reset all to defaults'));
+    expect(severitySelect(element, 'csharp/weak-hash').value).toBe('');
+    await click(button(element, 'Save severities'));
+
+    // Overrides of rules no loaded plugin lists are kept.
+    const request = http.expectOne('/api/admin/settings');
+    expect(request.request.body).toEqual({ severityOverrides: { 'gone/rule': 'High' } });
+    request.flush(serverSettings({ severityOverrides: { 'gone/rule': 'High' } }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  });
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await fixture.whenStable();
+  }
 });

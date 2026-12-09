@@ -1,3 +1,4 @@
+using Lydius.Core.Findings;
 using Lydius.Core.Rules;
 using Lydius.Plugins;
 
@@ -15,6 +16,62 @@ internal static class RuleSettingsValidator
         return unknown.Count == 0
             ? null
             : new() { ["disabledRules"] = [$"Unknown rules: {string.Join(", ", unknown.Select(r => r ?? "null"))}."] };
+    }
+
+    /// <summary>
+    /// Checks severity overrides (rule id → severity; ADR 0048). Rules that are not loaded keep the override they had, even
+    /// when the client leaves them out; dependency advisories cannot be overridden. With <paramref name="dropDefaults"/>, an
+    /// override equal to the rule's own severity is not stored: the server-wide map does that, while a project keeps it,
+    /// since it pins the rule's severity against a server-wide override.
+    /// </summary>
+    /// <returns>The overrides to store, or the errors by field (<c>severityOverrides.&lt;rule&gt;</c>).</returns>
+    public static (SeverityOverrides? Overrides, Dictionary<string, string[]>? Errors) ValidateSeverityOverrides(
+        IRuleRegistry registry, IReadOnlyDictionary<string, Severity> requested, IReadOnlyDictionary<string, Severity> current, bool dropDefaults)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var overrides = new SeverityOverrides();
+        foreach (var (ruleId, severity) in requested)
+        {
+            if (SeverityOverrideError(registry, ruleId, severity, current) is { } error)
+            {
+                errors[$"severityOverrides.{ruleId}"] = [error];
+            }
+            else if (registry.Find(ruleId) is not { } rule)
+            {
+                overrides[ruleId] = current[ruleId]; // a rule of a plugin that is not loaded: keep what it had
+            }
+            else if (!dropDefaults || rule.Severity != severity)
+            {
+                overrides[ruleId] = severity;
+            }
+        }
+
+        foreach (var (ruleId, severity) in current)
+        {
+            if (registry.Find(ruleId) is null && !overrides.ContainsKey(ruleId))
+            {
+                overrides[ruleId] = severity;
+            }
+        }
+
+        return errors.Count > 0 ? (null, errors) : (overrides, null);
+    }
+
+    /// <summary>Why one requested override cannot be stored, or null when it can.</summary>
+    private static string? SeverityOverrideError(
+        IRuleRegistry registry, string ruleId, Severity severity, IReadOnlyDictionary<string, Severity> current)
+    {
+        if (!Enum.IsDefined(severity))
+        {
+            return "Unknown severity.";
+        }
+
+        if (!SeverityOverrides.CanOverride(ruleId))
+        {
+            return "Dependency advisories keep the severity of each advisory.";
+        }
+
+        return registry.Find(ruleId) is null && !current.ContainsKey(ruleId) ? "Unknown rule." : null;
     }
 
     /// <returns>The settings to store, or the errors by field (<c>ruleSettings.&lt;rule&gt;.&lt;parameter&gt;</c>).</returns>

@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209053131_SplitComplexityRule";
+    public override string LastMigrationId => "20261209153206_SeverityOverrides";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -520,6 +520,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("jsonb")
                     .HasDefaultValueSql("'{}'::jsonb");
 
+                b.Property<string>("SeverityOverrides")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(64)
@@ -604,6 +610,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("jsonb")
                     .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb");
+
+                b.Property<string>("SeverityOverrides")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
 
                 b.HasKey("Id");
 

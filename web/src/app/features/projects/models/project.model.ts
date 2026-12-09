@@ -1,7 +1,7 @@
 import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.model';
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { FindingKind } from '../../analyses/models/finding.model';
-import { RuleSettings } from '../../rules/models/rule.model';
+import { RuleSettings, SeverityOverrides } from '../../rules/models/rule.model';
 
 /** One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. */
 export interface ProjectTrendPoint {
@@ -75,6 +75,10 @@ export interface ProjectDetail {
   readonly qualityGate?: QualityGatePolicy | null;
   readonly effectiveQualityGate?: QualityGatePolicy;
   readonly defaultQualityGate?: QualityGatePolicy;
+  /** Severities the project gives rules (rule id → severity); they win over the server-wide ones (ADR 0048). */
+  readonly severityOverrides?: SeverityOverrides;
+  /** The server-wide severity overrides, which rules the project leaves out inherit. */
+  readonly defaultSeverityOverrides?: SeverityOverrides;
 }
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
@@ -92,7 +96,8 @@ export interface CreateProjectRequest {
 /**
  * Body of `PATCH /api/admin/projects/{id}`: fields left out keep their value; `repoUrl: ''` removes it,
  * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `ruleSettings` replaces the
- * rule parameter values, checked against the parameters the plugins declare.
+ * rule parameter values, checked against the parameters the plugins declare. `severityOverrides` replaces the
+ * project's severity overrides: a rule left out inherits the server-wide one (ADR 0048).
  */
 export interface UpdateProjectRequest {
   readonly name?: string;
@@ -104,6 +109,7 @@ export interface UpdateProjectRequest {
   readonly clearActiveBranchWindowDays?: boolean;
   readonly qualityGate?: QualityGatePolicy;
   readonly clearQualityGate?: boolean;
+  readonly severityOverrides?: SeverityOverrides;
 }
 
 /** Response of `PATCH /api/admin/projects/{id}`. */
@@ -116,6 +122,7 @@ export interface ProjectSettings {
   readonly ruleSettings: RuleSettings;
   readonly activeBranchWindowDays?: number | null;
   readonly qualityGate?: QualityGatePolicy | null;
+  readonly severityOverrides?: SeverityOverrides;
 }
 
 /** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */

@@ -194,6 +194,30 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Gives_findings_the_severities_the_server_set_for_their_rules()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "Billing.cs"),
+            """
+            class Billing
+            {
+                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        server.SeverityOverrides["csharp/weak-hash"] = Severity.Critical;
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        var finding = Assert.Single(server.Uploads.Single().Findings);
+        Assert.Equal(("csharp/weak-hash", Severity.Critical), (finding.RuleId, finding.Severity));
+        Assert.NotNull(finding.Snippet); // snippets are collected for the findings as uploaded
+        Assert.Contains("Rule severities changed on the server: csharp/weak-hash → Critical", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_server_without_rule_selection_turns_no_rule_off()
     {
         var handler = new FakeHttpHandler();

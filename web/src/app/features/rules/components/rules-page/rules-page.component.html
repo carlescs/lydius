@@ -3,7 +3,8 @@
     <h2>Rules</h2>
     <p class="text-sm text-fg-muted">
       Rules come from plugins in the server's plugins folder; the CLI ships the same ones. Every
-      rule runs on every project unless the project turns it off or changes its settings.
+      rule runs on every project unless the project turns it off or changes its settings. The
+      severities chosen here apply to every project that does not choose its own.
     </p>
   </header>
 
@@ -57,6 +58,64 @@
   } @else if (rules.isLoading() && rules.value().length === 0) {
     <p class="message">Loading…</p>
   } @else {
+    <div
+      class="card flex flex-col gap-3"
+      role="group"
+      aria-labelledby="severities-heading"
+      data-test="severities"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-col gap-0.5">
+          <h3 id="severities-heading" class="text-sm font-semibold">Severities</h3>
+          <p class="sub">
+            @if (overrideCount() === 0) {
+              Every rule has its own severity.
+            } @else {
+              {{ overrideCount() }} rule(s) have a severity changed for every project.
+            }
+            Changes apply from the next scan; analyses already stored keep theirs.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn"
+            data-test="reset-severities"
+            (click)="resetOverrides()"
+            [disabled]="saving() || overrideCount() === 0"
+          >
+            Reset all to defaults
+          </button>
+          <button
+            type="button"
+            class="btn"
+            (click)="discardOverrides()"
+            [disabled]="saving() || !overridesDirty()"
+          >
+            Discard changes
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-test="save-severities"
+            (click)="saveOverrides()"
+            [disabled]="saving() || !overridesDirty() || !settings.hasValue()"
+          >
+            Save severities
+          </button>
+        </div>
+      </div>
+      @if (saveError(); as message) {
+        <p class="message-error" role="alert">{{ message }}</p>
+      }
+      @if (saveNotice(); as message) {
+        <p class="message" role="status">{{ message }}</p>
+      }
+      @if (settings.error()) {
+        <p class="message-error" role="alert">Could not load the severities.</p>
+      }
+    </div>
+
     @for (group of groups(); track group.key) {
       <div class="flex flex-col gap-2">
         <h3 class="text-sm font-semibold">
@@ -86,7 +145,17 @@
                     <div class="sub md:hidden">{{ rule.description }}</div>
                   </td>
                   <td>
-                    @if (rule.severity) {
+                    @if (rule.severity && settings.hasValue()) {
+                      <app-severity-select
+                        [ruleId]="rule.id"
+                        [ruleName]="rule.name"
+                        [value]="overrideOf(rule)"
+                        [fallback]="rule.severity"
+                        fallbackLabel="Default"
+                        [disabled]="saving()"
+                        (valueChange)="setOverride(rule, $event)"
+                      />
+                    } @else if (rule.severity) {
                       <app-severity-badge [severity]="rule.severity" />
                     } @else {
                       <span class="sub whitespace-nowrap">Per advisory</span>

@@ -54,9 +54,9 @@ public sealed class SplitComplexityRuleMigrationTests : IAsyncLifetime
 
         await using (var after = database.CreateDbContext())
         {
-            var defaults = await after.Projects.SingleAsync(p => p.Id == Defaults, Ct);
-            var cognitive = await after.Projects.SingleAsync(p => p.Id == Cognitive, Ct);
-            var off = await after.Projects.SingleAsync(p => p.Id == Off, Ct);
+            var defaults = await after.Projects.Where(p => p.Id == Defaults).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
+            var cognitive = await after.Projects.Where(p => p.Id == Cognitive).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
+            var off = await after.Projects.Where(p => p.Id == Off).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
             var findings = await after.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
 
             Assert.Equal(["secret/jwt", "csharp/cognitive-complexity"], defaults.DisabledRules);
@@ -77,9 +77,9 @@ public sealed class SplitComplexityRuleMigrationTests : IAsyncLifetime
         }
 
         await using var reverted = database.CreateDbContext();
-        var defaultsAfterDown = await reverted.Projects.SingleAsync(p => p.Id == Defaults, Ct);
-        var cognitiveAfterDown = await reverted.Projects.SingleAsync(p => p.Id == Cognitive, Ct);
-        var offAfterDown = await reverted.Projects.SingleAsync(p => p.Id == Off, Ct);
+        var defaultsAfterDown = await reverted.Projects.Where(p => p.Id == Defaults).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
+        var cognitiveAfterDown = await reverted.Projects.Where(p => p.Id == Cognitive).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
+        var offAfterDown = await reverted.Projects.Where(p => p.Id == Off).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
         var findingsAfterDown = await reverted.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
 
         Assert.Equal(["secret/jwt"], defaultsAfterDown.DisabledRules);
