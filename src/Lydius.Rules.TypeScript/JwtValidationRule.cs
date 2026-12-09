@@ -21,7 +21,8 @@ namespace Lydius.Rules.TypeScript;
     "JWT validation disabled",
     Severity.High,
     "jsonwebtoken verify or sign with the none algorithm, verify with ignoreExpiration (Medium), and decode without verify (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/347.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/347.html",
+    Group = "Authentication and sessions")]
 public sealed class JwtValidationRule : ITypeScriptRule
 {
     private const string Module = "jsonwebtoken";

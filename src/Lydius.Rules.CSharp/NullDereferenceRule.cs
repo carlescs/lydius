@@ -25,7 +25,8 @@ namespace Lydius.Rules.CSharp;
     "Possible null dereference",
     Severity.Low,
     "Locals, parameters and call results that may be null where they are dereferenced, found by the compiler's nullable analysis.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/476.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/476.html",
+    Group = "Reliability")]
 public sealed class NullDereferenceRule : ICSharpRule
 {
     private const string DereferenceOfPossiblyNull = "CS8602";

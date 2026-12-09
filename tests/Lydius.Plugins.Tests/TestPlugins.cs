@@ -50,7 +50,7 @@ internal sealed class TestPlugins : IDisposable
             [assembly: LydiusPlugin("{{id}}", "Test plugin", "For {{name}}.", ApiVersion = {{apiVersion}})]
             [assembly: System.Reflection.AssemblyInformationalVersion("1.2.3")]
 
-            [LydiusRule("{{ruleId}}", FindingKind.Sast, "Test rule", Severity.High, "Finds tests.", HelpUri = "https://example.com/rule")]
+            [LydiusRule("{{ruleId}}", FindingKind.Sast, "Test rule", Severity.High, "Finds tests.", HelpUri = "https://example.com/rule", Group = " Testing ")]
             [RuleParameter("limit", RuleParameterType.Integer, "Limit", "How many.", Default = 3, Minimum = 1, Maximum = 10)]
             public sealed class TestRule(RuleParameters parameters) : ITestRule
             {

@@ -19,7 +19,8 @@ namespace Lydius.Rules.TypeScript;
     "Server-side request forgery",
     Severity.High,
     "fetch, axios, got, superagent, needle and http(s) requests whose URL comes from request data without a host check.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/918.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/918.html",
+    Group = "Injection")]
 public sealed class SsrfRule : ITypeScriptRule
 {
     private static readonly HashSet<string> ClientModules = new(StringComparer.Ordinal)

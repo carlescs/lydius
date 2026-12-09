@@ -146,7 +146,7 @@ export class ProjectRulesComponent {
     return !this.disabled().has(id);
   }
 
-  protected enabledIn(group: RuleGroup): number {
+  protected enabledIn(group: Pick<RuleGroup, 'rules'>): number {
     return group.rules.filter((rule) => this.isEnabled(rule.id)).length;
   }
 
@@ -154,8 +154,8 @@ export class ProjectRulesComponent {
     this.setRules([id], enabled);
   }
 
-  /** Turns every rule of the group on or off. */
-  protected setGroup(group: RuleGroup, enabled: boolean): void {
+  /** Turns every rule of a plugin, or of one of its groups, on or off. */
+  protected setGroup(group: Pick<RuleGroup, 'rules'>, enabled: boolean): void {
     this.setRules(
       group.rules.map((rule) => rule.id),
       enabled,

@@ -68,11 +68,13 @@ export function ruleDefinitions(): RuleDefinition[] {
       helpUri: 'https://osv.dev/',
       pluginId: null,
       pluginName: null,
+      group: null,
       parameters: [],
     },
     {
       ...csharp,
       id: 'csharp/sql-injection',
+      group: 'Injection',
       kind: 'Sast',
       name: 'SQL injection',
       description: 'SQL built from strings.',
@@ -82,6 +84,7 @@ export function ruleDefinitions(): RuleDefinition[] {
     {
       ...csharp,
       id: 'csharp/weak-hash',
+      group: 'Cryptography',
       kind: 'Sast',
       name: 'Weak hash algorithm',
       description: 'MD5 and SHA-1.',
@@ -91,6 +94,7 @@ export function ruleDefinitions(): RuleDefinition[] {
     {
       ...csharp,
       id: 'csharp/cyclomatic-complexity',
+      group: 'Maintainability',
       kind: 'Sast',
       name: 'Cyclomatic complexity',
       description: 'Methods with too many paths.',
@@ -112,6 +116,7 @@ export function ruleDefinitions(): RuleDefinition[] {
     {
       ...csharp,
       id: 'csharp/cognitive-complexity',
+      group: 'Maintainability',
       kind: 'Sast',
       name: 'Cognitive complexity',
       description: 'Methods whose control flow is hard to read.',
@@ -139,6 +144,7 @@ export function ruleDefinitions(): RuleDefinition[] {
       helpUri: null,
       pluginId: 'lydius.secrets',
       pluginName: 'Secrets',
+      group: null,
       parameters: [],
     },
   ];

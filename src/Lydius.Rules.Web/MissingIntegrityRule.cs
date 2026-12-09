@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Third-party resource without integrity check",
     Severity.Medium,
     "<script> and stylesheet <link> elements that load from an absolute URL without Subresource Integrity (integrity attribute).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/353.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/353.html",
+    Group = "Security")]
 public sealed class MissingIntegrityRule : IHtmlRule
 {
     /// <summary>Hosts that serve different content to different browsers, where SRI cannot work.</summary>

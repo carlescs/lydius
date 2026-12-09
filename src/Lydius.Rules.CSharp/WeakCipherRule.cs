@@ -17,7 +17,8 @@ namespace Lydius.Rules.CSharp;
     "Weak cipher",
     Severity.High,
     "DES and RC2, Triple DES (Medium) and the ECB mode (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/327.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/327.html",
+    Group = "Cryptography")]
 public sealed class WeakCipherRule : ICSharpRule
 {
     private const string Crypto = "System.Security.Cryptography.";

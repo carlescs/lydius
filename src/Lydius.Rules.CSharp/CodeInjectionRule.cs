@@ -18,7 +18,8 @@ namespace Lydius.Rules.CSharp;
     "Code injection",
     Severity.High,
     "Dynamic code or filter expressions built from runtime values or request inputs and passed to CSharpScript, CodeDomProvider, DataTable.Compute or DynamicExpressionParser.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/94.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/94.html",
+    Group = "Injection")]
 public sealed class CodeInjectionRule : ICSharpRule
 {
     private const string CSharpScript = "Microsoft.CodeAnalysis.CSharp.Scripting.CSharpScript";

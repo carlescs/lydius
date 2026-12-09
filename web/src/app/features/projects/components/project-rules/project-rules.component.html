@@ -19,7 +19,7 @@
     </p>
 
     @for (group of groups(); track group.key) {
-      <div class="card flex flex-col gap-3" role="group" [attr.aria-label]="group.label">
+      <div class="card flex flex-col gap-4" role="group" [attr.aria-label]="group.label">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-semibold">
             {{ group.label }}
@@ -46,60 +46,103 @@
             </div>
           }
         </div>
-        <ul class="flex flex-col divide-y divide-line">
-          @for (rule of group.rules; track rule.id) {
-            <li class="py-2 first:pt-0 last:pb-0">
-              <div class="flex flex-wrap items-start gap-3">
-                <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    class="mt-0.5 size-4 shrink-0 accent-primary"
-                    [checked]="isEnabled(rule.id)"
-                    [disabled]="busy()"
-                    [attr.data-rule]="rule.id"
-                    (change)="toggle(rule.id, $any($event.target).checked)"
-                  />
-                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span class="text-sm font-medium">{{ rule.name }}</span>
-                    <code class="sub break-all">{{ rule.id }}</code>
-                    <span class="sub">{{ rule.description }}</span>
+        @for (section of group.sections; track section.label) {
+          <div
+            class="flex flex-col gap-2"
+            role="group"
+            [attr.aria-label]="section.label ?? group.label"
+            [attr.data-section]="section.label"
+          >
+            @if (section.label) {
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1"
+              >
+                <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                  {{ section.label }}
+                  <span class="muted normal-case">
+                    ({{ enabledIn(section) }} of {{ section.rules.length }} on)
                   </span>
-                </label>
-                @if (inherited(rule); as fallback) {
-                  <app-severity-select
-                    class="ml-7 sm:ml-0"
-                    [ruleId]="rule.id"
-                    [ruleName]="rule.name"
-                    [value]="overrideOf(rule)"
-                    [fallback]="fallback"
-                    fallbackLabel="Inherit"
-                    [disabled]="busy()"
-                    (valueChange)="setOverride(rule, $event)"
-                  />
-                } @else {
-                  <span class="sub ml-7 whitespace-nowrap sm:ml-0">Per advisory</span>
+                </h4>
+                @if (section.rules.length > 1 && group.sections.length > 1) {
+                  <div class="flex gap-3 text-sm">
+                    <button
+                      type="button"
+                      class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
+                      [attr.aria-label]="'Turn on every ' + section.label + ' rule'"
+                      (click)="setGroup(section, true)"
+                      [disabled]="busy() || enabledIn(section) === section.rules.length"
+                    >
+                      All on
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
+                      [attr.aria-label]="'Turn off every ' + section.label + ' rule'"
+                      (click)="setGroup(section, false)"
+                      [disabled]="busy() || enabledIn(section) === 0"
+                    >
+                      All off
+                    </button>
+                  </div>
                 }
               </div>
-              @if (rule.parameters.length > 0) {
-                <div
-                  class="mt-2 ml-7 flex flex-col gap-3"
-                  role="group"
-                  [attr.aria-label]="rule.name + ' settings'"
-                >
-                  @for (parameter of rule.parameters; track parameter.name) {
-                    <app-rule-parameter-field
-                      [ruleId]="rule.id"
-                      [parameter]="parameter"
-                      [value]="valueOf(rule, parameter)"
-                      [disabled]="busy() || !isEnabled(rule.id)"
-                      (valueChange)="setParameter(rule, parameter, $event)"
-                    />
+            }
+            <ul class="flex flex-col divide-y divide-line">
+              @for (rule of section.rules; track rule.id) {
+                <li class="py-2 first:pt-0 last:pb-0">
+                  <div class="flex flex-wrap items-start gap-3">
+                    <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        class="mt-0.5 size-4 shrink-0 accent-primary"
+                        [checked]="isEnabled(rule.id)"
+                        [disabled]="busy()"
+                        [attr.data-rule]="rule.id"
+                        (change)="toggle(rule.id, $any($event.target).checked)"
+                      />
+                      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span class="text-sm font-medium">{{ rule.name }}</span>
+                        <code class="sub break-all">{{ rule.id }}</code>
+                        <span class="sub">{{ rule.description }}</span>
+                      </span>
+                    </label>
+                    @if (inherited(rule); as fallback) {
+                      <app-severity-select
+                        class="ml-7 sm:ml-0"
+                        [ruleId]="rule.id"
+                        [ruleName]="rule.name"
+                        [value]="overrideOf(rule)"
+                        [fallback]="fallback"
+                        fallbackLabel="Inherit"
+                        [disabled]="busy()"
+                        (valueChange)="setOverride(rule, $event)"
+                      />
+                    } @else {
+                      <span class="sub ml-7 whitespace-nowrap sm:ml-0">Per advisory</span>
+                    }
+                  </div>
+                  @if (rule.parameters.length > 0) {
+                    <div
+                      class="mt-2 ml-7 flex flex-col gap-3"
+                      role="group"
+                      [attr.aria-label]="rule.name + ' settings'"
+                    >
+                      @for (parameter of rule.parameters; track parameter.name) {
+                        <app-rule-parameter-field
+                          [ruleId]="rule.id"
+                          [parameter]="parameter"
+                          [value]="valueOf(rule, parameter)"
+                          [disabled]="busy() || !isEnabled(rule.id)"
+                          (valueChange)="setParameter(rule, parameter, $event)"
+                        />
+                      }
+                    </div>
                   }
-                </div>
+                </li>
               }
-            </li>
-          }
-        </ul>
+            </ul>
+          </div>
+        }
       </div>
     }
 

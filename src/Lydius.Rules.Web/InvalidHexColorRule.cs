@@ -15,7 +15,8 @@ namespace Lydius.Rules.Web;
     "Invalid hex color",
     Severity.Low,
     "Hex colors that do not have 3, 4, 6 or 8 digits, which browsers ignore.",
-    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/hex-color")]
+    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/hex-color",
+    Group = "Reliability")]
 public sealed class InvalidHexColorRule : ICssRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

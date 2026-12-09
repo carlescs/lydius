@@ -23,7 +23,8 @@ namespace Lydius.Rules.TypeScript;
     "NoSQL injection",
     Severity.High,
     "MongoDB and Mongoose filters holding request data as it arrived (operator injection), and $where conditions built from runtime values.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/943.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/943.html",
+    Group = "Injection")]
 public sealed class NoSqlInjectionRule : ITypeScriptRule
 {
     private static readonly HashSet<string> QueryMethods = new(StringComparer.Ordinal)

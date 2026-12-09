@@ -18,7 +18,8 @@ namespace Lydius.Rules.CSharp;
     "Server-side request forgery",
     Severity.High,
     "Outbound HttpClient or HttpRequestMessage calls in HTTP handlers whose URL or host comes from caller input without a host allowlist check, or with unescaped path/query segments (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/918.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/918.html",
+    Group = "Injection")]
 public sealed class SsrfRule : ICSharpRule
 {
     private const string HttpClient = "System.Net.Http.HttpClient";

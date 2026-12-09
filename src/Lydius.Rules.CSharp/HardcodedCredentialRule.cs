@@ -25,7 +25,8 @@ namespace Lydius.Rules.CSharp;
     "Hardcoded credential",
     Severity.High,
     "String literals in password, secret or token variables, credential parameters and connection strings.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/798.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/798.html",
+    Group = "Authentication and sessions")]
 public sealed class HardcodedCredentialRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

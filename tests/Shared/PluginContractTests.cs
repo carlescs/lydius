@@ -48,6 +48,7 @@ public abstract class PluginContractTests
             Assert.False(string.IsNullOrWhiteSpace(rule.Description));
             Assert.NotNull(rule.Severity);
             Assert.NotNull(rule.HelpUri);
+            Assert.False(string.IsNullOrWhiteSpace(rule.Group));
         });
     }
 
@@ -77,7 +78,7 @@ public abstract class PluginContractTests
     }
 
     private static string Describe(RuleDefinition rule) =>
-        $"{rule.Id}|{rule.Kind}|{rule.Name}|{rule.Severity}|{rule.HelpUri}|{rule.PluginId}|"
+        $"{rule.Id}|{rule.Kind}|{rule.Name}|{rule.Severity}|{rule.HelpUri}|{rule.PluginId}|{rule.Group}|"
         + string.Join(
             ";",
             rule.Parameters.Select(p =>

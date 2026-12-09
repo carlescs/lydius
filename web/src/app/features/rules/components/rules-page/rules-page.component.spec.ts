@@ -96,16 +96,20 @@ describe('RulesPageComponent', () => {
       'Secrets (1)',
       'Dependencies (1)',
     ]);
-    const rows = [...element.querySelectorAll('tbody tr')];
+    const sections = [...element.querySelectorAll('tbody th[scope="colgroup"]')].map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(sections).toEqual(['Cryptography (1)', 'Injection (1)', 'Maintainability (2)']);
+    const rows = [...element.querySelectorAll('tbody tr')].filter((row) => row.querySelector('td'));
     expect(rows.map((row) => row.querySelector('code')?.textContent)).toEqual([
-      'csharp/sql-injection',
       'csharp/weak-hash',
+      'csharp/sql-injection',
       'csharp/cyclomatic-complexity',
       'csharp/cognitive-complexity',
       'secret/jwt',
       'sca/vulnerable-dependency',
     ]);
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
+    expect(rows[1].querySelector('a')?.getAttribute('href')).toBe(
       'https://cwe.mitre.org/data/definitions/89.html',
     );
     const severity = severitySelect(element, 'csharp/sql-injection');

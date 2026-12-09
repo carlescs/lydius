@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Duplicate CSS property",
     Severity.Low,
     "A property declared more than once in the same rule, other than a fallback declared right before it.",
-    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/Cascade")]
+    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/Cascade",
+    Group = "Maintainability")]
 public sealed class DuplicatePropertyRule : ICssRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

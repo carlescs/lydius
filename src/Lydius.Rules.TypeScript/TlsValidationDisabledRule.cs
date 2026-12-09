@@ -16,7 +16,8 @@ namespace Lydius.Rules.TypeScript;
     "TLS certificate validation disabled",
     Severity.High,
     "rejectUnauthorized: false, strictSSL: false, a checkServerIdentity that accepts any host, or NODE_TLS_REJECT_UNAUTHORIZED = '0'.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/295.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/295.html",
+    Group = "Cryptography")]
 public sealed class TlsValidationDisabledRule : ITypeScriptRule
 {
     private const string Fix = "anyone on the network path can read and change the traffic (CWE-295). Keep validation on, and trust a private CA with the ca option instead.";

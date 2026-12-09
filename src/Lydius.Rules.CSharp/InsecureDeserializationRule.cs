@@ -17,7 +17,8 @@ namespace Lydius.Rules.CSharp;
     "Insecure deserialization",
     Severity.Critical,
     "Deserialize on BinaryFormatter and other IFormatter implementations.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/502.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/502.html",
+    Group = "Deserialization")]
 public sealed class InsecureDeserializationRule : ICSharpRule
 {
     private static readonly string[] Formatters =

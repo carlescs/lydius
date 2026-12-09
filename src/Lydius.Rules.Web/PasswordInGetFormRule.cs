@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Password sent in the URL",
     Severity.Medium,
     "Forms with a password field that are submitted with GET, which puts the password in the URL.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/598.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/598.html",
+    Group = "Security")]
 public sealed class PasswordInGetFormRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

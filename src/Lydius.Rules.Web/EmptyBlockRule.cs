@@ -15,7 +15,8 @@ namespace Lydius.Rules.Web;
     "Empty CSS rule",
     Severity.Low,
     "Rules and @media or @supports blocks with no declarations, nested rules or comments.",
-    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_syntax/Syntax#css_rulesets")]
+    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_syntax/Syntax#css_rulesets",
+    Group = "Maintainability")]
 public sealed class EmptyBlockRule : ICssRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

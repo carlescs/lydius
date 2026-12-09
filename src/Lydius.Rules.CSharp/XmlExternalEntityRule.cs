@@ -17,7 +17,8 @@ namespace Lydius.Rules.CSharp;
     "XML external entities",
     Severity.High,
     "XML parsers given an XmlUrlResolver, and DTD processing turned on (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/611.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/611.html",
+    Group = "Injection")]
 public sealed class XmlExternalEntityRule : ICSharpRule
 {
     private const string Xml = "System.Xml.";

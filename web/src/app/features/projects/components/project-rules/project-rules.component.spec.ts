@@ -224,6 +224,33 @@ describe('ProjectRulesComponent', () => {
     expect(button('Save rules').disabled).toBe(true);
   });
 
+  it("lists a plugin's rules by group and turns one group off", async () => {
+    const code = element.querySelector<HTMLElement>('[role="group"][aria-label="C# rules"]')!;
+    const headings = [...code.querySelectorAll('h4')].map((h) =>
+      h.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(headings).toEqual([
+      'Cryptography (1 of 1 on)',
+      'Injection (1 of 1 on)',
+      'Maintainability (2 of 2 on)',
+    ]);
+    const secrets = element.querySelector<HTMLElement>('[role="group"][aria-label="Secrets"]')!;
+    expect(secrets.querySelector('h4')).toBeNull();
+
+    const maintainability = code.querySelector<HTMLElement>('[data-section="Maintainability"]')!;
+    await click(
+      [...maintainability.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('All off'),
+      )!,
+    );
+
+    expect(checkbox('csharp/cyclomatic-complexity').checked).toBe(false);
+    expect(checkbox('csharp/cognitive-complexity').checked).toBe(false);
+    expect(checkbox('csharp/sql-injection').checked).toBe(true);
+    expect(maintainability.querySelector('h4')?.textContent).toContain('0 of 2 on');
+    expect(code.querySelector('h3')?.textContent).toContain('2 of 4 on');
+  });
+
   it('shows why saving failed', async () => {
     await click(checkbox('csharp/weak-hash'));
     await click(button('Save rules'));

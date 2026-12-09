@@ -21,10 +21,32 @@ public sealed class PluginCatalogTests
         Assert.Equal(("test.one", "Test plugin", "1.2.3", path), (plugin.Id, plugin.Name, plugin.Version, plugin.AssemblyPath));
         var rule = Assert.Single(plugin.Rules);
         Assert.Equal(
-            ("test/rule", FindingKind.Sast, "Test rule", "Finds tests.", (Severity?)Severity.High, "https://example.com/rule", "test.one"),
-            (rule.Id, rule.Kind, rule.Name, rule.Description, rule.Severity, rule.HelpUri?.AbsoluteUri, rule.PluginId));
+            ("test/rule", FindingKind.Sast, "Test rule", "Finds tests.", (Severity?)Severity.High, "https://example.com/rule", "test.one", "Testing"),
+            (rule.Id, rule.Kind, rule.Name, rule.Description, rule.Severity, rule.HelpUri?.AbsoluteUri, rule.PluginId, rule.Group));
         var parameter = Assert.Single(rule.Parameters);
         Assert.Equal(("limit", RuleParameterType.Integer, 3, 1d, 10d), (parameter.Name, parameter.Type, parameter.Default!.Value.GetInt32(), parameter.Minimum, parameter.Maximum));
+    }
+
+    [Fact]
+    public void Rules_without_a_group_have_none()
+    {
+        using var plugins = new TestPlugins();
+        plugins.Add("test.groups", "Plugin_test_groups", """
+            using Lydius.Core.Findings;
+            using Lydius.Plugins;
+
+            [assembly: LydiusPlugin("test.groups", "Groups", "For groups.")]
+
+            [LydiusRule("test/none", FindingKind.Sast, "No group", Severity.Low, "Finds nothing.")]
+            public sealed class NoGroupRule;
+
+            [LydiusRule("test/blank", FindingKind.Sast, "Blank group", Severity.Low, "Finds nothing.", Group = "  ")]
+            public sealed class BlankGroupRule;
+            """);
+
+        var plugin = Assert.Single(PluginCatalog.Read(plugins.Root).Plugins);
+
+        Assert.All(plugin.Rules, rule => Assert.Null(rule.Group));
     }
 
     [Fact]

@@ -17,7 +17,8 @@ namespace Lydius.Rules.CSharp;
     "Unrestricted file upload",
     Severity.High,
     "Uploaded IFormFile or HttpPostedFile saved using its client-supplied FileName without checking the file extension against an allowlist.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/434.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/434.html",
+    Group = "Security configuration")]
 public sealed class UnrestrictedFileUploadRule : ICSharpRule
 {
     private static readonly string[] UploadedFileTypes =

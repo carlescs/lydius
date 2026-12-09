@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Zoom disabled",
     Severity.Low,
     "<meta name=\"viewport\"> with user-scalable=no or a maximum-scale below 2 (WCAG 1.4.4).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
+    Group = "Accessibility")]
 public sealed class ZoomDisabledRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

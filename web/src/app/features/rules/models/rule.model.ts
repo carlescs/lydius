@@ -38,6 +38,8 @@ export interface RuleDefinition {
   /** The plugin the rule comes from; null for the built-in dependency advisories. */
   readonly pluginId: string | null;
   readonly pluginName: string | null;
+  /** The group the rule belongs to within its plugin (ADR 0051); null when it has none. */
+  readonly group: string | null;
   readonly parameters: readonly RuleParameterDefinition[];
 }
 
@@ -71,17 +73,33 @@ export function withOverride(
   return next;
 }
 
+/** Rules of one group within a plugin. */
+export interface RuleSection {
+  /** The group's name; null for a plugin's rules without a group. */
+  readonly label: string | null;
+  readonly rules: readonly RuleDefinition[];
+}
+
 /** Rules of one plugin (or the built-in dependency advisories), in the server's order. */
 export interface RuleGroup {
   /** The plugin id, or `builtin` for the dependency advisories. */
   readonly key: string;
   readonly label: string;
+  /** Every rule of the plugin, section by section. */
   readonly rules: readonly RuleDefinition[];
+  /**
+   * The plugin's rules by group (ADR 0051): groups in alphabetical order, then the rules without one. A plugin whose
+   * rules have no groups has a single section with a null label.
+   */
+  readonly sections: readonly RuleSection[];
 }
 
 const BUILT_IN = 'builtin';
 
-/** Groups rules by plugin, in the order the server lists them; the built-in dependency advisories come last. */
+/**
+ * Groups rules by plugin, in the order the server lists them (the built-in dependency advisories last), and the
+ * rules of each plugin by their group.
+ */
 export function groupRules(rules: readonly RuleDefinition[]): RuleGroup[] {
   const groups = new Map<string, { label: string; rules: RuleDefinition[] }>();
   for (const rule of rules) {
@@ -93,7 +111,36 @@ export function groupRules(rules: readonly RuleDefinition[]): RuleGroup[] {
   const ordered = [...groups.entries()].sort(
     ([a], [b]) => Number(a === BUILT_IN) - Number(b === BUILT_IN),
   );
-  return ordered.map(([key, group]) => ({ key, label: group.label, rules: group.rules }));
+  return ordered.map(([key, group]) => {
+    const sections = sectionRules(group.rules);
+    return {
+      key,
+      label: group.label,
+      rules: sections.flatMap((section) => section.rules),
+      sections,
+    };
+  });
+}
+
+/** A plugin's rules by group: named groups alphabetically, then the rules without one. */
+function sectionRules(rules: readonly RuleDefinition[]): RuleSection[] {
+  const named = new Map<string, RuleDefinition[]>();
+  const other: RuleDefinition[] = [];
+  for (const rule of rules) {
+    const label = rule.group?.trim();
+    if (label) {
+      named.set(label, [...(named.get(label) ?? []), rule]);
+    } else {
+      other.push(rule);
+    }
+  }
+  const sections: RuleSection[] = [...named.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([label, members]) => ({ label, rules: members }));
+  if (other.length > 0) {
+    sections.push({ label: sections.length > 0 ? 'Other' : null, rules: other });
+  }
+  return sections;
 }
 
 /** Why `value` is not valid for `parameter`, or null when it is; the server checks the same. */

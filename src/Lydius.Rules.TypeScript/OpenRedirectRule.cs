@@ -19,7 +19,8 @@ namespace Lydius.Rules.TypeScript;
     "Open redirect",
     Severity.Medium,
     "res.redirect, res.location and Location headers whose URL comes from request data without a check.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/601.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/601.html",
+    Group = "Injection")]
 public sealed class OpenRedirectRule : ITypeScriptRule
 {
     public IEnumerable<TsRuleMatch> Analyze(TsSyntaxTree tree, CancellationToken ct)

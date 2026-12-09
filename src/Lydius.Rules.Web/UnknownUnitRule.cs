@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Unknown CSS unit",
     Severity.Low,
     "Numbers with a unit that CSS does not define, which makes browsers ignore the declaration.",
-    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Values_and_Units")]
+    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Values_and_Units",
+    Group = "Reliability")]
 public sealed class UnknownUnitRule : ICssRule
 {
     private static readonly HashSet<string> Units = new(StringComparer.OrdinalIgnoreCase)
