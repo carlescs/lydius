@@ -4,13 +4,29 @@
     <p class="message">Welcome back. Sign in to see your projects and their findings.</p>
   </div>
 
-  @if (error(); as message) {
+  @if (error() ?? providerError(); as message) {
     <p
       class="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
       role="alert"
     >
       {{ message }}
     </p>
+  }
+
+  @if (providers.value().length > 0) {
+    <div class="flex flex-col gap-2">
+      @for (provider of providers.value(); track provider.id) {
+        <button
+          type="button"
+          class="btn w-full py-2.5"
+          (click)="signInWithProvider(provider)"
+          [disabled]="busy() !== null"
+        >
+          <app-icon name="external-link" class="size-4" />
+          Sign in with {{ provider.name }}
+        </button>
+      }
+    </div>
   }
 
   @if (passkeysSupported) {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { AuthService } from '../../../../services/auth.service';
 import { AccessTokensCardComponent } from '../access-tokens-card/access-tokens-card.component';
 import { AppearanceCardComponent } from '../appearance-card/appearance-card.component';
+import { ConnectedAccountsCardComponent } from '../connected-accounts-card/connected-accounts-card.component';
 import { NotificationsCardComponent } from '../notifications-card/notifications-card.component';
 import { PasskeysCardComponent } from '../passkeys-card/passkeys-card.component';
 
@@ -19,7 +20,11 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   return newPassword === confirmPassword ? null : { mismatch: true };
 }
 
-/** The signed-in user's profile, their theme, notifications, a form to change their password, their passkeys and, with MCP on, their access tokens. */
+/**
+ * The signed-in user's profile, their theme, notifications, a form to change (or, for users created
+ * by an OpenID Connect sign-in, set) their password, their passkeys, their connected provider
+ * accounts and, with MCP on, their access tokens.
+ */
 @Component({
   selector: 'app-account-page',
   imports: [
@@ -27,6 +32,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     AppearanceCardComponent,
     NotificationsCardComponent,
     PasskeysCardComponent,
+    ConnectedAccountsCardComponent,
     AccessTokensCardComponent,
   ],
   templateUrl: './account-page.component.html',
@@ -35,7 +41,13 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 export class AccountPageComponent {
   private readonly auth = inject(AuthService);
 
+  /** Set by the API's callback after connecting a provider account (ADR 0051). */
+  readonly oidcError = input<string>();
+  readonly oidcConnected = input<string>();
+
   protected readonly user = this.auth.user;
+  /** False for a user created by an OpenID Connect sign-in: they set a first password. */
+  protected readonly hasPassword = computed(() => this.user()?.hasPassword ?? true);
   /** Up to two letters for the avatar: the display name's first words, else the user name's start. */
   protected readonly initials = computed(() => {
     const user = this.user();
@@ -51,7 +63,8 @@ export class AccountPageComponent {
   protected readonly saved = signal(false);
   protected readonly form = inject(NonNullableFormBuilder).group(
     {
-      currentPassword: ['', Validators.required],
+      // Required only when the user has a password (checked on submit).
+      currentPassword: [''],
       newPassword: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)]],
       confirmPassword: ['', Validators.required],
     },
@@ -59,16 +72,17 @@ export class AccountPageComponent {
   );
 
   protected async changePassword(): Promise<void> {
-    if (this.form.invalid) {
+    const hasPassword = this.hasPassword();
+    const { currentPassword, newPassword } = this.form.getRawValue();
+    if (this.form.invalid || (hasPassword && !currentPassword)) {
       this.form.markAllAsTouched();
       return;
     }
-    const { currentPassword, newPassword } = this.form.getRawValue();
     this.submitting.set(true);
     this.error.set(null);
     this.saved.set(false);
     try {
-      await this.auth.changePassword(currentPassword, newPassword);
+      await this.auth.changePassword(hasPassword ? currentPassword : null, newPassword);
       this.form.reset();
       this.saved.set(true);
     } catch (error) {

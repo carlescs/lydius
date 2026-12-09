@@ -52,6 +52,8 @@ Set `Lydius:SetupToken` (e.g. `Lydius__SetupToken`) to choose the token yourself
 
 Users can add **passkeys** on their account page (fingerprint, face, device PIN or a password manager) and then sign in without a password. Passkeys are tied to the dashboard's host name. Behind a reverse proxy (a Synology NAS, nginx, Traefik...), set `Lydius:PublicUrl` to the dashboard's public address, e.g. `Lydius__PublicUrl=https://lydius.example.com`. The API cannot otherwise tell its public host and scheme, and passkeys made for the wrong one are refused. When they don't match, the account page says which value to set.
 
+To let people sign in with your **identity provider** (Keycloak, Microsoft Entra ID, Google, Authentik or any other OpenID Connect provider), an admin adds it under **Settings → Sign-in**: its issuer URL, a client ID and secret, and whether the first sign-in creates a Lydius user. Register the redirect URI shown there with the provider (it follows `Lydius:PublicUrl` too). Existing users connect the provider from their account page; Lydius never connects accounts by name or email. New users are never admins until an admin makes them one.
+
 ## Scanning
 
 1. Create a project (once). Admins do it under **Projects** in the dashboard, or with the admin key:

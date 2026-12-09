@@ -1,0 +1,67 @@
+@if (visible()) {
+  <section class="card flex flex-col gap-4" aria-labelledby="connected-accounts-title">
+    <div class="flex flex-col gap-1">
+      <h3 id="connected-accounts-title" class="text-lg">Connected accounts</h3>
+      <p class="message text-sm">
+        Sign in with an account you already have at your organization's identity provider.
+      </p>
+    </div>
+
+    @if (logins.error()) {
+      <p class="message-error" role="alert">Could not load your connected accounts.</p>
+    } @else if (logins.value().length > 0) {
+      <ul class="divide-y divide-line rounded-md border border-line">
+        @for (login of logins.value(); track login.providerId) {
+          <li class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+            <span
+              class="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-fg-muted"
+            >
+              <app-icon name="external-link" class="size-4" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="font-medium break-words">{{ login.providerName }}</div>
+              <div class="sub break-all">
+                @if (login.email) {
+                  {{ login.email }} ·
+                }
+                Connected {{ login.createdAt | date: 'mediumDate' }} ·
+                {{
+                  login.lastUsedAt
+                    ? 'last used ' + (login.lastUsedAt | date: 'medium')
+                    : 'never used'
+                }}
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-danger"
+              (click)="disconnect(login)"
+              [disabled]="busy()"
+              [attr.aria-label]="'Disconnect ' + login.providerName"
+            >
+              Disconnect
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (error() ?? callbackError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+    @if (notice() ?? callbackNotice(); as message) {
+      <p class="message" role="status">{{ message }}</p>
+    }
+
+    @if (unconnected().length > 0) {
+      <div class="flex flex-wrap gap-2">
+        @for (provider of unconnected(); track provider.id) {
+          <button type="button" class="btn" (click)="connect(provider)" [disabled]="busy()">
+            <app-icon name="plus" class="size-4" />
+            Connect {{ provider.name }}
+          </button>
+        }
+      </div>
+    }
+  </section>
+}

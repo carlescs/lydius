@@ -87,7 +87,8 @@ internal static class AuthEndpoints
         }
 
         var errors = new Dictionary<string, string[]>();
-        if (!UserAccounts.CheckPassword(user, request.CurrentPassword))
+        // A user created by an OpenID Connect sign-in sets a first password without one to confirm (ADR 0051).
+        if (UserAccounts.HasPassword(user) && !UserAccounts.CheckPassword(user, request.CurrentPassword))
         {
             errors["currentPassword"] = ["The current password is wrong."];
         }

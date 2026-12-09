@@ -114,8 +114,10 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
 | ServerSettings | Id (always 1), McpEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), active branch window, historical analysis retention days (ADR 0037), default quality gate policy (ADR 0043), and rule severity overrides (ADR 0048) |
-| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed, HiddenOverviewProjectIds | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012); projects hidden from the overview's chart (ADR 0042) |
+| User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed, HiddenOverviewProjectIds | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012); projects hidden from the overview's chart (ADR 0042); an empty PasswordHash for users created by an OpenID Connect sign-in until they set one (ADR 0051) |
 | UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
+| OidcProvider | Id, Name, Authority, ClientId, ProtectedClientSecret, Scopes, Enabled, AutoCreateUsers, CreatedAt | OpenID Connect providers set up in Settings → Sign-in; the client secret is encrypted with Data Protection (ADR 0051) |
+| UserExternalLogin | ProviderId, Subject, UserId, Email, CreatedAt, LastUsedAt | Connects a user to their account at a provider by its `sub` (one per provider and user); deleted with either (ADR 0051) |
 | SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
 | PushSubscription | Id, UserId, Endpoint (unique), P256dh, Auth, Name, CreatedAt, LastSentAt | A browser that receives the user's push notifications; deleted with the user or when the push service says it is gone (ADR 0028) |
 | WebPushKey | Id (always 1), PublicKey, PrivateKey, CreatedAt | The server's VAPID key pair, created on first use (ADR 0028) |
@@ -201,6 +203,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Light, dark and system themes: each user picks one on their account page, saved on the server and applied on every device (ADR 0027)
 - [x] Push notifications on phones and computers (Web Push, through the installed dashboard's service worker) when the quality gate fails on a main branch (on by default) or a merge request (off by default); devices and events on the account page (ADR 0028)
 - [x] The overview's "open issues by project" chart shows projects without open issues too, and each user picks the projects it shows (saved on the server; ADR 0042)
+- [x] Sign-in with OpenID Connect providers set up in Settings → Sign-in (several, code flow with PKCE): the first sign-in creates a user unless turned off per provider; existing users connect a provider from their account page, never by name or email; admin rights stay in Users (ADR 0051)
 
 ### M8 — TypeScript and JavaScript
 - [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0043)
@@ -231,5 +234,5 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - Multi-tenant from day one, or single-tenant self-hosted first?
 - ~~Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it?~~ M6, any signed-in user or the admin key, from the dashboard or over MCP (ADR 0032).
 - ~~Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012).~~ Reads need a signed-in user or the admin key (ADR 0015).
-- SSO (OIDC) next to local passwords and passkeys: when?
-- Passkey-only accounts (no password), and should admins be able to see or remove a user's passkeys?
+- ~~SSO (OIDC) next to local passwords and passkeys: when?~~ M7, providers set up in the settings (ADR 0051).
+- Passkey-only accounts (no password), and should admins be able to see or remove a user's passkeys? (Users created by an OpenID Connect sign-in have no password until they set one; ADR 0051.)

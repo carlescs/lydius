@@ -131,7 +131,12 @@ export class AuthService {
     return user;
   }
 
-  changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    return firstValueFrom(this.api.post<void>('/auth/password', { currentPassword, newPassword }));
+  /** Without a current password for a user who has none yet (created by an OpenID Connect sign-in). */
+  async changePassword(currentPassword: string | null, newPassword: string): Promise<void> {
+    await firstValueFrom(this.api.post<void>('/auth/password', { currentPassword, newPassword }));
+    const session = this.state();
+    if (session?.user && !session.user.hasPassword) {
+      this.state.set({ ...session, user: { ...session.user, hasPassword: true } });
+    }
   }
 }

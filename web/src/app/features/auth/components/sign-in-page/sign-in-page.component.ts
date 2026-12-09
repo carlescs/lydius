@@ -3,6 +3,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   input,
@@ -14,11 +15,16 @@ import { IconComponent } from '../../../../components/icon/icon.component';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { AuthService } from '../../../../services/auth.service';
 import { passkeyErrorMessage, WebAuthnService } from '../../../../services/webauthn.service';
+import { oidcErrorMessage, OidcProviderButton } from '../../models/external-login.model';
+import { ExternalLoginsService } from '../../services/external-logins.service';
 
 /** Renews the autofill request a minute before the server's challenge (`Passkeys.CeremonyLifetime`) expires. */
 const AUTOFILL_RENEWAL_MS = 4 * 60 * 1000;
 
-/** Sign-in with a passkey (button or the user name field's autofill) or a password (ADR 0017). */
+/**
+ * Sign-in with a passkey (button or the user name field's autofill; ADR 0017), an OpenID Connect
+ * provider (ADR 0051) or a password.
+ */
 @Component({
   selector: 'app-sign-in-page',
   imports: [ReactiveFormsModule, IconComponent],
@@ -29,14 +35,20 @@ export class SignInPageComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly webAuthn = inject(WebAuthnService);
+  private readonly externalLogins = inject(ExternalLoginsService);
 
   /** Where to go after signing in (`?returnUrl=`); only paths inside the app are followed. */
   readonly returnUrl = input<string>();
+  /** Why a sign-in with a provider failed (`?oidcError=`, set by the API's callback). */
+  readonly oidcError = input<string>();
+
+  protected readonly providers = this.externalLogins.providers();
 
   protected readonly passkeysSupported = this.webAuthn.supported();
   /** Which sign-in is running, if any. */
-  protected readonly busy = signal<'password' | 'passkey' | null>(null);
+  protected readonly busy = signal<'password' | 'passkey' | 'provider' | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly providerError = computed(() => oidcErrorMessage(this.oidcError()));
   protected readonly form = inject(NonNullableFormBuilder).group({
     userName: ['', Validators.required],
     password: ['', Validators.required],
@@ -76,6 +88,20 @@ export class SignInPageComponent {
       void this.offerPasskeysInAutofill();
     } finally {
       this.busy.set(null);
+    }
+  }
+
+  /** Leaves for the provider's sign-in page; the API's callback brings the browser back. */
+  protected async signInWithProvider(provider: OidcProviderButton): Promise<void> {
+    this.stopAutofill();
+    this.busy.set('provider');
+    this.error.set(null);
+    try {
+      await this.externalLogins.signIn(provider.id, this.safeReturnUrl());
+    } catch (error) {
+      this.error.set(apiErrorMessage(error, `Could not sign in with ${provider.name}.`));
+      this.busy.set(null);
+      void this.offerPasskeysInAutofill();
     }
   }
 

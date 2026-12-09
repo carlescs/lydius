@@ -62,7 +62,8 @@
     <div class="flex flex-col gap-1">
       <h2 id="security-title" class="text-base">Sign-in and access</h2>
       <p class="message text-sm">
-        Your password, your passkeys and the tokens assistants use to reach Lydius.
+        Your password, your passkeys, your connected accounts and the tokens assistants use to reach
+        Lydius.
       </p>
     </div>
     <div class="flex min-w-0 flex-col gap-4">
@@ -76,19 +77,30 @@
         <div class="flex flex-col gap-1">
           <h3 id="password-title" class="text-lg">Password</h3>
           <p class="message text-sm">
-            At least {{ minPasswordLength }} characters. Changing it signs out your other sessions.
+            @if (hasPassword()) {
+              At least {{ minPasswordLength }} characters. Changing it signs out your other
+              sessions.
+            } @else {
+              You sign in with a connected account and have no password yet. Set one to also sign in
+              with your user name ({{ minPasswordLength }} characters at least).
+            }
           </p>
         </div>
-        <label class="field sm:max-w-[calc(50%-0.5rem)]">
-          <span class="field-label">Current password</span>
-          <input
-            class="input"
-            type="password"
-            formControlName="currentPassword"
-            autocomplete="current-password"
-            required
-          />
-        </label>
+        @if (hasPassword()) {
+          <label class="field sm:max-w-[calc(50%-0.5rem)]">
+            <span class="field-label">Current password</span>
+            <input
+              class="input"
+              type="password"
+              formControlName="currentPassword"
+              autocomplete="current-password"
+              required
+            />
+            @if (form.controls.currentPassword.touched && !form.controls.currentPassword.value) {
+              <span class="field-error">Your current password is required.</span>
+            }
+          </label>
+        }
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="field">
             <span class="field-label">New password</span>
@@ -127,12 +139,14 @@
 
         <div class="actions">
           <button type="submit" class="btn btn-primary w-full sm:w-auto" [disabled]="submitting()">
-            Change password
+            {{ hasPassword() ? 'Change password' : 'Set password' }}
           </button>
         </div>
       </form>
 
       <app-passkeys-card />
+
+      <app-connected-accounts-card [oidcError]="oidcError()" [oidcConnected]="oidcConnected()" />
 
       <app-access-tokens-card />
     </div>

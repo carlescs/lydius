@@ -198,6 +198,12 @@ internal static partial class PasskeyEndpoints
             return Results.NotFound();
         }
 
+        if (!await UserAccounts.HasOtherSignInAsync(db, user!, exceptProviderId: null, exceptPasskey: passkey.CredentialId, ct))
+        {
+            return Results.Problem(
+                "This passkey is the only way you can sign in. Set a password or add another passkey first.", statusCode: StatusCodes.Status409Conflict);
+        }
+
         // A removed passkey may be on a lost device: end the sessions it could have started. This one gets a fresh cookie.
         db.UserPasskeys.Remove(passkey);
         UserAccounts.RenewSecurityStamp(user!);

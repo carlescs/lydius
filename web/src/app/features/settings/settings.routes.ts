@@ -4,6 +4,7 @@ import { SIDEBAR_MENU, SidebarMenuFactory } from '../../services/sidebar.service
 import { QualityGateSettingsPageComponent } from './components/quality-gate-settings-page/quality-gate-settings-page.component';
 import { ServerSettingsPageComponent } from './components/server-settings-page/server-settings-page.component';
 import { SettingsLayoutComponent } from './components/settings-layout/settings-layout.component';
+import { SignInSettingsPageComponent } from './components/sign-in-settings-page/sign-in-settings-page.component';
 
 /** A section stays current on its own subpages (a project's settings) and whatever the query. */
 const SECTION_ACTIVE: IsActiveMatchOptions = {
@@ -26,6 +27,7 @@ export const settingsMenu: SidebarMenuFactory = () => ({
       activeOptions: SECTION_ACTIVE,
     },
     { label: 'Users', icon: 'users', link: ['/settings/users'], activeOptions: SECTION_ACTIVE },
+    { label: 'Sign-in', icon: 'key', link: ['/settings/sign-in'], activeOptions: SECTION_ACTIVE },
     { label: 'Rules', icon: 'shield', link: ['/settings/rules'], activeOptions: SECTION_ACTIVE },
     {
       label: 'Quality gate',
@@ -42,7 +44,7 @@ export const settingsMenu: SidebarMenuFactory = () => ({
   ],
 });
 
-/** `/settings`: project, user, rule and quality gate management and server settings, for admins only. */
+/** `/settings`: project, user, sign-in provider, rule and quality gate management and server settings, for admins only. */
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
@@ -59,6 +61,11 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'users',
         loadChildren: () => import('../users/users.routes').then((m) => m.USERS_ROUTES),
+      },
+      {
+        path: 'sign-in',
+        component: SignInSettingsPageComponent,
+        title: 'Sign-in · Settings · Lydius',
       },
       {
         path: 'rules',

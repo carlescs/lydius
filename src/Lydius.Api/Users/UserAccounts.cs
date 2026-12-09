@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Users;
 
 /// <summary>The signed-in user as the dashboard sees it.</summary>
-public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, NotificationPreferences Notifications, OverviewPreferences Overview);
+/// <remarks><see cref="HasPassword"/> is false for users created at their first OpenID Connect sign-in until they set one (ADR 0051).</remarks>
+public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, NotificationPreferences Notifications, OverviewPreferences Overview, bool HasPassword);
 
 /// <summary>Which events the user's devices are notified of (ADR 0028).</summary>
 public sealed record NotificationPreferences(bool MainGateFailed, bool MergeRequestGateFailed);
@@ -41,7 +42,11 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
         user.IsAdmin,
         user.Theme,
         new NotificationPreferences(user.NotifyMainGateFailed, user.NotifyMergeRequestGateFailed),
-        new OverviewPreferences(user.HiddenOverviewProjectIds));
+        new OverviewPreferences(user.HiddenOverviewProjectIds),
+        HasPassword(user));
+
+    /// <summary>Users created by an OpenID Connect sign-in have no password (an empty hash) until they set one.</summary>
+    public static bool HasPassword(User user) => user.PasswordHash.Length > 0;
 
     public static UserSummary ToSummary(User user) =>
         new(user.Id, user.UserName, user.DisplayName, user.IsAdmin, user.CreatedAt, user.LastSignInAt);
@@ -106,6 +111,32 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
         return user;
     }
 
+    /// <summary>A user without a password, created at their first sign-in with an OpenID Connect provider (ADR 0051).</summary>
+    public User NewExternalUser(string userName, string? displayName)
+    {
+        var now = time.GetUtcNow();
+        return new User
+        {
+            Id = Guid.CreateVersion7(now),
+            UserName = userName.Trim(),
+            NormalizedUserName = Normalize(userName),
+            DisplayName = CleanDisplayName(displayName),
+            PasswordHash = string.Empty,
+            SecurityStamp = NewStamp(),
+            IsAdmin = false,
+            CreatedAt = now,
+        };
+    }
+
+    /// <summary>
+    /// True when the user can still sign in without the connection or passkey about to be removed: a password, another
+    /// passkey or another connected provider. Keeps people from locking themselves out.
+    /// </summary>
+    public static async Task<bool> HasOtherSignInAsync(LydiusDbContext db, User user, Guid? exceptProviderId, byte[]? exceptPasskey, CancellationToken ct) =>
+        HasPassword(user)
+        || await db.UserExternalLogins.AnyAsync(l => l.UserId == user.Id && l.ProviderId != exceptProviderId, ct)
+        || await db.UserPasskeys.AnyAsync(p => p.UserId == user.Id && p.CredentialId != exceptPasskey, ct);
+
     public static void SetPassword(User user, string password)
     {
         user.PasswordHash = Hasher.HashPassword(user, password);
@@ -145,7 +176,7 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
     }
 
     public static bool CheckPassword(User user, string? password) =>
-        !string.IsNullOrEmpty(password) && password.Length <= MaxPasswordLength
+        HasPassword(user) && !string.IsNullOrEmpty(password) && password.Length <= MaxPasswordLength
         && Hasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
 
     /// <summary>
