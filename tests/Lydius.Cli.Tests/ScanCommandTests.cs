@@ -150,7 +150,7 @@ public sealed class ScanCommandTests
             Path.Combine(repo.Path, "index.html"),
             """
             <!DOCTYPE html>
-            <html lang="en">
+            <html lang="en"><title>App</title>
             <script src="http://cdn.example.com/app.js"></script>
             <img src="logo.png">
             </html>
