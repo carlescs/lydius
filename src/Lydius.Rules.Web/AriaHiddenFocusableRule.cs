@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Focusable element hidden from screen readers",
     Severity.Low,
     "Focusable elements on or inside an element with aria-hidden=\"true\" (WCAG 4.1.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+    Group = "Accessibility")]
 public sealed class AriaHiddenFocusableRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

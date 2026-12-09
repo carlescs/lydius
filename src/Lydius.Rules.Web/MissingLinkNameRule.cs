@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     "Link without a name",
     Severity.Low,
     "<a href> elements without text, an image with alt text, aria-label, aria-labelledby or title (WCAG 2.4.4, 4.1.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
+    Group = "Accessibility")]
 public sealed class MissingLinkNameRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

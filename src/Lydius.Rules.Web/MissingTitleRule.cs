@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Page without a title",
     Severity.Low,
     "<html> documents without a non-blank <title> (WCAG 2.4.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html",
+    Group = "Accessibility")]
 public sealed class MissingTitleRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

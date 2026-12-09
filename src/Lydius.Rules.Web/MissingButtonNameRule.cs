@@ -18,7 +18,8 @@ namespace Lydius.Rules.Web;
     "Button without a name",
     Severity.Low,
     "<button> elements without text, aria-label, aria-labelledby or title, and <input type=\"button\"> without a value (WCAG 4.1.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+    Group = "Accessibility")]
 public sealed class MissingButtonNameRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
