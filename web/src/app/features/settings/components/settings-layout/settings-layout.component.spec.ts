@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { SidebarService } from '../../../../services/sidebar.service';
 import { SettingsLayoutComponent } from './settings-layout.component';
 
 @Component({ template: '<p>section page</p>' })
@@ -30,24 +31,20 @@ describe('SettingsLayoutComponent', () => {
     return harness.routeNativeElement!;
   }
 
-  it('links to each section and marks the current one', async () => {
+  it('gives the sidebar a menu of the sections', async () => {
     const element = await render('/settings/users');
-    const links = [...element.querySelectorAll('nav[aria-label="Settings"] a')];
 
     expect(element.querySelector('h1')?.textContent).toContain('Settings');
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '/settings/projects',
-      '/settings/users',
-      '/settings/rules',
-      '/settings/quality-gate',
-      '/settings/server',
-    ]);
-    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([
-      null,
-      'page',
-      null,
-      null,
-      null,
+    expect(element.querySelector('nav')).toBeNull();
+    const menu = TestBed.inject(SidebarService).menu()!;
+    expect(menu.scope).toBe('/settings');
+    expect(menu.title).toBe('Settings');
+    expect(menu.items.map((i) => [i.label, i.link])).toEqual([
+      ['Projects', ['/settings/projects']],
+      ['Users', ['/settings/users']],
+      ['Rules', ['/settings/rules']],
+      ['Quality gate', ['/settings/quality-gate']],
+      ['Server', ['/settings/server']],
     ]);
   });
 });

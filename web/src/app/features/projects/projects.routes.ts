@@ -39,4 +39,16 @@ export const PROJECT_SETTINGS_ROUTES: Routes = [
     component: ProjectSettingsPageComponent,
     title: 'Project settings · Lydius',
   },
+  {
+    path: ':projectId/rules',
+    component: ProjectSettingsPageComponent,
+    data: { section: 'rules' },
+    title: 'Project rules · Lydius',
+  },
+  {
+    path: ':projectId/quality-gate',
+    component: ProjectSettingsPageComponent,
+    data: { section: 'quality-gate' },
+    title: 'Project quality gate · Lydius',
+  },
 ];
