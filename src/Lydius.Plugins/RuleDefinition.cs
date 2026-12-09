@@ -22,6 +22,9 @@ public sealed record RuleDefinition(
     /// <summary>The title of the plugin the rule comes from; null for the built-in dependency advisories.</summary>
     public string? PluginName { get; init; }
 
+    /// <summary>The group the rule belongs to within its plugin (<see cref="LydiusRuleAttribute.Group"/>); null when it has none.</summary>
+    public string? Group { get; init; }
+
     /// <summary>Settings each project may change (<see cref="RuleParameterAttribute"/>).</summary>
     public IReadOnlyList<RuleParameterDefinition> Parameters { get; init; } = [];
 }

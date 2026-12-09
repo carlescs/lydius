@@ -24,7 +24,8 @@ namespace Lydius.Rules.CSharp;
     "Async void",
     Severity.Medium,
     "Async methods, local functions and lambdas returning void (excluding event handlers), whose unhandled exceptions cannot be caught by callers and crash the process.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/248.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/248.html",
+    Group = "Reliability")]
 public sealed class AsyncVoidRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

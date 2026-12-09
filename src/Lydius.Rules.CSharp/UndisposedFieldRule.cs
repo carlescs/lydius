@@ -24,7 +24,8 @@ namespace Lydius.Rules.CSharp;
     "Undisposed field",
     Severity.Low,
     "Disposable fields a class creates itself that nothing disposes, because the class is not IDisposable or its Dispose leaves them out.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/404.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/404.html",
+    Group = "Reliability")]
 public sealed class UndisposedFieldRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

@@ -16,7 +16,8 @@ namespace Lydius.Rules.CSharp;
     "Cognitive complexity",
     Severity.Low,
     "Methods, constructors and operators whose control flow is hard to read: cognitive complexity above the project's maximum (15 unless the project sets another).",
-    HelpUri = "https://www.sonarsource.com/docs/CognitiveComplexity.pdf")]
+    HelpUri = "https://www.sonarsource.com/docs/CognitiveComplexity.pdf",
+    Group = "Maintainability")]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

@@ -22,7 +22,8 @@ namespace Lydius.Rules.TypeScript;
     "Cross-site scripting",
     Severity.High,
     "Values that are not constants written as HTML: innerHTML, outerHTML, insertAdjacentHTML, document.write, React's dangerouslySetInnerHTML and Angular's bypassSecurityTrust* (Medium unless the value is built at run time).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/79.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/79.html",
+    Group = "Injection")]
 public sealed class XssRule : ITypeScriptRule
 {
     private static readonly HashSet<string> HtmlProperties = new(StringComparer.Ordinal) { "innerHTML", "outerHTML" };

@@ -19,7 +19,8 @@ namespace Lydius.Rules.TypeScript;
     "Hardcoded credential",
     Severity.High,
     "String literals in password, secret or token variables, properties and object keys, and in connection strings.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/798.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/798.html",
+    Group = "Authentication and sessions")]
 public sealed class HardcodedCredentialRule : ITypeScriptRule
 {
     /// <summary>The request modes of fetch's <c>credentials</c> and of <c>crossorigin</c>.</summary>

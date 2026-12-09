@@ -10,8 +10,9 @@ the CLI loads it to run its rules and the server reads its metadata to list them
    `Private="false"`, because the host provides those assemblies.
 2. Mark the assembly: `[assembly: LydiusPlugin("acme.rules", "Acme rules", "What the rules find.")]`.
    Plugin ids, and the rule ids in them, must be unique among the plugins loaded.
-3. Give each rule class a `[LydiusRule(id, kind, name, severity, description, HelpUri = ...)]` attribute.
-   `Id`, `Severity` and `HelpUri` of `ICSharpRule`/`ISecretRule` come from it.
+3. Give each rule class a `[LydiusRule(id, kind, name, severity, description, HelpUri = ..., Group = ...)]` attribute.
+   `Id`, `Severity` and `HelpUri` of `ICSharpRule`/`ISecretRule` come from it. `Group` (optional, such as
+   `"Injection"`) lists related rules together in the dashboard (ADR 0051).
 4. Add settings with `[RuleParameter(name, type, label, description, Default = ..., Minimum = ..., Maximum = ...,
    Options = ...)]`. The dashboard builds a form field for each one on the project's Rules tab. The rule reads the
    values through a constructor that takes `RuleParameters`; values that are missing or invalid fall back to the default.

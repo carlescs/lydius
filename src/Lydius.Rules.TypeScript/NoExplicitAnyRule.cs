@@ -22,7 +22,8 @@ namespace Lydius.Rules.TypeScript;
     "No explicit any",
     Severity.Low,
     "Types written as any, which turn off type checking for the values they describe.",
-    HelpUri = "https://typescript-eslint.io/rules/no-explicit-any/")]
+    HelpUri = "https://typescript-eslint.io/rules/no-explicit-any/",
+    Group = "Maintainability")]
 [RuleParameter(
     IgnoreRestArgsParameter,
     RuleParameterType.Boolean,

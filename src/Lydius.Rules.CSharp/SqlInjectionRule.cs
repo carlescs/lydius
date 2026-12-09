@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     "SQL injection",
     Severity.High,
     "SQL built by concatenation, interpolation, string.Format or StringBuilder and passed to ADO.NET, EF Core raw SQL or Dapper.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/89.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/89.html",
+    Group = "Injection")]
 public sealed class SqlInjectionRule : ICSharpRule
 {
     private const string DbCommand = "System.Data.IDbCommand";

@@ -17,7 +17,8 @@ namespace Lydius.Rules.CSharp;
     "CSRF validation disabled",
     Severity.High,
     "[IgnoreAntiforgeryToken] on MVC controllers, Razor pages or state-changing actions (Medium on [ApiController]), and DisableAntiforgery() on non-GET endpoints (Medium).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/352.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/352.html",
+    Group = "Authentication and sessions")]
 public sealed class CsrfDisabledRule : ICSharpRule
 {
     private const string IgnoreAttribute = "Microsoft.AspNetCore.Mvc.IgnoreAntiforgeryTokenAttribute";

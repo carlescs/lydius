@@ -16,7 +16,8 @@ namespace Lydius.Rules.Web;
     "Stylesheet resource loaded over HTTP",
     Severity.Medium,
     "@import and url() pointing to plain http:// URLs.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/319.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/319.html",
+    Group = "Security")]
 public sealed class CssCleartextUrlRule : ICssRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

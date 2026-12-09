@@ -11,7 +11,7 @@ internal static class Patterns
     public const int TimeoutMs = 2000;
 }
 
-[LydiusRule("secret/private-key", FindingKind.Secret, "Private key", Severity.Critical, "PEM private key blocks (RSA, EC, OpenSSH, PGP, ...).")]
+[LydiusRule("secret/private-key", FindingKind.Secret, "Private key", Severity.Critical, "PEM private key blocks (RSA, EC, OpenSSH, PGP, ...).", Group = "Keys and credentials")]
 public sealed partial class PrivateKeyRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -24,7 +24,7 @@ public sealed partial class PrivateKeyRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/aws-access-key-id", FindingKind.Secret, "AWS access key ID", Severity.Critical, "AWS access key IDs (AKIA..., ASIA...).")]
+[LydiusRule("secret/aws-access-key-id", FindingKind.Secret, "AWS access key ID", Severity.Critical, "AWS access key IDs (AKIA..., ASIA...).", Group = "Cloud providers")]
 public sealed partial class AwsAccessKeyIdRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -37,7 +37,7 @@ public sealed partial class AwsAccessKeyIdRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/aws-secret-access-key", FindingKind.Secret, "AWS secret access key", Severity.Critical, "AWS secret access keys assigned to an aws_secret... variable.")]
+[LydiusRule("secret/aws-secret-access-key", FindingKind.Secret, "AWS secret access key", Severity.Critical, "AWS secret access keys assigned to an aws_secret... variable.", Group = "Cloud providers")]
 public sealed partial class AwsSecretAccessKeyRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -50,7 +50,7 @@ public sealed partial class AwsSecretAccessKeyRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/github-token", FindingKind.Secret, "GitHub token", Severity.Critical, "GitHub personal access, OAuth, app and refresh tokens.")]
+[LydiusRule("secret/github-token", FindingKind.Secret, "GitHub token", Severity.Critical, "GitHub personal access, OAuth, app and refresh tokens.", Group = "Source control and packages")]
 public sealed partial class GitHubTokenRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -63,7 +63,7 @@ public sealed partial class GitHubTokenRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/gitlab-token", FindingKind.Secret, "GitLab token", Severity.Critical, "GitLab personal access tokens.")]
+[LydiusRule("secret/gitlab-token", FindingKind.Secret, "GitLab token", Severity.Critical, "GitLab personal access tokens.", Group = "Source control and packages")]
 public sealed partial class GitLabTokenRule : ISecretRule
 {
     public string Subject => "GitLab personal access token";
@@ -78,7 +78,7 @@ public sealed partial class GitLabTokenRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/stripe-secret-key", FindingKind.Secret, "Stripe secret key", Severity.Critical, "Stripe live secret and restricted keys.")]
+[LydiusRule("secret/stripe-secret-key", FindingKind.Secret, "Stripe secret key", Severity.Critical, "Stripe live secret and restricted keys.", Group = "Services")]
 public sealed partial class StripeSecretKeyRule : ISecretRule
 {
     public string Subject => "Stripe live secret key";
@@ -93,7 +93,7 @@ public sealed partial class StripeSecretKeyRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/azure-storage-key", FindingKind.Secret, "Azure storage key", Severity.Critical, "Azure storage account keys in connection strings.")]
+[LydiusRule("secret/azure-storage-key", FindingKind.Secret, "Azure storage key", Severity.Critical, "Azure storage account keys in connection strings.", Group = "Cloud providers")]
 public sealed partial class AzureStorageKeyRule : ISecretRule
 {
     public string Subject => "Azure storage account key";
@@ -108,7 +108,7 @@ public sealed partial class AzureStorageKeyRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/slack-token", FindingKind.Secret, "Slack token", Severity.High, "Slack bot, user and app tokens.")]
+[LydiusRule("secret/slack-token", FindingKind.Secret, "Slack token", Severity.High, "Slack bot, user and app tokens.", Group = "Services")]
 public sealed partial class SlackTokenRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -121,7 +121,7 @@ public sealed partial class SlackTokenRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/slack-webhook", FindingKind.Secret, "Slack webhook URL", Severity.High, "Slack incoming webhook URLs.")]
+[LydiusRule("secret/slack-webhook", FindingKind.Secret, "Slack webhook URL", Severity.High, "Slack incoming webhook URLs.", Group = "Services")]
 public sealed partial class SlackWebhookRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -132,7 +132,7 @@ public sealed partial class SlackWebhookRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/google-api-key", FindingKind.Secret, "Google API key", Severity.High, "Google API keys.")]
+[LydiusRule("secret/google-api-key", FindingKind.Secret, "Google API key", Severity.High, "Google API keys.", Group = "Cloud providers")]
 public sealed partial class GoogleApiKeyRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -145,7 +145,7 @@ public sealed partial class GoogleApiKeyRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/npm-token", FindingKind.Secret, "npm token", Severity.High, "npm access tokens.")]
+[LydiusRule("secret/npm-token", FindingKind.Secret, "npm token", Severity.High, "npm access tokens.", Group = "Source control and packages")]
 public sealed partial class NpmTokenRule : ISecretRule
 {
     public string Subject => "npm access token";
@@ -160,7 +160,7 @@ public sealed partial class NpmTokenRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/jwt", FindingKind.Secret, "JSON Web Token", Severity.Medium, "Signed JSON Web Tokens.")]
+[LydiusRule("secret/jwt", FindingKind.Secret, "JSON Web Token", Severity.Medium, "Signed JSON Web Tokens.", Group = "Keys and credentials")]
 public sealed partial class JwtRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -173,7 +173,7 @@ public sealed partial class JwtRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/url-credentials", FindingKind.Secret, "Password in a URL", Severity.High, "Passwords written into URLs, before the host name.")]
+[LydiusRule("secret/url-credentials", FindingKind.Secret, "Password in a URL", Severity.High, "Passwords written into URLs, before the host name.", Group = "Keys and credentials")]
 public sealed partial class UrlCredentialsRule : ISecretRule
 {
     public Regex Pattern => Regex();
@@ -189,7 +189,7 @@ public sealed partial class UrlCredentialsRule : ISecretRule
     private static partial Regex Regex();
 }
 
-[LydiusRule("secret/generic", FindingKind.Secret, "Possible secret", Severity.High, "High-entropy values assigned to password, secret, token or key variables.")]
+[LydiusRule("secret/generic", FindingKind.Secret, "Possible secret", Severity.High, "High-entropy values assigned to password, secret, token or key variables.", Group = "Keys and credentials")]
 public sealed partial class GenericRule : ISecretRule
 {
     public Regex Pattern => Regex();

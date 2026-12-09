@@ -21,7 +21,8 @@ namespace Lydius.Rules.TypeScript;
     "Prefer const",
     Severity.Low,
     "var or let declarations that are never reassigned and could be const.",
-    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/const")]
+    HelpUri = "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/const",
+    Group = "Maintainability")]
 public sealed class PreferConstRule : ITypeScriptRule
 {
     public IEnumerable<TsRuleMatch> Analyze(TsSyntaxTree tree, CancellationToken ct)

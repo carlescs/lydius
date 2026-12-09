@@ -18,7 +18,8 @@ namespace Lydius.Rules.TypeScript;
     "Empty catch block",
     Severity.Low,
     "catch blocks and promise .catch(() => {}) handlers with nothing in them, not even a comment, which hide errors.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/390.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/390.html",
+    Group = "Reliability")]
 public sealed class EmptyCatchRule : ITypeScriptRule
 {
     public IEnumerable<TsRuleMatch> Analyze(TsSyntaxTree tree, CancellationToken ct)

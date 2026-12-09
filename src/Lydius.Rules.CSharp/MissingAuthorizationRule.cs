@@ -29,7 +29,8 @@ namespace Lydius.Rules.CSharp;
     "Endpoint without authorization",
     Severity.Medium,
     "Controller actions, Razor pages and Minimal API endpoints with neither [Authorize]/RequireAuthorization nor [AllowAnonymous]/AllowAnonymous, when no fallback policy or global filter protects them.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/862.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/862.html",
+    Group = "Authentication and sessions")]
 public sealed class MissingAuthorizationRule : ICSharpRule
 {
     private static readonly ConditionalWeakTable<Compilation, AppDefaults> Defaults = [];

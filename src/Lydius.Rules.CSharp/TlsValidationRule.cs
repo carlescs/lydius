@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     "TLS validation disabled",
     Severity.High,
     "Certificate validation callbacks that always return true.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/295.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/295.html",
+    Group = "Cryptography")]
 public sealed class TlsValidationRule : ICSharpRule
 {
     private const string Message =

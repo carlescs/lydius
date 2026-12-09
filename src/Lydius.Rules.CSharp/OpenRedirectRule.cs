@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     "Open redirect",
     Severity.Medium,
     "Redirect, Results.Redirect, Response.Redirect and RedirectResult targets taken from request input without an IsLocalUrl or host check.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/601.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/601.html",
+    Group = "Injection")]
 public sealed class OpenRedirectRule : ICSharpRule
 {
     private static readonly HashSet<string> RedirectMethods = new(StringComparer.Ordinal)

@@ -23,7 +23,8 @@ namespace Lydius.Rules.TypeScript;
     "Insecure cookie",
     Severity.Medium,
     "Cookies set with httpOnly or secure turned off, and session or token cookies set with res.cookie without both flags.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/1004.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/1004.html",
+    Group = "Authentication and sessions")]
 public sealed partial class InsecureCookieRule : ITypeScriptRule
 {
     private static readonly HashSet<string> SessionModules = new(StringComparer.Ordinal) { "express-session", "cookie-session" };

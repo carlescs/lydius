@@ -23,7 +23,8 @@ namespace Lydius.Rules.CSharp;
     "Unobserved task",
     Severity.Low,
     "Calls returning a Task or ValueTask used as a statement, neither awaited nor kept, so their exceptions are lost.",
-    HelpUri = "https://cwe.mitre.org/data/definitions/391.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/391.html",
+    Group = "Reliability")]
 public sealed class UnobservedTaskRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

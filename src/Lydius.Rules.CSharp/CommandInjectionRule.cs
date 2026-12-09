@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     "Command injection",
     Severity.High,
     "Process file names and argument strings built from runtime values and passed to Process.Start or ProcessStartInfo (Medium for arguments of a program that is not a shell).",
-    HelpUri = "https://cwe.mitre.org/data/definitions/78.html")]
+    HelpUri = "https://cwe.mitre.org/data/definitions/78.html",
+    Group = "Injection")]
 public sealed class CommandInjectionRule : ICSharpRule
 {
     private const string Process = "System.Diagnostics.Process";
