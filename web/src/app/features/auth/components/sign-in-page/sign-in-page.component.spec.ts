@@ -199,6 +199,84 @@ describe('SignInPageComponent with passkeys', () => {
     await settle(fixture);
   });
 
+  it('renews the autofill challenge before the server lets it expire', async () => {
+    vi.useFakeTimers();
+    try {
+      webAuthn.hasAutofill = true;
+      const fixture = TestBed.createComponent(SignInPageComponent);
+      fixture.detectChanges();
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(0);
+      http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+      await vi.advanceTimersByTimeAsync(0);
+      const first = webAuthn.requests[0];
+
+      await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+
+      expect(first.signal?.aborted).toBe(true);
+      http.expectOne('/api/auth/passkey/options').flush({ ...requestOptions, challenge: 'new' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(webAuthn.requests[1].options).toEqual({ ...requestOptions, challenge: 'new' });
+      expect(webAuthn.requests[1].signal?.aborted).toBe(false);
+
+      webAuthn.pickFromAutofill();
+      await vi.advanceTimersByTimeAsync(0);
+      http.expectOne('/api/auth/passkey/sign-in').flush(currentUser());
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says so and offers passkeys again when a picked passkey answered an expired challenge', async () => {
+    webAuthn.hasAutofill = true;
+    const fixture = await render();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+
+    webAuthn.pickFromAutofill();
+    await settle(fixture);
+    http
+      .expectOne('/api/auth/passkey/sign-in')
+      .flush(
+        { detail: 'The passkey request expired or was already used. Try again.' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await settle(fixture);
+
+    await settle(fixture);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+    ).toContain('expired');
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+    expect(webAuthn.requests).toHaveLength(2);
+    expect(webAuthn.requests[1].autofill).toBe(true);
+    fixture.destroy();
+  });
+
+  it('offers passkeys in autofill again after the user cancels the passkey dialog', async () => {
+    webAuthn.hasAutofill = true;
+    webAuthn.credential = null;
+    const fixture = await render();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+
+    passkeyButton(fixture).click();
+    await settle(fixture);
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+
+    http.expectOne('/api/auth/passkey/options').flush(requestOptions);
+    await settle(fixture);
+    expect(webAuthn.requests.map((r) => r.autofill)).toEqual([true, undefined, true]);
+    expect(webAuthn.requests[2].signal?.aborted).toBe(false);
+    fixture.destroy();
+  });
+
   it('keeps quiet when the autofill request fails in the background', async () => {
     webAuthn.hasAutofill = true;
     const fixture = await render();

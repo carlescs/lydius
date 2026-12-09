@@ -15,6 +15,9 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { AuthService } from '../../../../services/auth.service';
 import { passkeyErrorMessage, WebAuthnService } from '../../../../services/webauthn.service';
 
+/** Renews the autofill request a minute before the server's challenge (`Passkeys.CeremonyLifetime`) expires. */
+const AUTOFILL_RENEWAL_MS = 4 * 60 * 1000;
+
 /** Sign-in with a passkey (button or the user name field's autofill) or a password (ADR 0017). */
 @Component({
   selector: 'app-sign-in-page',
@@ -41,9 +44,17 @@ export class SignInPageComponent {
 
   /** The pending autofill request; aborted when the user signs in another way or leaves. */
   private autofill?: AbortController;
+  private autofillStartedAt = 0;
+  private renewTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.autofill?.abort());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stopAutofill();
+      document.removeEventListener('visibilitychange', this.renewIfStale);
+    });
+    document.addEventListener('visibilitychange', this.renewIfStale);
     afterNextRender(() => void this.offerPasskeysInAutofill());
   }
 
@@ -52,7 +63,7 @@ export class SignInPageComponent {
       this.form.markAllAsTouched();
       return;
     }
-    this.autofill?.abort();
+    this.stopAutofill();
     const { userName, password } = this.form.getRawValue();
     this.busy.set('password');
     this.error.set(null);
@@ -62,42 +73,85 @@ export class SignInPageComponent {
     } catch (error) {
       this.form.controls.password.reset();
       this.error.set(apiErrorMessage(error, 'Could not sign in. Is the API running?'));
+      void this.offerPasskeysInAutofill();
     } finally {
       this.busy.set(null);
     }
   }
 
   protected async signInWithPasskey(): Promise<void> {
-    this.autofill?.abort();
+    this.stopAutofill();
     this.busy.set('passkey');
     this.error.set(null);
     try {
       if (await this.auth.signInWithPasskey()) {
         await this.router.navigateByUrl(this.safeReturnUrl());
+        return;
       }
     } catch (error) {
       this.error.set(passkeyErrorMessage(error, 'Could not sign in with the passkey.'));
     } finally {
       this.busy.set(null);
     }
+    void this.offerPasskeysInAutofill(); // cancelled or refused: the suggestions may still be used
   }
 
-  /** Lets the browser list this site's passkeys in the user name field's suggestions. */
+  /**
+   * Lets the browser list this site's passkeys in the user name field's suggestions. The server's
+   * challenge expires after five minutes (and some browsers end the request then), so the request
+   * is renewed before that: a passkey picked from a page left open still signs in.
+   */
   private async offerPasskeysInAutofill(): Promise<void> {
-    if (!(await this.webAuthn.autofillSupported())) {
+    this.stopAutofill();
+    if (!(await this.webAuthn.autofillSupported()) || this.destroyed || this.busy() !== null) {
       return;
     }
-    this.autofill = new AbortController();
+    this.stopAutofill(); // another call may have started one while this one waited
+    const autofill = new AbortController();
+    this.autofill = autofill;
+    this.autofillStartedAt = Date.now();
+    this.renewTimer = setTimeout(() => this.renewAutofill(), AUTOFILL_RENEWAL_MS);
     try {
-      if (await this.auth.signInWithPasskey({ autofill: true, signal: this.autofill.signal })) {
+      if (await this.auth.signInWithPasskey({ autofill: true, signal: autofill.signal })) {
         await this.router.navigateByUrl(this.safeReturnUrl());
+        return;
       }
     } catch (error) {
-      // The user never asked for this request: only a refused passkey they picked is worth showing.
-      if (error instanceof HttpErrorResponse && error.status === 401) {
+      // The user never asked for this request: only a passkey they picked is worth an error.
+      if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 401)) {
         this.error.set(passkeyErrorMessage(error, 'Could not sign in with the passkey.'));
+        if (this.autofill === autofill) {
+          void this.offerPasskeysInAutofill(); // a fresh challenge, so picking again works
+        }
+      }
+    } finally {
+      if (this.autofill === autofill) {
+        clearTimeout(this.renewTimer);
       }
     }
+  }
+
+  /** Replaces the autofill request with one carrying a fresh challenge. */
+  private renewAutofill(): void {
+    if (this.autofill && !this.autofill.signal.aborted && this.busy() === null) {
+      void this.offerPasskeysInAutofill();
+    }
+  }
+
+  /** Timers stop while a computer sleeps: back on the page, renew a challenge that may have expired. */
+  private readonly renewIfStale = (): void => {
+    if (
+      document.visibilityState === 'visible' &&
+      Date.now() - this.autofillStartedAt >= AUTOFILL_RENEWAL_MS
+    ) {
+      this.renewAutofill();
+    }
+  };
+
+  private stopAutofill(): void {
+    clearTimeout(this.renewTimer);
+    this.autofill?.abort();
+    this.autofill = undefined;
   }
 
   private safeReturnUrl(): string {
