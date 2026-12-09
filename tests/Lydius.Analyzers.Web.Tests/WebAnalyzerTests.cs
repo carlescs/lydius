@@ -136,7 +136,7 @@ public sealed class WebAnalyzerTests : IDisposable
     [InlineData("lib/bootstrap.min.css", true)]
     [InlineData("dist/app.bundle.css", true)]
     public void Minified_and_bundled_files_are_skipped_by_name(string path, bool skipped) =>
-        Assert.Equal(skipped, WebAnalyzer.IsSkippedName(path));
+        Assert.Equal(skipped, SourceFiles.IsMinifiedOrBundledName(path));
 
     [Fact]
     public async Task Without_rules_files_are_still_counted()
@@ -154,21 +154,7 @@ public sealed class WebAnalyzerTests : IDisposable
     private Task<WebResult> ScanAsync() =>
         new WebAnalyzer(HtmlRules, CssRules).ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
-    private void CopyFixture()
-    {
-        var source = TestPaths.Fixture("web", "site");
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(root, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
-        }
-    }
+    private void CopyFixture() => FixtureFiles.Copy(TestPaths.Fixture("web", "site"), root);
 
-    private void Write(string relativePath, string content)
-    {
-        var path = Path.Combine(root, relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, content);
-    }
+    private void Write(string relativePath, string content) => FixtureFiles.Write(root, relativePath, content);
 }

@@ -48,24 +48,8 @@ public sealed class TsNode : IEquatable<TsNode>
     public IEnumerable<TsNode> Fields(string name) => node.GetChildrenForField(name).Select(Wrap);
 
     /// <summary>The named nodes below this one, in document order.</summary>
-    public IEnumerable<TsNode> Descendants()
-    {
-        var pending = new Stack<TreeSitter.Node>();
-        for (var i = node.NamedChildren.Count - 1; i >= 0; i--)
-        {
-            pending.Push(node.NamedChildren[i]);
-        }
-
-        while (pending.TryPop(out var current))
-        {
-            yield return Wrap(current);
-            var children = current.NamedChildren;
-            for (var i = children.Count - 1; i >= 0; i--)
-            {
-                pending.Push(children[i]);
-            }
-        }
-    }
+    public IEnumerable<TsNode> Descendants() =>
+        Lydius.Core.Analysis.TreeWalk.Descendants(node, n => n.NamedChildren).Select(Wrap);
 
     /// <summary>The named nodes of kind <paramref name="kind"/> below this one.</summary>
     public IEnumerable<TsNode> Descendants(string kind) => Descendants().Where(n => n.Kind == kind);

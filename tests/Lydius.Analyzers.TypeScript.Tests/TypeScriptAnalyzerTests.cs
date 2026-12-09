@@ -129,21 +129,7 @@ public sealed class TypeScriptAnalyzerTests : IDisposable
     private Task<TypeScriptResult> ScanAsync() =>
         new TypeScriptAnalyzer(Rules).ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
-    private void CopyFixture()
-    {
-        var source = TestPaths.Fixture("typescript", "vulnerable-app");
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(root, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
-        }
-    }
+    private void CopyFixture() => FixtureFiles.Copy(TestPaths.Fixture("typescript", "vulnerable-app"), root);
 
-    private void Write(string relativePath, string content)
-    {
-        var path = Path.Combine(root, relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, content);
-    }
+    private void Write(string relativePath, string content) => FixtureFiles.Write(root, relativePath, content);
 }
