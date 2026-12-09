@@ -233,20 +233,10 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         return await GitAsync("rev-parse", "HEAD");
     }
 
-    private async Task<string> GitAsync(params string[] arguments)
-    {
-        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = workspace, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var process = System.Diagnostics.Process.Start(start)!;
-        var output = await process.StandardOutput.ReadToEndAsync();
-        var error = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return process.ExitCode == 0 ? output.Trim() : throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed: {error}");
-    }
+    /// <summary>Runs git as the CLI does; throws when it fails.</summary>
+    private async Task<string> GitAsync(params string[] arguments) =>
+        (await cli::Lydius.Cli.Git.Revision.RunGitRawAsync(workspace, TestContext.Current.CancellationToken, arguments))?.Trim()
+        ?? throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed.");
 
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(string token, params string[] args)
     {
