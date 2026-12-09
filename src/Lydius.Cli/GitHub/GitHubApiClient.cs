@@ -22,6 +22,12 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
     /// </summary>
     internal const string ResolvedMarker = "<!-- lydius:resolved -->";
 
+    /// <summary>
+    /// The mark of a comment whose thread GitHub would not resolve (GraphQL refused): a later scan that can use
+    /// GraphQL resolves the thread, without a second reply, and swaps this for <see cref="ResolvedMarker"/>.
+    /// </summary>
+    internal const string PendingMarker = "<!-- lydius:resolved:pending -->";
+
     internal const string ResolvedNote = "**✅ Fixed: Lydius no longer reports this as new.**";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -54,6 +60,8 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
 
     /// <summary>Turned off by the first failed GraphQL call (e.g. a token or GitHub Enterprise Server that refuses it).</summary>
     private bool useGraphQl = true;
+
+    public string? ThreadStateFailure { get; private set; }
 
     public string Name => "GitHub";
 
@@ -112,10 +120,17 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
             {
                 var body = c.Body ?? string.Empty;
                 var id = c.Id.ToString(CultureInfo.InvariantCulture);
-                var marked = body.Contains(ResolvedMarker, StringComparison.Ordinal);
-                return threads.TryGetValue(c.Id, out var thread)
-                    ? new HostThread(thread.Id, IsMine(c.User, login), body, marked || thread.IsResolved, id)
-                    : new HostThread(id, IsMine(c.User, login), body, marked, id);
+                var pending = body.Contains(PendingMarker, StringComparison.Ordinal);
+                var marked = pending || body.Contains(ResolvedMarker, StringComparison.Ordinal);
+                if (!threads.TryGetValue(c.Id, out var thread))
+                {
+                    return new HostThread(id, IsMine(c.User, login), body, marked, id);
+                }
+
+                // A thread the CLI could not resolve before is resolved now; one a person reopened after the CLI resolved it stays open.
+                return pending && !thread.IsResolved
+                    ? new HostThread(thread.Id, IsMine(c.User, login), body, Resolved: false, id, Answered: true)
+                    : new HostThread(thread.Id, IsMine(c.User, login), body, marked || thread.IsResolved, id);
             })];
     }
 
@@ -126,21 +141,28 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
             new { body, commit_id = changes.HeadSha, path, line, side = "RIGHT" },
             ct);
 
-    /// <summary>Marks the comment (<see cref="MarkResolved"/>), then resolves or reopens its review thread over GraphQL.</summary>
+    /// <summary>
+    /// Resolves or reopens the review thread over GraphQL, then marks the comment (<see cref="MarkResolved"/>): as
+    /// pending when GitHub would not resolve the thread, so a later scan tries again.
+    /// </summary>
     public async Task SetThreadResolvedAsync(string mergeRequest, HostThread thread, bool resolved, CancellationToken ct)
     {
-        await api.SendAsync(HttpMethod.Patch, $"{repo}/pulls/comments/{thread.CommentId}", new { body = MarkResolved(thread.Body, resolved) }, ct);
+        var onGitHub = false;
         if (useGraphQl && thread.CommentId is not null && thread.Id != thread.CommentId)
         {
             try
             {
                 await GraphQlAsync<JsonElement>(resolved ? ResolveMutation : UnresolveMutation, new { id = thread.Id }, ct);
+                onGitHub = true;
             }
-            catch (CodeHostException)
+            catch (CodeHostException ex)
             {
-                useGraphQl = false; // the mark still says it is resolved
+                StopGraphQl(ex); // the mark still says it is resolved
             }
         }
+
+        await api.SendAsync(
+            HttpMethod.Patch, $"{repo}/pulls/comments/{thread.CommentId}", new { body = MarkResolved(thread.Body, resolved, pending: !onGitHub) }, ct);
     }
 
     public Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct) =>
@@ -180,13 +202,20 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
                 after = cursor;
             }
         }
-        catch (CodeHostException)
+        catch (CodeHostException ex)
         {
-            useGraphQl = false;
+            StopGraphQl(ex);
             threads.Clear();
         }
 
         return threads;
+    }
+
+    private void StopGraphQl(CodeHostException ex)
+    {
+        useGraphQl = false;
+        ThreadStateFailure ??= $"Review threads are resolved over GraphQL, and that failed: {ex.Message.TrimEnd('.')}. "
+            + "The comments are marked as fixed, and the next scan that can use GraphQL resolves their threads.";
     }
 
     private async Task<T> GraphQlAsync<T>(string query, object variables, CancellationToken ct)
@@ -204,19 +233,23 @@ internal sealed class GitHubApiClient(HttpClient http, string repository) : IGit
     private string GraphQlPath() =>
         http.BaseAddress?.AbsolutePath.EndsWith("/api/v3/", StringComparison.OrdinalIgnoreCase) == true ? "../graphql" : "graphql";
 
-    /// <summary>Adds the fixed mark after the first line (the finding marker), or takes it out.</summary>
-    internal static string MarkResolved(string body, bool resolved)
+    /// <summary>
+    /// Adds the fixed mark after the first line (the finding marker), or takes it out; <paramref name="pending"/>
+    /// marks it with <see cref="PendingMarker"/>, for a thread GitHub has not resolved.
+    /// </summary>
+    internal static string MarkResolved(string body, bool resolved, bool pending = false)
     {
-        var unmarked = body.Replace($"{ResolvedMarker}\n{ResolvedNote}\n\n", string.Empty, StringComparison.Ordinal);
+        var unmarked = body
+            .Replace($"{ResolvedMarker}\n{ResolvedNote}\n\n", string.Empty, StringComparison.Ordinal)
+            .Replace($"{PendingMarker}\n{ResolvedNote}\n\n", string.Empty, StringComparison.Ordinal);
         if (!resolved)
         {
             return unmarked;
         }
 
+        var mark = $"{(pending ? PendingMarker : ResolvedMarker)}\n{ResolvedNote}\n\n";
         var newline = unmarked.IndexOf('\n', StringComparison.Ordinal);
-        return newline < 0
-            ? $"{unmarked}\n{ResolvedMarker}\n{ResolvedNote}\n\n"
-            : $"{unmarked[..(newline + 1)]}{ResolvedMarker}\n{ResolvedNote}\n\n{unmarked[(newline + 1)..]}";
+        return newline < 0 ? $"{unmarked}\n{mark}" : $"{unmarked[..(newline + 1)]}{mark}{unmarked[(newline + 1)..]}";
     }
 
     /// <summary>The token's login; null for <c>GITHUB_TOKEN</c>, which may not read <c>/user</c>.</summary>

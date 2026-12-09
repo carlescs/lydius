@@ -35,6 +35,12 @@ internal interface IMergeRequestHost
 
     /// <summary>Adds a reply to a line thread, e.g. to say why it was resolved or reopened.</summary>
     Task ReplyToThreadAsync(string mergeRequest, HostThread thread, string body, CancellationToken ct);
+
+    /// <summary>
+    /// Why the host would not resolve or reopen threads during this scan (GitHub: its GraphQL API refused the
+    /// token), so they only carry the CLI's reply and mark; null when nothing was refused.
+    /// </summary>
+    string? ThreadStateFailure => null;
 }
 
 /// <summary>A code host refused or failed a call.</summary>
@@ -50,7 +56,11 @@ internal sealed record HostComment(string Id, bool Mine, string Body, string? Th
 /// <param name="Id">The host's id of the thread (on GitHub, the review thread's GraphQL node id when known, else <paramref name="CommentId"/>).</param>
 /// <param name="Body">The thread's first comment.</param>
 /// <param name="CommentId">That comment's id.</param>
-internal sealed record HostThread(string Id, bool Mine, string Body, bool Resolved, string? CommentId = null);
+/// <param name="Answered">
+/// The CLI already replied that it resolved the thread, but the host could not resolve it then (GitHub without
+/// GraphQL): the thread is still open and is resolved without another reply.
+/// </param>
+internal sealed record HostThread(string Id, bool Mine, string Body, bool Resolved, string? CommentId = null, bool Answered = false);
 
 /// <summary>A changed file: its path before the change and the line numbers the change adds.</summary>
 internal sealed record ChangedFile(string OldPath, IReadOnlySet<int> AddedLines);
