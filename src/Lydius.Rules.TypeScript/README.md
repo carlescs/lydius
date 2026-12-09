@@ -21,6 +21,7 @@ with positive and near-miss cases in `tests/Lydius.Rules.TypeScript.Tests/RuleTe
 | `typescript/regex-dos` | Medium | Nested quantifiers such as `(a+)+`, and `new RegExp` built from parameters or request data without escaping |
 | `typescript/tls-validation-disabled` | High | `rejectUnauthorized: false`, `strictSSL: false`, a `checkServerIdentity` accepting any host, `NODE_TLS_REJECT_UNAUTHORIZED = '0'` |
 | `typescript/prefer-const` | Low | `var` or `let` declarations (including `for…of`/`for…in`) that are initialized and never reassigned |
+| `typescript/no-explicit-any` | Low | Types written as `any` (annotations, `as any`, type arguments and parameters); not in `declare` blocks. `ignoreRestArgs` leaves `...args: any[]` alone |
 
 `StringFlow` decides whether a string is built at run time (templates, `+`, `concat`/`join`, through local
 variables), `RequestData` whether a value comes from an HTTP request, and `Calls` names calls and functions; sinks are found through `TsSyntaxTree.Resolve`, so only `child_process`'s `exec` counts as a command.
