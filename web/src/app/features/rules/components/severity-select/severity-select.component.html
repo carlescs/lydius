@@ -1,13 +1,65 @@
-<label class="sr-only" [for]="inputId()">Severity of {{ ruleName() }}</label>
-<select
-  class="input w-auto"
-  [id]="inputId()"
+<span class="sr-only" [id]="id() + '-label'">Severity of {{ ruleName() }}</span>
+<button
+  #button
+  type="button"
+  role="combobox"
+  class="input flex w-40 cursor-pointer items-center gap-2 py-1 disabled:cursor-default"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  [id]="id()"
   [attr.data-severity]="ruleId()"
+  [attr.data-value]="value() ?? ''"
+  aria-haspopup="listbox"
+  [attr.aria-labelledby]="id() + '-label ' + id()"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? id() + '-listbox' : null"
+  [attr.aria-activedescendant]="open() ? optionId(active()) : null"
   [disabled]="disabled()"
-  (change)="onChange($event.target)"
+  (click)="toggle()"
+  (keydown)="onKeydown($event)"
 >
-  <option value="" [selected]="value() === null">{{ fallbackLabel() }} ({{ fallback() }})</option>
-  @for (severity of severities; track severity) {
-    <option [value]="severity" [selected]="severity === value()">{{ severity }}</option>
+  <app-severity-badge [severity]="shown()" />
+  @if (value() === null) {
+    <span class="text-xs text-fg-muted">{{ fallbackLabel() }}</span>
   }
-</select>
+  <app-icon name="chevron-down" class="ml-auto size-3.5 text-fg-muted" />
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="close()"
+  (detach)="open.set(false)"
+>
+  <ul
+    class="flex min-w-44 flex-col rounded-lg border border-line bg-surface py-1 text-fg shadow-xl"
+    role="listbox"
+    [id]="id() + '-listbox'"
+    [attr.aria-labelledby]="id() + '-label'"
+  >
+    @for (option of options(); track $index; let i = $index) {
+      <li
+        role="option"
+        class="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm"
+        [class.bg-surface-muted]="i === active()"
+        [id]="optionId(i)"
+        [attr.aria-selected]="i === selectedIndex()"
+        [attr.data-option]="option.value ?? ''"
+        (click)="pick(i)"
+        (mouseenter)="active.set(i)"
+      >
+        <app-severity-badge [severity]="option.shown" />
+        @if (option.value === null) {
+          <span class="text-fg-muted">{{ fallbackLabel() }}</span>
+        }
+        @if (i === selectedIndex()) {
+          <app-icon name="check" class="ml-auto size-4 text-primary" />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>
