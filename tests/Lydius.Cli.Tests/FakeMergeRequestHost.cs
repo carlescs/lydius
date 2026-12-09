@@ -18,6 +18,8 @@ internal abstract class FakeMergeRequestHost : IMergeRequestHost
 
     public int? FailWith { get; set; }
 
+    public string? ThreadStateFailure { get; set; }
+
     public List<HostComment> Comments { get; } = [];
 
     public List<HostThread> Threads { get; } = [];
@@ -78,7 +80,7 @@ internal abstract class FakeMergeRequestHost : IMergeRequestHost
     {
         Record($"PUT {mergeRequest} thread {thread.Id} resolved={resolved}");
         var index = Threads.FindIndex(t => t.Id == thread.Id);
-        Threads[index] = Threads[index] with { Resolved = resolved };
+        Threads[index] = Threads[index] with { Resolved = resolved, Answered = false };
         return Task.CompletedTask;
     }
 

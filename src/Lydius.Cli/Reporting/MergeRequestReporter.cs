@@ -137,6 +137,11 @@ internal static class MergeRequestReporter
             + (skipped > 0 ? $"; {skipped} more only in the summary" : string.Empty)
             + ".";
         await output.WriteLineAsync(summary.AsMemory(), ct);
+        if (resolved + reopened > 0 && host.ThreadStateFailure is { } failure)
+        {
+            await error.WriteLineAsync(
+                $"warning: {host.Name}: could not resolve or reopen the threads on {host.Describe(mergeRequest)}; they only carry Lydius's reply. {failure}".AsMemory(), ct);
+        }
     }
 
     /// <summary>
@@ -158,7 +163,7 @@ internal static class MergeRequestReporter
         {
             if (ours.TryGetValue(finding.Fingerprint.Value, out var thread))
             {
-                if (thread.Resolved)
+                if (thread.Resolved || thread.Answered)
                 {
                     await host.SetThreadResolvedAsync(mergeRequest, thread, resolved: false, ct);
                     await host.ReplyToThreadAsync(mergeRequest, thread, ReopenedReply(commit, result.AnalysisUrl), ct);
@@ -197,7 +202,11 @@ internal static class MergeRequestReporter
         foreach (var (fingerprint, thread) in ours.Where(x => !isNew.Contains(x.Key) && !x.Value.Resolved))
         {
             var isFixed = !found.Contains(fingerprint);
-            await host.ReplyToThreadAsync(mergeRequest, thread, ResolvedReply(isFixed, commit, result.AnalysisUrl), ct);
+            if (!thread.Answered)
+            {
+                await host.ReplyToThreadAsync(mergeRequest, thread, ResolvedReply(isFixed, commit, result.AnalysisUrl), ct);
+            }
+
             await host.SetThreadResolvedAsync(mergeRequest, thread, resolved: true, ct);
             resolved++;
             fixedCount += isFixed ? 1 : 0;

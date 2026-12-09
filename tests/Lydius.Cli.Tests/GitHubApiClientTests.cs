@@ -93,7 +93,7 @@ public sealed class GitHubApiClientTests
         Assert.Equal("""{"body":"body","commit_id":"abc","path":"src/A.cs","line":4,"side":"RIGHT"}""", handler.Requests[0].Body);
         Assert.Equal("PATCH /repos/owner/repo/pulls/comments/55", handler.Line(1));
         var patched = System.Text.Json.JsonElement.Parse(handler.Requests[1].Body!).GetProperty("body").GetString();
-        Assert.Equal(GitHubApiClient.MarkResolved("<!-- marker -->\ntext", resolved: true), patched);
+        Assert.Equal(GitHubApiClient.MarkResolved("<!-- marker -->\ntext", resolved: true, pending: true), patched);
     }
 
     [Fact]
@@ -134,11 +134,14 @@ public sealed class GitHubApiClientTests
         var graphQlQuery = handler.Requests.Single(r => r.Body?.Contains("reviewThreads", StringComparison.Ordinal) == true).Body!;
         Assert.Contains("\"variables\":{\"owner\":\"owner\",\"name\":\"repo\",\"number\":7}", graphQlQuery, StringComparison.Ordinal);
         Assert.Equal(
-            ["POST /api/v3/repos/owner/repo/pulls/7/comments/56/replies", "PATCH /api/v3/repos/owner/repo/pulls/comments/56", "POST /api/graphql"],
+            ["POST /api/v3/repos/owner/repo/pulls/7/comments/56/replies", "POST /api/graphql", "PATCH /api/v3/repos/owner/repo/pulls/comments/56"],
             Enumerable.Range(handler.Requests.Count - 3, 3).Select(handler.Line));
         Assert.Equal("""{"body":"fixed"}""", handler.Requests[^3].Body);
-        Assert.Contains("resolveReviewThread", handler.Requests[^1].Body, StringComparison.Ordinal);
-        Assert.Contains("\"variables\":{\"id\":\"PRRT_b\"}", handler.Requests[^1].Body, StringComparison.Ordinal);
+        Assert.Contains("resolveReviewThread", handler.Requests[^2].Body, StringComparison.Ordinal);
+        Assert.Contains("\"variables\":{\"id\":\"PRRT_b\"}", handler.Requests[^2].Body, StringComparison.Ordinal);
+        var patched = System.Text.Json.JsonElement.Parse(handler.Requests[^1].Body!).GetProperty("body").GetString();
+        Assert.Equal(GitHubApiClient.MarkResolved("second", resolved: true), patched);
+        Assert.Null(client.ThreadStateFailure);
     }
 
     [Fact]
@@ -160,6 +163,68 @@ public sealed class GitHubApiClientTests
         Assert.Equal(new HostThread("55", true, marked, Resolved: true, "55"), thread);
         Assert.Single(handler.Requests, r => r.Request.RequestUri!.AbsolutePath == "/graphql");
         Assert.Equal("PATCH /repos/owner/repo/pulls/comments/55", handler.Line(handler.Requests.Count - 1));
+        Assert.Contains("Resource not accessible by integration", client.ThreadStateFailure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_thread_github_would_not_resolve_is_marked_pending_and_resolved_by_a_later_scan()
+    {
+        var refused = true;
+        var pending = GitHubApiClient.MarkResolved("<!-- m -->\ntext", resolved: true, pending: true);
+        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/graphql" when request.Content!.ReadAsStringAsync().Result.Contains("reviewThreads", StringComparison.Ordinal) => Json("""
+                {"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+                  {"id":"PRRT_a","isResolved":false,"comments":{"nodes":[{"databaseId":55}]}},
+                  {"id":"PRRT_b","isResolved":false,"comments":{"nodes":[{"databaseId":56}]}}]}}}}}
+                """),
+            "/graphql" when refused => Json("""{"errors":[{"type":"FORBIDDEN","message":"Resource not accessible by integration"}]}"""),
+            "/graphql" => Json("""{"data":{"resolveReviewThread":{"thread":{"id":"PRRT_a"}}}}"""),
+            "/user" => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            _ => Json("[{\"id\":55,\"body\":" + System.Text.Json.JsonSerializer.Serialize(pending) + ",\"user\":{\"login\":\"github-actions[bot]\"}},"
+                + "{\"id\":56,\"body\":\"<!-- m -->\\ntext\",\"user\":{\"login\":\"github-actions[bot]\"}}]"),
+        });
+        using var http = handler.ClientLike(GitHubApiClient.CreateHttpClient(new Uri("https://api.github.com"), "t"));
+
+        // This scan cannot resolve the thread: the comment gets the pending mark.
+        var first = new GitHubApiClient(http, "owner/repo");
+        var threads = await first.ListLineThreadsAsync("7", TestContext.Current.CancellationToken);
+        await first.SetThreadResolvedAsync("7", threads[1], resolved: true, TestContext.Current.CancellationToken);
+        var patched = System.Text.Json.JsonElement.Parse(handler.Requests[^1].Body!).GetProperty("body").GetString();
+        Assert.Equal(GitHubApiClient.MarkResolved("<!-- m -->\ntext", resolved: true, pending: true), patched);
+        Assert.NotNull(first.ThreadStateFailure);
+
+        // A later scan finds the pending thread still open: answered, but not resolved.
+        Assert.Equal(new HostThread("PRRT_a", true, pending, Resolved: false, "55", Answered: true), threads[0]);
+        refused = false;
+        var later = new GitHubApiClient(http, "owner/repo");
+        var thread = (await later.ListLineThreadsAsync("7", TestContext.Current.CancellationToken))[0];
+        await later.SetThreadResolvedAsync("7", thread, resolved: true, TestContext.Current.CancellationToken);
+
+        Assert.Contains("resolveReviewThread", handler.Requests[^2].Body, StringComparison.Ordinal);
+        patched = System.Text.Json.JsonElement.Parse(handler.Requests[^1].Body!).GetProperty("body").GetString();
+        Assert.Equal(GitHubApiClient.MarkResolved("<!-- m -->\ntext", resolved: true), patched);
+        Assert.Null(later.ThreadStateFailure);
+    }
+
+    [Fact]
+    public async Task A_thread_a_person_reopened_after_the_cli_resolved_it_stays_open()
+    {
+        var marked = GitHubApiClient.MarkResolved("<!-- m -->\ntext", resolved: true);
+        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/graphql" => Json("""
+                {"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+                  {"id":"PRRT_a","isResolved":false,"comments":{"nodes":[{"databaseId":55}]}}]}}}}}
+                """),
+            "/user" => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            _ => Json("[{\"id\":55,\"body\":" + System.Text.Json.JsonSerializer.Serialize(marked) + ",\"user\":{\"login\":\"github-actions[bot]\"}}]"),
+        });
+        using var http = handler.ClientLike(GitHubApiClient.CreateHttpClient(new Uri("https://api.github.com"), "t"));
+
+        var thread = Assert.Single(await new GitHubApiClient(http, "owner/repo").ListLineThreadsAsync("7", TestContext.Current.CancellationToken));
+
+        Assert.Equal(new HostThread("PRRT_a", true, marked, Resolved: true, "55"), thread);
     }
 
     [Fact]
@@ -172,6 +237,12 @@ public sealed class GitHubApiClientTests
         Assert.StartsWith("<!-- lydius:finding:ab -->\n" + GitHubApiClient.ResolvedMarker + "\n", resolved, StringComparison.Ordinal);
         Assert.Equal(resolved, GitHubApiClient.MarkResolved(resolved, resolved: true));
         Assert.Equal(body, GitHubApiClient.MarkResolved(resolved, resolved: false));
+
+        var pending = GitHubApiClient.MarkResolved(body, resolved: true, pending: true);
+        Assert.StartsWith("<!-- lydius:finding:ab -->\n" + GitHubApiClient.PendingMarker + "\n", pending, StringComparison.Ordinal);
+        Assert.DoesNotContain(GitHubApiClient.ResolvedMarker, pending, StringComparison.Ordinal);
+        Assert.Equal(resolved, GitHubApiClient.MarkResolved(pending, resolved: true));
+        Assert.Equal(body, GitHubApiClient.MarkResolved(pending, resolved: false));
     }
 
     [Fact]

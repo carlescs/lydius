@@ -119,6 +119,53 @@ public sealed class MergeRequestReporterTests
     }
 
     [Fact]
+    public async Task Threads_the_host_could_not_resolve_before_are_resolved_without_a_second_reply()
+    {
+        host.AddFile("a.cs", 1);
+        var gone = Sast("r/gone", Severity.High, "a.cs", 1);
+        var kept = Sast("r/kept", Severity.High, "a.cs", 1);
+        host.Threads.Add(Ours("t-gone", gone, resolved: false) with { Answered = true });
+
+        var output = await ReportAsync([kept], Response(kept));
+
+        Assert.Empty(host.Replies);
+        Assert.Contains("PUT 12 thread t-gone resolved=True", host.Calls);
+        Assert.Contains("1 resolved (1 fixed, 0 no longer new)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Threads_the_host_could_not_resolve_before_are_reopened_when_their_issue_is_new_again()
+    {
+        host.AddFile("a.cs", 1);
+        var returning = Sast("r/returning", Severity.High, "a.cs", 1);
+        host.Threads.Add(Ours("t-returning", returning, resolved: false) with { Answered = true });
+
+        await ReportAsync([returning], Response(returning));
+
+        Assert.Contains("PUT 12 thread t-returning resolved=False", host.Calls);
+        Assert.Equal([("t-returning", MergeRequestReporter.ReopenedReply(HeadSha, AnalysisUrl))], host.Replies);
+    }
+
+    [Fact]
+    public async Task A_host_that_would_not_resolve_threads_is_reported_as_a_warning()
+    {
+        host.AddFile("a.cs", 1);
+        var gone = Sast("r/gone", Severity.High, "a.cs", 1);
+        var kept = Sast("r/kept", Severity.High, "a.cs", 1);
+        host.Threads.Add(Ours("t-gone", gone, resolved: false));
+        host.ThreadStateFailure = "GraphQL said no.";
+        using var error = new StringWriter();
+
+        await MergeRequestReporter.ReportAsync(
+            host, "12", string.Empty, HeadSha, [kept], Response(kept), TextWriter.Null, error, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "warning: GitLab: could not resolve or reopen the threads on merge request !12; they only carry Lydius's reply. GraphQL said no."
+                + Environment.NewLine,
+            error.ToString());
+    }
+
+    [Fact]
     public async Task At_most_fifty_threads_per_scan_most_severe_first()
     {
         host.AddFile("a.cs", [.. Enumerable.Range(1, 60)]);
