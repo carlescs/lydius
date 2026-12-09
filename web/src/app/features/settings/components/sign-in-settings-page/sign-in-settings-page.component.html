@@ -1,0 +1,93 @@
+<section class="flex max-w-4xl flex-col gap-4">
+  <header class="page-header">
+    <h2>Sign-in providers</h2>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="edit(null)"
+      [disabled]="!providers.value()"
+    >
+      <app-icon name="plus" class="size-4" />
+      Add provider
+    </button>
+  </header>
+  <p class="message text-sm">
+    People can sign in with an OpenID Connect provider such as Keycloak, Microsoft Entra ID, Google
+    or Authentik. Signing in for the first time creates a Lydius user, unless you turn that off for
+    the provider. Existing users connect a provider from their account page; Lydius never connects
+    them by name or email. Admin rights are given in Users.
+  </p>
+
+  @if (providers.value(); as current) {
+    <div class="card flex flex-col gap-1">
+      <span class="field-label">Redirect URI</span>
+      <code class="break-all">{{ current.redirectUri }}</code>
+      <span class="sub">
+        Register this at every provider. Behind a reverse proxy, set <code>Lydius:PublicUrl</code>
+        so it shows the public address.
+      </span>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p class="message" role="status">{{ message }}</p>
+  }
+
+  @if (providers.error()) {
+    <p class="message-error" role="alert">Could not load the providers.</p>
+  } @else if (!providers.value()) {
+    <p class="message">Loading…</p>
+  } @else if (providers.value()!.providers.length === 0) {
+    <p class="message">No providers yet. People sign in with passwords and passkeys.</p>
+  } @else {
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Provider</th>
+            <th scope="col" class="hidden md:table-cell">New users</th>
+            <th scope="col" class="hidden sm:table-cell">Connected users</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (provider of providers.value()!.providers; track provider.id) {
+            <tr>
+              <td class="min-w-40">
+                <span class="break-words">{{ provider.name }}</span>
+                @if (!provider.enabled) {
+                  <span class="muted"> (off)</span>
+                }
+                <div class="sub break-all">{{ provider.authority }}</div>
+              </td>
+              <td class="hidden md:table-cell">
+                {{ provider.autoCreateUsers ? 'Created at first sign-in' : 'Connected users only' }}
+              </td>
+              <td class="hidden sm:table-cell">{{ provider.connectedUsers }}</td>
+              <td>
+                <div
+                  class="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:justify-end"
+                >
+                  <button type="button" class="btn" (click)="edit(provider)" [disabled]="busy()">
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger"
+                    (click)="delete(provider)"
+                    [disabled]="busy()"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

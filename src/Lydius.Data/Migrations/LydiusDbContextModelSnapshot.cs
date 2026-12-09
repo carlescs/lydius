@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209200649_AddCoverage";
+    public override string LastMigrationId => "20261209202905_OidcProviders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -441,6 +441,50 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("issues");
             });
 
+        modelBuilder.Entity("Lydius.Data.Entities.OidcProvider", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Authority")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<bool>("AutoCreateUsers")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("ClientId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("ProtectedClientSecret")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.Property<string>("Scopes")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.HasKey("Id");
+
+                b.ToTable("oidc_providers");
+            });
+
         modelBuilder.Entity("Lydius.Data.Entities.PackageMetadata", b =>
             {
                 b.Property<short>("Ecosystem")
@@ -739,6 +783,36 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("users");
             });
 
+        modelBuilder.Entity("Lydius.Data.Entities.UserExternalLogin", b =>
+            {
+                b.Property<Guid>("ProviderId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("ProviderId", "Subject");
+
+                b.HasIndex("UserId", "ProviderId")
+                    .IsUnique();
+
+                b.ToTable("user_external_logins");
+            });
+
         modelBuilder.Entity("Lydius.Data.Entities.UserPasskey", b =>
             {
                 b.Property<byte[]>("CredentialId")
@@ -973,6 +1047,25 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.UserExternalLogin", b =>
+            {
+                b.HasOne("Lydius.Data.Entities.OidcProvider", "Provider")
+                    .WithMany()
+                    .HasForeignKey("ProviderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Lydius.Data.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Provider");
 
                 b.Navigation("User");
             });

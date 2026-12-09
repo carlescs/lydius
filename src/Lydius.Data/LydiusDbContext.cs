@@ -42,6 +42,10 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<UserPasskey> UserPasskeys => Set<UserPasskey>();
 
+    public DbSet<OidcProvider> OidcProviders => Set<OidcProvider>();
+
+    public DbSet<UserExternalLogin> UserExternalLogins => Set<UserExternalLogin>();
+
     public DbSet<SetupToken> SetupTokens => Set<SetupToken>();
 
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
@@ -231,6 +235,29 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PushSubscription>().WithOne(s => s.User).HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PersonalAccessToken>().WithOne(t => t.User).HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+            user.HasMany<UserExternalLogin>().WithOne(l => l.User).HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OidcProvider>(provider =>
+        {
+            provider.ToTable("oidc_providers");
+            provider.HasKey(p => p.Id);
+            provider.Property(p => p.Name).HasMaxLength(OidcProvider.MaxNameLength);
+            provider.Property(p => p.Authority).HasMaxLength(OidcProvider.MaxAuthorityLength);
+            provider.Property(p => p.ClientId).HasMaxLength(OidcProvider.MaxClientIdLength);
+            provider.Property(p => p.ProtectedClientSecret).HasMaxLength(4000);
+            provider.Property(p => p.Scopes).HasMaxLength(OidcProvider.MaxScopesLength);
+            provider.HasMany<UserExternalLogin>().WithOne(l => l.Provider).HasForeignKey(l => l.ProviderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserExternalLogin>(login =>
+        {
+            login.ToTable("user_external_logins");
+            login.HasKey(l => new { l.ProviderId, l.Subject });
+            login.Property(l => l.Subject).HasMaxLength(UserExternalLogin.MaxSubjectLength);
+            login.Property(l => l.Email).HasMaxLength(UserExternalLogin.MaxEmailLength);
+            // One connection per provider and user.
+            login.HasIndex(l => new { l.UserId, l.ProviderId }).IsUnique();
         });
 
         modelBuilder.Entity<UserPasskey>(passkey =>

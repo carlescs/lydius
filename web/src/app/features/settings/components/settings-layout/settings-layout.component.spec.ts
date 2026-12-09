@@ -44,6 +44,7 @@ describe('SettingsLayoutComponent', () => {
     expect(menu.items.map((i) => [i.label, i.link])).toEqual([
       ['Projects', ['/settings/projects']],
       ['Users', ['/settings/users']],
+      ['Sign-in', ['/settings/sign-in']],
       ['Rules', ['/settings/rules']],
       ['Quality gate', ['/settings/quality-gate']],
       ['Server', ['/settings/server']],

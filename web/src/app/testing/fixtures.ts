@@ -55,6 +55,7 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     theme: 'system',
     notifications: { mainGateFailed: true, mergeRequestGateFailed: false },
     overview: { hiddenProjects: [] },
+    hasPassword: true,
     ...overrides,
   };
 }

@@ -8,6 +8,7 @@ using Lydius.Api.Endpoints;
 using Lydius.Api.Issues;
 using Lydius.Api.Mcp;
 using Lydius.Api.Notifications;
+using Lydius.Api.Oidc;
 using Lydius.Api.Rules;
 using Lydius.Api.Users;
 using Lydius.Data;
@@ -33,6 +34,15 @@ builder.Services.AddScoped<SetupTokens>();
 builder.Services.AddLydiusPasskeys();
 builder.Services.AddScoped<PasskeyCeremonies>();
 builder.Services.AddHostedService<SetupTokenAnnouncer>();
+// Sign-in with OpenID Connect providers set up in the settings (ADR 0053).
+builder.Services.AddHttpClient(OidcClient.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Lydius/1.0");
+});
+builder.Services.AddSingleton<OidcClient>();
+builder.Services.AddSingleton<OidcSecrets>();
+builder.Services.AddScoped<OidcFlows>();
 // Package registry descriptions, cached in PostgreSQL on upload and demand.
 builder.Services.AddOptions<PackageMetadataOptions>().BindConfiguration(PackageMetadataOptions.SectionName);
 builder.Services.AddHttpClient(PackageRegistryClient.HttpClientName, (services, client) =>
@@ -89,7 +99,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapOidcEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
 app.MapLydiusMcp();
 app.MapWebApp();
 

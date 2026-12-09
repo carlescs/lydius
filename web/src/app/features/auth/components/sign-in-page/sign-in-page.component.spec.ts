@@ -6,10 +6,24 @@ import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../../../services/auth.service';
 import { currentUser } from '../../../../testing/fixtures';
 import { FakeWebAuthn, provideFakeWebAuthn } from '../../../../testing/webauthn';
+import { OidcProviderButton } from '../../models/external-login.model';
+import { ExternalLoginsService } from '../../services/external-logins.service';
 import { SignInPageComponent } from './sign-in-page.component';
 
 @Component({ template: '' })
 class BlankComponent {}
+
+/** The page, with its list of OpenID Connect providers answered. */
+function createPage(
+  http: HttpTestingController,
+  providers: OidcProviderButton[] = [],
+): ComponentFixture<SignInPageComponent> {
+  const fixture = TestBed.createComponent(SignInPageComponent);
+  fixture.detectChanges();
+  TestBed.tick();
+  http.expectOne('/api/auth/oidc/providers').flush(providers);
+  return fixture;
+}
 
 describe('SignInPageComponent', () => {
   let http: HttpTestingController;
@@ -31,7 +45,7 @@ describe('SignInPageComponent', () => {
   afterEach(() => http.verify());
 
   async function signIn(returnUrl: string | undefined, status = 200): Promise<void> {
-    fixture = TestBed.createComponent(SignInPageComponent);
+    fixture = createPage(http);
     fixture.componentRef.setInput('returnUrl', returnUrl);
     element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
@@ -79,8 +93,40 @@ describe('SignInPageComponent', () => {
     ).toBe('');
   });
 
+  it('signs in with an OpenID Connect provider by leaving for its page', async () => {
+    const leave = vi
+      .spyOn(TestBed.inject(ExternalLoginsService), 'leave')
+      .mockImplementation(() => {});
+    fixture = createPage(http, [{ id: 'p1', name: 'Corp SSO' }]);
+    fixture.componentRef.setInput('returnUrl', '/projects');
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+
+    const button = [...element.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Sign in with Corp SSO'),
+    )!;
+    button.click();
+    const start = http.expectOne('/api/auth/oidc/p1/sign-in');
+    expect(start.request.body).toEqual({ returnUrl: '/projects' });
+    start.flush({ authorizationUrl: 'https://idp.example/authorize?x=1' });
+    await fixture.whenStable();
+
+    expect(leave).toHaveBeenCalledWith('https://idp.example/authorize?x=1');
+  });
+
+  it('says why a sign-in with a provider failed', async () => {
+    fixture = createPage(http);
+    fixture.componentRef.setInput('oidcError', 'name-taken');
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'A Lydius user with this name already exists',
+    );
+  });
+
   it('offers no passkey button when the browser cannot use passkeys', async () => {
-    fixture = TestBed.createComponent(SignInPageComponent);
+    fixture = createPage(http);
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('passkey');
@@ -110,7 +156,7 @@ describe('SignInPageComponent with passkeys', () => {
   const requestOptions = { challenge: 'abc', rpId: 'localhost' };
 
   async function render(returnUrl?: string): Promise<ComponentFixture<SignInPageComponent>> {
-    const fixture = TestBed.createComponent(SignInPageComponent);
+    const fixture = createPage(http);
     fixture.componentRef.setInput('returnUrl', returnUrl);
     await fixture.whenStable();
     return fixture;
@@ -203,7 +249,7 @@ describe('SignInPageComponent with passkeys', () => {
     vi.useFakeTimers();
     try {
       webAuthn.hasAutofill = true;
-      const fixture = TestBed.createComponent(SignInPageComponent);
+      const fixture = createPage(http);
       fixture.detectChanges();
       TestBed.tick();
       await vi.advanceTimersByTimeAsync(0);

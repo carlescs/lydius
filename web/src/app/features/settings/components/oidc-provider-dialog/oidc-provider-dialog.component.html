@@ -1,0 +1,91 @@
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 id="oidc-provider-title">{{ provider ? 'Edit ' + provider.name : 'Add a provider' }}</h2>
+  <p class="message text-sm">
+    Register Lydius at the provider as a web application with the redirect URI
+    <code class="break-all">{{ data.redirectUri }}</code>.
+  </p>
+  <label class="field">
+    <span class="field-label">Name</span>
+    <input
+      class="input"
+      type="text"
+      formControlName="name"
+      placeholder="For example, Corporate SSO"
+      autocomplete="off"
+      required
+    />
+    @if (form.controls.name.touched && form.controls.name.invalid) {
+      <span class="field-error">A name for the sign-in button is required.</span>
+    }
+  </label>
+  <label class="field">
+    <span class="field-label">Issuer URL</span>
+    <input
+      class="input"
+      type="url"
+      formControlName="authority"
+      placeholder="https://login.example.com/realms/main"
+      autocomplete="off"
+      spellcheck="false"
+      required
+    />
+    @if (form.controls.authority.touched && form.controls.authority.invalid) {
+      <span class="field-error">The provider's issuer URL is required.</span>
+    }
+  </label>
+  <label class="field">
+    <span class="field-label">Client ID</span>
+    <input
+      class="input"
+      type="text"
+      formControlName="clientId"
+      autocomplete="off"
+      spellcheck="false"
+      required
+    />
+    @if (form.controls.clientId.touched && form.controls.clientId.invalid) {
+      <span class="field-error">The client ID is required.</span>
+    }
+  </label>
+  @if (!form.controls.publicClient.value) {
+    <label class="field">
+      <span class="field-label">Client secret</span>
+      <input
+        class="input"
+        type="password"
+        formControlName="clientSecret"
+        [placeholder]="provider?.hasClientSecret ? 'Unchanged' : ''"
+        autocomplete="off"
+      />
+    </label>
+  }
+  <label class="checkbox">
+    <input type="checkbox" class="size-4 accent-primary" formControlName="publicClient" />
+    Public client (no secret, PKCE only)
+  </label>
+  <label class="field">
+    <span class="field-label">Scopes</span>
+    <input class="input" type="text" formControlName="scopes" autocomplete="off" />
+  </label>
+  <label class="checkbox">
+    <input type="checkbox" class="size-4 accent-primary" formControlName="autoCreateUsers" />
+    Create a Lydius user at the first sign-in of someone not connected yet
+  </label>
+  <label class="checkbox">
+    <input type="checkbox" class="size-4 accent-primary" formControlName="enabled" />
+    Offer this provider on the sign-in page
+  </label>
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" class="btn" (click)="ref.close()" [disabled]="submitting()">
+      Cancel
+    </button>
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+      {{ provider ? 'Save' : 'Add provider' }}
+    </button>
+  </div>
+</form>
