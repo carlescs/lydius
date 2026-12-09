@@ -79,15 +79,8 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
                 continue;
             }
 
-            if (language == WebLanguage.Html)
-            {
-                html++;
-            }
-            else
-            {
-                css++;
-            }
-
+            html += language == WebLanguage.Html ? 1 : 0;
+            css += language == WebLanguage.Css ? 1 : 0;
             if (htmlRules.Count == 0 && cssRules.Count == 0)
             {
                 continue;

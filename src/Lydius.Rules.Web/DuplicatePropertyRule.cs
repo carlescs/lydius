@@ -49,10 +49,15 @@ public sealed class DuplicatePropertyRule : ICssRule
         }
     }
 
-    private static string? Property(WebNode declaration) =>
-        declaration.NamedChildren.FirstOrDefault(c => c.Kind == "property_name")?.Text is { } name
-            ? name.StartsWith("--", StringComparison.Ordinal) ? name : name.ToLowerInvariant()
-            : null;
+    private static string? Property(WebNode declaration)
+    {
+        if (declaration.NamedChildren.FirstOrDefault(c => c.Kind == "property_name")?.Text is not { } name)
+        {
+            return null;
+        }
+
+        return name.StartsWith("--", StringComparison.Ordinal) ? name : name.ToLowerInvariant();
+    }
 
     /// <summary>Everything after the property name, <c>!important</c> included.</summary>
     private static string Value(WebNode declaration)
