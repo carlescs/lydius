@@ -1,5 +1,6 @@
 using Lydius.Api.Issues;
 using Lydius.Core.Findings;
+using Lydius.Core.Contracts;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -178,7 +179,8 @@ internal static class OverviewEndpoints
                 Summary = new AnalysisSummary(
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                    a.MergeRequestTitle, a.MergeRequestUrl),
+                    a.MergeRequestTitle, a.MergeRequestUrl,
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
             })

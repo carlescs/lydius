@@ -1,7 +1,12 @@
 <div class="flex flex-col gap-3">
+  <h4 class="text-sm font-semibold">Issues</h4>
   @if (policy().conditions.length === 0) {
     <p class="rounded-md border border-dashed border-line p-4 text-sm text-fg-muted">
-      No conditions configured — analyses will always pass the quality gate.
+      @if (coverage().length === 0) {
+        No conditions configured — analyses will always pass the quality gate.
+      } @else {
+        No issue conditions: only coverage decides the gate.
+      }
     </p>
   } @else {
     <ul class="flex flex-col gap-2" aria-label="Quality gate conditions">
@@ -78,17 +83,94 @@
     </ul>
   }
 
-  @if (validationError(); as message) {
-    <p class="field-error" role="alert">{{ message }}</p>
-  }
-
   <div class="flex flex-wrap items-center justify-between gap-2">
     <button type="button" class="btn" [disabled]="!canAdd()" (click)="addCondition()">
       <app-icon name="plus" class="size-4" />
       Add condition
     </button>
+    <span class="sub">Dismissed issues (false positive / won't fix) are not counted.</span>
+  </div>
+
+  <h4 class="mt-2 text-sm font-semibold">Coverage</h4>
+  @if (coverage().length > 0) {
+    <ul class="flex flex-col gap-2" aria-label="Coverage conditions">
+      @for (condition of coverage(); track $index) {
+        <li
+          class="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-muted/40 p-3"
+          [attr.data-coverage-index]="$index"
+        >
+          <select
+            class="input w-auto"
+            aria-label="Coverage scope"
+            [disabled]="disabled()"
+            (change)="setCoverageScope($index, $any($event.target).value)"
+          >
+            @for (scope of coverageScopes; track scope.value) {
+              <option [value]="scope.value" [selected]="condition.scope === scope.value">
+                {{ scope.label }}
+              </option>
+            }
+          </select>
+
+          <select
+            class="input w-auto"
+            aria-label="Coverage metric"
+            [disabled]="disabled()"
+            (change)="setCoverageMetric($index, $any($event.target).value)"
+          >
+            @for (metric of coverageMetrics; track metric.value) {
+              <option [value]="metric.value" [selected]="condition.metric === metric.value">
+                {{ metric.label }}
+              </option>
+            }
+          </select>
+
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>at least</span>
+            <input
+              type="number"
+              class="input w-24"
+              aria-label="Minimum coverage percent"
+              min="0"
+              max="100"
+              step="0.1"
+              [value]="minPercentValue(condition)"
+              [disabled]="disabled()"
+              (input)="setMinPercent($index, $any($event.target).value)"
+            />
+            <span>%</span>
+          </label>
+
+          <button
+            type="button"
+            class="btn ml-auto"
+            aria-label="Remove coverage condition"
+            [disabled]="disabled()"
+            (click)="removeCoverageCondition($index)"
+          >
+            <app-icon name="close" class="size-4" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <button
+      type="button"
+      class="btn"
+      [disabled]="!canAddCoverage()"
+      (click)="addCoverageCondition()"
+    >
+      <app-icon name="plus" class="size-4" />
+      Add coverage condition
+    </button>
     <span class="sub">
-      All conditions must pass. Dismissed issues (false positive / won't fix) are not counted.
+      Needs coverage reports in the scan. Coverage that a scan did not measure does not fail it.
     </span>
   </div>
+
+  @if (validationError(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+  }
 </div>

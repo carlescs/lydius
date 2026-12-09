@@ -19,6 +19,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 36.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 21 HTML and 7 CSS.
+- Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
@@ -78,6 +79,7 @@ Key rules:
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
 │  ├─ Lydius.Rules.TypeScript/   # first-party TypeScript/JavaScript rule plugin
 │  ├─ Lydius.Rules.Web/          # first-party HTML and CSS rule plugin
+│  ├─ Lydius.Coverage/           # Cobertura, LCOV and OpenCover readers, report discovery (ADR 0051)
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
 │  ├─ Lydius.Api/                # ASP.NET Core API
 │  ├─ Lydius.Worker/             # OSV advisory sync
@@ -104,7 +106,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | --- | --- | --- |
 | Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings, SeverityOverrides, ActiveBranchWindowDays, QualityGate | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040); rule severities that win over the server-wide ones (`jsonb`, rule id → severity; ADR 0048); optional active branch window and quality gate override (ADR 0043) |
 | Branch | Id, ProjectId, Name, IsMain | |
-| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, DependencySnapshotId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues | One per scan; a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033); links to deduplicated dependency snapshot (ADR 0037) |
+| Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, DependencySnapshotId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues, Coverable/CoveredLines, Coverable/CoveredBranches, their New* counterparts, CoverageHash | One per scan; coverage totals are null when the scan sent no coverage, per-line coverage lives in `ContentBlob` (ADR 0051); a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033); links to deduplicated dependency snapshot (ADR 0037) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, SnippetHash, DependencyPathsHash, ComplexityHash | Snapshot of one scan; large snippet, dependency paths and complexity payloads live in `ContentBlob` by SHA-256 (ADR 0018, 0019, 0036, 0037); default rule URLs are omitted and resolved on read |
 | ContentBlob | Hash, Content | Content-addressed (`lz4`-compressed) snippets, dependency paths and complexity payloads shared across scans (ADR 0037) |
 | DependencySnapshot | Id, Hash, DependenciesJson | Content-addressed (`lz4`-compressed) canonical dependency graph from lockfiles / NuGet assets files, shared across scans with identical dependencies (ADR 0021, 0037) |
@@ -113,7 +115,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
-| ServerSettings | Id (always 1), McpEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), active branch window, historical analysis retention days (ADR 0037), default quality gate policy (ADR 0043), and rule severity overrides (ADR 0048) |
+| ServerSettings | Id (always 1), McpEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), active branch window, historical analysis retention days (ADR 0037), default quality gate policy, coverage conditions included (ADR 0043, 0051), and rule severity overrides (ADR 0048) |
 | User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed, HiddenOverviewProjectIds | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012); projects hidden from the overview's chart (ADR 0042) |
 | UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
 | SetupToken | Id (always 1), Token, CreatedAt | Generated while there are no users, logged at startup, deleted when the first admin is created (ADR 0013) |
@@ -213,8 +215,14 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] tree-sitter host for `.html`, `.htm` and `.css` files and the CSS of `<style>` elements, skipping minified, bundled and generated files; template bindings (`[src]`, `:src`) told apart from attributes (ADR 0047)
 - [x] HTML rules: resources and forms on plain HTTP, third-party scripts and stylesheets without Subresource Integrity, `target="_blank"` without `rel="noopener"`, images without `alt`, pages without `lang`; CSS rules: `@import` and `url()` on plain HTTP, duplicate properties, empty rules (ADR 0047)
 - [x] More rules: passwords in GET forms, `javascript:` URLs, sandboxes that can escape, form fields without labels, frames without titles, positive `tabindex`, disabled zoom; CSS `:focus` without an outline, invalid hex colors, unknown units (ADR 0048)
-- [x] Accessibility rules: buttons and links without names, pages without a title, timed refreshes, `<marquee>` and `<blink>`, focusable elements under `aria-hidden`, unknown ARIA roles and attributes, text spacing locked in inline styles; CSS orientation locks (ADR 0051)
+- [x] Accessibility rules: buttons and links without names, pages without a title, timed refreshes, `<marquee>` and `<blink>`, focusable elements under `aria-hidden`, unknown ARIA roles and attributes, text spacing locked in inline styles; CSS orientation locks (ADR 0052)
 - [ ] SCSS and Less, inline `style` attributes, contrast and headings
+
+### M10 — Code coverage
+- [x] Cobertura, LCOV and OpenCover reports read per line (hits, branches), detected from content, merged, and matched to repository files even when written on another machine (ADR 0051)
+- [x] `lydius scan --coverage <path-or-glob>`, or reports found by well-known names; coverage of lines changed since the baseline's merge base (`GET /api/project/baseline`, `git diff -U0`) (ADR 0051)
+- [x] Gate conditions on overall and new-code line and branch coverage, global and per project; coverage in the merge request summary, the CLI output and the dashboard's Coverage tab (ADR 0051)
+- [ ] JaCoCo and Clover reports; coverage trend on the project page
 
 ## Working agreements
 

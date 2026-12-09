@@ -169,6 +169,17 @@ internal static class ScanReport
                 + $"{result.NewIssues} new, {result.ExistingIssues} existing, {result.FixedIssues} fixed{dismissed}");
         }
 
+        if (result.Coverage is { } coverage)
+        {
+            var newCode = coverage.NewCoverableLines switch
+            {
+                null => string.Empty,
+                0 => "; no coverable line changed",
+                var lines => $"; new code: {CoverageTotals.Format(coverage.NewLinePercent)} of {lines} line(s)",
+            };
+            output.WriteLine($"Coverage: {CoverageTotals.Format(coverage.LinePercent)} of {coverage.CoverableLines} line(s){newCode}.");
+        }
+
         output.WriteLine($"Quality gate: {(result.Gate == GateStatus.Passed ? "PASSED" : "FAILED")} - {result.GateReason}");
         if (result.AnalysisUrl is not null)
         {

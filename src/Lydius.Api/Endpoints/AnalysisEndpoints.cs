@@ -65,6 +65,21 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
+        // Before it uploads, the CLI asks what its scan will be compared with, to tell which lines are new (ADR 0051).
+        api.MapGet("/project/baseline", async (
+            string? branch, string? targetBranch, ClaimsPrincipal user, AnalysisService service, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(branch) || branch.Trim().Length > 255)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["branch"] = ["A branch name of 1 to 255 characters is required."] });
+            }
+
+            return await service.BaselineForAsync(user.GetProjectId(), branch, targetBranch, ct) is { } baseline
+                ? Results.Ok(baseline)
+                : Results.NoContent();
+        })
+        .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
+
         // The CLI asks which rules the token's project turned off, its rule parameters and the severities that replace
         // the rules' own before it scans (ADR 0020, 0040, 0048).
         api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>

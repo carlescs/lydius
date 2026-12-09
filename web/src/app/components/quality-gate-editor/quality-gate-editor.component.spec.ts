@@ -86,4 +86,53 @@ describe('QualityGateEditorComponent', () => {
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('distinct scope');
   });
+
+  it('adds, edits and removes coverage conditions without touching issue conditions', async () => {
+    const add = [...element.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Add coverage condition'),
+    )!;
+    add.click();
+    await fixture.whenStable();
+    add.click();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.policy()).toEqual({
+      conditions: DEFAULT_QUALITY_GATE_POLICY.conditions,
+      coverage: [
+        { scope: 'New', metric: 'Lines', minPercent: 80 },
+        { scope: 'New', metric: 'Branches', minPercent: 80 },
+      ],
+    });
+
+    const row = element.querySelector('li[data-coverage-index="1"]')!;
+    const scope = row.querySelector<HTMLSelectElement>('select[aria-label="Coverage scope"]')!;
+    scope.value = 'Overall';
+    scope.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    const min = row.querySelector<HTMLInputElement>('input[type="number"]')!;
+    min.value = '65.5';
+    min.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.policy().coverage![1]).toEqual({
+      scope: 'Overall',
+      metric: 'Branches',
+      minPercent: 65.5,
+    });
+
+    min.value = '120';
+    min.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('between 0 and 100');
+
+    const remove = () =>
+      element.querySelector<HTMLButtonElement>('button[aria-label="Remove coverage condition"]');
+    for (let button = remove(); button; button = remove()) {
+      button.click();
+      await fixture.whenStable();
+    }
+    expect(fixture.componentInstance.policy().coverage).toBeNull();
+    expect(fixture.componentInstance.policy().conditions).toEqual(
+      DEFAULT_QUALITY_GATE_POLICY.conditions,
+    );
+  });
 });

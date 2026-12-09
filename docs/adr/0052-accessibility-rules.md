@@ -1,4 +1,4 @@
-# 0051 — Accessibility rules for HTML and CSS
+# 0052 — Accessibility rules for HTML and CSS
 
 Status: accepted (M9). Extends ADR 0047 and ADR 0048.
 

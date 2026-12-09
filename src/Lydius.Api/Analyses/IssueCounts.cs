@@ -137,7 +137,8 @@ internal readonly record struct IssueCounts(
             analysis.NewIssues = counts.New;
             analysis.ExistingIssues = counts.Existing;
             analysis.DismissedIssues = counts.Dismissed;
-            (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(analysis.BaselineAnalysisId is not null, counts, policy);
+            (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(
+                analysis.BaselineAnalysisId is not null, counts, AnalysisCoverage.Totals(analysis), policy);
         }
     }
 }
