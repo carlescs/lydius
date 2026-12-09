@@ -149,6 +149,14 @@ describe('SidebarComponent', () => {
       expect(button('alpha')).toBeUndefined();
     });
 
+    it('brings the page menu back from the Settings link', async () => {
+      const sidebar = await openProject();
+      button('Main menu').click();
+      await fixture.whenStable();
+      element.querySelector<HTMLAnchorElement>('a[href="/settings"]')!.click();
+      expect(sidebar.menuShown()).toBe(true);
+    });
+
     it('shows the menu of another scope right away', async () => {
       const sidebar = await openProject();
       button('Main menu').click();
