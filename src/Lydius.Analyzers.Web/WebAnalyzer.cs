@@ -44,7 +44,8 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
         var findings = new List<Finding>();
         var fingerprints = new HashSet<string>(StringComparer.Ordinal);
         var problems = new List<string>();
-        int html = 0, css = 0, skipped = 0, allowed = 0;
+        var counts = new int[2]; // files analyzed, by WebLanguage
+        int skipped = 0, allowed = 0;
 
         foreach (var file in workspace.EnumerateFiles(options))
         {
@@ -55,41 +56,47 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
             }
 
             var path = workspace.GetRelativePath(file);
-            if (SourceFiles.IsMinifiedOrBundledName(path) || SourceFiles.IsTooLarge(file))
+            var (text, isSkipped) = await ReadAsync(file, path, problems, ct);
+            if (isSkipped)
             {
                 skipped++;
                 continue;
             }
 
-            var text = await SourceFiles.TryReadTextAsync(file, path, problems, ct);
             if (text is null)
             {
                 continue;
             }
 
-            if (SourceFiles.IsGeneratedOrMinified(text))
+            counts[(int)language]++;
+            if (htmlRules.Count > 0 || cssRules.Count > 0)
             {
-                skipped++;
-                continue;
+                allowed += SourceFiles.Keep(Analyze(path, text, language, ct), text.Split('\n'), fingerprints, findings, "<!--", "/*");
             }
-
-            html += language == WebLanguage.Html ? 1 : 0;
-            css += language == WebLanguage.Css ? 1 : 0;
-            if (htmlRules.Count == 0 && cssRules.Count == 0)
-            {
-                continue;
-            }
-
-            allowed += SourceFiles.Keep(Analyze(path, text, language, ct), text.Split('\n'), fingerprints, findings, "<!--", "/*");
         }
 
         return new WebResult(
             [.. findings.OrderBy(f => f.Location.FilePath, StringComparer.Ordinal).ThenBy(f => f.Location.StartLine)],
-            html,
-            css,
+            counts[(int)WebLanguage.Html],
+            counts[(int)WebLanguage.Css],
             skipped,
             allowed,
             problems);
+    }
+
+    /// <summary>
+    /// The file's text; skipped for minified, bundled, generated and oversized files; neither for a file that could not be
+    /// read (its problem is added to <paramref name="problems"/>).
+    /// </summary>
+    private static async Task<(string? Text, bool Skipped)> ReadAsync(string file, string path, List<string> problems, CancellationToken ct)
+    {
+        if (SourceFiles.IsMinifiedOrBundledName(path) || SourceFiles.IsTooLarge(file))
+        {
+            return (null, true);
+        }
+
+        var text = await SourceFiles.TryReadTextAsync(file, path, problems, ct);
+        return text is not null && SourceFiles.IsGeneratedOrMinified(text) ? (null, true) : (text, false);
     }
 
     /// <summary>Runs the rules on one file. <paramref name="path"/> is relative to the workspace root.</summary>
