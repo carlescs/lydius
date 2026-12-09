@@ -15,7 +15,8 @@ namespace Lydius.Rules.Web;
     "Moving or blinking element",
     Severity.Low,
     "<marquee> and <blink> elements, which move or blink without a way to stop them (WCAG 2.2.2).",
-    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html")]
+    HelpUri = "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
+    Group = "Accessibility")]
 public sealed class DistractingElementRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
