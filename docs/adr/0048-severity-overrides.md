@@ -35,6 +35,9 @@ and dismissing findings one by one does not scale.
 - **Dashboard.** Settings → Rules gets a severity picker per rule ("Default (High)" rolls back), **Reset all to
   defaults** and **Save severities**. A project's Rules tab gets the same picker ("Inherit (…)" rolls back, showing
   what is inherited) and **Inherit all severities**, saved with the other rule changes.
+- **The picker shows colours.** `app-severity-select` is a select-only combobox (WAI-ARIA pattern) on a CDK
+  overlay, not a native `<select>`, whose options cannot be coloured in every browser: the button and every option
+  show the severity badge, and the keyboard works as in a `<select>` (arrows, Home, End, Enter, Space, Escape).
 
 ## Consequences
 

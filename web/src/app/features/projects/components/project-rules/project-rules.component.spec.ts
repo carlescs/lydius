@@ -266,13 +266,15 @@ describe('ProjectRulesComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Unknown rules');
   });
 
-  function severitySelect(rule: string): HTMLSelectElement {
-    return element.querySelector<HTMLSelectElement>(`select[data-severity="${rule}"]`)!;
+  function severitySelect(rule: string): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>(`button[data-severity="${rule}"]`)!;
   }
 
-  async function choose(select: HTMLSelectElement, value: string): Promise<void> {
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+  /** Opens a rule's severity list and picks `value` ('' for the fallback). */
+  async function choose(trigger: HTMLButtonElement, value: string): Promise<void> {
+    trigger.click();
+    await fixture.whenStable();
+    document.querySelector<HTMLElement>(`[role="option"][data-option="${value}"]`)!.click();
     await fixture.whenStable();
   }
 
@@ -283,11 +285,9 @@ describe('ProjectRulesComponent', () => {
     });
     await fixture.whenStable();
 
-    expect(severitySelect('csharp/weak-hash').selectedOptions[0].textContent).toContain(
-      'Inherit (High)',
-    );
-    expect(severitySelect('csharp/sql-injection').selectedOptions[0].textContent).toContain(
-      'Inherit (High)',
+    expect(severitySelect('csharp/weak-hash').textContent?.replace(/\s+/g, '')).toBe('HighInherit');
+    expect(severitySelect('csharp/sql-injection').textContent?.replace(/\s+/g, '')).toBe(
+      'HighInherit',
     );
     expect(severitySelect('sca/vulnerable-dependency')).toBeNull();
     expect(element.textContent).toContain('Per advisory');
@@ -314,12 +314,12 @@ describe('ProjectRulesComponent', () => {
       severityOverrides: { 'csharp/weak-hash': 'Low', 'csharp/sql-injection': 'Critical' },
     });
     await fixture.whenStable();
-    expect(severitySelect('csharp/weak-hash').value).toBe('Low');
+    expect(severitySelect('csharp/weak-hash').dataset['value']).toBe('Low');
 
     await choose(severitySelect('csharp/sql-injection'), '');
     expect(button('Save rules').disabled).toBe(false);
     await click(button('Inherit all severities'));
-    expect(severitySelect('csharp/weak-hash').value).toBe('');
+    expect(severitySelect('csharp/weak-hash').dataset['value']).toBe('');
     await click(button('Save rules'));
 
     const request = http.expectOne('/api/admin/projects/p1');
