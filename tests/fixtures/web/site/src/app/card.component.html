@@ -1,0 +1,7 @@
+<div class="card">
+  <img [src]="user.avatar" [alt]="user.name">
+  <a [href]="user.site" target="_blank">{{ user.name }}</a>
+  @if (user.admin) {
+    <span>Admin</span>
+  }
+</div>
