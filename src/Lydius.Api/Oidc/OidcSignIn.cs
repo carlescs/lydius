@@ -217,14 +217,7 @@ internal sealed partial class OidcFlows(
         context.Response.Cookies.Append(
             OidcSignIn.FlowCookieName,
             protector.Protect(JsonSerializer.Serialize(flow), OidcSignIn.FlowLifetime),
-            new CookieOptions
-            {
-                HttpOnly = true,
-                SameSite = SameSiteMode.Lax,
-                Secure = context.Request.IsHttps,
-                Path = "/api/auth/oidc",
-                MaxAge = OidcSignIn.FlowLifetime,
-            });
+            CookieOptions(context));
         return Results.Ok(new OidcSignIn.StartResponse(url));
     }
 
@@ -232,7 +225,7 @@ internal sealed partial class OidcFlows(
     public OidcSignIn.FlowState? Take(HttpContext context)
     {
         var cookie = context.Request.Cookies[OidcSignIn.FlowCookieName];
-        context.Response.Cookies.Delete(OidcSignIn.FlowCookieName, new CookieOptions { Path = "/api/auth/oidc" });
+        context.Response.Cookies.Delete(OidcSignIn.FlowCookieName, CookieOptions(context));
         if (cookie is null)
         {
             return null;
@@ -247,6 +240,20 @@ internal sealed partial class OidcFlows(
             return null;
         }
     }
+
+    /// <summary>
+    /// The flow cookie's options, for setting and deleting it alike. Secure whenever the request is (behind a proxy that
+    /// ends TLS, the forwarded scheme), so the dashboard still works over plain http on localhost.
+    /// </summary>
+    private static CookieOptions CookieOptions(HttpContext context) => new()
+    {
+        HttpOnly = true,
+        SameSite = SameSiteMode.Lax,
+        Secure = context.Request.IsHttps,
+        Path = "/api/auth/oidc",
+        MaxAge = OidcSignIn.FlowLifetime,
+        IsEssential = true,
+    };
 
     /// <summary>Redeems the code, then signs in or connects; returns where the browser goes next.</summary>
     public async Task<string> CompleteAsync(HttpContext context, OidcSignIn.FlowState flow, string code, CancellationToken ct)

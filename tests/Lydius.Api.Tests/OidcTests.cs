@@ -35,7 +35,7 @@ public sealed class OidcTests : IClassFixture<LydiusTestServer>, IDisposable
         var name = $"Corp {Guid.NewGuid():N}";
 
         var unreachable = await admin.PostAsJsonAsync("/api/admin/oidc-providers", new { name, authority = "https://elsewhere.example.test", clientId = "x" }, ct);
-        var plainHttp = await admin.PostAsJsonAsync("/api/admin/oidc-providers", new { name, authority = "http://idp.example.test", clientId = "x" }, ct);
+        var plainHttp = await admin.PostAsJsonAsync("/api/admin/oidc-providers", new { name, authority = $"{Uri.UriSchemeHttp}://idp.example.test", clientId = "x" }, ct);
         var created = await admin.PostAsJsonAsync("/api/admin/oidc-providers", new
         {
             name,
