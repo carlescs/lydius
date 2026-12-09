@@ -58,7 +58,7 @@ public sealed class OidcTests : IClassFixture<LydiusTestServer>, IDisposable
         Assert.True(provider.AutoCreateUsers);
 
         var list = await admin.GetFromJsonAsync<OidcProvidersResponse>("/api/admin/oidc-providers", ct);
-        Assert.Equal("http://localhost/api/auth/oidc/callback", list!.RedirectUri);
+        Assert.Equal("https://localhost/api/auth/oidc/callback", list!.RedirectUri);
         Assert.Contains(list.Providers, p => p.Id == provider.Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(new Uri("/api/admin/oidc-providers", UriKind.Relative), ct)).StatusCode);
 
@@ -67,7 +67,7 @@ public sealed class OidcTests : IClassFixture<LydiusTestServer>, IDisposable
         Assert.False(updated.Enabled);
         Assert.False(updated.HasClientSecret);
         Assert.Equal(name, updated.Name);
-        using var anonymous = host.CreateClient();
+        using var anonymous = Browser();
         var buttons = await anonymous.GetFromJsonAsync<OidcSignIn.ProviderButton[]>("/api/auth/oidc/providers", ct);
         Assert.DoesNotContain(buttons!, b => b.Id == provider.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.PostAsJsonAsync($"/api/auth/oidc/{provider.Id}/sign-in", new { }, ct)).StatusCode);
@@ -252,14 +252,17 @@ public sealed class OidcTests : IClassFixture<LydiusTestServer>, IDisposable
         idp.Dispose();
     }
 
+    /// <summary>The flow cookie is always Secure, so browsers here use https.</summary>
+    private static readonly WebApplicationFactoryClientOptions Https = new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false };
+
     private HttpClient Admin()
     {
-        var client = host.CreateClient();
+        var client = host.CreateClient(Https);
         client.DefaultRequestHeaders.Authorization = new("Bearer", LydiusTestServer.AdminKey);
         return client;
     }
 
-    private HttpClient Browser() => host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+    private HttpClient Browser() => host.CreateClient(Https);
 
     private async Task<(string UserName, HttpClient Client)> SignedInAsync()
     {
@@ -291,7 +294,8 @@ public sealed class OidcTests : IClassFixture<LydiusTestServer>, IDisposable
         var start = await browser.PostAsJsonAsync($"/api/auth/oidc/{providerId}/sign-in", new { returnUrl }, TestContext.Current.CancellationToken);
         start.EnsureSuccessStatusCode();
         Assert.Contains(start.Headers.GetValues("Set-Cookie"), c => c.StartsWith(OidcSignIn.FlowCookieName + "=", StringComparison.Ordinal)
-            && c.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase) && c.Contains("httponly", StringComparison.OrdinalIgnoreCase));
+            && c.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase) && c.Contains("httponly", StringComparison.OrdinalIgnoreCase)
+            && c.Contains("secure", StringComparison.OrdinalIgnoreCase));
         return (await start.Content.ReadFromJsonAsync<OidcSignIn.StartResponse>(TestContext.Current.CancellationToken))!.AuthorizationUrl;
     }
 
