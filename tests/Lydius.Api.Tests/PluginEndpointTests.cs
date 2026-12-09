@@ -19,7 +19,7 @@ public sealed class PluginEndpointTests(LydiusTestServer server) : IClassFixture
 
         Assert.Empty(list.Problems);
         Assert.Equal(
-            [("lydius.csharp", 35), ("lydius.secrets", 14), ("lydius.typescript", 19), ("lydius.web", 18)],
+            [("lydius.csharp", 36), ("lydius.secrets", 14), ("lydius.typescript", 19), ("lydius.web", 18)],
             list.Plugins.Select(p => (p.Id, p.RuleCount)).OrderBy(p => p.Id, StringComparer.Ordinal));
     }
 

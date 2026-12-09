@@ -57,6 +57,6 @@ errors (A10), and the TypeScript rules lagged the C# ones on SSRF, JWT validatio
 - On the repository's own C# code the new C# rules find nothing; the one empty catch in the test helpers got a comment.
 - Projects that use empty catches on purpose and do not want to comment each one turn the rule off; it is Low, so
   it does not fail the quality gate.
-- Still open from the Top 10 review: missing `[Authorize]`, CORS in Express, Helmet and HSTS, ASP.NET Identity
+- Still open from the Top 10 review (missing `[Authorize]` followed in ADR 0050): CORS in Express, Helmet and HSTS, ASP.NET Identity
   password and lockout options, other unsafe deserializers in Node, logging of secrets, and exception details sent to
   clients.

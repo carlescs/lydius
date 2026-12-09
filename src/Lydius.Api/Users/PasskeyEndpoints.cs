@@ -22,9 +22,9 @@ internal static partial class PasskeyEndpoints
         var auth = api.MapGroup("/auth");
 
         // Options for a discoverable credential: the browser offers the passkeys it holds for this site, no user name needed.
-        auth.MapPost("/passkey/options", SignInOptionsAsync); // Not rate limited: it checks nothing, and the sign-in page asks for options on every visit (autofill).
+        auth.MapPost("/passkey/options", SignInOptionsAsync).AllowAnonymous(); // Not rate limited: it checks nothing, and the sign-in page asks for options on every visit (autofill).
 
-        auth.MapPost("/passkey/sign-in", SignInWithPasskeyAsync).RequireRateLimiting(AuthEndpoints.SignInRateLimit);
+        auth.MapPost("/passkey/sign-in", SignInWithPasskeyAsync).AllowAnonymous().RequireRateLimiting(AuthEndpoints.SignInRateLimit);
 
         var passkeys = auth.MapGroup("/passkeys").RequireAuthorization(LydiusAuthentication.UserPolicy);
 

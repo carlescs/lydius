@@ -16,7 +16,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
 - Secrets detection (regex rules + entropy check).
-- C# SAST using Roslyn, starting with 5 rules (see M5), now 35.
+- C# SAST using Roslyn, starting with 5 rules (see M5), now 36.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 19.
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 12 HTML and 6 CSS.
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
@@ -205,7 +205,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0043)
 - [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0043)
 - [x] More rules: SQL built by concatenation, path traversal from request data, weak hashing, `Math.random()` for secrets, prototype pollution in recursive merges, regex DoS and disabled TLS validation (ADR 0043)
-- [x] Rules for OWASP Top 10 gaps: open redirects, SSRF, NoSQL injection, insecure cookies, JWT validation, weak ciphers and empty catches (ADR 0049; C# open redirects, cookies, Json.NET `TypeNameHandling` and empty catches too)
+- [x] Rules for OWASP Top 10 gaps: open redirects, SSRF, NoSQL injection, insecure cookies, JWT validation, weak ciphers and empty catches (ADR 0049; C# open redirects, cookies, Json.NET `TypeNameHandling` and empty catches too), and C# endpoints without authorization, which honor fallback policies and global filters (ADR 0050)
 - [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
 
 ### M9 — HTML and CSS

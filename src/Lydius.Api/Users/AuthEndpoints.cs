@@ -30,15 +30,15 @@ internal static class AuthEndpoints
     {
         var auth = api.MapGroup("/auth");
 
-        auth.MapGet("/session", GetSessionAsync);
+        auth.MapGet("/session", GetSessionAsync).AllowAnonymous();
 
-        auth.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SignInRateLimit);
+        auth.MapPost("/sign-in", SignInAsync).AllowAnonymous().RequireRateLimiting(SignInRateLimit);
 
         auth.MapPost("/sign-out", async (HttpContext context) =>
         {
             await context.SignOutAsync(LydiusAuthentication.CookieScheme);
             return Results.NoContent();
-        });
+        }).AllowAnonymous();
 
         auth.MapPost("/password", ChangePasswordAsync).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
 
