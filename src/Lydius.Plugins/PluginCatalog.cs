@@ -98,21 +98,7 @@ public sealed record PluginCatalog(IReadOnlyList<PluginInfo> Plugins, IReadOnlyL
                     continue;
                 }
 
-                var rules = new List<RuleDefinition>();
-                foreach (var type in Types(assembly))
-                {
-                    try
-                    {
-                        if (RuleMetadata.Read(type, plugin) is { } rule)
-                        {
-                            rules.Add(rule);
-                        }
-                    }
-                    catch (Exception ex) when (ex is FileNotFoundException or FormatException or InvalidCastException or IndexOutOfRangeException)
-                    {
-                        problems.Add(new PluginProblem(path, $"{type.FullName}: {ex.Message}"));
-                    }
-                }
+                var rules = ReadRules(assembly, plugin, path, problems);
 
                 var duplicate = rules.GroupBy(r => r.Id, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
                 if (duplicate is not null)
@@ -130,6 +116,28 @@ public sealed record PluginCatalog(IReadOnlyList<PluginInfo> Plugins, IReadOnlyL
         }
 
         return found;
+    }
+
+    /// <summary>The plugin's rules; a type whose attributes cannot be read is reported in <paramref name="problems"/> and left out.</summary>
+    private static List<RuleDefinition> ReadRules(Assembly assembly, PluginMetadata plugin, string path, List<PluginProblem> problems)
+    {
+        var rules = new List<RuleDefinition>();
+        foreach (var type in Types(assembly))
+        {
+            try
+            {
+                if (RuleMetadata.Read(type, plugin) is { } rule)
+                {
+                    rules.Add(rule);
+                }
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or FormatException or InvalidCastException or IndexOutOfRangeException)
+            {
+                problems.Add(new PluginProblem(path, $"{type.FullName}: {ex.Message}"));
+            }
+        }
+
+        return rules;
     }
 
     private static IEnumerable<Type> Types(Assembly assembly)

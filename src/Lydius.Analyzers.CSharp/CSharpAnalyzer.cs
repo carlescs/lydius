@@ -47,35 +47,28 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
         var files = 0;
         var allowed = 0;
 
-        foreach (var unit in loaded.Units)
+        foreach (var (unit, tree) in loaded.Units.SelectMany(u => u.Trees.Select(t => (u, t))))
         {
-            foreach (var tree in unit.Trees)
+            ct.ThrowIfCancellationRequested();
+            var root = await tree.GetRootAsync(ct);
+            if (IsGenerated(root))
             {
-                ct.ThrowIfCancellationRequested();
-                var root = await tree.GetRootAsync(ct);
-                if (IsGenerated(root))
+                continue;
+            }
+
+            files++;
+            var text = await tree.GetTextAsync(ct);
+            var unique = Analyze(workspace.GetRelativePath(tree.FilePath), root, unit.Compilation.GetSemanticModel(tree), ct)
+                .Where(f => fingerprints.Add(f.Fingerprint.Value));
+            foreach (var finding in unique)
+            {
+                if (IsAllowed(text, finding.Location.StartLine ?? 1))
                 {
-                    continue;
+                    allowed++;
                 }
-
-                files++;
-                var path = workspace.GetRelativePath(tree.FilePath);
-                var text = await tree.GetTextAsync(ct);
-                foreach (var finding in Analyze(path, root, unit.Compilation.GetSemanticModel(tree), ct))
+                else
                 {
-                    if (!fingerprints.Add(finding.Fingerprint.Value))
-                    {
-                        continue;
-                    }
-
-                    if (IsAllowed(text, finding.Location.StartLine ?? 1))
-                    {
-                        allowed++;
-                    }
-                    else
-                    {
-                        findings.Add(finding);
-                    }
+                    findings.Add(finding);
                 }
             }
         }

@@ -39,58 +39,7 @@ internal static class PersonalTokenEndpoints
             return new PersonalTokensResponse(await ServerSettingsStore.McpEnabledAsync(db, ct), McpUrl(context.Request, configuration), list);
         });
 
-        tokens.MapPost("/", async (CreatePersonalTokenRequest request, HttpContext context, LydiusDbContext db, TimeProvider time, CancellationToken ct) =>
-        {
-            if (!await ServerSettingsStore.McpEnabledAsync(db, ct))
-            {
-                return Results.Problem(
-                    "The MCP endpoint is turned off on this server. An admin can turn it on in Settings → Server.",
-                    statusCode: StatusCodes.Status409Conflict);
-            }
-
-            var name = string.IsNullOrWhiteSpace(request.Name) ? "MCP" : request.Name.Trim();
-            var errors = new Dictionary<string, string[]>();
-            if (name.Length > PersonalAccessToken.MaxNameLength)
-            {
-                errors["name"] = [$"At most {PersonalAccessToken.MaxNameLength} characters."];
-            }
-
-            if (request.ExpiresInDays is < 1 or > MaxExpiresInDays)
-            {
-                errors["expiresInDays"] = [$"From 1 to {MaxExpiresInDays} days, or none for a token that does not expire."];
-            }
-
-            if (errors.Count > 0)
-            {
-                return Results.ValidationProblem(errors);
-            }
-
-            var userId = UserAccounts.GetUserId(context.User)!.Value;
-            if (await db.PersonalAccessTokens.CountAsync(t => t.UserId == userId, ct) >= PersonalAccessToken.MaxPerUser)
-            {
-                return Results.Problem(
-                    $"You have {PersonalAccessToken.MaxPerUser} tokens already. Revoke one you no longer use first.",
-                    statusCode: StatusCodes.Status409Conflict);
-            }
-
-            var now = time.GetUtcNow();
-            var value = PersonalAccessTokens.Generate();
-            var token = new PersonalAccessToken
-            {
-                Id = Guid.CreateVersion7(now),
-                UserId = userId,
-                Name = name,
-                TokenHash = PersonalAccessTokens.Hash(value),
-                Hint = PersonalAccessTokens.Hint(value),
-                CreatedAt = now,
-                ExpiresAt = request.ExpiresInDays is { } days ? now.AddDays(days) : null,
-            };
-            db.PersonalAccessTokens.Add(token);
-            await db.SaveChangesAsync(ct);
-
-            var summary = new PersonalTokenSummary(token.Id, token.Name, token.Hint, token.CreatedAt, token.ExpiresAt, null);
-            return Results.Created($"/api/auth/tokens/{token.Id}", new CreatedPersonalTokenResponse(summary, value));
-        });
+        tokens.MapPost("/", CreateTokenAsync);
 
         // Revoking works with MCP turned off too, so a token can be cut off whatever the setting.
         tokens.MapDelete("/{id:guid}", async (Guid id, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
@@ -105,4 +54,58 @@ internal static class PersonalTokenEndpoints
 
     internal static Uri McpUrl(HttpRequest request, IConfiguration configuration) =>
         new(AnalysisEndpoints.DashboardUrl(request, configuration), "mcp");
+
+    private static async Task<IResult> CreateTokenAsync(CreatePersonalTokenRequest request, HttpContext context, LydiusDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        if (!await ServerSettingsStore.McpEnabledAsync(db, ct))
+        {
+            return Results.Problem(
+                "The MCP endpoint is turned off on this server. An admin can turn it on in Settings → Server.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var name = string.IsNullOrWhiteSpace(request.Name) ? "MCP" : request.Name.Trim();
+        var errors = new Dictionary<string, string[]>();
+        if (name.Length > PersonalAccessToken.MaxNameLength)
+        {
+            errors["name"] = [$"At most {PersonalAccessToken.MaxNameLength} characters."];
+        }
+
+        if (request.ExpiresInDays is < 1 or > MaxExpiresInDays)
+        {
+            errors["expiresInDays"] = [$"From 1 to {MaxExpiresInDays} days, or none for a token that does not expire."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var userId = UserAccounts.GetUserId(context.User)!.Value;
+        if (await db.PersonalAccessTokens.CountAsync(t => t.UserId == userId, ct) >= PersonalAccessToken.MaxPerUser)
+        {
+            return Results.Problem(
+                $"You have {PersonalAccessToken.MaxPerUser} tokens already. Revoke one you no longer use first.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var now = time.GetUtcNow();
+        var value = PersonalAccessTokens.Generate();
+        var token = new PersonalAccessToken
+        {
+            Id = Guid.CreateVersion7(now),
+            UserId = userId,
+            Name = name,
+            TokenHash = PersonalAccessTokens.Hash(value),
+            Hint = PersonalAccessTokens.Hint(value),
+            CreatedAt = now,
+            ExpiresAt = request.ExpiresInDays is { } days ? now.AddDays(days) : null,
+        };
+        db.PersonalAccessTokens.Add(token);
+        await db.SaveChangesAsync(ct);
+
+        var summary = new PersonalTokenSummary(token.Id, token.Name, token.Hint, token.CreatedAt, token.ExpiresAt, null);
+        return Results.Created($"/api/auth/tokens/{token.Id}", new CreatedPersonalTokenResponse(summary, value));
+    }
+
 }

@@ -47,39 +47,28 @@ public sealed record Workspace(string RootPath)
 
         while (pending.TryPop(out var current))
         {
-            var rules = current.Rules;
-            var relativeDirectory = current.Directory == RootPath ? string.Empty : GetRelativePath(current.Directory);
-            if (options.RespectGitIgnore)
+            var rules = options.RespectGitIgnore ? WithGitIgnoreOf(current.Directory, current.Rules) : current.Rules;
+            var subdirectories = Directory.EnumerateDirectories(current.Directory, "*", Entries)
+                .Where(d => !IgnoredDirectories.Contains(Path.GetFileName(d)) && !IsIgnored(rules, GetRelativePath(d), isDirectory: true));
+            foreach (var subdirectory in subdirectories)
             {
-                var own = new List<GitIgnore>(rules);
-                if (AddIfPresent(own, relativeDirectory, Path.Combine(current.Directory, ".gitignore")))
-                {
-                    rules = own;
-                }
+                pending.Push((subdirectory, rules));
             }
 
-            foreach (var subdirectory in Directory.EnumerateDirectories(current.Directory, "*", Entries))
-            {
-                var relative = GetRelativePath(subdirectory);
-                if (!IgnoredDirectories.Contains(Path.GetFileName(subdirectory))
-                    && !IsIgnored(rules, relative, isDirectory: true))
-                {
-                    pending.Push((subdirectory, rules));
-                }
-            }
-
-            foreach (var file in Directory.EnumerateFiles(current.Directory, "*", Entries))
-            {
-                var relative = GetRelativePath(file);
-                if (!IsIgnored(rules, relative, isDirectory: false) && !Excluded(relative))
-                {
-                    results.Add(file);
-                }
-            }
+            results.AddRange(Directory.EnumerateFiles(current.Directory, "*", Entries)
+                .Where(f => GetRelativePath(f) is var relative && !IsIgnored(rules, relative, isDirectory: false) && !Excluded(relative)));
         }
 
         results.Sort(StringComparer.Ordinal);
         return results;
+    }
+
+    /// <summary>The rules for <paramref name="directory"/>: its parent's, plus its own <c>.gitignore</c> if it has one.</summary>
+    private IReadOnlyList<GitIgnore> WithGitIgnoreOf(string directory, IReadOnlyList<GitIgnore> rules)
+    {
+        var relativeDirectory = directory == RootPath ? string.Empty : GetRelativePath(directory);
+        var own = new List<GitIgnore>(rules);
+        return AddIfPresent(own, relativeDirectory, Path.Combine(directory, ".gitignore")) ? own : rules;
     }
 
     /// <summary>Files named <paramref name="fileName"/> anywhere in the workspace, filtered like <see cref="EnumerateFiles"/>.</summary>

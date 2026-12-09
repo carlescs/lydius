@@ -31,7 +31,8 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/sensitive-data-exposure` | Medium | `UseDeveloperExceptionPage()`, `EnableSensitiveDataLogging()` and detailed SignalR/Blazor errors outside a development check |
 | `csharp/ssrf` | High (Medium for unescaped path/query on a fixed host) | Outbound `HttpClient` or `HttpRequestMessage` requests in HTTP handlers with caller-controlled URLs or unescaped segments |
 | `csharp/request-size-limit-disabled` | Medium | `[DisableRequestSizeLimit]`, `MaxRequestBodySize = null`, `[RequestSizeLimit(long.MaxValue)]` and unbounded `MultipartBodyLengthLimit` |
-| `csharp/complexity` | Low | Methods, constructors and operators with a cyclomatic or cognitive complexity above the project's maximum (15 unless the project sets another; calculation defaults to `Cyclomatic`) |
+| `csharp/cyclomatic-complexity` | Low | Methods, constructors and operators with a cyclomatic complexity (paths through the method) above the project's maximum (15 unless the project sets another) |
+| `csharp/cognitive-complexity` | Low | Methods, constructors and operators with a cognitive complexity (how hard the control flow is to read) above the project's maximum (15 unless the project sets another) |
 | `csharp/nested-ternary` | Low | Conditional (`?:`) expressions nested inside another conditional expression, including chained ternaries |
 | `csharp/sync-over-async` | Medium (Low outside async functions) | `.Result`, `.Wait()`, `.GetAwaiter().GetResult()`, `Task.WaitAll/WaitAny` on unfinished tasks, and `Thread.Sleep` in async functions |
 | `csharp/unobserved-task` | Low | Calls returning a `Task`/`ValueTask` that are neither awaited nor kept (`_ = …` marks fire-and-forget on purpose) |

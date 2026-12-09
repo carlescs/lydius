@@ -88,7 +88,7 @@ describe('ProjectSettingsPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('app-project-settings')).toBeNull();
-    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(5);
+    expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(6);
   });
 
   it('shows the project quality gate in the Quality gate section', async () => {

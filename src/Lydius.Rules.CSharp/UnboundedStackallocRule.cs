@@ -28,45 +28,44 @@ public sealed class UnboundedStackallocRule : ICSharpRule
         foreach (var node in root.DescendantNodes())
         {
             ct.ThrowIfCancellationRequested();
-
-            if (node is not (StackAllocArrayCreationExpressionSyntax or ImplicitStackAllocArrayCreationExpressionSyntax))
+            if (node is StackAllocArrayCreationExpressionSyntax or ImplicitStackAllocArrayCreationExpressionSyntax
+                && Check(node, model, ct) is { } match)
             {
-                continue;
-            }
-
-            if (IsInsideLoop(node))
-            {
-                yield return new RuleMatch(
-                    node,
-                    "stackalloc inside a loop allocates on the stack every iteration without freeing until the method returns, risking a StackOverflowException (CWE-121). Hoist a fixed Span outside the loop or rent from ArrayPool<T>.Shared.");
-                continue;
-            }
-
-            if (node is StackAllocArrayCreationExpressionSyntax { Type: ArrayTypeSyntax { RankSpecifiers: [
-                    { Sizes: [var sizeExpr and not OmittedArraySizeExpressionSyntax] }, ..] } })
-            {
-                if (ConstantLength(sizeExpr, model, ct) is { } constant)
-                {
-                    if (constant > MaxSafeElements)
-                    {
-                        yield return new RuleMatch(
-                            node,
-                            $"stackalloc allocates {constant} elements on the call stack, risking a StackOverflowException (CWE-121). Allocate large buffers on the heap or via ArrayPool<T>.Shared.");
-                    }
-
-                    continue;
-                }
-
-                if (IsBoundedLength(sizeExpr, node, model, ct))
-                {
-                    continue;
-                }
-
-                yield return new RuleMatch(
-                    node,
-                    "stackalloc uses an unbounded runtime length, risking a StackOverflowException that terminates the process (CWE-121). Bound the length (e.g. len <= 256 ? stackalloc … : new …) or rent from ArrayPool<T>.Shared.");
+                yield return match;
             }
         }
+    }
+
+    /// <summary>What is wrong with one stackalloc, if anything.</summary>
+    private static RuleMatch? Check(SyntaxNode node, SemanticModel model, CancellationToken ct)
+    {
+        if (IsInsideLoop(node))
+        {
+            return new RuleMatch(
+                node,
+                "stackalloc inside a loop allocates on the stack every iteration without freeing until the method returns, risking a StackOverflowException (CWE-121). Hoist a fixed Span outside the loop or rent from ArrayPool<T>.Shared.");
+        }
+
+        if (node is not StackAllocArrayCreationExpressionSyntax { Type: ArrayTypeSyntax { RankSpecifiers: [
+                { Sizes: [var sizeExpr and not OmittedArraySizeExpressionSyntax] }, ..] } })
+        {
+            return null;
+        }
+
+        if (ConstantLength(sizeExpr, model, ct) is { } constant)
+        {
+            return constant > MaxSafeElements
+                ? new RuleMatch(
+                    node,
+                    $"stackalloc allocates {constant} elements on the call stack, risking a StackOverflowException (CWE-121). Allocate large buffers on the heap or via ArrayPool<T>.Shared.")
+                : null;
+        }
+
+        return IsBoundedLength(sizeExpr, node, model, ct)
+            ? null
+            : new RuleMatch(
+                node,
+                "stackalloc uses an unbounded runtime length, risking a StackOverflowException that terminates the process (CWE-121). Bound the length (e.g. len <= 256 ? stackalloc … : new …) or rent from ArrayPool<T>.Shared.");
     }
 
     private static bool IsInsideLoop(SyntaxNode node)

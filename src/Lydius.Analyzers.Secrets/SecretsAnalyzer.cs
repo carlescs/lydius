@@ -75,29 +75,12 @@ public sealed class SecretsAnalyzer : IAnalyzer
         {
             ct.ThrowIfCancellationRequested();
             var relativePath = workspace.GetRelativePath(path);
-            if (BinaryExtensions.Contains(Path.GetExtension(path))
-                || allowlist.AllowsPath(relativePath)
-                || string.Equals(relativePath, SecretsAllowlist.FileName, StringComparison.Ordinal))
+            if (IsSkipped(path, relativePath, allowlist))
             {
                 continue;
             }
 
-            string? text;
-            try
-            {
-                text = await ReadTextAsync(path, ct);
-            }
-            catch (IOException ex)
-            {
-                problems.Add($"{relativePath}: {ex.Message}");
-                continue;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                problems.Add($"{relativePath}: {ex.Message}");
-                continue;
-            }
-
+            var text = await TryReadTextAsync(path, relativePath, problems, ct);
             if (text is null)
             {
                 continue;
@@ -130,61 +113,104 @@ public sealed class SecretsAnalyzer : IAnalyzer
 
         foreach (var rule in rules)
         {
-            if (!rule.Keywords.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase)))
+            if (MatchesOf(rule, relativePath, text, problems) is not { } matches)
             {
-                continue;
-            }
-
-            MatchCollection matches;
-            try
-            {
-                matches = rule.Pattern.Matches(text);
-                _ = matches.Count; // Force evaluation inside the try so a timeout is caught here.
-            }
-            catch (RegexMatchTimeoutException)
-            {
-                problems.Add($"{relativePath}: rule {rule.Id} timed out; the file was only partly checked.");
                 continue;
             }
 
             foreach (Match match in matches)
             {
-                var group = match.Groups["secret"];
-                var secret = group.Success ? group.Value : match.Value;
-                var (start, end) = (group.Success ? group.Index : match.Index, group.Success ? group.Index + group.Length : match.Index + match.Length);
-
-                if (rule.IsGeneric && claimed.Any(c => start < c.End && c.Start < end))
+                var (secret, start, end) = SecretOf(match);
+                if (Claim(rule, secret, start, end, claimed) && seen.Add((rule.Id, secret)))
                 {
-                    continue;
+                    results.Add(Result(rule, relativePath, text, lines, match, secret, start, end));
                 }
-
-                if (IsPlaceholder(secret, rule) || (rule.MinEntropy > 0 && Entropy.Shannon(secret) < rule.MinEntropy))
-                {
-                    continue;
-                }
-
-                claimed.Add((start, end));
-                if (!seen.Add((rule.Id, secret)))
-                {
-                    continue;
-                }
-
-                var line = lines.LineOf(start);
-                var finding = new Finding
-                {
-                    RuleId = rule.Id,
-                    Kind = FindingKind.Secret,
-                    Severity = rule.Severity,
-                    Message = Describe(rule, VariableName(text, match)),
-                    Location = new SourceLocation(relativePath, line, lines.LineOf(end)),
-                    Fingerprint = Fingerprint.Compute(rule.Id, relativePath, null, secret),
-                };
-                var inlineAllowed = lines.Text(text, line).Contains(SecretsAllowlist.InlineMarker, StringComparison.Ordinal);
-                results.Add((start, finding, inlineAllowed));
             }
         }
 
         return results.OrderBy(r => r.Index).Select(r => (r.Finding, r.InlineAllowed));
+    }
+
+    /// <summary>The "secret" group of the match (the whole match when it has none) and where it starts and ends.</summary>
+    private static (string Secret, int Start, int End) SecretOf(Match match)
+    {
+        Capture capture = match.Groups["secret"] is { Success: true } group ? group : match;
+        return (capture.Value, capture.Index, capture.Index + capture.Length);
+    }
+
+    private static bool IsSkipped(string path, string relativePath, SecretsAllowlist allowlist) =>
+        BinaryExtensions.Contains(Path.GetExtension(path))
+        || allowlist.AllowsPath(relativePath)
+        || string.Equals(relativePath, SecretsAllowlist.FileName, StringComparison.Ordinal);
+
+    /// <summary>The file's text; null for binary files and files that cannot be read (recorded in <paramref name="problems"/>).</summary>
+    private static async Task<string?> TryReadTextAsync(string path, string relativePath, List<string> problems, CancellationToken ct)
+    {
+        try
+        {
+            return await ReadTextAsync(path, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"{relativePath}: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The rule's matches in the text; null when the rule cannot match or timed out (recorded in <paramref name="problems"/>).</summary>
+    private static MatchCollection? MatchesOf(ISecretRule rule, string relativePath, string text, List<string> problems)
+    {
+        if (!rule.Keywords.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        try
+        {
+            var matches = rule.Pattern.Matches(text);
+            _ = matches.Count; // Force evaluation inside the try so a timeout is caught here.
+            return matches;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            problems.Add($"{relativePath}: rule {rule.Id} timed out; the file was only partly checked.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether a match is reported: generic rules leave out text a specific rule already claimed, and placeholders
+    /// and low-entropy values are not secrets.
+    /// </summary>
+    /// <remarks>A reported match claims its text, even when the same value was already reported.</remarks>
+    private static bool Claim(ISecretRule rule, string secret, int start, int end, List<(int Start, int End)> claimed)
+    {
+        if ((rule.IsGeneric && claimed.Any(c => start < c.End && c.Start < end))
+            || IsPlaceholder(secret, rule)
+            || (rule.MinEntropy > 0 && Entropy.Shannon(secret) < rule.MinEntropy))
+        {
+            return false;
+        }
+
+        claimed.Add((start, end));
+        return true;
+    }
+
+    private static (int Index, Finding Finding, bool InlineAllowed) Result(
+        ISecretRule rule, string relativePath, string text, LineIndex lines, Match match, string secret, int start, int end)
+    {
+        var line = lines.LineOf(start);
+        var finding = new Finding
+        {
+            RuleId = rule.Id,
+            Kind = FindingKind.Secret,
+            Severity = rule.Severity,
+            Message = Describe(rule, VariableName(text, match)),
+            Location = new SourceLocation(relativePath, line, lines.LineOf(end)),
+            Fingerprint = Fingerprint.Compute(rule.Id, relativePath, null, secret),
+        };
+        var inlineAllowed = lines.Text(text, line).Contains(SecretsAllowlist.InlineMarker, StringComparison.Ordinal);
+        return (start, finding, inlineAllowed);
     }
 
     private static string Describe(ISecretRule rule, string? variable)

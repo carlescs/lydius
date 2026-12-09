@@ -100,24 +100,18 @@ internal sealed class AzureDevOpsClient : IAzureDevOpsClient
                 ct);
             foreach (var diff in diffs.Where(d => d.Path is not null))
             {
-                var added = new HashSet<int>();
-                foreach (var block in diff.LineDiffBlocks ?? [])
-                {
-                    if (IsAddOrEdit(block.ChangeType))
-                    {
-                        for (var line = block.ModifiedLineNumberStart; line < block.ModifiedLineNumberStart + block.ModifiedLinesCount; line++)
-                        {
-                            added.Add(line);
-                        }
-                    }
-                }
-
-                files[Relative(diff.Path!)] = new ChangedFile(Relative(diff.OriginalPath ?? diff.Path!), added);
+                files[Relative(diff.Path!)] = new ChangedFile(Relative(diff.OriginalPath ?? diff.Path!), AddedLines(diff));
             }
         }
 
         return new ChangedLines(head, files, latest.Id);
     }
+
+    /// <summary>The lines of the new version that a file diff adds or edits.</summary>
+    private static HashSet<int> AddedLines(FileDiff diff) =>
+        [.. (diff.LineDiffBlocks ?? [])
+            .Where(block => IsAddOrEdit(block.ChangeType))
+            .SelectMany(block => Enumerable.Range(block.ModifiedLineNumberStart, Math.Max(0, block.ModifiedLinesCount)))];
 
     public async Task<IReadOnlyList<HostThread>> ListLineThreadsAsync(string mergeRequest, CancellationToken ct)
     {

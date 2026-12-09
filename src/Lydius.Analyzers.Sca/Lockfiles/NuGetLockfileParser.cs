@@ -34,32 +34,7 @@ public static class NuGetLockfileParser
                 throw new LockfileFormatException($"{manifestPath} has no \"dependencies\" object.");
             }
 
-            // (name, version) -> isDirect. Name comparison is case-insensitive, as in NuGet.
-            var packages = new Dictionary<(string Name, string Version), bool>(NameVersionComparer.Instance);
-
-            foreach (var target in targets.EnumerateObject())
-            {
-                if (target.Value.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                foreach (var package in target.Value.EnumerateObject())
-                {
-                    var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
-                    var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
-
-                    // "Project" entries are project references inside the same repo, not packages.
-                    if (string.Equals(type, "Project", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(resolved))
-                    {
-                        continue;
-                    }
-
-                    var key = (package.Name, resolved);
-                    var isDirect = string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
-                    packages[key] = isDirect || (packages.TryGetValue(key, out var existing) && existing);
-                }
-            }
+            var packages = Packages(targets);
 
             IReadOnlyList<Dependency> dependencies = [.. packages
                 .Select(p => new Dependency(Ecosystem.NuGet, p.Key.Name, p.Key.Version, p.Value, manifestPath))
@@ -68,6 +43,32 @@ public static class NuGetLockfileParser
             var graph = BuildGraph(targets);
             return new ParsedLockfile(graph.Link(dependencies), graph);
         }
+    }
+
+    /// <summary>(name, version) -> isDirect, over every target. Name comparison is case-insensitive, as in NuGet.</summary>
+    private static Dictionary<(string Name, string Version), bool> Packages(JsonElement targets)
+    {
+        var packages = new Dictionary<(string Name, string Version), bool>(NameVersionComparer.Instance);
+        var entries = targets.EnumerateObject()
+            .Where(target => target.Value.ValueKind == JsonValueKind.Object)
+            .SelectMany(target => target.Value.EnumerateObject());
+        foreach (var package in entries)
+        {
+            var type = package.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
+            var resolved = package.Value.TryGetProperty("resolved", out var r) ? r.GetString() : null;
+
+            // "Project" entries are project references inside the same repo, not packages.
+            if (string.Equals(type, "Project", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(resolved))
+            {
+                continue;
+            }
+
+            var key = (package.Name, resolved);
+            var isDirect = string.Equals(type, "Direct", StringComparison.OrdinalIgnoreCase);
+            packages[key] = isDirect || (packages.TryGetValue(key, out var existing) && existing);
+        }
+
+        return packages;
     }
 
     private static DependencyGraph BuildGraph(JsonElement targets)

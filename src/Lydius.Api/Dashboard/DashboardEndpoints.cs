@@ -670,6 +670,20 @@ internal static class DashboardEndpoints
             metadataQueue.EnqueueRange(metadata.Missing);
         }
 
+        var items = DependencyItems(dependencies, advisories, metadata.Descriptions);
+
+        return Results.Ok(new DependencyList(
+            items,
+            dependencies.Any(x => x.Dependency.DependsOn is { Count: > 0 }),
+            PendingMetadata: metadataQueue.IsEnabled && metadata.Missing.Count > 0));
+    }
+
+    /// <summary>The response items, each with its advisories, description and the ids of the packages it depends on in its lockfile.</summary>
+    private static List<DependencyItem> DependencyItems(
+        List<(long Id, SnapshotDependency Dependency)> dependencies,
+        ILookup<(string FilePath, string Key), DependencyAdvisory> advisories,
+        IReadOnlyDictionary<PackageKey, string?> descriptions)
+    {
         var items = new List<DependencyItem>(dependencies.Count);
         foreach (var lockfile in dependencies.GroupBy(x => x.Dependency.ManifestPath, StringComparer.Ordinal))
         {
@@ -684,7 +698,7 @@ internal static class DashboardEndpoints
             {
                 var d = x.Dependency;
                 var description = PackageKey.TryNormalize(d.Ecosystem, d.Name, d.Version) is { } key
-                    && metadata.Descriptions.TryGetValue(key, out var desc)
+                    && descriptions.TryGetValue(key, out var desc)
                     ? desc
                     : null;
                 return new DependencyItem(
@@ -702,10 +716,7 @@ internal static class DashboardEndpoints
             }));
         }
 
-        return Results.Ok(new DependencyList(
-            items,
-            dependencies.Any(x => x.Dependency.DependsOn is { Count: > 0 }),
-            PendingMetadata: metadataQueue.IsEnabled && metadata.Missing.Count > 0));
+        return items;
     }
 
     private static (int Page, int PageSize) Paging(int? page, int? pageSize) =>

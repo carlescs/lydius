@@ -39,24 +39,7 @@ internal static class RuleSettingsValidator
                 continue;
             }
 
-            var ruleValues = new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal);
-            foreach (var (name, value) in values ?? [])
-            {
-                var parameter = rule.Parameters.FirstOrDefault(p => p.Name == name);
-                if (parameter is null)
-                {
-                    errors[$"ruleSettings.{ruleId}.{name}"] = ["Unknown parameter."];
-                }
-                else if (parameter.Validate(value) is { } error)
-                {
-                    errors[$"ruleSettings.{ruleId}.{name}"] = [error];
-                }
-                else if (!parameter.Default.HasValue || !System.Text.Json.JsonElement.DeepEquals(parameter.Default.Value, value))
-                {
-                    ruleValues[name] = value.Clone(); // defaults are not stored, so a changed default applies
-                }
-            }
-
+            var ruleValues = ValidateRule(ruleId, rule, values, errors);
             if (ruleValues.Count > 0)
             {
                 settings[ruleId] = ruleValues;
@@ -73,5 +56,30 @@ internal static class RuleSettingsValidator
         }
 
         return errors.Count > 0 ? (null, errors) : (settings, null);
+    }
+
+    /// <summary>The values to store for one rule (those differing from their defaults); invalid ones go to <paramref name="errors"/>.</summary>
+    private static Dictionary<string, System.Text.Json.JsonElement> ValidateRule(
+        string ruleId, RuleDefinition rule, Dictionary<string, System.Text.Json.JsonElement>? values, Dictionary<string, string[]> errors)
+    {
+        var ruleValues = new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal);
+        foreach (var (name, value) in values ?? [])
+        {
+            var parameter = rule.Parameters.FirstOrDefault(p => p.Name == name);
+            if (parameter is null)
+            {
+                errors[$"ruleSettings.{ruleId}.{name}"] = ["Unknown parameter."];
+            }
+            else if (parameter.Validate(value) is { } error)
+            {
+                errors[$"ruleSettings.{ruleId}.{name}"] = [error];
+            }
+            else if (!parameter.Default.HasValue || !System.Text.Json.JsonElement.DeepEquals(parameter.Default.Value, value))
+            {
+                ruleValues[name] = value.Clone(); // defaults are not stored, so a changed default applies
+            }
+        }
+
+        return ruleValues;
     }
 }

@@ -51,29 +51,22 @@ internal sealed class FakeLydiusServer : ILydiusServer
     /// <summary>What <see cref="GetProjectRulesAsync"/> answers.</summary>
     public List<string> DisabledRules { get; } = [];
 
-    /// <summary>The project's <c>csharp/complexity</c> maximum, sent as a rule setting; null sends none (the default).</summary>
-    public int? MaxComplexity { get; set; }
+    /// <summary>The project's <c>csharp/cyclomatic-complexity</c> maximum, sent as a rule setting; null sends none (the default).</summary>
+    public int? MaxCyclomaticComplexity { get; set; }
 
-    /// <summary>The project's <c>csharp/complexity</c> calculation, sent as a rule setting; null sends none (the default).</summary>
-    public string? ComplexityCalculation { get; set; }
+    /// <summary>The project's <c>csharp/cognitive-complexity</c> maximum, sent as a rule setting; null sends none (the default).</summary>
+    public int? MaxCognitiveComplexity { get; set; }
 
     public Task<ProjectRulesResponse> GetProjectRulesAsync(CancellationToken ct)
     {
         Lydius.Core.Rules.RuleSettings? settings = null;
-        if (MaxComplexity is not null || ComplexityCalculation is not null)
+        foreach (var (ruleId, max) in new[] { ("csharp/cyclomatic-complexity", MaxCyclomaticComplexity), ("csharp/cognitive-complexity", MaxCognitiveComplexity) })
         {
-            var values = new Dictionary<string, System.Text.Json.JsonElement>();
-            if (MaxComplexity is { } max)
+            if (max is not null)
             {
-                values["max"] = System.Text.Json.JsonSerializer.SerializeToElement(max);
+                settings ??= [];
+                settings[ruleId] = new Dictionary<string, System.Text.Json.JsonElement> { ["max"] = System.Text.Json.JsonSerializer.SerializeToElement(max) };
             }
-
-            if (ComplexityCalculation is { } calculation)
-            {
-                values["calculation"] = System.Text.Json.JsonSerializer.SerializeToElement(calculation);
-            }
-
-            settings = new Lydius.Core.Rules.RuleSettings { ["csharp/complexity"] = values };
         }
 
         return Task.FromResult(new ProjectRulesResponse([.. DisabledRules], settings));

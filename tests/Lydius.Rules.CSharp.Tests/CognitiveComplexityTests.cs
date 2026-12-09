@@ -9,7 +9,7 @@ namespace Lydius.Rules.CSharp.Tests;
 
 public sealed class CognitiveComplexityTests
 {
-    private const string RuleId = ComplexityRule.RuleId;
+    private const string RuleId = CognitiveComplexityRule.RuleId;
 
     [Theory]
     [InlineData("", 0)]
@@ -124,7 +124,7 @@ public sealed class CognitiveComplexityTests
 
         Assert.Equal(5, breakdown.Maximum);
         Assert.Equal(0, breakdown.Base);
-        Assert.Equal(ComplexityRule.CognitiveCalculation, breakdown.Calculation);
+        Assert.Equal(CognitiveComplexity.Calculation, breakdown.Calculation);
         Assert.Equal(breakdown.Points.Sum(p => p.Weight), breakdown.Complexity);
         Assert.Equal(9, breakdown.Complexity);
         Assert.Equal(
@@ -158,26 +158,36 @@ public sealed class CognitiveComplexityTests
             }
             """;
 
-        var findings = Analyze(Code, maximum: 5, calculation: ComplexityRule.CognitiveCalculation);
+        var findings = Analyze(Code, maximum: 5);
 
         var finding = Assert.Single(findings, f => f.RuleId == RuleId);
         Assert.Equal("'M' has a cognitive complexity of 6, above the maximum of 5. Split it into smaller methods.", finding.Message);
         Assert.NotNull(finding.Complexity);
-        Assert.Equal((6, 5, 0, ComplexityRule.CognitiveCalculation), (finding.Complexity.Complexity, finding.Complexity.Maximum, finding.Complexity.Base, finding.Complexity.Calculation));
+        Assert.Equal((6, 5, 0, CognitiveComplexity.Calculation), (finding.Complexity.Complexity, finding.Complexity.Maximum, finding.Complexity.Base, finding.Complexity.Calculation));
         Assert.Equal([1, 2, 3], finding.Complexity.Points.Select(p => p.Weight));
     }
 
     [Fact]
-    public void Rejects_undefined_calculation_enum() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ComplexityRule(15, (ComplexityCalculation)99));
+    public void Rejects_a_negative_maximum() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CognitiveComplexityRule(-1));
 
     [Fact]
-    public void Defaults_to_cyclomatic_when_calculation_parameter_is_omitted()
+    public void Uses_the_default_maximum_when_the_project_sets_none()
     {
-        var rule = new ComplexityRule(new RuleParameters(RuleMetadata.Of(typeof(ComplexityRule)).Parameters, null));
+        var rule = new CognitiveComplexityRule(new RuleParameters(RuleMetadata.Of(typeof(CognitiveComplexityRule)).Parameters, null));
 
-        Assert.Equal(ComplexityCalculation.Cyclomatic, rule.Calculation);
         Assert.Equal(ComplexityRule.DefaultMaximum, rule.Maximum);
+    }
+
+    [Fact]
+    public void Each_rule_has_its_own_maximum()
+    {
+        const string Code = "class C { void M(bool a, bool b) { if (a) { if (b) { } } } }";
+
+        var cognitive = Analyze(Code, maximum: 2);
+
+        Assert.Contains(cognitive, f => f.RuleId == RuleId);
+        Assert.DoesNotContain(cognitive, f => f.RuleId == CyclomaticComplexityRule.RuleId);
     }
 
     private static MethodDeclarationSyntax Parse(string code) =>
@@ -185,11 +195,11 @@ public sealed class CognitiveComplexityTests
             .GetRoot(TestContext.Current.CancellationToken)
             .DescendantNodes().OfType<MethodDeclarationSyntax>().First();
 
-    private static List<Finding> Analyze(string code, int? maximum, string? calculation = null)
+    private static List<Finding> Analyze(string code, int? maximum)
     {
         var unit = SourceOnlyCompilation.Create([("Code.cs", code)], TestContext.Current.CancellationToken);
         var tree = unit.Trees.Single();
-        return [.. new CSharpAnalyzer(TestRules.WithMaximum(maximum, calculation)).Analyze(
+        return [.. new CSharpAnalyzer(TestRules.WithMaximum(RuleId, maximum)).Analyze(
             "Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), unit.Compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken)];
     }
 }

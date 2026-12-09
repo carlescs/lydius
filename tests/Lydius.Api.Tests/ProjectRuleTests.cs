@@ -15,7 +15,9 @@ namespace Lydius.Api.Tests;
 /// <summary>The rule catalog and the rules a project turns off (ADR 0020).</summary>
 public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
 {
-    private const string ComplexityRule = "csharp/complexity";
+    private const string ComplexityRule = "csharp/cyclomatic-complexity";
+
+    private const string CognitiveRule = "csharp/cognitive-complexity";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -23,11 +25,8 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
     private static object Settings(int max) => new { ruleSettings = MaxSetting(max) };
 
-    private static int? MaxOf(RuleSettings? settings) =>
-        settings?.For(ComplexityRule) is { } values && values.TryGetValue("max", out var max) ? max.GetInt32() : null;
-
-    private static string? CalculationOf(RuleSettings? settings) =>
-        settings?.For(ComplexityRule) is { } values && values.TryGetValue("calculation", out var calc) ? calc.GetString() : null;
+    private static int? MaxOf(RuleSettings? settings, string rule = ComplexityRule) =>
+        settings?.For(rule) is { } values && values.TryGetValue("max", out var max) ? max.GetInt32() : null;
 
     private static readonly UploadedFinding WeakHash = Finding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "Hash.cs");
     private static readonly UploadedFinding SqlInjection = Finding("csharp/sql-injection", FindingKind.Sast, Severity.High, "Orders.cs");
@@ -43,16 +42,14 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/rules", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(RuleCatalog.VulnerableDependencyId, rules[0].Id);
-        Assert.Equal(57, rules.Count); // the built-in advisories plus the first-party plugins' 30 C#, 14 secret and 12 TypeScript rules
+        Assert.Equal(58, rules.Count); // the built-in advisories plus the first-party plugins' 31 C#, 14 secret and 12 TypeScript rules
         var weakHash = rules.Single(r => r.Id == "csharp/weak-hash");
         Assert.Equal((FindingKind.Sast, Severity.Medium, "lydius.csharp"), (weakHash.Kind, weakHash.Severity, weakHash.PluginId));
-        var complexityParams = rules.Single(r => r.Id == ComplexityRule).Parameters;
-        Assert.Equal(2, complexityParams.Count);
-        var calculation = Assert.Single(complexityParams, p => p.Name == "calculation");
-        Assert.Equal((RuleParameterType.Choice, "Cyclomatic"), (calculation.Type, calculation.Default!.Value.GetString()));
-        Assert.Equal(["Cyclomatic", "Cognitive"], calculation.Options);
-        var max = Assert.Single(complexityParams, p => p.Name == "max");
-        Assert.Equal((RuleParameterType.Integer, 15), (max.Type, max.Default!.Value.GetInt32()));
+        foreach (var rule in (string[])[ComplexityRule, CognitiveRule])
+        {
+            var max = Assert.Single(rules.Single(r => r.Id == rule).Parameters);
+            Assert.Equal(("max", RuleParameterType.Integer, 15), (max.Name, max.Type, max.Default!.Value.GetInt32()));
+        }
     }
 
     [Fact]
@@ -113,7 +110,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         var response = await admin.PatchAsJsonAsync(
             $"/api/admin/projects/{id}",
-            new { ruleSettings = new Dictionary<string, Dictionary<string, object>> { [ComplexityRule] = new() { ["calculation"] = "Cognitive", ["max"] = 25 } } },
+            new { ruleSettings = new Dictionary<string, Dictionary<string, object>> { [ComplexityRule] = new() { ["max"] = 25 }, [CognitiveRule] = new() { ["max"] = 30 } } },
             Ct);
         using var cli = server.CreateClient(token);
         using var otherCli = server.CreateClient(otherToken);
@@ -121,8 +118,8 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var detail = (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
         var cliRules = (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!;
-        Assert.Equal((25, "Cognitive"), (MaxOf(detail.RuleSettings), CalculationOf(detail.RuleSettings)));
-        Assert.Equal((25, "Cognitive"), (MaxOf(cliRules.RuleSettings), CalculationOf(cliRules.RuleSettings)));
+        Assert.Equal((25, 30), (MaxOf(detail.RuleSettings), MaxOf(detail.RuleSettings, CognitiveRule)));
+        Assert.Equal((25, 30), (MaxOf(cliRules.RuleSettings), MaxOf(cliRules.RuleSettings, CognitiveRule)));
         Assert.Null(MaxOf((await otherCli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
 
         // Other fields leave them alone; values equal to the defaults are not stored.
@@ -130,13 +127,13 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         Assert.Equal(25, MaxOf((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
         await admin.PatchAsJsonAsync(
             $"/api/admin/projects/{id}",
-            new { ruleSettings = new Dictionary<string, Dictionary<string, object>> { [ComplexityRule] = new() { ["calculation"] = "Cyclomatic", ["max"] = 15 } } },
+            new { ruleSettings = new Dictionary<string, Dictionary<string, object>> { [ComplexityRule] = new() { ["max"] = 15 }, [CognitiveRule] = new() { ["max"] = 15 } } },
             Ct);
         Assert.Empty((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings!);
     }
 
     [Theory]
-    [InlineData(ComplexityRule, "calculation", "\"Halstead\"", "Must be one of")]
+    [InlineData(CognitiveRule, "calculation", "\"Cognitive\"", "Unknown parameter.")]
     [InlineData(ComplexityRule, "max", "0", "Must be between 1 and 1000.")]
     [InlineData(ComplexityRule, "max", "1001", "Must be between 1 and 1000.")]
     [InlineData(ComplexityRule, "max", "\"high\"", "Must be a whole number.")]

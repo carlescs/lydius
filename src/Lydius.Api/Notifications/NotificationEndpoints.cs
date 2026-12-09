@@ -43,56 +43,7 @@ internal static class NotificationEndpoints
                 .ToList();
         });
 
-        push.MapPost("/subscriptions", async (
-            AddSubscriptionRequest request, HttpContext context, LydiusDbContext db, PushServiceHosts hosts, TimeProvider time, CancellationToken ct) =>
-        {
-            var userId = UserAccounts.GetUserId(context.User);
-            if (userId is null || !await db.Users.AnyAsync(u => u.Id == userId, ct))
-            {
-                return Results.Unauthorized();
-            }
-
-            var errors = Validate(request, hosts);
-            if (errors.Count > 0)
-            {
-                return Results.ValidationProblem(errors);
-            }
-
-            var endpoint = request.Endpoint!.Trim();
-            var name = string.IsNullOrWhiteSpace(request.Name) ? "Browser" : request.Name.Trim();
-
-            // The endpoint identifies the browser. Registered again (a new key, or another user signed in on it):
-            // it now belongs to whoever registered it last, so a shared device does not keep notifying its previous user.
-            var subscription = await db.PushSubscriptions.SingleOrDefaultAsync(s => s.Endpoint == endpoint, ct);
-            var created = subscription is null;
-            if (subscription is null)
-            {
-                if (await db.PushSubscriptions.CountAsync(s => s.UserId == userId, ct) >= MaxPerUser)
-                {
-                    return Results.Problem($"At most {MaxPerUser} devices can receive notifications. Remove one first.", statusCode: StatusCodes.Status409Conflict);
-                }
-
-                subscription = new PushSubscription
-                {
-                    Id = Guid.CreateVersion7(),
-                    Endpoint = endpoint,
-                    P256dh = string.Empty,
-                    Auth = string.Empty,
-                    Name = name,
-                    CreatedAt = time.GetUtcNow(),
-                };
-                db.PushSubscriptions.Add(subscription);
-            }
-
-            subscription.UserId = userId.Value;
-            subscription.P256dh = request.Keys!.P256dh!.Trim();
-            subscription.Auth = request.Keys.Auth!.Trim();
-            subscription.Name = name;
-            await db.SaveChangesAsync(ct);
-
-            var summary = ToSummary(subscription);
-            return created ? Results.Created($"/api/auth/push/subscriptions/{subscription.Id}", summary) : Results.Ok(summary);
-        });
+        push.MapPost("/subscriptions", AddSubscriptionAsync);
 
         push.MapDelete("/subscriptions/{id:guid}", async (Guid id, HttpContext context, LydiusDbContext db, CancellationToken ct) =>
         {
@@ -164,4 +115,55 @@ internal static class NotificationEndpoints
             return false;
         }
     }
+
+    private static async Task<IResult> AddSubscriptionAsync(AddSubscriptionRequest request, HttpContext context, LydiusDbContext db, PushServiceHosts hosts, TimeProvider time, CancellationToken ct)
+    {
+        var userId = UserAccounts.GetUserId(context.User);
+        if (userId is null || !await db.Users.AnyAsync(u => u.Id == userId, ct))
+        {
+            return Results.Unauthorized();
+        }
+
+        var errors = Validate(request, hosts);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var endpoint = request.Endpoint!.Trim();
+        var name = string.IsNullOrWhiteSpace(request.Name) ? "Browser" : request.Name.Trim();
+
+        // The endpoint identifies the browser. Registered again (a new key, or another user signed in on it):
+        // it now belongs to whoever registered it last, so a shared device does not keep notifying its previous user.
+        var subscription = await db.PushSubscriptions.SingleOrDefaultAsync(s => s.Endpoint == endpoint, ct);
+        var created = subscription is null;
+        if (subscription is null)
+        {
+            if (await db.PushSubscriptions.CountAsync(s => s.UserId == userId, ct) >= MaxPerUser)
+            {
+                return Results.Problem($"At most {MaxPerUser} devices can receive notifications. Remove one first.", statusCode: StatusCodes.Status409Conflict);
+            }
+
+            subscription = new PushSubscription
+            {
+                Id = Guid.CreateVersion7(),
+                Endpoint = endpoint,
+                P256dh = string.Empty,
+                Auth = string.Empty,
+                Name = name,
+                CreatedAt = time.GetUtcNow(),
+            };
+            db.PushSubscriptions.Add(subscription);
+        }
+
+        subscription.UserId = userId.Value;
+        subscription.P256dh = request.Keys!.P256dh!.Trim();
+        subscription.Auth = request.Keys.Auth!.Trim();
+        subscription.Name = name;
+        await db.SaveChangesAsync(ct);
+
+        var summary = ToSummary(subscription);
+        return created ? Results.Created($"/api/auth/push/subscriptions/{subscription.Id}", summary) : Results.Ok(summary);
+    }
+
 }

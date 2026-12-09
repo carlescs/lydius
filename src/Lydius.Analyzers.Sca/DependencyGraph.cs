@@ -59,34 +59,26 @@ public sealed class DependencyGraph
             .Where(i => distance[i] >= 0 && (hasRoots ? nodes[i].IsRoot : parents[i] is null))
             .OrderBy(i => distance[i])
             .ThenBy(i => nodes[i].Package.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(i => i);
+            .ThenBy(i => i)
+            .Where(i => distance[i] < PackageRef.MaxPathLength);
 
-        var paths = new List<IReadOnlyList<PackageRef>>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var start in starts)
+        return [.. starts
+            .Select(start => PathFrom(start, next))
+            .Where(path => seen.Add(string.Join('\n', path)))
+            .Take(max)];
+    }
+
+    /// <summary>The packages from <paramref name="start"/> to a target, following <paramref name="next"/>.</summary>
+    private List<PackageRef> PathFrom(int start, int[] next)
+    {
+        var path = new List<PackageRef>();
+        for (var i = start; i >= 0; i = next[i])
         {
-            if (distance[start] >= PackageRef.MaxPathLength)
-            {
-                continue;
-            }
-
-            var path = new List<PackageRef>();
-            for (var i = start; i >= 0; i = next[i])
-            {
-                path.Add(nodes[i].Package);
-            }
-
-            if (seen.Add(string.Join('\n', path)))
-            {
-                paths.Add(path);
-                if (paths.Count == max)
-                {
-                    break;
-                }
-            }
+            path.Add(nodes[i].Package);
         }
 
-        return paths;
+        return path;
     }
 
     /// <summary>The nodes that depend on each node; null for nodes nothing depends on.</summary>
@@ -146,30 +138,7 @@ public sealed class DependencyGraph
     {
         ArgumentNullException.ThrowIfNull(dependencies);
 
-        // (normalized name, version) -> children of every install of it.
-        var children = new Dictionary<(string Name, string Version), HashSet<PackageRef>>(KeyComparer.Instance);
-        foreach (var node in nodes)
-        {
-            if (node.Package.Version is not { } version)
-            {
-                continue;
-            }
-
-            var key = (node.NormalizedName, version);
-            if (!children.TryGetValue(key, out var set))
-            {
-                children[key] = set = new HashSet<PackageRef>(PackageRefComparer.Instance);
-            }
-
-            foreach (var child in node.Children)
-            {
-                // Local projects have no version and are not dependencies.
-                if (nodes[child].Package.Version is not null)
-                {
-                    set.Add(nodes[child].Package);
-                }
-            }
-        }
+        var children = ChildrenByPackage();
 
         var merged = new Dictionary<(string Name, string Version), Dependency>(KeyComparer.Instance);
         var order = new List<(string Name, string Version)>();
@@ -192,6 +161,29 @@ public sealed class DependencyGraph
         }
 
         return [.. order.Select(k => merged[k])];
+    }
+
+    /// <summary>(normalized name, version) -> children of every install of it. Local projects have no version and are not dependencies.</summary>
+    private Dictionary<(string Name, string Version), HashSet<PackageRef>> ChildrenByPackage()
+    {
+        var children = new Dictionary<(string Name, string Version), HashSet<PackageRef>>(KeyComparer.Instance);
+        foreach (var node in nodes)
+        {
+            if (node.Package.Version is not { } version)
+            {
+                continue;
+            }
+
+            var key = (node.NormalizedName, version);
+            if (!children.TryGetValue(key, out var set))
+            {
+                children[key] = set = new HashSet<PackageRef>(PackageRefComparer.Instance);
+            }
+
+            set.UnionWith(node.Children.Select(child => nodes[child].Package).Where(package => package.Version is not null));
+        }
+
+        return children;
     }
 
     private sealed class KeyComparer : IEqualityComparer<(string Name, string Version)>

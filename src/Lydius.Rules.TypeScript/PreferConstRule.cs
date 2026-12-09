@@ -562,28 +562,29 @@ public sealed class PreferConstRule : ITypeScriptRule
                     CollectDeclarationNames(child, locals);
                     break;
                 case "for_in_statement" when child.Field("kind")?.Text == "var":
-                    if (child.Field("left") is { } left)
-                    {
-                        CollectBoundNames(left, locals);
-                    }
-
-                    if (child.Field("body") is { } forInBody)
-                    {
-                        CollectHoistedVars(forInBody, locals);
-                    }
-
+                    CollectForInVars(child, locals);
                     break;
                 case "function_declaration" or "generator_function_declaration":
-                    if (child.Field("name") is { } name)
-                    {
-                        locals.Add(name.Text);
-                    }
-
+                    AddNamedNode(child, locals);
                     break;
                 default:
                     CollectHoistedVars(child, locals);
                     break;
             }
+        }
+    }
+
+    /// <summary>The variable a <c>for (var … in …)</c> declares, and the vars of its body.</summary>
+    private static void CollectForInVars(TsNode forIn, HashSet<string> locals)
+    {
+        if (forIn.Field("left") is { } left)
+        {
+            CollectBoundNames(left, locals);
+        }
+
+        if (forIn.Field("body") is { } body)
+        {
+            CollectHoistedVars(body, locals);
         }
     }
 
@@ -652,34 +653,18 @@ public sealed class PreferConstRule : ITypeScriptRule
             return;
         }
 
-        foreach (var param in parameters.NamedChildren)
+        foreach (var pattern in parameters.NamedChildren.Select(PatternOf).OfType<TsNode>())
         {
-            switch (param.Kind)
-            {
-                case "required_parameter" or "optional_parameter":
-                    if (param.Field("pattern") is { } pattern)
-                    {
-                        CollectBoundNames(pattern, names);
-                    }
-                    else
-                    {
-                        foreach (var child in param.NamedChildren)
-                        {
-                            if (child.Kind is "identifier" or "object_pattern" or "array_pattern" or "rest_pattern")
-                            {
-                                CollectBoundNames(child, names);
-                                break;
-                            }
-                        }
-                    }
-
-                    break;
-                default:
-                    CollectBoundNames(param, names);
-                    break;
-            }
+            CollectBoundNames(pattern, names);
         }
     }
+
+    /// <summary>The pattern a parameter binds: TypeScript parameters wrap it, JavaScript ones are it.</summary>
+    private static TsNode? PatternOf(TsNode param) =>
+        param.Kind is "required_parameter" or "optional_parameter"
+            ? param.Field("pattern")
+                ?? param.NamedChildren.FirstOrDefault(child => child.Kind is "identifier" or "object_pattern" or "array_pattern" or "rest_pattern")
+            : param;
 
     private static void CollectDeclarationNames(TsNode declaration, ICollection<string> names)
     {

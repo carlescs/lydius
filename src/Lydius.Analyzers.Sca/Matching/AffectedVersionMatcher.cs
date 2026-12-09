@@ -128,16 +128,23 @@ public static class AffectedVersionMatcher
         }
 
         var compared = VersionScheme.Compare(target, version);
-        if (evt.Fixed is not null)
-        {
-            if (compared >= 0)
-            {
-                return (false, state.Fix);
-            }
+        return evt.Fixed is not null ? AfterFixed(state, version, compared) : AfterLimit(state, evt, compared);
+    }
 
-            return state.Affected && state.Fix is null ? (true, version) : state;
+    /// <summary>A "fixed" event: the target is fixed at or above it; below, it closes the open range.</summary>
+    private static (bool Affected, SemanticVersion? Fix) AfterFixed((bool Affected, SemanticVersion? Fix) state, SemanticVersion version, int compared)
+    {
+        if (compared >= 0)
+        {
+            return (false, state.Fix);
         }
 
+        return state.Affected && state.Fix is null ? (true, version) : state;
+    }
+
+    /// <summary>A "last_affected" (target above it) or "limit" (target at or above it) event ends the range.</summary>
+    private static (bool Affected, SemanticVersion? Fix) AfterLimit((bool Affected, SemanticVersion? Fix) state, OsvEvent evt, int compared)
+    {
         if (evt.LastAffected is not null)
         {
             return compared > 0 ? (false, state.Fix) : state;

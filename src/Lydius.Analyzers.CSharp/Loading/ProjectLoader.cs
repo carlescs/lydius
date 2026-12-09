@@ -131,10 +131,19 @@ internal static class ProjectLoader
             }
         }
 
-        // Files outside every loaded project's directory (a project that failed to load, a project the
-        // solution doesn't list, loose scripts) are analyzed without project information rather than skipped.
-        // Files inside a project's directory that it doesn't compile were excluded on purpose.
-        var projectDirectories = projects.Values
+        AddOrphans(workspace, sources, seen, projects.Values, units, problems, ct);
+        return new LoadResult(LoadMode.MSBuild, units, projects.Count, problems);
+    }
+
+    /// <summary>
+    /// Files outside every loaded project's directory (a project that failed to load, a project the solution doesn't
+    /// list, loose scripts) are analyzed without project information rather than skipped. Files inside a project's
+    /// directory that it doesn't compile were excluded on purpose.
+    /// </summary>
+    private static void AddOrphans(
+        Workspace workspace, HashSet<string> sources, HashSet<string> seen, IEnumerable<Project> projects, List<AnalysisUnit> units, List<string> problems, CancellationToken ct)
+    {
+        var projectDirectories = projects
             .Select(p => p.FilePath is { } f ? Path.GetDirectoryName(f) + Path.DirectorySeparatorChar : null)
             .OfType<string>()
             .ToList();
@@ -147,8 +156,6 @@ internal static class ProjectLoader
             units.Add(SourceOnlyCompilation.Create(orphans.Select(p => (p, File.ReadAllText(p))), ct));
             problems.Add($"{orphans.Count} C# file(s) belong to no loaded project, for example {workspace.GetRelativePath(orphans[0])}; analyzed without project information.");
         }
-
-        return new LoadResult(LoadMode.MSBuild, units, projects.Count, problems);
     }
 
     private static LoadResult SourceOnly(HashSet<string> sources, List<string> problems, CancellationToken ct)

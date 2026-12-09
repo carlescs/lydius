@@ -152,34 +152,34 @@ internal static partial class SnippetCollector
 
             MaskCredentialLines(lines, findingsByFile[file.Key]);
 
-            foreach (var fixedFinding in file)
-            {
-                var before = fixedFinding.Snippet.Text.Split('\n');
-                if (FixLocator.Locate(before, fixedFinding.Snippet.StartLine, lines) is not var (start, end))
-                {
-                    continue;
-                }
-
-                IReadOnlyList<string> region = lines;
-                if (CredentialRuleIds.Contains(fixedFinding.RuleId))
-                {
-                    var masked = lines.ToList();
-                    for (var number = start; number <= end; number++)
-                    {
-                        masked[number - 1] = MaskStringLiterals(masked[number - 1]);
-                    }
-
-                    region = masked;
-                }
-
-                if (Cut(region, start, end) is { } snippet)
-                {
-                    fixes.Add(new UploadedFix(fixedFinding.FindingId, snippet));
-                }
-            }
+            fixes.AddRange(file.Select(fixedFinding => FixOf(fixedFinding, lines)).OfType<UploadedFix>());
         }
 
         return fixes;
+    }
+
+    /// <summary>The region where the fixed finding's code now stands, or null when it is nowhere to be found.</summary>
+    private static UploadedFix? FixOf(FixedFindingCode fixedFinding, List<string> lines)
+    {
+        var before = fixedFinding.Snippet.Text.Split('\n');
+        if (FixLocator.Locate(before, fixedFinding.Snippet.StartLine, lines) is not var (start, end))
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> region = lines;
+        if (CredentialRuleIds.Contains(fixedFinding.RuleId))
+        {
+            var masked = lines.ToList();
+            for (var number = start; number <= end; number++)
+            {
+                masked[number - 1] = MaskStringLiterals(masked[number - 1]);
+            }
+
+            region = masked;
+        }
+
+        return Cut(region, start, end) is { } snippet ? new UploadedFix(fixedFinding.FindingId, snippet) : null;
     }
 
     /// <summary>
