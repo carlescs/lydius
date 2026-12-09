@@ -49,5 +49,28 @@ public sealed class Analysis
 
     public DependencySnapshot? DependencySnapshot { get; set; }
 
+    /// <summary>Coverable lines of the scan's coverage reports; null when it uploaded no coverage (ADR 0051).</summary>
+    public int? CoverableLines { get; set; }
+
+    public int? CoveredLines { get; set; }
+
+    public int? CoverableBranches { get; set; }
+
+    public int? CoveredBranches { get; set; }
+
+    /// <summary>Coverable lines that changed since the baseline; null when unknown.</summary>
+    public int? NewCoverableLines { get; set; }
+
+    public int? NewCoveredLines { get; set; }
+
+    public int? NewCoverableBranches { get; set; }
+
+    public int? NewCoveredBranches { get; set; }
+
+    /// <summary>The per-file, per-line coverage, a <see cref="ContentBlob"/> (JSON).</summary>
+    public string? CoverageHash { get; set; }
+
+    public ContentBlob? CoverageBlob { get; set; }
+
     public List<FindingRecord> Findings { get; set; } = [];
 }

@@ -7,6 +7,7 @@ using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.TypeScript.Rules;
 using Lydius.Analyzers.Web;
 using Lydius.Analyzers.Web.Rules;
+using Lydius.Cli.Coverage;
 using Lydius.Cli.Git;
 using Lydius.Cli.AzureDevOps;
 using Lydius.Cli.GitHub;
@@ -104,13 +105,26 @@ internal static class ScanCommand
             Description = $"Folder of rule plugins, one subfolder per plugin. Defaults to ${PluginCatalog.PathVariable}, then the plugins that come with the CLI.",
         };
 
+        var coverageOption = new Option<string[]>("--coverage")
+        {
+            Description = "Coverage report (Cobertura, LCOV or OpenCover) or glob relative to --path, e.g. \"**/TestResults/**/coverage.cobertura.xml\" "
+                + "(repeatable; reports are merged). Defaults to the reports with the usual names (coverage.cobertura.xml, lcov.info, …) anywhere in --path.",
+            AllowMultipleArgumentsPerToken = true,
+        };
+
+        var noCoverageOption = new Option<bool>("--no-coverage")
+        {
+            Description = "Don't look for coverage reports or upload coverage.",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
             Options =
             {
                 pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
                 mergeRequestTitleOption, mergeRequestUrlOption,
-                excludeOption, solutionOption, pluginsOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
+                excludeOption, solutionOption, pluginsOption, coverageOption, noCoverageOption,
+                noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
 
@@ -164,13 +178,17 @@ internal static class ScanCommand
                     error,
                     ct);
 
+                var coverage = await CollectCoverageAsync(
+                    parseResult, coverageOption, noCoverageOption, workspace, options, lydius, branch, mergeRequest, output, error, ct);
+
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(
                         branch,
                         commit,
                         [.. findings.Select(f => UploadedFinding.From(f, snippets.GetValueOrDefault(f)))],
                         [.. sca.Dependencies.Select(UploadedDependency.From)],
-                        mergeRequest),
+                        mergeRequest,
+                        coverage),
                     ct);
 
                 if (!parseResult.GetValue(noSnippetsOption) && result.FixedCode is { Count: > 0 } fixedCode)
@@ -197,6 +215,29 @@ internal static class ScanCommand
         });
 
         return command;
+    }
+
+    /// <summary>The coverage to upload, unless <c>--no-coverage</c> (ADR 0051).</summary>
+    private static async Task<UploadedCoverage?> CollectCoverageAsync(
+        ParseResult parseResult,
+        Option<string[]> coverageOption,
+        Option<bool> noCoverageOption,
+        Workspace workspace,
+        AnalyzerOptions options,
+        ILydiusServer lydius,
+        string branch,
+        MergeRequestRef? mergeRequest,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        if (parseResult.GetValue(noCoverageOption))
+        {
+            return null;
+        }
+
+        return await CoverageCollector.CollectAsync(
+            workspace, options, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
     }
 
     /// <summary>The options naming the revision scanned and its merge request.</summary>

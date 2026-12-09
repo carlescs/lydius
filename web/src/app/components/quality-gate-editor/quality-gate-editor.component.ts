@@ -1,8 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Severity } from '../../models/analysis.model';
 import {
+  COVERAGE_METRICS,
+  COVERAGE_SCOPES,
+  CoverageCondition,
+  CoverageMetric,
+  CoverageScope,
+  coverageConditions,
+  MAX_COVERAGE_CONDITIONS,
   MAX_QUALITY_GATE_CONDITIONS,
   MAX_QUALITY_GATE_ISSUES,
+  nextAvailableCoverageCondition,
   nextAvailableQualityGateCondition,
   QUALITY_GATE_MATCHES,
   QUALITY_GATE_SCOPES,
@@ -16,8 +24,9 @@ import {
 import { IconComponent } from '../icon/icon.component';
 
 /**
- * Edits the list of conditions in a {@link QualityGatePolicy}: scope (new or all open), severity,
- * match mode (at-or-above or exact) and maximum allowed issue count.
+ * Edits the conditions of a {@link QualityGatePolicy}: issue conditions (scope, severity, match
+ * mode and maximum allowed issue count) and minimum coverage conditions (scope, metric and
+ * minimum percentage; ADR 0051).
  */
 @Component({
   selector: 'app-quality-gate-editor',
@@ -36,14 +45,46 @@ export class QualityGateEditorComponent {
   protected readonly maxIssuesLimit = MAX_QUALITY_GATE_ISSUES;
   protected readonly maxConditionsLimit = MAX_QUALITY_GATE_CONDITIONS;
 
+  protected readonly coverageScopes = COVERAGE_SCOPES;
+  protected readonly coverageMetrics = COVERAGE_METRICS;
+
+  protected readonly coverage = computed(() => coverageConditions(this.policy()));
   protected readonly validationError = computed(() => validateQualityGatePolicy(this.policy()));
   protected readonly canAdd = computed(
     () => !this.disabled() && this.policy().conditions.length < MAX_QUALITY_GATE_CONDITIONS,
+  );
+  protected readonly canAddCoverage = computed(
+    () => !this.disabled() && this.coverage().length < MAX_COVERAGE_CONDITIONS,
   );
 
   protected addCondition(): void {
     const next = nextAvailableQualityGateCondition(this.policy().conditions);
     this.emit([...this.policy().conditions, next]);
+  }
+
+  protected addCoverageCondition(): void {
+    this.emitCoverage([...this.coverage(), nextAvailableCoverageCondition(this.coverage())]);
+  }
+
+  protected removeCoverageCondition(index: number): void {
+    this.emitCoverage(this.coverage().filter((_, i) => i !== index));
+  }
+
+  protected setCoverageScope(index: number, scope: string): void {
+    this.updateCoverage(index, { scope: scope as CoverageScope });
+  }
+
+  protected setCoverageMetric(index: number, metric: string): void {
+    this.updateCoverage(index, { metric: metric as CoverageMetric });
+  }
+
+  protected setMinPercent(index: number, raw: string): void {
+    const trimmed = raw.trim();
+    this.updateCoverage(index, { minPercent: trimmed.length === 0 ? Number.NaN : Number(trimmed) });
+  }
+
+  protected minPercentValue(condition: CoverageCondition): string {
+    return Number.isFinite(condition.minPercent) ? String(condition.minPercent) : '';
   }
 
   protected removeCondition(index: number): void {
@@ -80,7 +121,20 @@ export class QualityGateEditorComponent {
     );
   }
 
+  private updateCoverage(index: number, patch: Partial<CoverageCondition>): void {
+    this.emitCoverage(
+      this.coverage().map((condition, i) => (i === index ? { ...condition, ...patch } : condition)),
+    );
+  }
+
   private emit(conditions: readonly QualityGateCondition[]): void {
-    this.policyChange.emit({ conditions });
+    this.policyChange.emit({ conditions, coverage: this.policy().coverage ?? null });
+  }
+
+  private emitCoverage(coverage: readonly CoverageCondition[]): void {
+    this.policyChange.emit({
+      conditions: this.policy().conditions,
+      coverage: coverage.length > 0 ? coverage : null,
+    });
   }
 }

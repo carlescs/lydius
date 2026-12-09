@@ -1,0 +1,179 @@
+@if (files.error()) {
+  <p class="message-error" role="alert">Could not load the coverage.</p>
+} @else if (files.value(); as result) {
+  @if (!result.coverage) {
+    <p class="message">
+      This analysis has no coverage. Run <code>lydius scan</code> after your tests, with their
+      Cobertura, LCOV or OpenCover reports (found by name, or named with <code>--coverage</code>).
+    </p>
+  } @else if (result.coverage; as c) {
+    <dl
+      class="flex flex-wrap gap-8 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
+      aria-label="Coverage"
+    >
+      <div>
+        <dt>Lines</dt>
+        <dd>{{ c.linePercent | coveragePercent }}</dd>
+        <p class="sub">{{ c.coveredLines }} of {{ c.coverableLines }} covered</p>
+      </div>
+      @if (c.branches > 0) {
+        <div>
+          <dt>Branches</dt>
+          <dd>{{ c.branchPercent | coveragePercent }}</dd>
+          <p class="sub">{{ c.coveredBranches }} of {{ c.branches }} covered</p>
+        </div>
+      }
+      <div>
+        <dt>New code</dt>
+        @if (c.newCoverableLines === null) {
+          <dd class="text-fg-muted">–</dd>
+          <p class="sub">Not measured: no baseline, or the scan could not diff with it</p>
+        } @else if (c.newCoverableLines === 0) {
+          <dd class="text-fg-muted">–</dd>
+          <p class="sub">No coverable line changed</p>
+        } @else {
+          <dd>{{ c.newLinePercent | coveragePercent }}</dd>
+          <p class="sub">
+            {{ c.newCoveredLines }} of {{ c.newCoverableLines }} changed lines covered
+          </p>
+        }
+      </div>
+    </dl>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <input
+        type="search"
+        class="input w-64"
+        placeholder="Filter files"
+        aria-label="Filter files by path"
+        [value]="filter().file ?? ''"
+        (change)="search($any($event.target).value)"
+      />
+      @if (result.newCodeKnown) {
+        <label class="checkbox">
+          <input
+            type="checkbox"
+            class="size-4 accent-primary"
+            [checked]="filter().newOnly"
+            (change)="setNewOnly($any($event.target).checked)"
+          />
+          <span>Changed files only</span>
+        </label>
+      }
+      <label class="ml-auto flex items-center gap-1.5 text-sm text-fg-muted">
+        <span>Sort by</span>
+        <select
+          class="input w-auto"
+          aria-label="Sort files"
+          (change)="setSort($any($event.target).value)"
+        >
+          @for (sort of sorts; track sort.value) {
+            <option [value]="sort.value" [selected]="filter().sort === sort.value">
+              {{ sort.label }}
+            </option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (result.items.length === 0) {
+      <p class="message">No files match these filters.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">File</th>
+              <th scope="col">Line coverage</th>
+              <th scope="col" class="numeric">Uncovered</th>
+              <th scope="col" class="numeric hidden sm:table-cell">Branches</th>
+              @if (result.newCodeKnown) {
+                <th scope="col" class="numeric">New code</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of result.items; track f.path) {
+              <tr>
+                <td class="max-w-md break-all">
+                  <button
+                    type="button"
+                    class="inline-flex items-start gap-1 text-left font-mono text-[0.8125rem] hover:underline"
+                    [attr.aria-expanded]="openFile() === f.path"
+                    (click)="toggle(f.path)"
+                  >
+                    <app-icon
+                      [name]="openFile() === f.path ? 'chevron-down' : 'chevron-right'"
+                      class="mt-0.5 size-3.5 shrink-0"
+                    />
+                    {{ f.path }}
+                  </button>
+                </td>
+                <td>
+                  <span class="flex items-center gap-2">
+                    <span
+                      class="block h-1.5 w-24 overflow-hidden rounded-full bg-danger-soft"
+                      aria-hidden="true"
+                    >
+                      <span
+                        class="block h-full bg-success"
+                        [style.width.%]="f.linePercent ?? 100"
+                      ></span>
+                    </span>
+                    <span class="tabular-nums">{{ f.linePercent | coveragePercent }}</span>
+                  </span>
+                </td>
+                <td class="numeric">{{ f.coverableLines - f.coveredLines }}</td>
+                <td class="numeric hidden sm:table-cell">
+                  {{ f.branches > 0 ? f.coveredBranches + ' / ' + f.branches : '–' }}
+                </td>
+                @if (result.newCodeKnown) {
+                  <td class="numeric">
+                    @if (f.newCoverableLines > 0) {
+                      {{ f.newLinePercent | coveragePercent }}
+                      <span class="sub">({{ f.newCoveredLines }}/{{ f.newCoverableLines }})</span>
+                    } @else {
+                      –
+                    }
+                  </td>
+                }
+              </tr>
+              @if (openFile() === f.path) {
+                <tr>
+                  <td [attr.colspan]="result.newCodeKnown ? 5 : 4" class="bg-surface-muted/40">
+                    @if (detail.error()) {
+                      <p class="message-error" role="alert">Could not load this file's lines.</p>
+                    } @else if (detail.value(); as d) {
+                      <dl class="flex flex-col gap-1 text-sm">
+                        <div>
+                          <dt class="inline font-medium">Lines no test ran:</dt>
+                          <dd class="ml-1 inline">{{ d.uncovered || 'none' }}</dd>
+                        </div>
+                        @if (result.newCodeKnown) {
+                          <div>
+                            <dt class="inline font-medium">Changed lines no test ran:</dt>
+                            <dd class="ml-1 inline">{{ uncoveredNew() || 'none' }}</dd>
+                          </div>
+                        }
+                      </dl>
+                    } @else {
+                      <p class="message">Loading…</p>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager
+        [page]="result.page"
+        [pageSize]="result.pageSize"
+        [total]="result.total"
+        (pageChange)="pageChange.emit($event)"
+      />
+    }
+  }
+} @else {
+  <p class="message">Loading…</p>
+}

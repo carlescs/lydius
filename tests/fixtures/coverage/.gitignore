@@ -1,0 +1,3 @@
+# Coverage reports are build output elsewhere; these are fixtures.
+!coverage*.xml
+!coverage*.info

@@ -81,6 +81,7 @@ describe('ProjectQualityGateComponent', () => {
           { scope: 'New', severity: 'High', match: 'AtOrAbove', maxIssues: 0 },
           { scope: 'New', severity: 'Critical', match: 'AtOrAbove', maxIssues: 0 },
         ],
+        coverage: null,
       },
     });
     patch.flush({ id: 'p1', qualityGate: patch.request.body.qualityGate });

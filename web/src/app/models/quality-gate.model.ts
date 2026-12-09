@@ -14,10 +14,47 @@ export interface QualityGateCondition {
   readonly maxIssues: number;
 }
 
+/** Which code a coverage condition measures: all of it, or the lines changed since the baseline. */
+export type CoverageScope = 'Overall' | 'New';
+
+/** What a coverage condition counts. */
+export type CoverageMetric = 'Lines' | 'Branches';
+
+/** A minimum coverage: fails when coverage is below `minPercent` (ADR 0051). */
+export interface CoverageCondition {
+  readonly scope: CoverageScope;
+  readonly metric: CoverageMetric;
+  readonly minPercent: number;
+}
+
 /** Configurable quality gate: all conditions must hold for an analysis to pass. */
 export interface QualityGatePolicy {
   readonly conditions: readonly QualityGateCondition[];
+  /** Minimum coverage conditions; missing or null for none. */
+  readonly coverage?: readonly CoverageCondition[] | null;
 }
+
+/** The policy's coverage conditions, never null. */
+export function coverageConditions(policy: QualityGatePolicy): readonly CoverageCondition[] {
+  return policy.coverage ?? [];
+}
+
+/** One per scope and metric. */
+export const MAX_COVERAGE_CONDITIONS = 4;
+
+export const COVERAGE_SCOPES: readonly { readonly value: CoverageScope; readonly label: string }[] =
+  [
+    { value: 'New', label: 'New code' },
+    { value: 'Overall', label: 'Overall' },
+  ];
+
+export const COVERAGE_METRICS: readonly {
+  readonly value: CoverageMetric;
+  readonly label: string;
+}[] = [
+  { value: 'Lines', label: 'line coverage' },
+  { value: 'Branches', label: 'branch coverage' },
+];
 
 export const DEFAULT_QUALITY_GATE_POLICY: QualityGatePolicy = {
   conditions: [{ scope: 'New', severity: 'High', match: 'AtOrAbove', maxIssues: 0 }],
@@ -71,22 +108,57 @@ export function validateQualityGatePolicy(policy: QualityGatePolicy): string | n
     seen.add(key);
   }
 
+  const coverage = coverageConditions(policy);
+  if (coverage.length > MAX_COVERAGE_CONDITIONS) {
+    return `At most ${MAX_COVERAGE_CONDITIONS} coverage conditions are allowed.`;
+  }
+
+  const seenCoverage = new Set<string>();
+  for (const condition of coverage) {
+    if (
+      !Number.isFinite(condition.minPercent) ||
+      condition.minPercent < 0 ||
+      condition.minPercent > 100
+    ) {
+      return 'Minimum coverage must be a percentage between 0 and 100.';
+    }
+
+    const key = `${condition.scope}:${condition.metric}`;
+    if (seenCoverage.has(key)) {
+      return 'Each coverage condition must measure a distinct scope and metric.';
+    }
+    seenCoverage.add(key);
+  }
+
   return null;
 }
 
 export function sameQualityGatePolicy(a: QualityGatePolicy, b: QualityGatePolicy): boolean {
-  if (a.conditions.length !== b.conditions.length) {
+  const coverageA = coverageConditions(a);
+  const coverageB = coverageConditions(b);
+  if (a.conditions.length !== b.conditions.length || coverageA.length !== coverageB.length) {
     return false;
   }
-  return a.conditions.every((left, index) => {
-    const right = b.conditions[index];
+  const sameCoverage = coverageA.every((left, index) => {
+    const right = coverageB[index];
     return (
       left.scope === right.scope &&
-      left.severity === right.severity &&
-      left.match === right.match &&
-      left.maxIssues === right.maxIssues
+      left.metric === right.metric &&
+      left.minPercent === right.minPercent
     );
   });
+  return (
+    sameCoverage &&
+    a.conditions.every((left, index) => {
+      const right = b.conditions[index];
+      return (
+        left.scope === right.scope &&
+        left.severity === right.severity &&
+        left.match === right.match &&
+        left.maxIssues === right.maxIssues
+      );
+    })
+  );
 }
 
 export function describeQualityGateCondition(condition: QualityGateCondition): string {
@@ -100,6 +172,35 @@ export function describeQualityGateCondition(condition: QualityGateCondition): s
           : `${condition.severity.toLowerCase()} or higher`
       : `${condition.severity.toLowerCase()} only`;
   return `${scope} ${severity} issues ≤ ${condition.maxIssues}`;
+}
+
+export function describeCoverageCondition(condition: CoverageCondition): string {
+  const scope = condition.scope === 'New' ? 'New-code' : 'Overall';
+  const metric = condition.metric === 'Branches' ? 'branch' : 'line';
+  return `${scope} ${metric} coverage ≥ ${condition.minPercent}%`;
+}
+
+/** Every condition of the policy, issue conditions first, as text. */
+export function describeQualityGatePolicy(policy: QualityGatePolicy): string[] {
+  return [
+    ...policy.conditions.map(describeQualityGateCondition),
+    ...coverageConditions(policy).map(describeCoverageCondition),
+  ];
+}
+
+/** The first scope and metric not used yet, at 80%. */
+export function nextAvailableCoverageCondition(
+  existing: readonly CoverageCondition[],
+): CoverageCondition {
+  const used = new Set(existing.map((c) => `${c.scope}:${c.metric}`));
+  for (const scope of ['New', 'Overall'] as const) {
+    for (const metric of ['Lines', 'Branches'] as const) {
+      if (!used.has(`${scope}:${metric}`)) {
+        return { scope, metric, minPercent: 80 };
+      }
+    }
+  }
+  return { scope: 'New', metric: 'Lines', minPercent: 80 };
 }
 
 /** Picks the first unused condition combination so adding a row avoids immediate duplicates. */

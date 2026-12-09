@@ -220,7 +220,11 @@ internal static class Revision
         reference?.StartsWith("refs/heads/", StringComparison.Ordinal) == true ? reference["refs/heads/".Length..] : reference;
 
     /// <returns>Trimmed standard output, or null when git is missing or the command fails.</returns>
-    internal static async Task<string?> RunGitAsync(string workingDirectory, CancellationToken ct, params string[] arguments)
+    internal static async Task<string?> RunGitAsync(string workingDirectory, CancellationToken ct, params string[] arguments) =>
+        await RunGitRawAsync(workingDirectory, ct, arguments) is { } output && output.Trim() is { Length: > 0 } value ? value : null;
+
+    /// <returns>Standard output as it is (possibly empty), or null when git is missing or the command fails.</returns>
+    internal static async Task<string?> RunGitRawAsync(string workingDirectory, CancellationToken ct, params string[] arguments)
     {
         var start = new ProcessStartInfo("git")
         {
@@ -247,8 +251,7 @@ internal static class Revision
             var errorTask = process.StandardError.ReadToEndAsync(ct);
             await Task.WhenAll(outputTask, errorTask);
             await process.WaitForExitAsync(ct);
-            var output = await outputTask;
-            return process.ExitCode == 0 && output.Trim() is { Length: > 0 } value ? value : null;
+            return process.ExitCode == 0 ? await outputTask : null;
         }
         catch (System.ComponentModel.Win32Exception)
         {
