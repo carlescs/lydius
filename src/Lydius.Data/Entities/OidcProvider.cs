@@ -1,7 +1,7 @@
 namespace Lydius.Data.Entities;
 
 /// <summary>
-/// An OpenID Connect identity provider people can sign in with (ADR 0051), set up by an admin in Settings → Sign-in.
+/// An OpenID Connect identity provider people can sign in with (ADR 0053), set up by an admin in Settings → Sign-in.
 /// Lydius is a confidential client of it and uses the authorization code flow with PKCE.
 /// </summary>
 public sealed class OidcProvider

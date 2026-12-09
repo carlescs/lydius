@@ -1,7 +1,7 @@
 namespace Lydius.Data.Entities;
 
 /// <summary>
-/// Connects a user to their account at an OpenID Connect provider (ADR 0051): the provider's subject identifier
+/// Connects a user to their account at an OpenID Connect provider (ADR 0053): the provider's subject identifier
 /// (<c>sub</c>) signs in as this user. One per provider and user; deleted with either.
 /// </summary>
 public sealed class UserExternalLogin
