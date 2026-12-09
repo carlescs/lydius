@@ -1,8 +1,46 @@
-import { Routes } from '@angular/router';
+import { IsActiveMatchOptions, Routes } from '@angular/router';
 import { adminGuard } from '../../guards/auth.guard';
+import { SIDEBAR_MENU, SidebarMenuFactory } from '../../services/sidebar.service';
 import { QualityGateSettingsPageComponent } from './components/quality-gate-settings-page/quality-gate-settings-page.component';
 import { ServerSettingsPageComponent } from './components/server-settings-page/server-settings-page.component';
 import { SettingsLayoutComponent } from './components/settings-layout/settings-layout.component';
+
+/** A section stays current on its own subpages (a project's settings) and whatever the query. */
+const SECTION_ACTIVE: IsActiveMatchOptions = {
+  paths: 'subset',
+  queryParams: 'ignored',
+  matrixParams: 'ignored',
+  fragment: 'ignored',
+};
+
+/** The settings' sections, as a menu in the sidebar (ADR 0046). */
+export const settingsMenu: SidebarMenuFactory = () => ({
+  scope: '/settings',
+  title: 'Settings',
+  icon: 'settings',
+  items: [
+    {
+      label: 'Projects',
+      icon: 'folder',
+      link: ['/settings/projects'],
+      activeOptions: SECTION_ACTIVE,
+    },
+    { label: 'Users', icon: 'users', link: ['/settings/users'], activeOptions: SECTION_ACTIVE },
+    { label: 'Rules', icon: 'shield', link: ['/settings/rules'], activeOptions: SECTION_ACTIVE },
+    {
+      label: 'Quality gate',
+      icon: 'check-circle',
+      link: ['/settings/quality-gate'],
+      activeOptions: SECTION_ACTIVE,
+    },
+    {
+      label: 'Server',
+      icon: 'settings',
+      link: ['/settings/server'],
+      activeOptions: SECTION_ACTIVE,
+    },
+  ],
+});
 
 /** `/settings`: project, user, rule and quality gate management and server settings, for admins only. */
 export const SETTINGS_ROUTES: Routes = [
@@ -10,6 +48,7 @@ export const SETTINGS_ROUTES: Routes = [
     path: '',
     component: SettingsLayoutComponent,
     canActivate: [adminGuard],
+    data: { [SIDEBAR_MENU]: settingsMenu },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'projects' },
       {

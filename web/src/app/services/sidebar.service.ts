@@ -1,7 +1,22 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  EnvironmentInjector,
+  inject,
+  Injectable,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { IsActiveMatchOptions, NavigationEnd, Params, Router } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  IsActiveMatchOptions,
+  NavigationEnd,
+  Params,
+  Router,
+} from '@angular/router';
 import { filter, map } from 'rxjs';
 import type { IconName } from '../components/icon/icon.component';
 
@@ -25,11 +40,20 @@ export interface SidebarMenuItem {
 export interface SidebarMenu {
   /** URL path the menu belongs to, such as `/projects/p1`; leaving it drops the menu. */
   readonly scope: string;
-  /** Names what the menu is about, such as the project's name. */
+  /** Names what the menu is about; a page can name it better with `setTitle()` (a project's name). */
   readonly title: string;
   readonly icon: IconName;
   readonly items: readonly SidebarMenuItem[];
 }
+
+/**
+ * Builds the menu of a route from its snapshot (parameters, query), in an injection context. A
+ * route declares it in its `data` as `sidebarMenu`, so the menu is there as soon as the URL is.
+ */
+export type SidebarMenuFactory = (route: ActivatedRouteSnapshot) => SidebarMenu;
+
+/** The `data` key under which a route declares its `SidebarMenuFactory`. */
+export const SIDEBAR_MENU = 'sidebarMenu';
 
 /**
  * The sidebar's state. On desktop it sits beside the page and can be collapsed to icons (the
@@ -49,15 +73,26 @@ export class SidebarService {
   /** Mobile: whether the drawer is open. */
   readonly open = signal(false);
 
+  /** The menus the current route declares, outermost first (ADR 0046). */
+  private readonly routeMenus = signal<readonly SidebarMenu[]>([]);
+  /** Better titles pages gave their menus, by scope. */
+  private readonly titles = signal<Readonly<Record<string, string>>>({});
+
   /**
    * The current page's own menus, outermost first, each within the scope of the one before (the
    * settings, then a project's settings; ADR 0046).
    */
-  readonly menus = signal<readonly SidebarMenu[]>([]);
+  readonly menus = computed(() => {
+    const titles = this.titles();
+    return this.routeMenus().map((menu) => ({ ...menu, title: titles[menu.scope] ?? menu.title }));
+  });
   /** Which of `menus` the sidebar shows; -1 for the main menu, which the user can go back to. */
   readonly shownLevel = signal(-1);
   /** The innermost page menu, if any. */
   readonly menu = computed(() => this.menus().at(-1) ?? null);
+
+  private readonly router = inject(Router);
+  private readonly injector = inject(EnvironmentInjector);
 
   /** Whether the sidebar shows icons only right now (never on mobile, where it is a drawer). */
   readonly compact = computed(() => this.isDesktop() && this.collapsed());
@@ -72,38 +107,21 @@ export class SidebarService {
         this.open.set(false);
       }
     });
-    // A page's menu lasts while the URL stays within its scope, across that page's own navigations.
-    const navigations = inject(Router)
-      .events.pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe((event) => {
-        const menus = this.menus();
-        const kept = menus.filter((m) => withinScope(event.urlAfterRedirects, m.scope));
-        if (kept.length !== menus.length) {
-          this.menus.set(kept);
-          this.shownLevel.update((level) => Math.min(level, kept.length - 1));
-        }
-      });
+    // The route declares its menus: read them after each navigation, and now if one already ended.
+    const navigations = this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe(() => this.readRouteMenus());
     inject(DestroyRef).onDestroy(() => navigations.unsubscribe());
+    if (this.router.navigated) {
+      this.readRouteMenus();
+    }
   }
 
-  /**
-   * Shows a page's own menu instead of the main menu, or of the menu whose scope holds it. Setting
-   * it again for the same scope (a new branch, say) updates its entries and keeps whichever menu the
-   * user chose. Menus whose scope does not hold it are dropped.
-   */
-  setMenu(menu: SidebarMenu): void {
-    untracked(() => {
-      const menus = this.menus();
-      const isNew = !menus.some((m) => m.scope === menu.scope);
-      const next = [
-        ...menus.filter((m) => m.scope !== menu.scope && withinScope(menu.scope, m.scope)),
-        menu,
-      ];
-      this.menus.set(next);
-      this.shownLevel.update((level) =>
-        isNew ? next.length - 1 : Math.min(level, next.length - 1),
-      );
-    });
+  /** Names the menu of `scope` better than its route could (a project's name, once loaded). */
+  setTitle(scope: string, title: string): void {
+    this.titles.update((titles) =>
+      titles[scope] === title ? titles : { ...titles, [scope]: title },
+    );
   }
 
   /** Shows the page menu at `level` of `menus`, or the main menu with -1. */
@@ -121,6 +139,34 @@ export class SidebarService {
     this.showLevel(this.menus().length - 1);
   }
 
+  /**
+   * Builds the menus the routes of the current URL declare. A menu the user had not seen yet is
+   * shown at once, the innermost one; moving within the menus' scopes keeps whichever the user chose.
+   */
+  private readRouteMenus(): void {
+    const next: SidebarMenu[] = [];
+    for (
+      let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+      route;
+      route = route.firstChild
+    ) {
+      // The route's own data: a child inherits its parent's, which would declare the menu twice.
+      const factory = route.routeConfig?.data?.[SIDEBAR_MENU] as SidebarMenuFactory | undefined;
+      if (factory) {
+        next.push(runInInjectionContext(this.injector, () => factory(route!)));
+      }
+    }
+    const previous = this.routeMenus();
+    const isNew = next.some((menu) => !previous.some((p) => p.scope === menu.scope));
+    this.routeMenus.set(next);
+    this.titles.update((titles) =>
+      Object.fromEntries(
+        Object.entries(titles).filter(([scope]) => next.some((m) => m.scope === scope)),
+      ),
+    );
+    this.shownLevel.update((level) => (isNew ? next.length - 1 : Math.min(level, next.length - 1)));
+  }
+
   toggleCollapsed(): void {
     this.collapsed.update((value) => !value);
   }
@@ -132,12 +178,6 @@ export class SidebarService {
   close(): void {
     this.open.set(false);
   }
-}
-
-/** Whether `url`'s path is `scope` or below it. */
-function withinScope(url: string, scope: string): boolean {
-  const path = url.split(/[?#]/, 1)[0];
-  return path === scope || path.startsWith(scope + '/');
 }
 
 function readCollapsed(): boolean {

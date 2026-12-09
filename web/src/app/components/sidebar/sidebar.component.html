@@ -56,6 +56,7 @@
     <nav
       class="absolute inset-0 overflow-x-hidden overflow-y-auto p-3 transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none"
       [class]="panelClass(-1)"
+      [class.transition-none]="!animated()"
       [attr.inert]="shownLevel() === -1 ? null : ''"
       aria-label="Main"
     >
@@ -87,6 +88,7 @@
       <nav
         class="absolute inset-0 overflow-x-hidden overflow-y-auto p-3 transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none starting:translate-x-full starting:opacity-0"
         [class]="panelClass(level)"
+        [class.transition-none]="!animated()"
         [attr.inert]="shownLevel() === level ? null : ''"
         [attr.aria-label]="current.title"
       >
