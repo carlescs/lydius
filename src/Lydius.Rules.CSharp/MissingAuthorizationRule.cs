@@ -329,7 +329,7 @@ public sealed class MissingAuthorizationRule : ICSharpRule
             }
 
             var values = StringFlow.Assignments(local, usage, model, ct).Select(v => Of(v, model, depth + 1, ct)).ToList();
-            return values.Count > 0 && values.All(v => v != Access.None) ? values[0] : Access.None;
+            return values.Count > 0 ? Agree(values) : Access.None;
         }
 
         /// <summary>
@@ -355,23 +355,42 @@ public sealed class MissingAuthorizationRule : ICSharpRule
                 return known;
             }
 
-            var isThis = method.IsExtensionMethod && parameter.Ordinal == 0;
             var passed = new List<Access>();
             foreach (var call in index.Calls(method.Name))
             {
-                var argument = isThis && call.Expression is MemberAccessExpressionSyntax { Expression: var receiver }
-                    ? receiver
-                    : CallTarget.FindArgument(call.ArgumentList, method, parameter.Name, parameter.Ordinal - (isThis && call.Expression is MemberAccessExpressionSyntax ? 1 : 0))?.Expression;
-                if (argument is not null)
+                if (Argument(call, method, parameter) is { } argument)
                 {
                     passed.Add(Of(argument, compilation.GetSemanticModel(call.SyntaxTree), depth + 1, ct));
                 }
             }
 
-            var answer = passed.Count == 0 ? Access.Protected : passed.All(p => p != Access.None) ? passed[0] : Access.None;
+            var answer = passed.Count == 0 ? Access.Protected : Agree(passed);
             index.Answers.TryAdd(parameter, answer);
             return answer;
         }
+
+        /// <summary>What a call passes for a parameter; for the <c>this</c> parameter of an extension method, its receiver.</summary>
+        private static ExpressionSyntax? Argument(InvocationExpressionSyntax call, IMethodSymbol method, IParameterSymbol parameter)
+        {
+            if (!method.IsExtensionMethod || call.Expression is not MemberAccessExpressionSyntax { Expression: var receiver })
+            {
+                return CallTarget.FindArgument(call.ArgumentList, method, parameter.Name, parameter.Ordinal)?.Expression;
+            }
+
+            if (parameter.Ordinal == 0)
+            {
+                return receiver;
+            }
+
+            // Called as receiver.Method(…): the arguments start at the second parameter.
+            var arguments = call.ArgumentList.Arguments;
+            var named = arguments.FirstOrDefault(a => a.NameColon?.Name.Identifier.ValueText == parameter.Name);
+            var index = parameter.Ordinal - 1;
+            return named?.Expression ?? (index < arguments.Count && arguments[index].NameColon is null ? arguments[index].Expression : null);
+        }
+
+        /// <summary>The access every value agrees on: the first when none is unprotected, otherwise none.</summary>
+        private static Access Agree(List<Access> values) => values.TrueForAll(v => v != Access.None) ? values[0] : Access.None;
     }
 
     /// <summary>The invocations of a compilation by the name they call, and what was found about parameters.</summary>

@@ -44,16 +44,24 @@ public sealed partial class InsecureCookieRule : ITypeScriptRule
                     yield return match;
                 }
             }
-            else if (call.Field("function") is { } callee && tree.Resolve(callee) is { } target && SessionModules.Contains(target.Module)
-                && arguments.Count > 0 && arguments[0] is { Kind: "object" } settings)
+            else if (SessionCall(tree, call, arguments) is { } match)
             {
-                var cookie = target.Module == "express-session" ? Property(settings, "cookie") is { Kind: "object" } c ? c : null : settings;
-                if (cookie is not null && TurnedOff(cookie) is { } off)
-                {
-                    yield return new TsRuleMatch(off, Message(Calls.Name(off.Field("key")!)!));
-                }
+                yield return match;
             }
         }
+    }
+
+    /// <summary>A flag turned off in the cookie settings of <c>express-session</c> or <c>cookie-session</c>.</summary>
+    private static TsRuleMatch? SessionCall(TsSyntaxTree tree, TsNode call, IReadOnlyList<TsNode> arguments)
+    {
+        if (call.Field("function") is not { } callee || tree.Resolve(callee) is not { } target || !SessionModules.Contains(target.Module)
+            || arguments.Count == 0 || arguments[0] is not { Kind: "object" } settings)
+        {
+            return null;
+        }
+
+        var cookie = target.Module == "express-session" ? Property(settings, "cookie") : settings;
+        return cookie is { Kind: "object" } && TurnedOff(cookie) is { } off ? new TsRuleMatch(off, Message(Calls.Name(off.Field("key")!)!)) : null;
     }
 
     private static TsRuleMatch? CookieCall(TsNode call, IReadOnlyList<TsNode> arguments)
@@ -70,11 +78,15 @@ public sealed partial class InsecureCookieRule : ITypeScriptRule
         }
 
         var missing = Flags.Where(f => options is null || Property(options, f) is not { Kind: "true" } && !IsComputed(Property(options, f))).ToList();
-        return missing.Count == 0
-            ? null
-            : new TsRuleMatch(
-                call,
-                $"The '{name}' cookie is set without {string.Join(" and ", missing.Select(m => m + ": true"))}, so {(missing.Contains("httpOnly") ? "scripts can read it" : "it is also sent over plain HTTP")} (CWE-1004, CWE-614). Pass {{ httpOnly: true, secure: true, sameSite: 'lax' }}.");
+        if (missing.Count == 0)
+        {
+            return null;
+        }
+
+        var risk = missing.Contains("httpOnly") ? "scripts can read it" : "it is also sent over plain HTTP";
+        return new TsRuleMatch(
+            call,
+            $"The '{name}' cookie is set without {string.Join(" and ", missing.Select(m => m + ": true"))}, so {risk} (CWE-1004, CWE-614). Pass {{ httpOnly: true, secure: true, sameSite: 'lax' }}.");
     }
 
     /// <summary>An object literal, written in place or in a variable given only that value.</summary>

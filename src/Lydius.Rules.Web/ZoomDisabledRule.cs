@@ -31,20 +31,27 @@ public sealed class ZoomDisabledRule : IHtmlRule
                 continue;
             }
 
-            var settings = Settings(content);
-            var reason = settings.GetValueOrDefault("user-scalable") is "no" or "0"
-                ? "user-scalable=no"
-                : settings.TryGetValue("maximum-scale", out var max)
-                    && double.TryParse(max, NumberStyles.Float, CultureInfo.InvariantCulture, out var scale) && scale < 2
-                    ? $"maximum-scale={max}"
-                    : null;
-            if (reason is not null)
+            if (Reason(Settings(content)) is { } reason)
             {
                 yield return new WebRuleMatch(
                     element.Tag,
                     $"The viewport sets {reason}, so users cannot zoom in to read the page (WCAG 1.4.4). Remove it.");
             }
         }
+    }
+
+    /// <summary>The setting that stops zooming: <c>user-scalable=no</c>, or a <c>maximum-scale</c> below 2; null when none does.</summary>
+    private static string? Reason(Dictionary<string, string> settings)
+    {
+        if (settings.GetValueOrDefault("user-scalable") is "no" or "0")
+        {
+            return "user-scalable=no";
+        }
+
+        return settings.TryGetValue("maximum-scale", out var max)
+            && double.TryParse(max, NumberStyles.Float, CultureInfo.InvariantCulture, out var scale) && scale < 2
+            ? $"maximum-scale={max}"
+            : null;
     }
 
     /// <summary><c>width=device-width, initial-scale=1</c> as a dictionary, keys and values lower case.</summary>

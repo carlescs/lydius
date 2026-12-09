@@ -101,9 +101,13 @@ public sealed partial class InsecureCookieRule : ICSharpRule
             .Where(a => a.Right.IsKind(SyntaxKind.TrueLiteralExpression))
             .Select(a => MemberAssignment.NameOf(a.Left)).ToHashSet(StringComparer.Ordinal);
         var missing = Flags.Where(f => !set.Contains(f)).ToList();
-        return missing.Count == 0
-            ? null
-            : new RuleMatch(invocation, $"The \"{cookie}\" cookie is set without {string.Join(" and ", missing)} = true, so {(missing.Contains("HttpOnly") ? "scripts can read it" : "it is sent over plain HTTP")} (CWE-1004, CWE-614). Set HttpOnly = true and Secure = true.");
+        if (missing.Count == 0)
+        {
+            return null;
+        }
+
+        var risk = missing.Contains("HttpOnly") ? "scripts can read it" : "it is sent over plain HTTP";
+        return new RuleMatch(invocation, $"The \"{cookie}\" cookie is set without {string.Join(" and ", missing)} = true, so {risk} (CWE-1004, CWE-614). Set HttpOnly = true and Secure = true.");
     }
 
     /// <summary>The initializer of <c>new CookieOptions { … }</c>, written in place or in a local; null when none is visible.</summary>
