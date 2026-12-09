@@ -171,9 +171,10 @@ public sealed class GitHubApiClientTests
     {
         var refused = true;
         var pending = GitHubApiClient.MarkResolved("<!-- m -->\ntext", resolved: true, pending: true);
-        var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
+        RecordingHandler handler = null!; // records each body before it answers, so the answer can read it
+        handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
         {
-            "/graphql" when request.Content!.ReadAsStringAsync().Result.Contains("reviewThreads", StringComparison.Ordinal) => Json("""
+            "/graphql" when handler.Requests[^1].Body!.Contains("reviewThreads", StringComparison.Ordinal) => Json("""
                 {"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
                   {"id":"PRRT_a","isResolved":false,"comments":{"nodes":[{"databaseId":55}]}},
                   {"id":"PRRT_b","isResolved":false,"comments":{"nodes":[{"databaseId":56}]}}]}}}}}
