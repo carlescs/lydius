@@ -11,7 +11,7 @@ internal static class QualityGate
 
     /// <param name="hasBaseline">False on the first analysis of a project: everything found is the baseline.</param>
     /// <param name="counts">Non-dismissed issue counts by scope and severity.</param>
-    /// <param name="coverage">The analysis's coverage; null when it uploaded none (ADR 0048).</param>
+    /// <param name="coverage">The analysis's coverage; null when it uploaded none (ADR 0051).</param>
     /// <param name="policy">Effective quality gate policy (project override or global server setting).</param>
     public static (GateStatus Status, string Reason) Evaluate(
         bool hasBaseline, IssueCounts counts, CoverageTotals? coverage, QualityGatePolicy policy)

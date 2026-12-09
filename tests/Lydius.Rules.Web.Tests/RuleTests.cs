@@ -54,6 +54,61 @@ public sealed class RuleTests
             """<html lang=""><body></body></html>""",
         ]),
 
+        ("html/javascript-url",
+        [
+            """<a href="javascript:alert(1)">Run</a>""",
+            """<a href="  JavaScript:void(0)" (click)="open()">Open</a>""",
+            """<iframe src="javascript:'<p>x</p>'"></iframe>""",
+            """<form action="javascript:submit()"></form>""",
+            "<a href=\"java\tscript:go()\">Go</a>",
+        ]),
+
+        ("html/password-in-get-form",
+        [
+            """<form action="/login"><input name="user"><input type="password" name="pass"></form>""",
+            """<form action="/login" method="GET"><input type="PASSWORD" name="pass"></form>""",
+            """<form><fieldset><input type="password" name="pin"></fieldset></form>""",
+        ]),
+
+        ("html/missing-label",
+        [
+            """<input type="text" name="q">""",
+            """<input name="email">""",
+            """<select name="country"><option>ES</option></select>""",
+            """<textarea name="comment"></textarea>""",
+            """<label for="other">Other</label><input id="name" type="text">""",
+            """<input type="text" title="">""",
+        ]),
+
+        ("html/missing-frame-title",
+        [
+            """<iframe src="https://maps.example.com/embed"></iframe>""",
+            """<iframe src="/widget" title=" "></iframe>""",
+            """<IFRAME SRC="/ad"></IFRAME>""",
+        ]),
+
+        ("html/positive-tabindex",
+        [
+            """<div tabindex="1">First</div>""",
+            """<button tabindex=5>Save</button>""",
+            """<a href="/a" tabindex=" +2 ">A</a>""",
+        ]),
+
+        ("html/zoom-disabled",
+        [
+            """<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">""",
+            """<meta name="viewport" content="width=device-width,user-scalable=0">""",
+            """<meta name="Viewport" content="width=device-width, maximum-scale=1.0">""",
+            """<meta name="viewport" content="width=device-width; maximum-scale=1.5">""",
+        ]),
+
+        ("html/ineffective-sandbox",
+        [
+            """<iframe src="/preview.html" sandbox="allow-scripts allow-same-origin"></iframe>""",
+            """<iframe srcdoc="<p>x</p>" sandbox="allow-same-origin allow-forms allow-scripts" title="x"></iframe>""",
+            """<iframe sandbox="ALLOW-SCRIPTS allow-same-origin" title="x"></iframe>""",
+        ]),
+
         ("css/cleartext-url",
         [
             """@import url("http://fonts.example.com/font.css");""",
@@ -79,6 +134,34 @@ public sealed class RuleTests
             "a:hover { }",
             "@media print {}",
             "<style>.x {}</style>",
+        ]),
+
+        ("css/invalid-hex-color",
+        [
+            ".a { color: #12345; }",
+            ".a { background: #fffffff; }",
+            ".a { border: 1px solid #ABCDE; }",
+            "<style>.a { color: #1234567; }</style>",
+        ]),
+
+        ("css/unknown-unit",
+        [
+            ".a { width: 10pxx; }",
+            ".a { margin: 0 2rems; }",
+            ".a { transition: opacity 1.5sec; }",
+            "@media (min-width: 40remm) { .a { color: red; } }",
+            "<style>.a { height: 50vhh; }</style>",
+        ]),
+
+        ("css/focus-outline-removed",
+        [
+            "a:focus { outline: none; }",
+            "button:FOCUS { outline: 0; color: red; }",
+            ".btn:focus, .btn:hover { outline: none !important; }",
+            "input:focus { outline-style: none; }",
+            "*:focus { outline: 2px solid blue; outline: none; }",
+            ".a:focus, .a:hover { outline: none; } .b:focus-visible { outline: 2px solid; }",
+            "<style>.menu > li:focus { outline: none; }</style>",
         ]));
 
     public static TheoryData<string, string> NearMisses => Cases(
@@ -141,6 +224,82 @@ public sealed class RuleTests
             """<div class="card"><p>Template</p></div>""",
         ]),
 
+        // Other schemes, bound URLs, the word in other attributes
+        ("html/javascript-url",
+        [
+            """<a href="https://example.com/javascript:guide">Guide</a>""",
+            """<a href="/docs/javascript">JavaScript</a>""",
+            """<a [href]="'javascript:' + code">Run</a>""",
+            """<a href="#" (click)="run()">Run</a>""",
+            """<button title="javascript:void(0)">x</button>""",
+        ]),
+
+        // POST, script-submitted forms, no password, bound method
+        ("html/password-in-get-form",
+        [
+            """<form action="/login" method="post"><input type="password" name="pass"></form>""",
+            """<form [formGroup]="form" (ngSubmit)="signIn()"><input type="password" formControlName="password"></form>""",
+            """<form @submit.prevent="login"><input type="password" v-model="password"></form>""",
+            """<form action="/search"><input type="search" name="q"></form>""",
+            """<form [method]="method"><input type="password" name="pass"></form>""",
+            """<input type="password" name="pass">""",
+        ]),
+
+        // Labels around, labels for, ARIA, title and placeholder; buttons, hidden fields, custom elements, bound ids
+        ("html/missing-label",
+        [
+            """<label>Name <input type="text" name="name"></label>""",
+            """<label for="name">Name</label><input id="name" type="text">""",
+            """<input id="name" type="text"><label for="name">Name</label>""",
+            """<input type="text" aria-label="Search">""",
+            """<input type="text" [attr.aria-labelledby]="labelId">""",
+            """<input type="text" placeholder="Search">""",
+            """<input type="hidden" name="csrf">""",
+            """<input type="submit" value="Send">""",
+            """<input type="text" hidden>""",
+            """<mat-form-field><mat-label>Name</mat-label><input matInput></mat-form-field>""",
+            """<input [id]="id" type="text">""",
+            """<input [type]="kind">""",
+        ]),
+
+        // title written or bound, ARIA names, hidden frames
+        ("html/missing-frame-title",
+        [
+            """<iframe src="https://maps.example.com/embed" title="Map of the office"></iframe>""",
+            """<iframe [src]="url" [title]="caption"></iframe>""",
+            """<iframe src="/widget" aria-label="Weather"></iframe>""",
+            """<iframe src="/pixel" aria-hidden="true"></iframe>""",
+        ]),
+
+        // 0, -1, bound and unparseable values
+        ("html/positive-tabindex",
+        [
+            """<div tabindex="0">Focusable</div>""",
+            """<div tabindex="-1">Programmatic</div>""",
+            """<div [tabindex]="2">Bound</div>""",
+            """<div [attr.tabindex]="index">Bound</div>""",
+            """<div tabindex="{{ index }}">Interpolated</div>""",
+        ]),
+
+        // Zoom allowed, other meta elements
+        ("html/zoom-disabled",
+        [
+            """<meta name="viewport" content="width=device-width, initial-scale=1">""",
+            """<meta name="viewport" content="width=device-width, maximum-scale=5, user-scalable=yes">""",
+            """<meta name="viewport" content="width=device-width, maximum-scale=2">""",
+            """<meta name="description" content="user-scalable=no">""",
+        ]),
+
+        // One of the two tokens, other origins, bound src, no sandbox
+        ("html/ineffective-sandbox",
+        [
+            """<iframe src="/preview.html" sandbox="allow-scripts" title="x"></iframe>""",
+            """<iframe src="/preview.html" sandbox="allow-same-origin" title="x"></iframe>""",
+            """<iframe src="https://widgets.example.com/embed" sandbox="allow-scripts allow-same-origin" title="x"></iframe>""",
+            """<iframe [src]="url" sandbox="allow-scripts allow-same-origin" title="x"></iframe>""",
+            """<iframe src="/preview.html" title="x"></iframe>""",
+        ]),
+
         // HTTPS, relative URLs, data URIs, this machine
         ("css/cleartext-url",
         [
@@ -170,6 +329,40 @@ public sealed class RuleTests
             ".a { /* filled in by the theme */ }",
             "@media print { .a { color: black; } }",
             "<style>.x { margin: 0; }</style>",
+        ]),
+
+        // 3, 4, 6 and 8 digits; id selectors
+        ("css/invalid-hex-color",
+        [
+            ".a { color: #abc; }",
+            ".a { color: #abcd; }",
+            ".a { color: #aabbcc; }",
+            ".a { color: #aabbccdd; }",
+            "#abcde { color: red; }",
+        ]),
+
+        // Every kind of unit, in any case; percentages in keyframes; unitless numbers
+        ("css/unknown-unit",
+        [
+            ".a { width: 10PX; margin: 1em 2rem 3vh 4vw; }",
+            ".a { transform: rotate(45deg) rotate(0.5turn); transition: all 200ms 1s; }",
+            ".a { grid-template-columns: 1fr 2fr; inline-size: 50cqi; block-size: 100dvh; }",
+            "@media (min-resolution: 2dppx) { .a { line-height: 1.5; width: 3Q; } }",
+            "@keyframes k { 50% { opacity: 0.5; } }",
+            "li:nth-child(2n+1) { color: red; }",
+        ]),
+
+        // Another focus style, :focus-visible and :focus-within, mouse-only resets, other states
+        ("css/focus-outline-removed",
+        [
+            "a:focus { outline: none; box-shadow: 0 0 0 3px blue; }",
+            "a:focus { outline: none; border-color: blue; }",
+            "a:focus { outline: none; outline: 2px solid blue; }",
+            "a:focus-visible { outline: none; }",
+            "a:focus:not(:focus-visible) { outline: none; }",
+            ".menu:focus-within { outline: 0; }",
+            "a:hover { outline: none; }",
+            "a:focus { outline: 2px solid blue; }",
         ]));
 
     [Theory]

@@ -183,7 +183,7 @@ internal static partial class AnalysisUploadValidator
         }
     }
 
-    /// <summary>Files with unique paths, each line sorted, unique, 1-based, with sane counts (ADR 0048).</summary>
+    /// <summary>Files with unique paths, each line sorted, unique, 1-based, with sane counts (ADR 0051).</summary>
     private static void ValidateCoverage(UploadedCoverage coverage, Errors errors)
     {
         if (coverage.ChangesSince is { } since && !CommitSha().IsMatch(since.Trim()))

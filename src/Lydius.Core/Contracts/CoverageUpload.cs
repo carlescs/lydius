@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Lydius.Core.Contracts;
 
 /// <summary>
-/// The code coverage of a scan, from the coverage reports the CLI read (Cobertura, LCOV, OpenCover; ADR 0048): every
+/// The code coverage of a scan, from the coverage reports the CLI read (Cobertura, LCOV, OpenCover; ADR 0051): every
 /// coverable line of every file, and which lines changed since the baseline, for coverage on new code. Only line numbers
 /// and counts: no code.
 /// </summary>

@@ -20,7 +20,7 @@ export type CoverageScope = 'Overall' | 'New';
 /** What a coverage condition counts. */
 export type CoverageMetric = 'Lines' | 'Branches';
 
-/** A minimum coverage: fails when coverage is below `minPercent` (ADR 0048). */
+/** A minimum coverage: fails when coverage is below `minPercent` (ADR 0051). */
 export interface CoverageCondition {
   readonly scope: CoverageScope;
   readonly metric: CoverageMetric;

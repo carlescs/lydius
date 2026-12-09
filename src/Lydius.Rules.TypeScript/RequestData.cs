@@ -30,7 +30,7 @@ internal static partial class RequestData
         return expression.Kind switch
         {
             "member_expression" or "subscript_expression" => RequestMember().IsMatch(expression.Text),
-            "identifier" => StringFlow.Values(expression).Any(v => Contains(v, depth + 1)) || Destructured(expression, depth),
+            "identifier" or "shorthand_property_identifier" => StringFlow.Values(expression).Any(v => Contains(v, depth + 1)) || Destructured(expression, depth),
             "template_string" => expression.NamedChildren.Where(c => c.Kind == "template_substitution").SelectMany(c => c.NamedChildren).Any(v => Contains(v, depth + 1)),
             "binary_expression" => expression.NamedChildren.Any(side => Contains(side, depth + 1)),
             "ternary_expression" => new[] { expression.Field("consequence"), expression.Field("alternative") }.OfType<TsNode>().Any(b => Contains(b, depth + 1)),

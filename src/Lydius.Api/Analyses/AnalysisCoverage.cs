@@ -3,7 +3,7 @@ using Lydius.Data.Entities;
 
 namespace Lydius.Api.Analyses;
 
-/// <summary>Moves an analysis's coverage counts between <see cref="CoverageTotals"/> and its columns (ADR 0048).</summary>
+/// <summary>Moves an analysis's coverage counts between <see cref="CoverageTotals"/> and its columns (ADR 0051).</summary>
 internal static class AnalysisCoverage
 {
     public static void Store(Analysis analysis, CoverageTotals? totals)
@@ -30,7 +30,7 @@ internal static class AnalysisCoverage
             analysis.NewCoveredBranches)
         : null;
 
-    /// <summary>The coverage an upload keeps: coverage on new code needs a baseline to be new against (ADR 0048).</summary>
+    /// <summary>The coverage an upload keeps: coverage on new code needs a baseline to be new against (ADR 0051).</summary>
     public static UploadedCoverage? Against(UploadedCoverage? uploaded, bool hasBaseline) =>
         uploaded is not null && !hasBaseline ? uploaded with { ChangesSince = null } : uploaded;
 

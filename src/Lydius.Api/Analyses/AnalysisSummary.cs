@@ -70,7 +70,7 @@ internal static class AnalysisSummary
         return md.ToString();
     }
 
-    /// <summary>Overall and new-code coverage, and the files whose changed lines are not covered (ADR 0048).</summary>
+    /// <summary>Overall and new-code coverage, and the files whose changed lines are not covered (ADR 0051).</summary>
     private static void AppendCoverage(StringBuilder md, CoverageTotals coverage, IReadOnlyList<UncoveredNewCode> uncovered)
     {
         md.Append(CultureInfo.InvariantCulture,

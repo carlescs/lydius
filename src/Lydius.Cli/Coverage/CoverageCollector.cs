@@ -8,7 +8,7 @@ using Lydius.Coverage;
 namespace Lydius.Cli.Coverage;
 
 /// <summary>
-/// The coverage a scan uploads (ADR 0048): the reports <c>--coverage</c> names, or the well-known ones found in the
+/// The coverage a scan uploads (ADR 0051): the reports <c>--coverage</c> names, or the well-known ones found in the
 /// repository, merged by file; with the lines that changed since the baseline the server will compare with, for coverage
 /// on new code. Nothing here fails the scan: a problem is a warning, and the scan goes on without (some) coverage.
 /// </summary>

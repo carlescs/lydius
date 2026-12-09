@@ -20,7 +20,7 @@ internal enum CoverageSort
     Path,
 }
 
-/// <summary>An analysis's coverage for the dashboard: totals, its files, and one file's lines (ADR 0048).</summary>
+/// <summary>An analysis's coverage for the dashboard: totals, its files, and one file's lines (ADR 0051).</summary>
 internal static class CoverageEndpoints
 {
     public static RouteGroupBuilder MapCoverageEndpoints(this RouteGroupBuilder api)

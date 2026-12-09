@@ -75,6 +75,7 @@ internal sealed class TestPlugins : IDisposable
         }
         catch (IOException)
         {
+            // Another process (an indexer, an antivirus) may hold a file open; the temp folder is cleaned up later.
         }
     }
 }

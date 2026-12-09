@@ -98,7 +98,7 @@ export class AnalysesService {
     });
   }
 
-  /** The analysis's coverage totals and a page of its files (ADR 0048). */
+  /** The analysis's coverage totals and a page of its files (ADR 0051). */
   coverage(id: Signal<string | undefined>, filter: Signal<CoverageFilter>) {
     return httpResource<CoverageFilesPage>(() => {
       const analysisId = id();

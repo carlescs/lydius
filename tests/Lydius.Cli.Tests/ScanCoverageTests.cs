@@ -4,7 +4,7 @@ using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
 
-/// <summary><c>lydius scan</c> with coverage reports (ADR 0048).</summary>
+/// <summary><c>lydius scan</c> with coverage reports (ADR 0051).</summary>
 public sealed class ScanCoverageTests : IDisposable
 {
     private const string Server = "https://lydius.test";

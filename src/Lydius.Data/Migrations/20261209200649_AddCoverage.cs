@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Lydius.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261209152105_AddCoverage : Migration
+public partial class _20261209200649_AddCoverage : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

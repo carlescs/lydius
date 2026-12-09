@@ -9,6 +9,11 @@ namespace Lydius.Data;
 
 public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
+    private static readonly ValueComparer<SeverityOverrides> SeverityOverridesComparer = new(
+        (a, b) => SeverityOverridesJson.Serialize(a) == SeverityOverridesJson.Serialize(b),
+        overrides => SeverityOverridesJson.Serialize(overrides).GetHashCode(StringComparison.Ordinal),
+        overrides => SeverityOverridesJson.Deserialize(SeverityOverridesJson.Serialize(overrides)));
+
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Branch> Branches => Set<Branch>();
@@ -73,6 +78,13 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
                         (a, b) => RuleSettingsJson.Serialize(a) == RuleSettingsJson.Serialize(b),
                         settings => RuleSettingsJson.Serialize(settings).GetHashCode(StringComparison.Ordinal),
                         settings => RuleSettingsJson.Deserialize(RuleSettingsJson.Serialize(settings))));
+            project.Property(p => p.SeverityOverrides)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasConversion(
+                    overrides => SeverityOverridesJson.Serialize(overrides),
+                    json => SeverityOverridesJson.Deserialize(json),
+                    SeverityOverridesComparer);
             project.Property(p => p.QualityGate)
                 .HasColumnType("jsonb")
                 .HasConversion(
@@ -278,6 +290,13 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.ActiveBranchWindowDays).HasDefaultValue(BranchWindowLimits.DefaultDays).HasSentinel(-1);
             settings.Property(s => s.AnalysisRetentionDays).HasDefaultValue(RetentionLimits.DefaultDays).HasSentinel(-1);
+            settings.Property(s => s.SeverityOverrides)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasConversion(
+                    overrides => SeverityOverridesJson.Serialize(overrides),
+                    json => SeverityOverridesJson.Deserialize(json),
+                    SeverityOverridesComparer);
             settings.Property(s => s.QualityGate)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb")

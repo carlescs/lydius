@@ -92,6 +92,7 @@ describe('ProjectRulesComponent', () => {
     expect(request.request.body).toEqual({
       disabledRules: ['csharp/weak-hash'],
       ruleSettings: {},
+      severityOverrides: {},
     });
     request.flush({ ...project, disabledRules: ['csharp/weak-hash'] });
     await settle();
@@ -121,6 +122,7 @@ describe('ProjectRulesComponent', () => {
         'csharp/cyclomatic-complexity': { max: 25 },
         'csharp/cognitive-complexity': { max: 30 },
       },
+      severityOverrides: {},
     });
     request.flush({
       ...project,
@@ -172,7 +174,11 @@ describe('ProjectRulesComponent', () => {
     await click(button('Save rules'));
 
     const request = http.expectOne('/api/admin/projects/p1');
-    expect(request.request.body).toEqual({ disabledRules: ['secret/jwt'], ruleSettings: {} });
+    expect(request.request.body).toEqual({
+      disabledRules: ['secret/jwt'],
+      ruleSettings: {},
+      severityOverrides: {},
+    });
     request.flush(project);
     await settle();
   });
@@ -231,5 +237,67 @@ describe('ProjectRulesComponent', () => {
     await settle();
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Unknown rules');
+  });
+
+  function severitySelect(rule: string): HTMLSelectElement {
+    return element.querySelector<HTMLSelectElement>(`select[data-severity="${rule}"]`)!;
+  }
+
+  async function choose(select: HTMLSelectElement, value: string): Promise<void> {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  it('shows the severity each rule inherits', async () => {
+    fixture.componentRef.setInput('project', {
+      ...project,
+      defaultSeverityOverrides: { 'csharp/weak-hash': 'High' },
+    });
+    await fixture.whenStable();
+
+    expect(severitySelect('csharp/weak-hash').selectedOptions[0].textContent).toContain(
+      'Inherit (High)',
+    );
+    expect(severitySelect('csharp/sql-injection').selectedOptions[0].textContent).toContain(
+      'Inherit (High)',
+    );
+    expect(severitySelect('sca/vulnerable-dependency')).toBeNull();
+    expect(element.textContent).toContain('Per advisory');
+  });
+
+  it('saves the severities the project chooses', async () => {
+    await choose(severitySelect('csharp/weak-hash'), 'Info');
+    // Choosing the inherited severity pins it against later server-wide changes.
+    await choose(severitySelect('csharp/sql-injection'), 'High');
+    await click(button('Save rules'));
+
+    const request = http.expectOne('/api/admin/projects/p1');
+    expect(request.request.body.severityOverrides).toEqual({
+      'csharp/weak-hash': 'Info',
+      'csharp/sql-injection': 'High',
+    });
+    request.flush(project);
+    await settle();
+  });
+
+  it('rolls severities back to the inherited ones', async () => {
+    fixture.componentRef.setInput('project', {
+      ...project,
+      severityOverrides: { 'csharp/weak-hash': 'Low', 'csharp/sql-injection': 'Critical' },
+    });
+    await fixture.whenStable();
+    expect(severitySelect('csharp/weak-hash').value).toBe('Low');
+
+    await choose(severitySelect('csharp/sql-injection'), '');
+    expect(button('Save rules').disabled).toBe(false);
+    await click(button('Inherit all severities'));
+    expect(severitySelect('csharp/weak-hash').value).toBe('');
+    await click(button('Save rules'));
+
+    const request = http.expectOne('/api/admin/projects/p1');
+    expect(request.request.body.severityOverrides).toEqual({});
+    request.flush(project);
+    await settle();
   });
 });

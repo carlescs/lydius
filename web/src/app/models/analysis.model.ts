@@ -31,7 +31,7 @@ export interface AnalysisSummary {
   readonly mergeRequestTitle: string | null;
   /** The merge (pull) request's web URL, when provided by the CLI. */
   readonly mergeRequestUrl: string | null;
-  /** The scan's code coverage; null or missing when it uploaded none (ADR 0048). */
+  /** The scan's code coverage; null or missing when it uploaded none (ADR 0051). */
   readonly coverage?: CoverageTotals | null;
 }
 

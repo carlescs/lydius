@@ -1,4 +1,5 @@
 using Lydius.Core.Contracts;
+using Lydius.Core.Rules;
 
 namespace Lydius.Data.Entities;
 
@@ -31,4 +32,10 @@ public sealed class ServerSettings
     /// Default quality gate policy for all projects. Projects may override this individually.
     /// </summary>
     public QualityGatePolicy QualityGate { get; set; } = QualityGatePolicy.Default;
+
+    /// <summary>
+    /// Severities every project gives rules in place of their own, by rule id, unless the project overrides them too
+    /// (ADR 0048). Values equal to a rule's own severity are not stored.
+    /// </summary>
+    public SeverityOverrides SeverityOverrides { get; set; } = [];
 }

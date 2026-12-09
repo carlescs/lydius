@@ -161,11 +161,7 @@ internal static class ScanCommand
             try
             {
                 var projectRules = await lydius.GetProjectRulesAsync(ct);
-                var disabled = projectRules.DisabledRules.ToHashSet(StringComparer.Ordinal);
-                if (disabled.Count > 0)
-                {
-                    output.WriteLine($"Rules turned off for this project: {string.Join(", ", disabled.Order(StringComparer.Ordinal))}");
-                }
+                WriteProjectRules(output, projectRules);
 
                 var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(pluginsOption), environment));
                 ScanReport.WritePlugins(output, error, catalog);
@@ -221,7 +217,7 @@ internal static class ScanCommand
         return command;
     }
 
-    /// <summary>The coverage to upload, unless <c>--no-coverage</c> (ADR 0048).</summary>
+    /// <summary>The coverage to upload, unless <c>--no-coverage</c> (ADR 0051).</summary>
     private static async Task<UploadedCoverage?> CollectCoverageAsync(
         ParseResult parseResult,
         Option<string[]> coverageOption,
@@ -288,6 +284,21 @@ internal static class ScanCommand
         var shortCommit = commit.Length > 7 ? commit[..7] : commit;
         var target = mergeRequest is null ? string.Empty : $" for merge request {mergeRequest.Id} into {mergeRequest.TargetBranch}";
         return $"Scanning {workspace.RootPath} ({branch} @ {shortCommit}){target}";
+    }
+
+    /// <summary>Says which rules the project turned off and which severities the server changed (ADR 0020, 0048).</summary>
+    private static void WriteProjectRules(TextWriter output, ProjectRulesResponse projectRules)
+    {
+        if (projectRules.DisabledRules.Count > 0)
+        {
+            output.WriteLine($"Rules turned off for this project: {string.Join(", ", projectRules.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))}");
+        }
+
+        if (projectRules.SeverityOverrides is { Count: > 0 } severities)
+        {
+            output.WriteLine("Rule severities changed on the server: "
+                + string.Join(", ", severities.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => $"{s.Key} → {s.Value}")));
+        }
     }
 
     /// <summary>The plugins folder: <c>--plugins</c>, then <c>$LYDIUS_PLUGINS</c>, then the plugins that come with the CLI.</summary>
@@ -401,10 +412,12 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, web.Problems);
         ScanReport.WriteWebScan(output, web);
 
-        var findings = Merge(
-            Enabled(sca.Findings, disabled),
-            Enabled(secrets.Findings, disabled),
-            Enabled([.. csharp.Findings, .. typescript.Findings, .. web.Findings], disabled));
+        var findings = WithSeverities(
+            Merge(
+                Enabled(sca.Findings, disabled),
+                Enabled(secrets.Findings, disabled),
+                Enabled([.. csharp.Findings, .. typescript.Findings, .. web.Findings], disabled)),
+            projectRules.SeverityOverrides);
         IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
         if (collectSnippets && secretRules.Count == 0)
         {
@@ -473,6 +486,15 @@ internal static class ScanCommand
             .. sast.Where(f => !SnippetCollector.CredentialRuleIds.Contains(f.RuleId) || !secretLines.Contains((f.Location.FilePath, f.Location.StartLine))),
         ];
     }
+
+    /// <summary>
+    /// The findings with the severities the server gave their rules (ADR 0048), before snippets are collected for them, so
+    /// the log, the CI reports and the upload agree with the dashboard.
+    /// </summary>
+    internal static List<Finding> WithSeverities(List<Finding> findings, SeverityOverrides? overrides) =>
+        overrides is not { Count: > 0 }
+            ? findings
+            : [.. findings.Select(f => f with { Severity = overrides.Apply(f.Kind, f.RuleId, f.Severity) })];
 
     /// <summary>Findings of the rules the project left on (ADR 0020).</summary>
     internal static List<Finding> Enabled(IEnumerable<Finding> findings, IReadOnlyCollection<string> disabled) =>

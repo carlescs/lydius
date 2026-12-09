@@ -65,7 +65,7 @@ internal static class DashboardEndpoints
 
         api.MapGet("/analyses/{id:guid}/dependencies", ListDependenciesAsync);
 
-        // The analysis's code coverage: totals, files and lines (ADR 0048).
+        // The analysis's code coverage: totals, files and lines (ADR 0051).
         api.MapCoverageEndpoints();
 
         api.MapOverviewEndpoints();
@@ -248,7 +248,9 @@ internal static class DashboardEndpoints
             defaultWindowDays,
             project.QualityGate,
             effectiveQualityGate,
-            defaultQualityGate));
+            defaultQualityGate,
+            project.SeverityOverrides,
+            serverSettings.SeverityOverrides));
     }
 
     private static async Task<IResult> ListMergeRequestsAsync(

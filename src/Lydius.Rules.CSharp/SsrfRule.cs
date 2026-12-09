@@ -259,7 +259,8 @@ public sealed class SsrfRule : ICSharpRule
         return false;
     }
 
-    private static string? LeadingConstantPrefix(ExpressionSyntax expression, SemanticModel model, CancellationToken ct) => expression switch
+    /// <summary>The constant text a string built at run time starts with: <c>"/items/"</c> in <c>$"/items/{id}"</c>.</summary>
+    internal static string? LeadingConstantPrefix(ExpressionSyntax expression, SemanticModel model, CancellationToken ct) => expression switch
     {
         InterpolatedStringExpressionSyntax { Contents: [InterpolatedStringTextSyntax firstText, ..] } => firstText.TextToken.ValueText,
         BinaryExpressionSyntax { RawKind: (int)SyntaxKind.AddExpression, Left: var left }

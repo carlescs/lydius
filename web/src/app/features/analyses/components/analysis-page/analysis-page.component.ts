@@ -36,7 +36,7 @@ type AnalysisTab = 'findings' | 'fixed' | 'coverage';
  * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
  * findings. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
  * findings are listed. The filter lives in the query string so filtered views can be linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed,
- * and `?tab=coverage&file=…&newOnly=true&sort=Coverage&page=2` its code coverage (ADR 0048).
+ * and `?tab=coverage&file=…&newOnly=true&sort=Coverage&page=2` its code coverage (ADR 0051).
  */
 @Component({
   selector: 'app-analysis-page',

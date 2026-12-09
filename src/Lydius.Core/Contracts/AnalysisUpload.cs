@@ -12,7 +12,7 @@ namespace Lydius.Core.Contracts;
 /// The merge (pull) request this scan is for, when CI runs it for one: the analysis is then compared with the
 /// latest analysis of the request's target branch. Null for branch scans and from CLIs older than this field.
 /// </param>
-/// <param name="Coverage">The scan's code coverage (ADR 0048); null when the CLI found no report, and from older CLIs.</param>
+/// <param name="Coverage">The scan's code coverage (ADR 0051); null when the CLI found no report, and from older CLIs.</param>
 public sealed record AnalysisUploadRequest(
     string Branch,
     string CommitSha,
@@ -136,7 +136,7 @@ public enum GateStatus
 /// The baseline's findings this scan fixed that have code, with that code, so the CLI can upload what fixed them
 /// (ADR 0041); at most <see cref="FixedFindingCode.MaxFixes"/>. Null from older servers.
 /// </param>
-/// <param name="Coverage">The analysis's coverage counts (ADR 0048); null when it uploaded none, and from older servers.</param>
+/// <param name="Coverage">The analysis's coverage counts (ADR 0051); null when it uploaded none, and from older servers.</param>
 public sealed record AnalysisUploadResponse(
     Guid AnalysisId,
     string Project,

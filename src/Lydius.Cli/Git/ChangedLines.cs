@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Lydius.Cli.Git;
 
-/// <summary>Which lines changed since a commit, by file: what coverage on new code measures (ADR 0048).</summary>
+/// <summary>Which lines changed since a commit, by file: what coverage on new code measures (ADR 0051).</summary>
 /// <param name="Since">The commit the lines are new against: where the baseline's commit and the checkout meet.</param>
 /// <param name="Lines">Added or changed lines in the working tree, by path relative to the scanned folder.</param>
 internal sealed partial record ChangedLines(string Since, IReadOnlyDictionary<string, IReadOnlySet<int>> Lines)

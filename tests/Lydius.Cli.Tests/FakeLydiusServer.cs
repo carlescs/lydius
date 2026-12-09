@@ -51,6 +51,9 @@ internal sealed class FakeLydiusServer : ILydiusServer
     /// <summary>What <see cref="GetProjectRulesAsync"/> answers.</summary>
     public List<string> DisabledRules { get; } = [];
 
+    /// <summary>The severities the server gives rules (ADR 0048); empty sends none.</summary>
+    public Lydius.Core.Rules.SeverityOverrides SeverityOverrides { get; } = [];
+
     /// <summary>The project's <c>csharp/cyclomatic-complexity</c> maximum, sent as a rule setting; null sends none (the default).</summary>
     public int? MaxCyclomaticComplexity { get; set; }
 
@@ -69,7 +72,7 @@ internal sealed class FakeLydiusServer : ILydiusServer
             }
         }
 
-        return Task.FromResult(new ProjectRulesResponse([.. DisabledRules], settings));
+        return Task.FromResult(new ProjectRulesResponse([.. DisabledRules], settings, SeverityOverrides.Count > 0 ? SeverityOverrides : null));
     }
 
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>

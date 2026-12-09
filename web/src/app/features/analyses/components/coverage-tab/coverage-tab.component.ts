@@ -19,7 +19,7 @@ import {
 import { AnalysesService } from '../../services/analyses.service';
 
 /**
- * An analysis's code coverage (ADR 0048): totals, then its files, sorted and filtered as the
+ * An analysis's code coverage (ADR 0051): totals, then its files, sorted and filtered as the
  * query string says; a file opens to list the lines no test ran, and those of them that changed.
  * Only line numbers reach the dashboard, never the code.
  */

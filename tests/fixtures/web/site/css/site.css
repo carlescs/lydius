@@ -18,3 +18,14 @@ body {
   border: 1px solid #ccc;
   padding: 2rem;
 }
+
+.button:focus {
+  outline: none;
+  color: #12345;
+}
+
+.link:focus { outline: 0; box-shadow: 0 0 0 2px #2563eb; }
+
+.sidebar {
+  width: 16remm;
+}

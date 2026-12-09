@@ -32,7 +32,7 @@ public sealed record QualityGateCondition(
     QualityGateSeverityMatch Match,
     int MaxIssues);
 
-/// <summary>Which code a coverage condition measures (ADR 0048).</summary>
+/// <summary>Which code a coverage condition measures (ADR 0051).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CoverageScope>))]
 public enum CoverageScope
 {
@@ -60,7 +60,7 @@ public sealed record CoverageCondition(CoverageScope Scope, CoverageMetric Metri
 /// An empty list always passes.
 /// </summary>
 /// <param name="Coverage">
-/// Minimum coverage conditions (ADR 0048); null or empty for none. A condition on coverage the analysis did not measure
+/// Minimum coverage conditions (ADR 0051); null or empty for none. A condition on coverage the analysis did not measure
 /// (no report, nothing coverable, no new code) passes.
 /// </param>
 public sealed record QualityGatePolicy(IReadOnlyList<QualityGateCondition> Conditions, IReadOnlyList<CoverageCondition>? Coverage = null)

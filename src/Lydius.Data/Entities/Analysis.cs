@@ -49,7 +49,7 @@ public sealed class Analysis
 
     public DependencySnapshot? DependencySnapshot { get; set; }
 
-    /// <summary>Coverable lines of the scan's coverage reports; null when it uploaded no coverage (ADR 0048).</summary>
+    /// <summary>Coverable lines of the scan's coverage reports; null when it uploaded no coverage (ADR 0051).</summary>
     public int? CoverableLines { get; set; }
 
     public int? CoveredLines { get; set; }

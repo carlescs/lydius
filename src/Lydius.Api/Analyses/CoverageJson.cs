@@ -33,7 +33,7 @@ internal sealed record StoredFileCoverage(string Path, int[][] Lines, int[]? Cha
 
 /// <summary>
 /// How an analysis's per-line coverage is stored: one <c>ContentBlob</c> of JSON, files sorted by path, changed lines
-/// kept only where they are coverable, so identical coverage is stored once (ADR 0037, 0048).
+/// kept only where they are coverable, so identical coverage is stored once (ADR 0037, 0051).
 /// </summary>
 internal static class CoverageJson
 {

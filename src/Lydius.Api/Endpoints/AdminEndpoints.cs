@@ -23,6 +23,8 @@ internal static class AdminEndpoints
     /// parameter definitions; values equal to a default are not stored (ADR 0040).
     /// <c>ActiveBranchWindowDays</c> overrides the global window (<c>0</c> shows all); <c>ClearActiveBranchWindowDays</c> resets to the global default.
     /// <c>QualityGate</c> overrides the global quality gate policy; <c>ClearQualityGate</c> resets to the global default.
+    /// <c>SeverityOverrides</c> replaces the project's severity overrides (rule id → severity; ADR 0048): a rule left out
+    /// inherits the server-wide override, or else its own severity.
     /// </summary>
     public sealed record UpdateProjectRequest(
         string? Name,
@@ -33,7 +35,8 @@ internal static class AdminEndpoints
         int? ActiveBranchWindowDays = null,
         bool ClearActiveBranchWindowDays = false,
         QualityGatePolicy? QualityGate = null,
-        bool ClearQualityGate = false);
+        bool ClearQualityGate = false,
+        SeverityOverrides? SeverityOverrides = null);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
@@ -46,7 +49,8 @@ internal static class AdminEndpoints
         IReadOnlyList<string> DisabledRules,
         RuleSettings RuleSettings,
         int? ActiveBranchWindowDays,
-        QualityGatePolicy? QualityGate = null);
+        QualityGatePolicy? QualityGate = null,
+        SeverityOverrides? SeverityOverrides = null);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -119,6 +123,17 @@ internal static class AdminEndpoints
             return Results.ValidationProblem(ruleErrors);
         }
 
+        SeverityOverrides? severityOverrides = null;
+        if (request.SeverityOverrides is not null)
+        {
+            (severityOverrides, var overrideErrors) = RuleSettingsValidator.ValidateSeverityOverrides(
+                rules, request.SeverityOverrides, project.SeverityOverrides, dropDefaults: false);
+            if (overrideErrors is not null)
+            {
+                return Results.ValidationProblem(overrideErrors);
+            }
+        }
+
         if (name != project.Name && await db.Projects.AnyAsync(p => p.Name == name && p.Id != id, ct))
         {
             return NameTaken(name);
@@ -137,6 +152,11 @@ internal static class AdminEndpoints
         project.RepoUrl = repoUrl;
         project.MainBranch = mainBranch;
         ApplyRules(project, request, ruleSettings);
+        if (severityOverrides is not null)
+        {
+            project.SeverityOverrides = severityOverrides;
+        }
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -148,7 +168,8 @@ internal static class AdminEndpoints
             project.DisabledRules,
             project.RuleSettings,
             project.ActiveBranchWindowDays,
-            project.QualityGate));
+            project.QualityGate,
+            project.SeverityOverrides));
     }
 
     private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, CancellationToken ct)

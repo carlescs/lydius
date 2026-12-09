@@ -15,7 +15,7 @@ internal interface ILydiusServer : IAdvisorySource
 
     /// <summary>
     /// The analysis an upload of <paramref name="branch"/> (into <paramref name="targetBranch"/> for a merge request) would be
-    /// compared with; null when there is none, or the server predates the question (ADR 0048).
+    /// compared with; null when there is none, or the server predates the question (ADR 0051).
     /// </summary>
     Task<ProjectBaselineResponse?> GetBaselineAsync(string branch, string? targetBranch, CancellationToken ct);
 

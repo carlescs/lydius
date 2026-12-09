@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 [DbContext(typeof(LydiusDbContext))]
-[Migration("20261209152105_AddCoverage")]
-partial class _20261209152105_AddCoverage
+[Migration("20261209153206_SeverityOverrides")]
+partial class _20261209153206_SeverityOverrides
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -122,22 +122,6 @@ partial class _20261209152105_AddCoverage
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
-                b.Property<int?>("CoverableBranches")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("CoverableLines")
-                    .HasColumnType("integer");
-
-                b.Property<string>("CoverageHash")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
-
-                b.Property<int?>("CoveredBranches")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("CoveredLines")
-                    .HasColumnType("integer");
-
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -173,18 +157,6 @@ partial class _20261209152105_AddCoverage
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
 
-                b.Property<int?>("NewCoverableBranches")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("NewCoverableLines")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("NewCoveredBranches")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("NewCoveredLines")
-                    .HasColumnType("integer");
-
                 b.Property<int>("NewIssues")
                     .HasColumnType("integer");
 
@@ -195,9 +167,6 @@ partial class _20261209152105_AddCoverage
                 b.HasKey("Id");
 
                 b.HasIndex("BaselineAnalysisId");
-
-                b.HasIndex("CoverageHash")
-                    .HasFilter("\"CoverageHash\" IS NOT NULL");
 
                 b.HasIndex("DependencySnapshotId")
                     .HasFilter("\"DependencySnapshotId\" IS NOT NULL");
@@ -549,6 +518,12 @@ partial class _20261209152105_AddCoverage
                     .HasColumnType("jsonb")
                     .HasDefaultValueSql("'{}'::jsonb");
 
+                b.Property<string>("SeverityOverrides")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(64)
@@ -633,6 +608,12 @@ partial class _20261209152105_AddCoverage
                     .ValueGeneratedOnAdd()
                     .HasColumnType("jsonb")
                     .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb");
+
+                b.Property<string>("SeverityOverrides")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
 
                 b.HasKey("Id");
 
@@ -846,19 +827,12 @@ partial class _20261209152105_AddCoverage
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Lydius.Data.Entities.ContentBlob", "CoverageBlob")
-                    .WithMany()
-                    .HasForeignKey("CoverageHash")
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 b.HasOne("Lydius.Data.Entities.DependencySnapshot", "DependencySnapshot")
                     .WithMany()
                     .HasForeignKey("DependencySnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.Navigation("Branch");
-
-                b.Navigation("CoverageBlob");
 
                 b.Navigation("DependencySnapshot");
             });

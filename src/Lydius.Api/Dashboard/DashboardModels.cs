@@ -14,7 +14,7 @@ namespace Lydius.Api.Dashboard;
 /// <param name="DismissedIssues">Issues the analysis reports that are dismissed as false positive or won't fix.</param>
 /// <param name="MergeRequestTitle">The merge (pull) request's title, when sent by the CLI.</param>
 /// <param name="MergeRequestUrl">The merge (pull) request's web URL, when sent by the CLI.</param>
-/// <param name="Coverage">The scan's coverage counts; null when it uploaded no coverage (ADR 0048).</param>
+/// <param name="Coverage">The scan's coverage counts; null when it uploaded no coverage (ADR 0051).</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -35,7 +35,7 @@ public sealed record AnalysisSummary(
     CoverageTotals? Coverage = null)
 {
     /// <summary>
-    /// The coverage totals stored on an analysis; null when it uploaded none (ADR 0048). Called in query projections,
+    /// The coverage totals stored on an analysis; null when it uploaded none (ADR 0051). Called in query projections,
     /// where EF Core runs it on the selected columns.
     /// </summary>
     public static CoverageTotals? CoverageOf(
@@ -99,7 +99,9 @@ public sealed record ProjectDetail(
     int DefaultBranchWindowDays = BranchWindowLimits.DefaultDays,
     QualityGatePolicy? QualityGate = null,
     QualityGatePolicy? EffectiveQualityGate = null,
-    QualityGatePolicy? DefaultQualityGate = null);
+    QualityGatePolicy? DefaultQualityGate = null,
+    SeverityOverrides? SeverityOverrides = null,
+    SeverityOverrides? DefaultSeverityOverrides = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,
@@ -234,7 +236,7 @@ public sealed record Overview(
 /// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its findings per severity.</summary>
 public sealed record TrendPoint(AnalysisSummary Analysis, IReadOnlyList<SeverityCount> Severities);
 
-/// <summary>One file of an analysis's coverage (ADR 0048).</summary>
+/// <summary>One file of an analysis's coverage (ADR 0051).</summary>
 /// <param name="NewCoverableLines">Coverable lines that changed since the baseline; 0 when none did or it is unknown.</param>
 public sealed record CoverageFileItem(
     string Path,

@@ -7,7 +7,7 @@ using Lydius.Testing;
 
 namespace Lydius.Api.Tests;
 
-/// <summary>Uploading coverage, the baseline the CLI diffs against, coverage in the gate and summary, and its dashboard reads (ADR 0048).</summary>
+/// <summary>Uploading coverage, the baseline the CLI diffs against, coverage in the gate and summary, and its dashboard reads (ADR 0051).</summary>
 public sealed class CoverageTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

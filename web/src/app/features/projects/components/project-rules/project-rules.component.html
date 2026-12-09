@@ -14,7 +14,8 @@
     <p class="text-sm text-fg-muted">
       {{ enabledCount() }} of {{ rules.value().length }} rules run on this project. Findings of
       rules turned off are left out of scans and the quality gate; their open issues stay as they
-      were.
+      were. A rule's severity is inherited from the server's settings unless the project chooses its
+      own; changes apply from the next scan.
     </p>
 
     @for (group of groups(); track group.key) {
@@ -48,26 +49,37 @@
         <ul class="flex flex-col divide-y divide-line">
           @for (rule of group.rules; track rule.id) {
             <li class="py-2 first:pt-0 last:pb-0">
-              <label class="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  class="mt-0.5 size-4 shrink-0 accent-primary"
-                  [checked]="isEnabled(rule.id)"
-                  [disabled]="busy()"
-                  [attr.data-rule]="rule.id"
-                  (change)="toggle(rule.id, $any($event.target).checked)"
-                />
-                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {{ rule.name }}
-                    @if (rule.severity) {
-                      <app-severity-badge [severity]="rule.severity" />
-                    }
+              <div class="flex flex-wrap items-start gap-3">
+                <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    class="mt-0.5 size-4 shrink-0 accent-primary"
+                    [checked]="isEnabled(rule.id)"
+                    [disabled]="busy()"
+                    [attr.data-rule]="rule.id"
+                    (change)="toggle(rule.id, $any($event.target).checked)"
+                  />
+                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span class="text-sm font-medium">{{ rule.name }}</span>
+                    <code class="sub break-all">{{ rule.id }}</code>
+                    <span class="sub">{{ rule.description }}</span>
                   </span>
-                  <code class="sub break-all">{{ rule.id }}</code>
-                  <span class="sub">{{ rule.description }}</span>
-                </span>
-              </label>
+                </label>
+                @if (inherited(rule); as fallback) {
+                  <app-severity-select
+                    class="ml-7 sm:ml-0"
+                    [ruleId]="rule.id"
+                    [ruleName]="rule.name"
+                    [value]="overrideOf(rule)"
+                    [fallback]="fallback"
+                    fallbackLabel="Inherit"
+                    [disabled]="busy()"
+                    (valueChange)="setOverride(rule, $event)"
+                  />
+                } @else {
+                  <span class="sub ml-7 whitespace-nowrap sm:ml-0">Per advisory</span>
+                }
+              </div>
               @if (rule.parameters.length > 0) {
                 <div
                   class="mt-2 ml-7 flex flex-col gap-3"
@@ -92,6 +104,15 @@
     }
 
     <div class="actions">
+      <button
+        type="button"
+        class="btn"
+        data-test="reset-severities"
+        (click)="resetOverrides()"
+        [disabled]="busy() || overrideCount() === 0"
+      >
+        Inherit all severities
+      </button>
       <button type="button" class="btn" (click)="reset()" [disabled]="busy() || !dirty()">
         Discard changes
       </button>

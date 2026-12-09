@@ -1,6 +1,6 @@
 # 0047 — HTML and CSS rules
 
-Status: accepted (M9)
+Status: accepted (M9). More rules in ADR 0048.
 
 ## Context
 

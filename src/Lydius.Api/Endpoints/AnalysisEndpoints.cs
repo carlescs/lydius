@@ -3,7 +3,9 @@ using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dependencies;
 using Lydius.Api.Notifications;
+using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
+using Lydius.Core.Rules;
 using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -63,7 +65,7 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
-        // Before it uploads, the CLI asks what its scan will be compared with, to tell which lines are new (ADR 0048).
+        // Before it uploads, the CLI asks what its scan will be compared with, to tell which lines are new (ADR 0051).
         api.MapGet("/project/baseline", async (
             string? branch, string? targetBranch, ClaimsPrincipal user, AnalysisService service, CancellationToken ct) =>
         {
@@ -78,15 +80,19 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
-        // The CLI asks which rules the token's project turned off, and its rule parameters, before it scans (ADR 0020, 0040).
+        // The CLI asks which rules the token's project turned off, its rule parameters and the severities that replace
+        // the rules' own before it scans (ADR 0020, 0040, 0048).
         api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
         {
             var projectId = user.GetProjectId();
-            var rules = await db.Projects
+            var project = await db.Projects
+                .AsNoTracking()
                 .Where(p => p.Id == projectId)
-                .Select(p => new ProjectRulesResponse(p.DisabledRules, p.RuleSettings))
+                .Select(p => new { p.DisabledRules, p.RuleSettings, p.SeverityOverrides })
                 .SingleAsync(ct);
-            return rules;
+            var global = await ServerSettingsStore.SeverityOverridesAsync(db, ct);
+            return new ProjectRulesResponse(
+                project.DisabledRules, project.RuleSettings, SeverityOverrides.Merge(global, project.SeverityOverrides));
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 

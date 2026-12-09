@@ -27,6 +27,12 @@ public sealed class Project
     public RuleSettings RuleSettings { get; set; } = [];
 
     /// <summary>
+    /// Severities the project gives rules in place of their own, by rule id (ADR 0048). They win over the server-wide
+    /// overrides; a rule left out inherits the server's override, or else keeps its plugin's severity.
+    /// </summary>
+    public SeverityOverrides SeverityOverrides { get; set; } = [];
+
+    /// <summary>
     /// Optional per-project override for how many days a branch or merge request stays visible in the default list
     /// (<c>null</c> inherits the global server setting; <c>0</c> shows all).
     /// </summary>

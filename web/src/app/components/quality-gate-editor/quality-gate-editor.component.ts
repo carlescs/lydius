@@ -26,7 +26,7 @@ import { IconComponent } from '../icon/icon.component';
 /**
  * Edits the conditions of a {@link QualityGatePolicy}: issue conditions (scope, severity, match
  * mode and maximum allowed issue count) and minimum coverage conditions (scope, metric and
- * minimum percentage; ADR 0048).
+ * minimum percentage; ADR 0051).
  */
 @Component({
   selector: 'app-quality-gate-editor',
