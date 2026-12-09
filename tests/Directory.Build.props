@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Code coverage for dotnet test (CI sends the reports to the Lydius scan; see tests/CodeCoverage.xml). -->
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

@@ -119,14 +119,24 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
       - name: Build
         run: dotnet build Lydius.slnx -c Release
+      # Also writes a Cobertura coverage report per test project (tests/CodeCoverage.xml keeps only the Lydius
+      # assemblies), which the Lydius scan job uploads.
       - name: Test
         run: |
           dotnet test --solution Lydius.slnx -c Release --no-build \
-            --results-directory "$RUNNER_TEMP/test-results" --results-directory-layout per-module --report-xunit-junit
+            --results-directory "$RUNNER_TEMP/test-results" --results-directory-layout per-module --report-xunit-junit \
+            --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml \
+            --coverage-settings "$GITHUB_WORKSPACE/tests/CodeCoverage.xml"
       # Totals in the job summary, and each failed test annotated on its source line.
       - name: Test report
         if: ${{ !cancelled() }}
         run: node scripts/ci/junit-summary.mjs --title "Backend tests" "$RUNNER_TEMP/test-results"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage
+          path: ${{ runner.temp }}/test-results/**/coverage.cobertura.xml
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -137,8 +147,10 @@ jobs:
   # Lydius scans its own repository with the latest released CLI. Needs the LYDIUS_TOKEN secret (the project's CI
   # token); without it (fork and Dependabot PRs get no secrets) the job does nothing. On pull requests the quality gate
   # is blocking; on main (the Release workflow) a failed gate is reported but does not stop the release.
+  # Runs after the test jobs, so the scan uploads their coverage reports (ADR 0051).
   lydius:
     name: Lydius scan
+    needs: [backend, frontend]
     if: ${{ !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -159,8 +171,17 @@ jobs:
           else
             echo "::notice title=Lydius scan skipped::No LYDIUS_TOKEN secret available to this run."
           fi
+      # Full history: new-code coverage diffs against the baseline analysis's commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.token.outputs.present == 'true'
+        with:
+          fetch-depth: 0
+      # Into TestResults/ (git-ignored, so the scan doesn't analyze the reports themselves).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.token.outputs.present == 'true'
+        with:
+          pattern: '*-coverage'
+          path: TestResults
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.token.outputs.present == 'true'
         with:
@@ -184,13 +205,16 @@ jobs:
           gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Lydius.Cli.*.nupkg' --dir "$RUNNER_TEMP/lydius-cli"
           dotnet tool install --global Lydius.Cli --add-source "$RUNNER_TEMP/lydius-cli"
       # Test fixtures are deliberately vulnerable (lockfiles, a C# project), so they stay out of the scan.
+      # --coverage warns if the test jobs' reports are missing.
       - name: Scan
         if: steps.token.outputs.present == 'true'
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         env:
           LYDIUS_TOKEN: ${{ secrets.LYDIUS_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: lydius scan --path . --solution Lydius.slnx --exclude 'tests/fixtures/**'
+        run: |
+          lydius scan --path . --solution Lydius.slnx --exclude 'tests/fixtures/**' \
+            --coverage 'TestResults/backend-coverage/**/coverage.cobertura.xml' 'TestResults/frontend-coverage/**/cobertura-coverage.xml'
 
   frontend:
     name: Frontend (Angular)
@@ -210,11 +234,20 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run format:check
       - run: npm run build
+      # Also writes a Cobertura coverage report, which the Lydius scan job uploads.
       - name: Test
-        run: npm test -- --reporters default --reporters junit --output-file "$RUNNER_TEMP/test-results/junit.xml"
+        run: |
+          npm test -- --reporters default --reporters junit --output-file "$RUNNER_TEMP/test-results/junit.xml" \
+            --coverage --coverage-reporters cobertura --coverage-reporters text-summary
       - name: Test report
         if: ${{ !cancelled() }}
         run: node ../scripts/ci/junit-summary.mjs --title "Frontend tests" --base . "$RUNNER_TEMP/test-results"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-coverage
+          path: web/coverage/lydius-web/cobertura-coverage.xml
+          if-no-files-found: error
+          retention-days: 1
 
   # Builds and smoke-tests both images (API + dashboard, worker) for both published architectures, each on a native
   # runner (no emulation), so arm64 problems show up before main. Builds from source, so it doesn't wait for the
