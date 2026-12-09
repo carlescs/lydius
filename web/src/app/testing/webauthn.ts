@@ -12,6 +12,10 @@ export class FakeWebAuthn {
   /** When set, `get` and `create` fail with it, as the browser does. */
   error?: unknown;
   readonly requests: { options: unknown; autofill?: boolean; signal?: AbortSignal }[] = [];
+  /** Picks `credential` in the latest autofill request's suggestions, as the user would. */
+  pickFromAutofill: () => void = () => {
+    throw new Error('No autofill request is pending.');
+  };
 
   unavailableReason(): string | null {
     return this.isSupported ? null : 'This browser cannot create passkeys.';
@@ -32,7 +36,14 @@ export class FakeWebAuthn {
     this.requests.push({ options, autofill, signal });
     if (autofill) {
       // Like the browser: wait until the user picks a passkey, or the request is aborted.
-      return new Promise((resolve) => signal?.addEventListener('abort', () => resolve(null)));
+      return new Promise((resolve) => {
+        if (signal?.aborted) {
+          resolve(null);
+          return;
+        }
+        this.pickFromAutofill = () => resolve(this.credential);
+        signal?.addEventListener('abort', () => resolve(null));
+      });
     }
     return this.error ? Promise.reject(this.error) : Promise.resolve(this.credential);
   }

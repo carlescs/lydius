@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import {
   CreateAdminRequest,
   CurrentUser,
@@ -67,9 +67,19 @@ export class AuthService {
   async signInWithPasskey(
     options: { autofill?: boolean; signal?: AbortSignal } = {},
   ): Promise<CurrentUser | null> {
-    const requestOptions = await firstValueFrom(
-      this.api.post<PublicKeyCredentialRequestOptionsJSON>('/auth/passkey/options', {}),
+    // Aborting also cancels a pending options request: its answer would replace the challenge
+    // cookie of the request that took over.
+    const options$ = this.api.post<PublicKeyCredentialRequestOptionsJSON>(
+      '/auth/passkey/options',
+      {},
     );
+    const requestOptions = await firstValueFrom(
+      options.signal ? options$.pipe(takeUntil(fromEvent(options.signal, 'abort'))) : options$,
+      { defaultValue: null },
+    );
+    if (!requestOptions) {
+      return null;
+    }
     const credential = await this.webAuthn.get(requestOptions, options);
     if (!credential) {
       return null;
