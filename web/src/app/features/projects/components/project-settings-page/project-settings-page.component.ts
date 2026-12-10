@@ -8,9 +8,16 @@ import { ProjectQualityGateComponent } from '../project-quality-gate/project-qua
 import { ProjectRulesComponent } from '../project-rules/project-rules.component';
 import { ProjectSettingsComponent } from '../project-settings/project-settings.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 export type ProjectSettingsSection = 'general' | 'rules' | 'quality-gate';
+
+const SECTION_NAMES: Record<ProjectSettingsSection, string> = {
+  general: 'Settings',
+  rules: 'Rules',
+  'quality-gate': 'Quality gate',
+};
 
 /**
  * `/settings/projects/:projectId[/rules|/quality-gate]`: a project's settings, General (name,
@@ -21,6 +28,7 @@ export type ProjectSettingsSection = 'general' | 'rules' | 'quality-gate';
 @Component({
   selector: 'app-project-settings-page',
   imports: [
+    PageHeaderComponent,
     SkeletonComponent,
     LoadErrorComponent,
     RouterLink,
@@ -40,7 +48,10 @@ export class ProjectSettingsPageComponent {
   readonly section = input<ProjectSettingsSection>('general');
 
   protected readonly project = inject(ProjectsService).project(this.projectId);
-  private readonly tabTitle = pageTitle(this.project, (p) => ['Settings', p.name]);
+  private readonly tabTitle = pageTitle(this.project, (p) => [
+    SECTION_NAMES[this.section()],
+    p.name,
+  ]);
 
   constructor() {
     const sidebar = inject(SidebarService);

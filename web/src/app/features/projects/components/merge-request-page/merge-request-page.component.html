@@ -29,7 +29,7 @@
         </p>
         @if (mr.url) {
           <a pageActions class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
-            Open PR/MR
+            Open on {{ mr.url | codeHost }}
             <app-icon name="external-link" class="size-4" />
           </a>
         }
@@ -49,7 +49,6 @@
             class="metric-tile"
             [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
             [queryParams]="panel.queryParams"
-            [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of the latest run'"
           >
             <span class="metric-label">{{ panel.label }}</span>
             <span class="metric-value">{{ latest[panel.count] }}</span>
@@ -132,7 +131,7 @@
                   <tr>
                     <td>
                       <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
-                        a.createdAt | date: 'medium'
+                        a.createdAt | when
                       }}</a>
                     </td>
                     <td class="hidden sm:table-cell">

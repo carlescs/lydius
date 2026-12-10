@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { editor } from 'monaco-editor/editor/editor.api';
-import { Monaco, MonacoLoaderService } from '../../services/monaco-loader.service';
+import { Monaco, MonacoLoaderService, DARK_THEME } from '../../services/monaco-loader.service';
 import { ThemeService } from '../../services/theme.service';
 
 /** Lines `start` to `end` (inclusive) of the file, as numbered in the viewer. */
@@ -98,7 +98,7 @@ export class CodeViewerComponent {
     // Monaco's theme is global; every viewer sets the same one, following the user's theme.
     effect(() => {
       if (!this.ready()) return;
-      this.monaco!.editor.setTheme(this.scheme() === 'dark' ? 'vs-dark' : 'vs');
+      this.monaco!.editor.setTheme(this.scheme() === 'dark' ? DARK_THEME : 'vs');
     });
 
     afterRenderEffect(() => {

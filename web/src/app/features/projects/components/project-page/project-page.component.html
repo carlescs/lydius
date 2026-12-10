@@ -63,9 +63,7 @@
               >
                 <code>{{ latest.commitSha | shortSha }}</code>
                 <span aria-hidden="true">·</span>
-                <time [attr.datetime]="latest.createdAt">{{
-                  latest.createdAt | date: 'MMM d, HH:mm'
-                }}</time>
+                <time [attr.datetime]="latest.createdAt">{{ latest.createdAt | when }}</time>
                 <a
                   class="ml-auto inline-flex items-center gap-0.5 font-medium"
                   [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
@@ -263,7 +261,7 @@
                     <tr>
                       <td>
                         <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
-                          a.createdAt | date: 'MMM d, y, HH:mm'
+                          a.createdAt | when
                         }}</a>
                       </td>
                       <td class="hidden sm:table-cell">

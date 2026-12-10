@@ -16,6 +16,7 @@ import { ResetPasswordDialogComponent } from '../reset-password-dialog/reset-pas
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * Admins list, add and remove users, change their role and reset their password. `?q=…&role=admin` searches
@@ -23,7 +24,14 @@ import { ToastService } from '../../../../services/toast.service';
  */
 @Component({
   selector: 'app-users-page',
-  imports: [SkeletonComponent, LoadErrorComponent, DatePipe, IconComponent, ListToolbarComponent],
+  imports: [
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
+    DatePipe,
+    IconComponent,
+    ListToolbarComponent,
+  ],
   templateUrl: './users-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

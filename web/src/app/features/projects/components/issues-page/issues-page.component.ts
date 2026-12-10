@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -32,6 +31,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toCategory = (value: unknown): FindingCategory =>
   value === 'advisories' ? 'advisories' : 'code';
@@ -48,9 +48,9 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
 @Component({
   selector: 'app-issues-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     PagerComponent,
     SegmentedBarComponent,

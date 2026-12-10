@@ -8,34 +8,34 @@
     </p>
   } @else if (result.coverage; as c) {
     <dl
-      class="flex flex-wrap gap-x-8 gap-y-4 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
+      class="flex flex-wrap gap-x-8 gap-y-4 [&_dd:not(.sub)]:text-2xl [&_dd:not(.sub)]:font-semibold [&_dd:not(.sub)]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
       aria-label="Coverage"
     >
       <div>
         <dt>Lines</dt>
         <dd>{{ c.linePercent | coveragePercent }}</dd>
-        <p class="sub">{{ c.coveredLines }} of {{ c.coverableLines }} covered</p>
+        <dd class="sub">{{ c.coveredLines }} of {{ c.coverableLines }} covered</dd>
       </div>
       @if (c.branches > 0) {
         <div>
           <dt>Branches</dt>
           <dd>{{ c.branchPercent | coveragePercent }}</dd>
-          <p class="sub">{{ c.coveredBranches }} of {{ c.branches }} covered</p>
+          <dd class="sub">{{ c.coveredBranches }} of {{ c.branches }} covered</dd>
         </div>
       }
       <div>
         <dt>New code</dt>
         @if (c.newCoverableLines === null) {
           <dd class="text-fg-muted">–</dd>
-          <p class="sub">Not measured: no baseline, or the scan could not diff with it</p>
+          <dd class="sub">Not measured: no baseline, or the scan could not diff with it</dd>
         } @else if (c.newCoverableLines === 0) {
           <dd class="text-fg-muted">–</dd>
-          <p class="sub">No coverable line changed</p>
+          <dd class="sub">No coverable line changed</dd>
         } @else {
           <dd>{{ c.newLinePercent | coveragePercent }}</dd>
-          <p class="sub">
+          <dd class="sub">
             {{ c.newCoveredLines }} of {{ c.newCoverableLines }} changed lines covered
-          </p>
+          </dd>
         }
       </div>
     </dl>

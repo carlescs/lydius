@@ -16,7 +16,7 @@
         <a [routerLink]="['/projects', projectId(), 'analyses', a.id]"
           >analysis of <code>{{ a.commitSha | shortSha }}</code></a
         >
-        on {{ a.branchName }}, {{ a.createdAt | date: 'medium' }}
+        on {{ a.branchName }}, {{ a.createdAt | when }}
       </p>
     }
 
@@ -410,7 +410,7 @@
                     [attr.aria-pressed]="!ecosystem()"
                     (click)="setEcosystem(undefined)"
                   >
-                    All <span class="tabular-nums opacity-80">{{ items().length }}</span>
+                    All <span class="tabular-nums">{{ items().length }}</span>
                   </button>
                   @for (e of ecosystems(); track e.ecosystem) {
                     <button
@@ -424,7 +424,7 @@
                       [attr.aria-pressed]="ecosystem() === e.ecosystem"
                       (click)="setEcosystem(e.ecosystem)"
                     >
-                      {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
+                      {{ e.label }} <span class="tabular-nums">{{ e.count }}</span>
                     </button>
                   }
                 </div>

@@ -11,6 +11,7 @@ import {
 import { ExternalLoginsService } from '../../services/external-logins.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * The signed-in user's accounts at OpenID Connect providers (ADR 0053): connect one, so it signs
@@ -19,7 +20,7 @@ import { ToastService } from '../../../../services/toast.service';
  */
 @Component({
   selector: 'app-connected-accounts-card',
-  imports: [LoadErrorComponent, DatePipe, IconComponent],
+  imports: [WhenPipe, LoadErrorComponent, DatePipe, IconComponent],
   templateUrl: './connected-accounts-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

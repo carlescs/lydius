@@ -127,8 +127,10 @@
                           [href]="mr.url"
                           rel="noopener noreferrer"
                           target="_blank"
-                          [attr.aria-label]="'Open merge request #' + mr.id + ' on host'"
-                          title="Open PR/MR on host"
+                          [attr.aria-label]="
+                            'Open merge request #' + mr.id + ' on ' + (mr.url | codeHost)
+                          "
+                          [title]="'Open on ' + (mr.url | codeHost)"
                         >
                           <app-icon name="external-link" class="size-4" />
                         </a>
@@ -155,7 +157,7 @@
                   <td class="hidden md:table-cell">
                     <a
                       [routerLink]="['/projects', projectId(), 'analyses', mr.latestAnalysis.id]"
-                      >{{ mr.latestAnalysis.createdAt | date: 'medium' }}</a
+                      >{{ mr.latestAnalysis.createdAt | when }}</a
                     >
                   </td>
                 </tr>

@@ -53,7 +53,7 @@
               Added {{ device.createdAt | date: 'mediumDate' }} ·
               {{
                 device.lastSentAt
-                  ? 'last notified ' + (device.lastSentAt | date: 'medium')
+                  ? 'last notified ' + (device.lastSentAt | when)
                   : 'not notified yet'
               }}
             </div>

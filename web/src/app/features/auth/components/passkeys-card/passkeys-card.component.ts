@@ -9,6 +9,7 @@ import { PasskeysService } from '../../services/passkeys.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * The signed-in user's passkeys on the account page: list, add, remove (ADR 0017). While an admin
@@ -16,7 +17,14 @@ import { ToastService } from '../../../../services/toast.service';
  */
 @Component({
   selector: 'app-passkeys-card',
-  imports: [SkeletonComponent, LoadErrorComponent, DatePipe, ReactiveFormsModule, IconComponent],
+  imports: [
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
+    DatePipe,
+    ReactiveFormsModule,
+    IconComponent,
+  ],
   templateUrl: './passkeys-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

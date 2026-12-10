@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -36,6 +36,7 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { SearchShortcutDirective } from '../../../../directives/search-shortcut.directive';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toView = (value: unknown): DependencyView =>
   value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
@@ -51,10 +52,10 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
 @Component({
   selector: 'app-dependencies-page',
   imports: [
+    WhenPipe,
     SearchShortcutDirective,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     IconComponent,
     ShortShaPipe,

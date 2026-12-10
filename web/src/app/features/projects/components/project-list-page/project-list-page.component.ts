@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +25,7 @@ import { ProjectSummary, ProjectTrendPoint } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 export type ProjectStatusFilter = 'all' | 'failed' | 'passed' | 'unanalyzed';
 export type ProjectSort = 'status' | 'issues' | 'severe' | 'recent' | 'name';
@@ -67,9 +68,9 @@ function statusRank(status: ProjectRow['status']): number {
 @Component({
   selector: 'app-project-list-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     GateBadgeComponent,
     IconComponent,

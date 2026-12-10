@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { DatePipe, LowerCasePipe } from '@angular/common';
+import { LowerCasePipe } from '@angular/common';
 import {
   afterRenderEffect,
   booleanAttribute,
@@ -30,6 +30,7 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
 import { isShortcutKey } from '../../../../services/keyboard';
+import { useShortcuts } from '../../../../services/shortcuts.service';
 import { ToastService } from '../../../../services/toast.service';
 import { RulesService } from '../../../rules/services/rules.service';
 import {
@@ -56,6 +57,7 @@ import {
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 import { nameProjectMenu } from '../../../projects/project-menus';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
@@ -82,9 +84,9 @@ export interface FindingNeighbour {
 @Component({
   selector: 'app-finding-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     LowerCasePipe,
     RouterLink,
     CodeViewerComponent,
@@ -240,6 +242,10 @@ export class FindingPageComponent {
   }
 
   /** `j` opens the next finding of the list and `k` the previous one, as in most review tools. */
+  private readonly shortcuts = useShortcuts([
+    { keys: ['j'], action: 'Next finding' },
+    { keys: ['k'], action: 'Previous finding' },
+  ]);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   /** Set by `j`/`k`: once the next finding shows, focus goes to its heading, so readers hear it. */
   private focusHeading = false;

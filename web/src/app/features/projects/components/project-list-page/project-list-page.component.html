@@ -204,7 +204,7 @@
                           }
                           @if (row.critical > 0) {
                             <span
-                              class="inline-flex items-center gap-1 rounded bg-severity-critical/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-severity-critical tabular-nums"
+                              class="inline-flex items-center gap-1 rounded bg-severity-critical/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-fg tabular-nums"
                               [title]="row.critical + ' critical'"
                             >
                               {{ row.critical }} crit
@@ -212,7 +212,7 @@
                           }
                           @if (row.high > 0) {
                             <span
-                              class="inline-flex items-center gap-1 rounded bg-severity-high/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-severity-high tabular-nums"
+                              class="inline-flex items-center gap-1 rounded bg-severity-high/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-fg tabular-nums"
                               [title]="row.high + ' high'"
                             >
                               {{ row.high }} high
@@ -261,7 +261,7 @@
                   <td class="hidden md:table-cell">
                     @if (latest) {
                       <a [routerLink]="['/projects', project.id, 'analyses', latest.id]">{{
-                        latest.createdAt | date: 'medium'
+                        latest.createdAt | when
                       }}</a>
                       <div class="sub">
                         {{ project.mainBranch }} · <code>{{ latest.commitSha | shortSha }}</code>

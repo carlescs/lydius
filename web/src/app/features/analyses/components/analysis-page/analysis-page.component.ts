@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -35,7 +34,10 @@ import { FindingsFiltersComponent } from '../findings-filters/findings-filters.c
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { CopyButtonComponent } from '../../../../components/copy-button/copy-button.component';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
+import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
 import { nameProjectMenu } from '../../../projects/project-menus';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
@@ -56,9 +58,11 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 @Component({
   selector: 'app-analysis-page',
   imports: [
+    CopyButtonComponent,
+    CodeHostPipe,
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     GateBadgeComponent,
     IconComponent,

@@ -72,7 +72,7 @@ describe('OpenIssuesPanelComponent', () => {
     ]);
 
     expect(tiles()).toEqual([
-      'project 1✕, quality gate failed 7 open issues 1 critical · 2 high',
+      'project 1, quality gate Failing 7 open issues 1 critical · 2 high',
       'project 2 0 open issues ✓ Nothing open',
       'project 3 – open issues Not analyzed yet',
     ]);

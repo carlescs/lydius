@@ -24,12 +24,10 @@
               }}</span>
               @if (t.gateFailed) {
                 <span
-                  class="shrink-0 text-xs font-bold text-danger"
+                  class="shrink-0 rounded-full bg-danger-soft px-1.5 text-[0.6875rem] font-semibold text-danger"
                   title="Quality gate failed"
-                  aria-hidden="true"
-                  >✕</span
+                  ><span class="sr-only">, quality gate </span>Failing</span
                 >
-                <span class="sr-only">, quality gate failed</span>
               }
             </span>
             <span class="stat-tile-value">

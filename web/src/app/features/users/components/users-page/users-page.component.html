@@ -68,7 +68,7 @@
               <td class="hidden sm:table-cell">{{ user.isAdmin ? 'Admin' : 'User' }}</td>
               <td class="hidden lg:table-cell">{{ user.createdAt | date: 'mediumDate' }}</td>
               <td class="hidden md:table-cell">
-                {{ user.lastSignInAt ? (user.lastSignInAt | date: 'medium') : 'Never' }}
+                {{ user.lastSignInAt ? (user.lastSignInAt | when) : 'Never' }}
               </td>
               <td>
                 @if (!isSelf(user)) {
