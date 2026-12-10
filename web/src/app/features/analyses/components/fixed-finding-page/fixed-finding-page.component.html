@@ -12,7 +12,9 @@
           a.branchName
         }}</a>
         /
-        <a [routerLink]="['/analyses', a.id]" [queryParams]="{ tab: 'fixed' }"
+        <a
+          [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
+          [queryParams]="{ tab: 'fixed' }"
           ><code>{{ a.commitSha | shortSha }}</code></a
         >
       </ng-container>
@@ -29,7 +31,11 @@
         <code>{{ f.ruleId }}</code>
       </p>
       <nav class="mt-3 text-sm" aria-label="Fixed issues of this analysis">
-        <a [routerLink]="['/analyses', a.id]" [queryParams]="{ tab: 'fixed' }">All fixed issues</a>
+        <a
+          [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
+          [queryParams]="{ tab: 'fixed' }"
+          >All fixed issues</a
+        >
       </nav>
     </app-page-header>
 
@@ -42,13 +48,21 @@
       </dd>
       <dt>Last reported</dt>
       <dd>
-        <a [routerLink]="['/analyses', d.baselineAnalysisId, 'findings', f.id]"
+        <a
+          [routerLink]="[
+            '/projects',
+            d.projectId,
+            'analyses',
+            d.baselineAnalysisId,
+            'findings',
+            f.id,
+          ]"
           >in the previous analysis</a
         >
       </dd>
       <dt>Fixed in</dt>
       <dd>
-        <a [routerLink]="['/analyses', a.id]"
+        <a [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
           >the analysis of <code>{{ a.commitSha | shortSha }}</code></a
         >
       </dd>

@@ -81,6 +81,7 @@ export class DependencyTreeComponent {
   readonly items = input.required<readonly DependencyItem[]>();
   readonly filter = input.required<DependencyFilter>();
   /** For links to the advisories' findings. */
+  readonly projectId = input.required<string>();
   readonly analysisId = input.required<string>();
   /** When false, the parent page renders Collapse all in its unified toolbar. */
   readonly showCollapseButton = input(true);

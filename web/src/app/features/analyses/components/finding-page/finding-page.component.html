@@ -12,7 +12,7 @@
           a.branchName
         }}</a>
         /
-        <a [routerLink]="['/analyses', a.id]"
+        <a [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
           ><code>{{ a.commitSha | shortSha }}</code></a
         >
       </ng-container>
@@ -47,7 +47,7 @@
       >
         <a
           class="inline-flex items-center gap-1"
-          [routerLink]="['/analyses', analysisId()]"
+          [routerLink]="['/projects', d.projectId, 'analyses', analysisId()]"
           [queryParams]="listParams(page())"
           >{{ f.kind === 'Sca' ? 'All advisories' : 'All findings' }}</a
         >
@@ -56,7 +56,14 @@
             @if (previous(); as p) {
               <a
                 class="btn size-10 p-0 sm:size-auto sm:px-2 sm:py-1.5"
-                [routerLink]="['/analyses', p.analysisId, 'findings', p.id]"
+                [routerLink]="[
+                  '/projects',
+                  d.projectId,
+                  'analyses',
+                  p.analysisId,
+                  'findings',
+                  p.id,
+                ]"
                 [queryParams]="listParams(p.page)"
                 aria-label="Previous finding"
                 aria-keyshortcuts="k"
@@ -74,7 +81,14 @@
             @if (next(); as n) {
               <a
                 class="btn size-10 p-0 sm:size-auto sm:px-2 sm:py-1.5"
-                [routerLink]="['/analyses', n.analysisId, 'findings', n.id]"
+                [routerLink]="[
+                  '/projects',
+                  d.projectId,
+                  'analyses',
+                  n.analysisId,
+                  'findings',
+                  n.id,
+                ]"
                 [queryParams]="listParams(n.page)"
                 aria-label="Next finding"
                 aria-keyshortcuts="j"

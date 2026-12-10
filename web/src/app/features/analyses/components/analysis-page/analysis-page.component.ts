@@ -36,6 +36,7 @@ import { FindingsTableComponent } from '../findings-table/findings-table.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { nameProjectMenu } from '../../../projects/project-menus';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
@@ -46,7 +47,7 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
 type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 
 /**
- * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
+ * `/projects/:projectId/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
  * findings. Code issues and dependency advisories are listed apart: `?tab=advisories` shows the advisories
  * (ADR 0057), and is where the page opens when the analysis has advisories but no code issues. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
  * findings are listed. The filter lives in the query string so filtered views can be linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed,
@@ -78,6 +79,7 @@ export class AnalysisPageComponent {
   private readonly service = inject(AnalysesService);
 
   /** Route parameter. */
+  readonly projectId = input.required<string>();
   readonly analysisId = input.required<string>();
   /** Query parameters. */
   readonly severity = input(undefined, { transform: toSeverity });
@@ -138,6 +140,10 @@ export class AnalysisPageComponent {
   }));
 
   protected readonly detail = this.service.analysis(this.analysisId);
+  private readonly projectMenuName = nameProjectMenu(() => {
+    const d = this.detail.hasValue() ? this.detail.value() : undefined;
+    return d && { id: d.projectId, name: d.projectName };
+  });
   private readonly tabTitle = pageTitle(this.detail, (d) => [
     `Analysis ${d.analysis.commitSha.slice(0, 7)}`,
     d.projectName,

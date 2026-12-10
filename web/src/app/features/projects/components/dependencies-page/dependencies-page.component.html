@@ -13,7 +13,7 @@
     @if (analysis(); as a) {
       <p class="text-sm text-fg-muted">
         Found by the
-        <a [routerLink]="['/analyses', a.id]"
+        <a [routerLink]="['/projects', projectId(), 'analyses', a.id]"
           >analysis of <code>{{ a.commitSha | shortSha }}</code></a
         >
         on {{ a.branchName }}, {{ a.createdAt | date: 'medium' }}
@@ -481,6 +481,7 @@
             <app-dependency-tree
               [items]="list.items"
               [filter]="filter()"
+              [projectId]="projectId()"
               [analysisId]="analysis()!.id"
               [showCollapseButton]="false"
             />
@@ -498,6 +499,7 @@
             <app-dependency-graph
               [items]="list.items"
               [filter]="graphFilter()"
+              [projectId]="projectId()"
               [analysisId]="analysis()!.id"
               [searchQuery]="searchQuery()"
               [filterToMatches]="filterToMatches()"
@@ -516,6 +518,7 @@
           } @else {
             <app-dependency-grid
               [items]="filtered()"
+              [projectId]="projectId()"
               [analysisId]="analysis()!.id"
               [sort]="sort()"
               [page]="page()"

@@ -161,7 +161,7 @@ export class ProjectPageComponent {
       title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
       note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.codeNewIssues} new, ${analysis.fixedIssues} fixed`,
       values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
-      link: ['/analyses', analysis.id],
+      link: ['/projects', this.projectId(), 'analyses', analysis.id],
     })),
   );
 
@@ -178,7 +178,7 @@ export class ProjectPageComponent {
           title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
           value: coverage.linePercent,
           note: `${coverage.coveredLines.toLocaleString('en-US')} of ${coverage.coverableLines.toLocaleString('en-US')} lines${coverage.branchPercent == null ? '' : ` · ${branches} of branches`}`,
-          link: ['/analyses', analysis.id],
+          link: ['/projects', this.projectId(), 'analyses', analysis.id],
         },
       ];
     }),

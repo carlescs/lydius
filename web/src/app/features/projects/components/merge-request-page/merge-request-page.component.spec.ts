@@ -105,7 +105,7 @@ describe('MergeRequestPageComponent', () => {
     const runLinks = [...element.querySelectorAll('tbody tr td:first-child a')].map((a) =>
       a.getAttribute('href'),
     );
-    expect(runLinks).toEqual(['/analyses/a2', '/analyses/a1']);
+    expect(runLinks).toEqual(['/projects/p1/analyses/a2', '/projects/p1/analyses/a1']);
   });
 
   it('leaves the chart out when the merge request has only one run', async () => {

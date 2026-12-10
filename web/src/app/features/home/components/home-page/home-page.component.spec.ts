@@ -159,7 +159,7 @@ describe('HomePageComponent', () => {
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
     expect(text(items[0])).toContain('1 new critical issue');
     expect(text(items[0])).toContain('4 open');
-    expect(items[0].querySelector('a[href="/analyses/a2"]')).toBeTruthy();
+    expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')).toBeTruthy();
   });
 
   it('says so when every project passes', async () => {
@@ -268,7 +268,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     const item = element.querySelector('[aria-label="Recent analyses"] li')!;
-    expect(item.querySelector('a')?.getAttribute('href')).toBe('/analyses/a2');
+    expect(item.querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta/analyses/a2');
     expect(text(item)).toContain('3 new');
   });
 

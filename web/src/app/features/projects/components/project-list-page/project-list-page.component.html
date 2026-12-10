@@ -260,7 +260,7 @@
                   </td>
                   <td class="hidden md:table-cell">
                     @if (latest) {
-                      <a [routerLink]="['/analyses', latest.id]">{{
+                      <a [routerLink]="['/projects', project.id, 'analyses', latest.id]">{{
                         latest.createdAt | date: 'medium'
                       }}</a>
                       <div class="sub">
