@@ -41,6 +41,9 @@ describe('SidebarComponent', () => {
     await loadSession(http, currentUser({ isAdmin: admin }));
     fixture = TestBed.createComponent(SidebarComponent);
     element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/info').flush({ name: 'Lydius', version: '1.2.3' });
     await fixture.whenStable();
   }
 
@@ -52,6 +55,18 @@ describe('SidebarComponent', () => {
 
   beforeEach(() => localStorage.clear());
   afterEach(() => http.verify());
+
+  it('shows the server version in the footer, hidden from the collapsed sidebar', async () => {
+    await render(true);
+    const version = () => element.querySelector('footer > span')!;
+    expect(version().textContent?.trim()).toBe('Lydius 1.2.3');
+    expect(version().getAttribute('aria-hidden')).toBeNull();
+
+    button('Collapse sidebar').click();
+    await fixture.whenStable();
+
+    expect(version().getAttribute('aria-hidden')).toBe('true');
+  });
 
   it('lists the main pages for non-admin users without settings', async () => {
     await render(true, false);

@@ -27,8 +27,12 @@ describe('AppComponent', () => {
 
   afterEach(() => http.verify());
 
-  async function render(): Promise<HTMLElement> {
+  /** Renders the app; a signed-in user also gets the sidebar, which asks for the server's version. */
+  async function render(signedIn = false): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    if (signedIn) http.expectOne('/api/info').flush({ name: 'Lydius', version: '1.2.3' });
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -46,7 +50,7 @@ describe('AppComponent', () => {
 
   it('gives signed-in users the header, sidebar and a router outlet', async () => {
     await loadSession(http, currentUser());
-    const element = await render();
+    const element = await render(true);
 
     expect(element.querySelector('app-header')).toBeTruthy();
     expect(element.querySelector('app-sidebar')).toBeTruthy();
@@ -66,6 +70,9 @@ describe('AppComponent', () => {
   it('offers a reload once a new version is ready', async () => {
     await loadSession(http, currentUser());
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/info').flush({ name: 'Lydius', version: '1.2.3' });
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).not.toContain('new version');

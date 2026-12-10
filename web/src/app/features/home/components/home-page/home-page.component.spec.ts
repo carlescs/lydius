@@ -85,7 +85,6 @@ describe('HomePageComponent', () => {
     if (days) fixture.componentRef.setInput('days', days);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/info').flush({ name: 'Lydius', version: '1.2.3' });
     const request = http.expectOne((r) => r.url === '/api/overview');
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
@@ -118,7 +117,6 @@ describe('HomePageComponent', () => {
       element.querySelector('dl app-segmented-bar [role=img]')?.getAttribute('aria-label'),
     ).toBe('Projects by quality gate: Passed: 1 (33%), Failed: 1 (33%), Not analyzed: 1 (33%)');
     expect(element.querySelector('dl a')?.getAttribute('href')).toBe('/projects?status=failed');
-    expect(text(element.querySelector('[role=status]'))).toBe('Lydius 1.2.3');
   });
 
   it('summarises the dependency advisories apart from the code issues', async () => {
