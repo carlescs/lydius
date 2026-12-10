@@ -34,6 +34,8 @@ import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.comp
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { SearchShortcutDirective } from '../../../../directives/search-shortcut.directive';
+import { pageTitle } from '../../../../services/page-title';
 
 const toView = (value: unknown): DependencyView =>
   value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
@@ -49,6 +51,7 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
 @Component({
   selector: 'app-dependencies-page',
   imports: [
+    SearchShortcutDirective,
     SkeletonComponent,
     LoadErrorComponent,
     DatePipe,
@@ -90,6 +93,7 @@ export class DependenciesPageComponent {
     branch: this.branch,
     includeAllBranches: this.allBranches,
   });
+  private readonly tabTitle = pageTitle(this.project, (p) => ['Dependencies', p.name]);
 
   protected readonly selectedBranch = computed(() => {
     // value() throws while the project is in an error state.

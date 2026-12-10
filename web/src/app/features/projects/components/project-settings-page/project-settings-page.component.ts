@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { pageTitle } from '../../../../services/page-title';
 import { SidebarService } from '../../../../services/sidebar.service';
 import { projectSettingsMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
@@ -39,6 +40,7 @@ export class ProjectSettingsPageComponent {
   readonly section = input<ProjectSettingsSection>('general');
 
   protected readonly project = inject(ProjectsService).project(this.projectId);
+  private readonly tabTitle = pageTitle(this.project, (p) => ['Settings', p.name]);
 
   constructor() {
     const sidebar = inject(SidebarService);

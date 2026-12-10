@@ -42,8 +42,18 @@ export interface SidebarMenu {
   readonly scope: string;
   /** Names what the menu is about; a page can name it better with `setTitle()` (a project's name). */
   readonly title: string;
+  /**
+   * The page names the menu once its data is loaded (`setTitle()`): until then the sidebar shows a
+   * placeholder rather than `title`, so the label does not flip from "Project" to the project's name.
+   */
+  readonly awaitsTitle?: boolean;
   readonly icon: IconName;
   readonly items: readonly SidebarMenuItem[];
+}
+
+/** A menu as the sidebar shows it: `pending` while its page has yet to name it. */
+export interface ShownSidebarMenu extends SidebarMenu {
+  readonly pending: boolean;
 }
 
 /**
@@ -82,9 +92,13 @@ export class SidebarService {
    * The current page's own menus, outermost first, each within the scope of the one before (the
    * settings, then a project's settings; ADR 0046).
    */
-  readonly menus = computed(() => {
+  readonly menus = computed((): readonly ShownSidebarMenu[] => {
     const titles = this.titles();
-    return this.routeMenus().map((menu) => ({ ...menu, title: titles[menu.scope] ?? menu.title }));
+    return this.routeMenus().map((menu) => ({
+      ...menu,
+      title: titles[menu.scope] ?? menu.title,
+      pending: !!menu.awaitsTitle && !(menu.scope in titles),
+    }));
   });
   /** Which of `menus` the sidebar shows; -1 for the main menu, which the user can go back to. */
   readonly shownLevel = signal(-1);

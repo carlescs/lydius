@@ -35,6 +35,7 @@ import { FindingsFiltersComponent } from '../findings-filters/findings-filters.c
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
@@ -137,6 +138,10 @@ export class AnalysisPageComponent {
   }));
 
   protected readonly detail = this.service.analysis(this.analysisId);
+  private readonly tabTitle = pageTitle(this.detail, (d) => [
+    `Analysis ${d.analysis.commitSha.slice(0, 7)}`,
+    d.projectName,
+  ]);
   // Each tab loads only while it is shown.
   protected readonly findings = this.service.findings(
     computed(() =>

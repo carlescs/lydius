@@ -31,6 +31,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { AuthService } from '../../../../services/auth.service';
+import { pageTitle } from '../../../../services/page-title';
 
 /**
  * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
@@ -116,6 +117,7 @@ export class ProjectPageComponent {
     branch: this.branch,
     includeAllBranches: this.allBranches,
   });
+  private readonly tabTitle = pageTitle(this.project, (p) => [p.name]);
 
   protected readonly selectedBranch = computed(() => {
     // value() throws while the project is in an error state.

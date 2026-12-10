@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -87,5 +88,33 @@ describe('AppComponent', () => {
       e.textContent?.includes('A new version of Lydius is available.'),
     );
     expect(banner?.querySelector('button')?.textContent).toContain('Reload');
+  });
+
+  it('lets keyboard users skip to the page', async () => {
+    await loadSession(http, currentUser());
+    const element = await render(true);
+    document.body.appendChild(element);
+
+    const skip = element.querySelector<HTMLAnchorElement>('a[href="#main"]')!;
+    expect(skip.textContent).toContain('Skip to main content');
+    skip.click();
+    expect(document.activeElement?.id).toBe('main');
+    element.remove();
+  });
+
+  it('lists the keyboard shortcuts on ?', async () => {
+    await loadSession(http, currentUser());
+    await render(true);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+
+    const dialogs = document.querySelectorAll('.cdk-dialog-container');
+    expect(dialogs.length).toBe(1);
+    expect(dialogs[0].textContent).toContain('Keyboard shortcuts');
+    expect(dialogs[0].textContent).toContain('Next finding');
+    TestBed.inject(Dialog).closeAll();
   });
 });

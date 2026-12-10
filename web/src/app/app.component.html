@@ -62,13 +62,24 @@
     </div>
   </div>
 } @else {
+  <a
+    href="#main"
+    class="sr-only z-[60] rounded-md bg-surface px-3 py-2 text-sm font-medium shadow-lg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+    (click)="skipToMain($event, main)"
+    >Skip to main content</a
+  >
   <app-sidebar />
   <div
     class="flex min-h-dvh flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-60 lg:data-[compact]:pl-16"
     [attr.data-compact]="compact() || null"
   >
     <app-header class="sticky top-0 z-30" />
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <main
+      #main
+      id="main"
+      tabindex="-1"
+      class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8"
+    >
       <router-outlet />
     </main>
   </div>

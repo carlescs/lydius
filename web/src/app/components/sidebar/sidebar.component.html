@@ -111,7 +111,15 @@
           [class.opacity-0]="compact()"
           [attr.aria-hidden]="compact() || null"
         >
-          {{ current.title }}
+          @if (current.pending) {
+            <span
+              class="block h-3 w-24 rounded bg-white/15 motion-safe:animate-pulse"
+              aria-hidden="true"
+            ></span>
+            <span class="sr-only">{{ current.title }}</span>
+          } @else {
+            {{ current.title }}
+          }
         </p>
         <ul class="flex flex-col gap-1">
           @for (item of current.items; track item.label) {

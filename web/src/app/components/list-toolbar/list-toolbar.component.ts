@@ -7,6 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { SearchShortcutDirective } from '../../directives/search-shortcut.directive';
 import { IconComponent } from '../icon/icon.component';
 import { ActiveFilter, ToolbarOption } from './list-toolbar.model';
 
@@ -16,10 +17,11 @@ import { ActiveFilter, ToolbarOption } from './list-toolbar.model';
  * state in the query string and pass it in; the toolbar only emits changes (ADR 0006, ADR 0058).
  *
  * On a phone the filters collapse behind one "Filters" button with a count badge; search stays visible.
+ * `/` anywhere on the page (outside a field) puts the cursor in the search box.
  */
 @Component({
   selector: 'app-list-toolbar',
-  imports: [IconComponent],
+  imports: [SearchShortcutDirective, IconComponent],
   templateUrl: './list-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

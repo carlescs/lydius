@@ -23,6 +23,7 @@ import { projectMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
 
 /**
  * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
@@ -86,6 +87,10 @@ export class MergeRequestPageComponent {
 
   protected readonly project = this.service.project(this.projectId);
   protected readonly mergeRequest = this.service.mergeRequest(this.projectId, this.mrId);
+  private readonly tabTitle = pageTitle(this.mergeRequest, (mr) => [
+    `MR #${mr.id}${mr.title ? ': ' + mr.title : ''}`,
+    this.project.hasValue() ? this.project.value().name : null,
+  ]);
   protected readonly history = this.service.mergeRequestHistory(
     this.projectId,
     this.mrId,
