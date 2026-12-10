@@ -97,7 +97,9 @@ describe('ProjectListPageComponent', () => {
 
     const rows = [...element.querySelectorAll('tbody tr')];
     expect(rows.map((r) => text(r.querySelector('a')))).toEqual(['alpha']);
-    const select = element.querySelector<HTMLSelectElement>('[aria-label="Filter by severity"]')!;
+    const select = [...element.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
+      s.closest('label')?.textContent?.includes('Severity'),
+    )!;
     expect(select.value).toBe('Critical');
 
     select.value = '';
@@ -200,7 +202,26 @@ describe('ProjectListPageComponent', () => {
     const rows = [...element.querySelectorAll('table:not(details table) tbody tr')];
     expect(rows.map((r) => text(r.querySelector('a')))).toEqual(['alpha']);
 
-    element.querySelector<HTMLButtonElement>('[aria-label="Filter by gate"] button')!.click();
+    expect(element.textContent).toContain('1 of 3 projects');
+    const gate = [...element.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
+      s.closest('label')?.textContent?.includes('Gate'),
+    )!;
+    expect([...gate.options].map((o) => o.value)).toEqual([
+      'all',
+      'failed',
+      'passed',
+      'unanalyzed',
+    ]);
+    gate.value = 'all';
+    gate.dispatchEvent(new Event('change'));
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { status: null },
+      queryParamsHandling: 'merge',
+    });
+
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove filter: Failing"]')!
+      .click();
     expect(navigate).toHaveBeenCalledWith([], {
       queryParams: { status: null },
       queryParamsHandling: 'merge',

@@ -67,7 +67,7 @@ export class UsersPageComponent {
   protected readonly summary = computed(() => {
     const total = this.users.value().length;
     const count = this.shown().length;
-    const noun = count === 1 ? 'user' : 'users';
+    const noun = total === 1 ? 'user' : 'users';
     return this.activeFilters().length > 0 ? `${count} of ${total} ${noun}` : `${total} ${noun}`;
   });
 
