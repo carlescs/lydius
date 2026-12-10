@@ -263,11 +263,15 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
 
         var search = await GetFindingsAsync(analysisId, "?q=old-hi");
         var byRule = await GetFindingsAsync(analysisId, "?sort=rule");
+        var byLocation = await GetFindingsAsync(analysisId, "?sort=location");
         var nothing = await GetFindingsAsync(analysisId, "?q=%25");
 
         Assert.Equal(["OLD-HIGH"], search.Items.Select(f => f.RuleId));
         Assert.Equal(byRule.Items.Select(f => f.RuleId).Order(StringComparer.Ordinal), byRule.Items.Select(f => f.RuleId));
         Assert.Empty(nothing.Items);
+        Assert.Equal(
+            byLocation.Items.Select(f => f.FilePath).Order(StringComparer.Ordinal),
+            byLocation.Items.Select(f => f.FilePath));
     }
 
     [Fact]

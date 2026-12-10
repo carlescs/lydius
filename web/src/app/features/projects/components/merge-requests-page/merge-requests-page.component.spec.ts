@@ -141,4 +141,85 @@ describe('MergeRequestsPageComponent', () => {
       'No merge request analyses yet',
     );
   });
+
+  describe('toolbar', () => {
+    const many: MergeRequestList = {
+      ...list,
+      totalCount: 6,
+      items: Array.from({ length: 6 }, (_, i) => ({
+        ...list.items[0],
+        id: `${i + 1}`,
+        title: `Change ${i + 1}`,
+        sourceBranch: `feature/b${i + 1}`,
+        latestAnalysis: analysisSummary({
+          id: `a${i}`,
+          gate: i % 2 === 0 ? 'Failed' : 'Passed',
+          newIssues: i,
+        }),
+      })),
+    };
+
+    async function renderMany(inputs: Record<string, string> = {}) {
+      const fixture = TestBed.createComponent(MergeRequestsPageComponent);
+      fixture.componentRef.setInput('projectId', 'p1');
+      for (const [name, value] of Object.entries(inputs)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne('/api/projects/p1').flush(project);
+      http.expectOne((r) => r.urlWithParams === '/api/projects/p1/merge-requests').flush(many);
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const titles = (el: HTMLElement) =>
+      [...el.querySelectorAll('tbody tr td:first-child a:first-child')].map((a) => a.textContent);
+
+    it('is left out for a short list', async () => {
+      const fixture = await render();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-list-toolbar')).toBeNull();
+    });
+
+    it('searches, filters by gate and sorts the loaded list', async () => {
+      const el = await renderMany({ q: 'change 3', order: 'title' });
+      expect(titles(el)).toEqual(['#3: Change 3']);
+      expect(el.textContent).toContain('1 of 6 merge request');
+
+      const byGate = await renderMany({ gate: 'Passed', order: 'new' });
+      expect(titles(byGate)).toEqual(['#6: Change 6', '#4: Change 4', '#2: Change 2']);
+
+      const byTitle = await renderMany({ order: 'title' });
+      expect(titles(byTitle)[0]).toBe('#1: Change 1');
+    });
+
+    it('says when nothing matches and clears the filters', async () => {
+      const el = await renderMany({ q: 'zzz' });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(el.textContent).toContain('No merge requests match these filters.');
+      [...el.querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Clear filters'))!
+        .click();
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { q: null, gate: null },
+        queryParamsHandling: 'merge',
+      });
+    });
+
+    it('puts a chosen gate in the query string', async () => {
+      const el = await renderMany();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const select = el.querySelector<HTMLSelectElement>('select')!;
+
+      select.value = 'Failed';
+      select.dispatchEvent(new Event('change'));
+
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { gate: 'Failed' },
+        queryParamsHandling: 'merge',
+      });
+    });
+  });
 });
