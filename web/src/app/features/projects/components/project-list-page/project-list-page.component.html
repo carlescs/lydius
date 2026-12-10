@@ -260,7 +260,9 @@
                   </td>
                   <td class="hidden md:table-cell">
                     @if (latest) {
-                      <a [routerLink]="['/analyses', latest.id]">{{ latest.createdAt | when }}</a>
+                      <a [routerLink]="['/projects', project.id, 'analyses', latest.id]">{{
+                        latest.createdAt | when
+                      }}</a>
                       <div class="sub">
                         {{ project.mainBranch }} · <code>{{ latest.commitSha | shortSha }}</code>
                         @if (latest.dismissedIssues > 0) {

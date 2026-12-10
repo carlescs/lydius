@@ -103,7 +103,7 @@ describe('DependenciesPageComponent', () => {
     expect(gridNames(fixture)).toEqual(['lodash', 'minimist', 'mkdirp', 'Newtonsoft.Json']);
     expect(element(fixture).textContent).toContain('With advisories');
     const advisory = element(fixture).querySelector('tbody a');
-    expect(advisory?.getAttribute('href')).toBe('/analyses/a-main/findings/10');
+    expect(advisory?.getAttribute('href')).toBe('/projects/p1/analyses/a-main/findings/10');
   });
 
   it('groups the grid by ecosystem and filters by one', async () => {

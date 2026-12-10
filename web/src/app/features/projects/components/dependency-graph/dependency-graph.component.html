@@ -166,9 +166,17 @@
           <ul class="flex flex-col gap-1.5">
             @for (a of node.item.advisories; track a.id) {
               <li class="flex items-center justify-between gap-2 text-sm">
-                <a [routerLink]="['/analyses', analysisId(), 'findings', a.findingId]">{{
-                  a.id
-                }}</a>
+                <a
+                  [routerLink]="[
+                    '/projects',
+                    projectId(),
+                    'analyses',
+                    analysisId(),
+                    'findings',
+                    a.findingId,
+                  ]"
+                  >{{ a.id }}</a
+                >
                 <app-severity-badge [severity]="a.severity" />
               </li>
             }

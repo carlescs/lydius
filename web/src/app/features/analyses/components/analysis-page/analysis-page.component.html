@@ -6,8 +6,8 @@
     <app-page-header>
       <ng-container pageBreadcrumb>
         <a routerLink="/projects">Projects</a> /
-        <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
-        <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
+        <a [routerLink]="['/projects', projectId()]">{{ d.projectName }}</a> /
+        <a [routerLink]="['/projects', projectId()]" [queryParams]="{ branch: a.branchName }">{{
           a.branchName
         }}</a>
       </ng-container>
@@ -17,7 +17,7 @@
       <p pageSubtitle class="text-sm text-fg-muted">
         {{ a.createdAt | when }} ·
         @if (a.mergeRequestId) {
-          <a [routerLink]="['/projects', d.projectId, 'merge-requests', a.mergeRequestId]"
+          <a [routerLink]="['/projects', projectId(), 'merge-requests', a.mergeRequestId]"
             >merge request {{ a.mergeRequestId }}</a
           >
           into {{ a.targetBranch }}
@@ -38,7 +38,7 @@
         }
         @if (a.baselineAnalysisId) {
           compared with
-          <a [routerLink]="['/analyses', a.baselineAnalysisId]"
+          <a [routerLink]="['/projects', projectId(), 'analyses', a.baselineAnalysisId]"
             >{{ d.baselineBranch }} <code>{{ d.baselineCommitSha | shortSha }}</code></a
           >
         } @else {
@@ -181,6 +181,7 @@
               it was and the code that fixed it.
             </p>
             <app-findings-table
+              [projectId]="projectId()"
               [analysisId]="a.baselineAnalysisId"
               [fixedIn]="a.id"
               [findings]="result.items"
@@ -237,6 +238,7 @@
         } @else {
           <div>
             <app-findings-table
+              [projectId]="projectId()"
               [analysisId]="analysisId()"
               [findings]="result.items"
               [groupBy]="effectiveGroupBy()"

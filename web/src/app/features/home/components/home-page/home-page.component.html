@@ -324,9 +324,10 @@
                       <p class="sub break-words">{{ row.analysis.gateReason }}</p>
                     }
                     <p class="sub">
-                      <a [routerLink]="['/analyses', row.analysis.id]">{{
-                        row.analysis.createdAt | when
-                      }}</a>
+                      <a
+                        [routerLink]="['/projects', row.project.id, 'analyses', row.analysis.id]"
+                        >{{ row.analysis.createdAt | when }}</a
+                      >
                       · <code>{{ row.analysis.commitSha | shortSha }}</code>
                     </p>
                   </div>
@@ -359,9 +360,11 @@
               @for (r of v.overview.recentAnalyses; track r.analysis.id) {
                 <li class="flex items-start justify-between gap-3 py-2.5">
                   <div class="min-w-0">
-                    <a class="break-words" [routerLink]="['/analyses', r.analysis.id]">{{
-                      r.projectName
-                    }}</a>
+                    <a
+                      class="break-words"
+                      [routerLink]="['/projects', r.projectId, 'analyses', r.analysis.id]"
+                      >{{ r.projectName }}</a
+                    >
                     <p class="sub break-words">
                       {{ r.analysis.branchName }} ·
                       <code>{{ r.analysis.commitSha | shortSha }}</code> ·

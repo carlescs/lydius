@@ -132,7 +132,7 @@ describe('FindingPageComponent', () => {
       '/projects',
       '/projects/p1',
       '/projects/p1?branch=feature%2Fx',
-      '/analyses/a2',
+      '/projects/p1/analyses/a2',
     ]);
   });
 
@@ -171,21 +171,27 @@ describe('FindingPageComponent', () => {
     const nav = element.querySelector('[data-testid="finding-nav"]')!;
     const hrefs = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
-      '/analyses/a2?severity=High&page=2',
-      '/analyses/a2/findings/6?severity=High&page=2',
-      '/analyses/a2/findings/8?severity=High&page=2',
+      '/projects/p1/analyses/a2?severity=High&page=2',
+      '/projects/p1/analyses/a2/findings/6?severity=High&page=2',
+      '/projects/p1/analyses/a2/findings/8?severity=High&page=2',
     ]);
     expect(nav.textContent).toContain('52 of 103');
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
-    expect(navigate).toHaveBeenLastCalledWith(['/analyses', 'a2', 'findings', 8], {
-      queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
-    });
+    expect(navigate).toHaveBeenLastCalledWith(
+      ['/projects', 'p1', 'analyses', 'a2', 'findings', 8],
+      {
+        queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
+      },
+    );
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
-    expect(navigate).toHaveBeenLastCalledWith(['/analyses', 'a2', 'findings', 6], {
-      queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
-    });
+    expect(navigate).toHaveBeenLastCalledWith(
+      ['/projects', 'p1', 'analyses', 'a2', 'findings', 6],
+      {
+        queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
+      },
+    );
   });
 
   it('moves focus to the heading of the finding that j opens', async () => {
@@ -221,7 +227,7 @@ describe('FindingPageComponent', () => {
     });
 
     const next = element.querySelector<HTMLAnchorElement>('a[aria-label="Next finding"]');
-    expect(next?.getAttribute('href')).toBe('/analyses/a2/findings/9?page=2');
+    expect(next?.getAttribute('href')).toBe('/projects/p1/analyses/a2/findings/9?page=2');
     expect(element.textContent).toContain('50 of 51');
   });
 

@@ -37,6 +37,7 @@ export class DependencyGridComponent {
   /** Already filtered. */
   readonly items = input.required<readonly DependencyItem[]>();
   /** For links to the advisories' findings. */
+  readonly projectId = input.required<string>();
   readonly analysisId = input.required<string>();
   readonly sort = input<DependencySort>('name');
   readonly page = input(1);

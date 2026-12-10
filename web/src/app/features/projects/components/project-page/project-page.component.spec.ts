@@ -103,7 +103,7 @@ describe('ProjectPageComponent', () => {
     const links = Array.from(element.querySelectorAll('tbody a')).map((a) =>
       a.getAttribute('href'),
     );
-    expect(links).toEqual(['/analyses/a2', '/analyses/a1']);
+    expect(links).toEqual(['/projects/p1/analyses/a2', '/projects/p1/analyses/a1']);
     expect(element.textContent).toContain('fedcba9');
   });
 
@@ -246,11 +246,11 @@ describe('ProjectPageComponent', () => {
         ?.getAttribute('href');
     expect(href('New issues')).toBe('/projects/p1/issues?branch=feature%2Fx&newOnly=true');
     expect(href('Existing issues')).toBe('/projects/p1/issues?branch=feature%2Fx');
-    expect(href('Fixed issues')).toBe('/analyses/a3?tab=fixed');
+    expect(href('Fixed issues')).toBe('/projects/p1/analyses/a3?tab=fixed');
     const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find((a) =>
       a.textContent?.includes('Open analysis'),
     );
-    expect(open?.getAttribute('href')).toBe('/analyses/a3');
+    expect(open?.getAttribute('href')).toBe('/projects/p1/analyses/a3');
   });
 
   it('splits the latest analysis by severity, each part opening the issues tab', async () => {
@@ -435,7 +435,7 @@ describe('ProjectPageComponent', () => {
     const svg = chart.querySelector('svg')!;
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(navigate).toHaveBeenCalledWith(['/analyses', 'a2']);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'analyses', 'a2']);
   });
 
   it('leaves the coverage chart out until two analyses uploaded coverage', async () => {

@@ -91,6 +91,7 @@ export class DependencyGraphComponent {
   readonly items = input.required<readonly DependencyItem[]>();
   readonly filter = input.required<DependencyFilter>();
   /** For links to the advisories' findings. */
+  readonly projectId = input.required<string>();
   readonly analysisId = input.required<string>();
   /** Unified search query from the page toolbar. */
   readonly searchQuery = input('');

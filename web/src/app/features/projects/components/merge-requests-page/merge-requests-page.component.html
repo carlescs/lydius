@@ -155,9 +155,10 @@
                   </td>
                   <td class="numeric hidden md:table-cell">{{ mr.analysisCount }}</td>
                   <td class="hidden md:table-cell">
-                    <a [routerLink]="['/analyses', mr.latestAnalysis.id]">{{
-                      mr.latestAnalysis.createdAt | when
-                    }}</a>
+                    <a
+                      [routerLink]="['/projects', projectId(), 'analyses', mr.latestAnalysis.id]"
+                      >{{ mr.latestAnalysis.createdAt | when }}</a
+                    >
                   </td>
                 </tr>
               }

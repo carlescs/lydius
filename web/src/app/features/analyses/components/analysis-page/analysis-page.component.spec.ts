@@ -85,6 +85,7 @@ describe('AnalysisPageComponent', () => {
     findings: FindingsPage = page,
   ): Promise<ComponentFixture<AnalysisPageComponent>> {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     for (const [name, value] of Object.entries(query)) {
       fixture.componentRef.setInput(name, value);
@@ -104,18 +105,23 @@ describe('AnalysisPageComponent', () => {
     expect(element.querySelector('h1')?.textContent).toContain('0123456');
     expect(element.textContent).toContain('1 new critical or high issue(s).');
     expect(element.textContent).toContain('compared with');
-    expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe('/analyses/a1');
+    expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a1',
+    );
     expect(element.textContent).not.toContain('Dismissed');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('New');
     expect(rows[0].textContent).toContain('Critical');
     expect(rows[1].textContent).toContain('package-lock.json:12');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/findings/1');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/1',
+    );
   });
 
   it('counts dismissed issues on their own', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.detectChanges();
     TestBed.tick();
@@ -134,6 +140,7 @@ describe('AnalysisPageComponent', () => {
 
   it('names and links the merge request a scan was for', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.detectChanges();
     TestBed.tick();
@@ -165,6 +172,7 @@ describe('AnalysisPageComponent', () => {
 
   it('hides dismissed findings by default and sends the filter from the query string', async () => {
     const defaultFixture = TestBed.createComponent(AnalysisPageComponent);
+    defaultFixture.componentRef.setInput('projectId', 'p1');
     defaultFixture.componentRef.setInput('analysisId', 'a2');
     defaultFixture.detectChanges();
     TestBed.tick();
@@ -177,6 +185,7 @@ describe('AnalysisPageComponent', () => {
     expect(defaultParams.has('scope')).toBe(false);
 
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('severity', 'High');
     fixture.componentRef.setInput('ruleId', 'GHSA-1');
@@ -199,6 +208,7 @@ describe('AnalysisPageComponent', () => {
 
   it('lists code issues and dependency advisories apart', async () => {
     const codeFixture = TestBed.createComponent(AnalysisPageComponent);
+    codeFixture.componentRef.setInput('projectId', 'p1');
     codeFixture.componentRef.setInput('analysisId', 'a2');
     codeFixture.detectChanges();
     TestBed.tick();
@@ -209,6 +219,7 @@ describe('AnalysisPageComponent', () => {
     codeRequest.flush(page);
 
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'advisories');
     fixture.detectChanges();
@@ -249,6 +260,7 @@ describe('AnalysisPageComponent', () => {
       facets: { ...page.facets, dismissedCount: 1 },
     };
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('dismissed', 'only');
     fixture.detectChanges();
@@ -333,6 +345,7 @@ describe('AnalysisPageComponent', () => {
 
   it('ignores unknown severities in the query string', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('severity', 'Bogus');
     fixture.detectChanges();
@@ -412,6 +425,7 @@ describe('AnalysisPageComponent', () => {
 
   it('shows the fixed issues in their own tab, linked to their fixes', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'fixed');
     fixture.componentRef.setInput('page', '2');
@@ -445,12 +459,15 @@ describe('AnalysisPageComponent', () => {
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(1);
     expect(rows[0].textContent).not.toContain('New');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/fixed/7');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/fixed/7',
+    );
     expect(element.querySelector('app-findings-filters')).toBeNull();
   });
 
   it('asks for no fixed issues on a first analysis', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'fixed');
     fixture.detectChanges();
@@ -475,6 +492,7 @@ describe('AnalysisPageComponent', () => {
 
   it('shows coverage in the stats and in its own tab', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'coverage');
     fixture.componentRef.setInput('file', 'calc');
@@ -532,6 +550,7 @@ describe('AnalysisPageComponent', () => {
   });
   it('opens on the advisories when the analysis has advisories but no code issues', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.detectChanges();
     TestBed.tick();
@@ -569,6 +588,8 @@ describe('AnalysisPageComponent', () => {
       '/?tab=fixed',
     ]);
     const finding = element.querySelector('app-findings-table tbody a');
-    expect(finding?.getAttribute('href')).toBe('/analyses/a2/findings/1?severity=Critical');
+    expect(finding?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/1?severity=Critical',
+    );
   });
 });

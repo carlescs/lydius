@@ -19,8 +19,15 @@
         <a
           [routerLink]="
             fixedIn()
-              ? ['/analyses', fixedIn(), 'fixed', f.id]
-              : ['/analyses', f.analysisId ?? analysisId(), 'findings', f.id]
+              ? ['/projects', projectId(), 'analyses', fixedIn(), 'fixed', f.id]
+              : [
+                  '/projects',
+                  projectId(),
+                  'analyses',
+                  f.analysisId ?? analysisId(),
+                  'findings',
+                  f.id,
+                ]
           "
           [queryParams]="fixedIn() ? null : listParams()"
           [class.text-fg-muted]="f.dismissal"

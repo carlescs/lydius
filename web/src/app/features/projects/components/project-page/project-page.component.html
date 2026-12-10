@@ -66,7 +66,7 @@
                 <time [attr.datetime]="latest.createdAt">{{ latest.createdAt | when }}</time>
                 <a
                   class="ml-auto inline-flex items-center gap-0.5 font-medium"
-                  [routerLink]="['/analyses', latest.id]"
+                  [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
                   >Open analysis <app-icon name="chevron-right" class="size-4"
                 /></a>
               </p>
@@ -90,7 +90,7 @@
                         [routerLink]="
                           panel.target === 'issues'
                             ? ['/projects', detail.id, 'issues']
-                            : ['/analyses', latest.id]
+                            : ['/projects', projectId(), 'analyses', latest.id]
                         "
                         [queryParams]="
                           panel.target === 'issues'
@@ -260,7 +260,9 @@
                   @for (a of result.items; track a.id) {
                     <tr>
                       <td>
-                        <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | when }}</a>
+                        <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
+                          a.createdAt | when
+                        }}</a>
                       </td>
                       <td class="hidden sm:table-cell">
                         <code>{{ a.commitSha | shortSha }}</code>

@@ -28,6 +28,7 @@ describe('DependencyGraphComponent', () => {
     const fixture = TestBed.createComponent(DependencyGraphComponent);
     fixture.componentRef.setInput('items', items);
     fixture.componentRef.setInput('filter', filter);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
     return fixture;
@@ -158,7 +159,7 @@ describe('DependencyGraphComponent', () => {
     expect(updatedAside.textContent).toContain('minimist');
     expect(updatedAside.textContent).toContain('Required by (1)');
     const findingLink = updatedAside.querySelector('a');
-    expect(findingLink?.getAttribute('href')).toBe('/analyses/a1/findings/10');
+    expect(findingLink?.getAttribute('href')).toBe('/projects/p1/analyses/a1/findings/10');
 
     updatedAside.querySelector<HTMLButtonElement>('button[aria-label="Close details"]')!.click();
     fixture.detectChanges();
@@ -196,6 +197,7 @@ describe('DependencyGraphComponent', () => {
       dependency({ id: 2, name: 'internal-pkg', version: '1.0.0', description: null }),
     ]);
     fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
 
@@ -226,6 +228,7 @@ describe('DependencyGraphComponent', () => {
     const fixture = TestBed.createComponent(DependencyGraphComponent);
     fixture.componentRef.setInput('items', manyItems);
     fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
 
