@@ -131,6 +131,15 @@ export class ProjectPageComponent {
     return parts.some((p) => p.value > 0) ? parts : undefined;
   });
 
+  /** The latest analysis's dependency advisories by severity; undefined when there are none. */
+  protected readonly latestAdvisorySeverities = computed((): BarPart[] | undefined => {
+    const latest = this.selectedBranch()?.latestAnalysis;
+    const newest = this.trend.value()?.at(-1);
+    if (!latest || newest?.analysis.id !== latest.id) return undefined;
+    const parts = severityParts(newest.advisorySeverities ?? []);
+    return parts.some((p) => p.value > 0) ? parts : undefined;
+  });
+
   /** Most severe at the bottom of each column. */
   protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
 
@@ -175,6 +184,12 @@ export class ProjectPageComponent {
   protected openSeverity(severity: string): void {
     void this.router.navigate(['/projects', this.projectId(), 'issues'], {
       queryParams: { branch: this.branchParam(), severity },
+    });
+  }
+
+  protected openAdvisorySeverity(severity: string): void {
+    void this.router.navigate(['/projects', this.projectId(), 'issues'], {
+      queryParams: { branch: this.branchParam(), category: 'advisories', severity },
     });
   }
 
