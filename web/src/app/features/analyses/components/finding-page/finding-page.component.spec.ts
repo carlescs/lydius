@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { analysisSummary } from '../../../../testing/fixtures';
@@ -63,6 +63,8 @@ describe('FindingPageComponent', () => {
   }
 
   /** Renders the page: the finding, the rules (none known by default) and the list it is on (only it). */
+  let fixture: ComponentFixture<FindingPageComponent>;
+
   async function render(
     body: FindingDetail | null = detail,
     options: {
@@ -73,7 +75,7 @@ describe('FindingPageComponent', () => {
       readonly neighbours?: readonly FindingsPage[];
     } = {},
   ) {
-    const fixture = TestBed.createComponent(FindingPageComponent);
+    fixture = TestBed.createComponent(FindingPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('findingId', '7');
     for (const [name, value] of Object.entries(options.query ?? {})) {
@@ -184,6 +186,30 @@ describe('FindingPageComponent', () => {
     expect(navigate).toHaveBeenLastCalledWith(['/analyses', 'a2', 'findings', 6], {
       queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
     });
+  });
+
+  it('moves focus to the heading of the finding that j opens', async () => {
+    const item = (id: number): FindingItem => ({ ...detail.finding, id });
+    const element = await render(detail, { list: listPage([item(7), item(8)]) });
+    document.body.appendChild(element);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    fixture.componentRef.setInput('findingId', '8');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne('/api/analyses/a2/findings/8')
+      .flush({ ...detail, finding: { ...detail.finding, id: 8 } });
+    await settle();
+    http
+      .expectOne((r) => r.url === '/api/analyses/a2/findings')
+      .flush(listPage([item(7), item(8)]));
+    await settle();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(element.querySelector('h1'));
+    element.remove();
   });
 
   it('finds the next finding on the next page of the list', async () => {

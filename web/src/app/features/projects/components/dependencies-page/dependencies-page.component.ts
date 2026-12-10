@@ -34,6 +34,7 @@ import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.comp
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { SearchShortcutDirective } from '../../../../directives/search-shortcut.directive';
 import { pageTitle } from '../../../../services/page-title';
 
 const toView = (value: unknown): DependencyView =>
@@ -50,6 +51,7 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
 @Component({
   selector: 'app-dependencies-page',
   imports: [
+    SearchShortcutDirective,
     SkeletonComponent,
     LoadErrorComponent,
     DatePipe,

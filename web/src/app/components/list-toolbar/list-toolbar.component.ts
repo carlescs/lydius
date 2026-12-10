@@ -2,14 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   input,
   OnDestroy,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
-import { isShortcutKey } from '../../services/keyboard';
+import { SearchShortcutDirective } from '../../directives/search-shortcut.directive';
 import { IconComponent } from '../icon/icon.component';
 import { ActiveFilter, ToolbarOption } from './list-toolbar.model';
 
@@ -23,21 +21,11 @@ import { ActiveFilter, ToolbarOption } from './list-toolbar.model';
  */
 @Component({
   selector: 'app-list-toolbar',
-  imports: [IconComponent],
+  imports: [SearchShortcutDirective, IconComponent],
   templateUrl: './list-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'focusSearchOnSlash($event)' },
 })
 export class ListToolbarComponent implements OnDestroy {
-  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
-
-  protected focusSearchOnSlash(event: KeyboardEvent): void {
-    const input = this.searchInput()?.nativeElement;
-    if (event.key !== '/' || !input || !isShortcutKey(event)) return;
-    event.preventDefault();
-    input.focus();
-  }
-
   /** Accessible name and placeholder of the search box, e.g. "Search findings". Omit for no search. */
   readonly searchLabel = input<string | null>(null);
   readonly search = input('');

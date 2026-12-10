@@ -9,10 +9,10 @@
         />
         <input
           #searchInput
+          appSearchShortcut
           type="search"
           class="input pl-8"
           [placeholder]="label + '…'"
-          aria-keyshortcuts="/"
           [value]="search()"
           (input)="onSearch(searchInput.value)"
           (keydown.enter)="submitSearch(searchInput.value)"

@@ -1,3 +1,4 @@
+import { ShortcutsDialogComponent } from '../components/shortcuts-dialog/shortcuts-dialog.component';
 import { Dialog } from '@angular/cdk/dialog';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -25,5 +26,18 @@ export class DialogService {
       autoFocus: '[data-autofocus]',
     });
     return firstValueFrom(ref.closed).then((result) => result === true);
+  }
+
+  /** Lists the keyboard shortcuts; a second `?` while it is open does nothing. */
+  showShortcuts(): void {
+    if (
+      this.dialog.openDialogs.some((d) => d.componentInstance instanceof ShortcutsDialogComponent)
+    ) {
+      return;
+    }
+    this.dialog.open(ShortcutsDialogComponent, {
+      ariaLabelledBy: 'shortcuts-dialog-title',
+      autoFocus: '[data-autofocus]',
+    });
   }
 }

@@ -5,6 +5,8 @@ import { HeaderComponent } from './components/header/header.component';
 import { IconComponent } from './components/icon/icon.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { AppUpdateService } from './services/app-update.service';
+import { DialogService } from './services/dialog.service';
+import { isShortcutKey } from './services/keyboard';
 import { AuthService } from './services/auth.service';
 import { LiveUpdatesService } from './services/live-updates.service';
 import { SidebarService } from './services/sidebar.service';
@@ -23,7 +25,7 @@ import { ToastOutletComponent } from './components/toast-outlet/toast-outlet.com
   ],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block min-h-dvh' },
+  host: { class: 'block min-h-dvh', '(document:keydown)': 'onKeydown($event)' },
 })
 export class AppComponent {
   /** Navigation is only for signed-in users (ADR 0015); setup and sign-in get the brand panel. */
@@ -41,6 +43,15 @@ export class AppComponent {
    * The skip link moves focus to the page itself, past the sidebar and header; a plain `#main` link
    * would make the router leave the page.
    */
+  private readonly dialogs = inject(DialogService);
+
+  /** `?` lists the keyboard shortcuts, once signed in. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== '?' || !this.user() || !isShortcutKey(event)) return;
+    event.preventDefault();
+    this.dialogs.showShortcuts();
+  }
+
   protected skipToMain(event: Event, main: HTMLElement): void {
     event.preventDefault();
     main.focus();

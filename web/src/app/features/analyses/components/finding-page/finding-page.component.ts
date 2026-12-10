@@ -1,15 +1,18 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe, LowerCasePipe } from '@angular/common';
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   numberAttribute,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Params, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -232,11 +235,23 @@ export class FindingPageComponent {
   }
 
   /** `j` opens the next finding of the list and `k` the previous one, as in most review tools. */
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  /** Set by `j`/`k`: once the next finding shows, focus goes to its heading, so readers hear it. */
+  private focusHeading = false;
+  private readonly headingFocus = afterRenderEffect(() => {
+    const heading = this.heading()?.nativeElement;
+    const shown = this.detail.hasValue() ? this.detail.value()?.finding.id : undefined;
+    if (!heading || !this.focusHeading || String(shown) !== String(this.findingId())) return;
+    this.focusHeading = false;
+    heading.focus();
+  });
+
   protected onKeydown(event: KeyboardEvent): void {
     if (!isShortcutKey(event)) return;
     const target = event.key === 'j' ? this.next() : event.key === 'k' ? this.previous() : null;
     if (!target) return;
     event.preventDefault();
+    this.focusHeading = true;
     void this.router.navigate(['/analyses', target.analysisId, 'findings', target.id], {
       queryParams: this.listParams(target.page),
     });

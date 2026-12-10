@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -99,5 +100,21 @@ describe('AppComponent', () => {
     skip.click();
     expect(document.activeElement?.id).toBe('main');
     element.remove();
+  });
+
+  it('lists the keyboard shortcuts on ?', async () => {
+    await loadSession(http, currentUser());
+    await render(true);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+
+    const dialogs = document.querySelectorAll('.cdk-dialog-container');
+    expect(dialogs.length).toBe(1);
+    expect(dialogs[0].textContent).toContain('Keyboard shortcuts');
+    expect(dialogs[0].textContent).toContain('Next finding');
+    TestBed.inject(Dialog).closeAll();
   });
 });
