@@ -116,6 +116,49 @@
       }
     </div>
 
+    @if (rules.value().length > 10 || activeFilters().length > 0) {
+      <app-list-toolbar
+        searchLabel="Search rules"
+        [search]="q()"
+        [activeFilters]="activeFilters()"
+        [summary]="summary()"
+        (searchChange)="setParam('q', $event)"
+        (removeFilter)="setParam($any($event), '')"
+        (clearAll)="clearFilters()"
+      >
+        <ng-container filters>
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>Severity</span>
+            <select
+              #severitySelect
+              class="input w-auto"
+              (change)="setParam('severity', severitySelect.value)"
+            >
+              <option value="" [selected]="!severity()">All</option>
+              @for (s of severities; track s) {
+                <option [value]="s" [selected]="s === severity()">{{ s }}</option>
+              }
+            </select>
+          </label>
+          @if (overrideCount() > 0 || changed()) {
+            <label class="checkbox text-fg-muted">
+              <input
+                #changedOnly
+                type="checkbox"
+                class="size-4 accent-primary"
+                [checked]="changed()"
+                (change)="setParam('changed', changedOnly.checked)"
+              />
+              Severity changed ({{ overrideCount() }})
+            </label>
+          }
+        </ng-container>
+      </app-list-toolbar>
+      @if (visibleRules().length === 0) {
+        <p class="message">No rules match these filters.</p>
+      }
+    }
+
     @for (group of groups(); track group.key) {
       <div class="flex flex-col gap-2">
         <h3 class="text-sm font-semibold">

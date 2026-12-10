@@ -94,10 +94,9 @@ export class FindingsFiltersComponent {
     const total = this.total();
     if (total === undefined) return '';
     const open = this.facets().severities.reduce((sum, s) => sum + s.count, 0);
-    const noun = total === 1 ? 'finding' : 'findings';
-    return this.activeFilters().length > 0 && !this.filter().dismissed
-      ? `${total} of ${open} ${noun}`
-      : `${total} ${noun}`;
+    const filtered = this.activeFilters().length > 0 && !this.filter().dismissed;
+    const noun = (filtered ? open : total) === 1 ? 'finding' : 'findings';
+    return filtered ? `${total} of ${open} ${noun}` : `${total} ${noun}`;
   });
 
   protected setSeverity(value: string): void {

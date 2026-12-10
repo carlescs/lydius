@@ -49,115 +49,55 @@
         }
       </p>
     } @else {
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by gate">
-          <button
-            type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-            [class]="
-              status() === 'all'
-                ? 'border-primary bg-primary/10 text-fg'
-                : 'border-line bg-surface text-fg-muted hover:text-fg'
-            "
-            [attr.aria-pressed]="status() === 'all'"
-            (click)="setStatus('all')"
-          >
-            All <span class="tabular-nums opacity-80">{{ v.total }}</span>
-          </button>
-          <button
-            type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-            [class]="
-              status() === 'failed'
-                ? 'border-danger bg-danger-soft text-danger'
-                : 'border-line bg-surface text-fg-muted hover:text-fg'
-            "
-            [attr.aria-pressed]="status() === 'failed'"
-            (click)="setStatus('failed')"
-          >
-            <span class="size-2 rounded-full bg-danger" aria-hidden="true"></span>
-            Failing <span class="tabular-nums opacity-80">{{ v.failing }}</span>
-          </button>
-          <button
-            type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-            [class]="
-              status() === 'passed'
-                ? 'border-success bg-success-soft text-success'
-                : 'border-line bg-surface text-fg-muted hover:text-fg'
-            "
-            [attr.aria-pressed]="status() === 'passed'"
-            (click)="setStatus('passed')"
-          >
-            <span class="size-2 rounded-full bg-success" aria-hidden="true"></span>
-            Passing <span class="tabular-nums opacity-80">{{ v.passing }}</span>
-          </button>
-          @if (v.unanalyzed > 0) {
-            <button
-              type="button"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-              [class]="
-                status() === 'unanalyzed'
-                  ? 'border-primary bg-surface-muted text-fg'
-                  : 'border-line bg-surface text-fg-muted hover:text-fg'
-              "
-              [attr.aria-pressed]="status() === 'unanalyzed'"
-              (click)="setStatus('unanalyzed')"
-            >
-              <span class="size-2 rounded-full bg-fg-muted" aria-hidden="true"></span>
-              Not analyzed <span class="tabular-nums opacity-80">{{ v.unanalyzed }}</span>
-            </button>
-          }
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="relative flex items-center">
-            <span class="sr-only">Filter projects</span>
-            <app-icon
-              name="search"
-              class="pointer-events-none absolute left-2.5 size-4 text-fg-muted"
-            />
-            <input
-              #searchInput
-              type="search"
-              class="input w-48 pl-8 sm:w-56"
-              placeholder="Filter projects…"
-              [value]="q()"
-              (input)="setSearch(searchInput.value)"
-            />
+      <app-list-toolbar
+        searchLabel="Search projects"
+        [search]="q()"
+        [sortOptions]="sorts"
+        [sort]="sort()"
+        [activeFilters]="activeFilters()"
+        [summary]="summary()"
+        (searchChange)="setSearch($event)"
+        (sortChange)="setSort($event)"
+        (removeFilter)="removeFilter($event)"
+        (clearAll)="clearFilters()"
+      >
+        <ng-container filters>
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>Gate</span>
+            <select #gateSelect class="input w-auto" (change)="setStatus(gateSelect.value)">
+              <option value="all" [selected]="status() === 'all'">All</option>
+              @if (v.failing > 0 || status() === 'failed') {
+                <option value="failed" [selected]="status() === 'failed'">
+                  Failing ({{ v.failing }})
+                </option>
+              }
+              @if (v.passing > 0 || status() === 'passed') {
+                <option value="passed" [selected]="status() === 'passed'">
+                  Passing ({{ v.passing }})
+                </option>
+              }
+              @if (v.unanalyzed > 0 || status() === 'unanalyzed') {
+                <option value="unanalyzed" [selected]="status() === 'unanalyzed'">
+                  Not analyzed ({{ v.unanalyzed }})
+                </option>
+              }
+            </select>
           </label>
           <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-            <span class="sr-only">Severity</span>
+            <span>Severity</span>
             <select
               #severitySelect
               class="input w-auto"
-              aria-label="Filter by severity"
               (change)="setSeverity(severitySelect.value)"
             >
-              <option value="" [selected]="!severity()">Any severity</option>
+              <option value="" [selected]="!severity()">Any</option>
               @for (s of severities; track s) {
                 <option [value]="s" [selected]="s === severity()">Has {{ s.toLowerCase() }}</option>
               }
             </select>
           </label>
-          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-            <span class="sr-only sm:not-sr-only">Sort</span>
-            <select
-              #sortSelect
-              class="input w-auto"
-              aria-label="Sort projects"
-              [value]="sort()"
-              (change)="setSort(sortSelect.value)"
-            >
-              <option value="status">Gate status</option>
-              <option value="issues">Most open issues</option>
-              <option value="severe">Critical &amp; high</option>
-              <option value="recent">Recently analyzed</option>
-              <option value="name">Name (A–Z)</option>
-            </select>
-          </label>
-        </div>
-      </div>
+        </ng-container>
+      </app-list-toolbar>
 
       @if (v.filtered.length === 0) {
         <div class="card flex flex-wrap items-center justify-between gap-3">

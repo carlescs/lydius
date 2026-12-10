@@ -196,7 +196,7 @@ describe('UsersPageComponent', () => {
       fixture.componentRef.setInput('q', 'BOB');
       fixture.detectChanges();
       expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('bob')]);
-      expect(element.textContent).toContain('1 of 2 user');
+      expect(element.textContent).toContain('1 of 2 users');
 
       fixture.componentRef.setInput('q', '');
       fixture.componentRef.setInput('role', 'admin');
