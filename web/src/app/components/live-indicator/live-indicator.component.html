@@ -1,25 +1,42 @@
 @if (live.settled()) {
   <button
     type="button"
-    class="inline-flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md px-2.5 text-sm text-fg-inverse/60 transition-colors enabled:hover:bg-white/10 enabled:hover:text-fg-inverse disabled:cursor-default"
+    class="inline-flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md border px-2.5 text-sm font-medium transition-colors disabled:cursor-default"
+    [class]="
+      live.connected()
+        ? 'border-success/40 bg-success/15 text-success'
+        : 'border-severity-medium bg-severity-medium/25 text-severity-medium hover:bg-severity-medium/35'
+    "
     [disabled]="live.connected()"
     [attr.title]="
       live.connected() ? 'Live updates connected' : 'Live connection lost. Click to reconnect'
     "
     (click)="live.reconnect()"
   >
-    <span class="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
-      <span
-        class="size-2 rounded-full"
-        [class]="live.connected() ? 'bg-success' : 'animate-pulse bg-severity-medium'"
-      ></span>
+    <span class="relative flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
+      @if (live.connected()) {
+        <span
+          class="absolute size-3 animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden"
+        ></span>
+        <span class="relative size-3 rounded-full bg-success ring-2 ring-success/30"></span>
+      } @else {
+        <app-icon name="warning" class="animate-pulse motion-reduce:animate-none" />
+      }
     </span>
     <span
-      class="whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
+      class="flex-1 text-left whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
       [class.opacity-0]="compact()"
-      [class.text-severity-medium]="!live.connected()"
       role="status"
       >{{ live.connected() ? 'Live' : 'Reconnecting…' }}</span
     >
+    @if (!live.connected()) {
+      <span
+        class="shrink-0 transition-opacity duration-200 motion-reduce:transition-none"
+        [class.opacity-0]="compact()"
+        aria-hidden="true"
+      >
+        <app-icon name="refresh" />
+      </span>
+    }
   </button>
 }
