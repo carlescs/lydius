@@ -42,8 +42,9 @@
           }
           @for (d of group.items; track d.id) {
             <tr>
-              <td class="max-w-md min-w-40 [overflow-wrap:anywhere]">
-                <span class="font-medium">{{ d.name }}</span>
+              <td class="max-w-md min-w-40 break-words">
+                <!-- prettier-ignore -->
+                <span class="font-medium">@for (part of d.name | nameParts; track $index) {<wbr />{{ part }}}</span>
                 @if (d.description) {
                   <p class="sub mt-0.5 line-clamp-2" [attr.title]="d.description">
                     {{ d.description }}

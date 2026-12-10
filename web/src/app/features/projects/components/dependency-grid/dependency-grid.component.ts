@@ -10,6 +10,7 @@ import {
   ECOSYSTEMS,
 } from '../../models/dependency.model';
 import { severityRank, worstAdvisory } from '../../services/dependency-graph';
+import { NamePartsPipe } from '../../../../pipes/name-parts.pipe';
 
 /** A page's rows, in runs of one ecosystem. */
 interface EcosystemRows {
@@ -26,7 +27,7 @@ interface EcosystemRows {
  */
 @Component({
   selector: 'app-dependency-grid',
-  imports: [RouterLink, PagerComponent, SeverityBadgeComponent],
+  imports: [NamePartsPipe, RouterLink, PagerComponent, SeverityBadgeComponent],
   templateUrl: './dependency-grid.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
