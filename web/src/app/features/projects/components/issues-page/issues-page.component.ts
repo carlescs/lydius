@@ -16,11 +16,18 @@ import { severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { FindingsFiltersComponent } from '../../../analyses/components/findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../../../analyses/components/findings-table/findings-table.component';
-import { DismissedFilter, FindingFilter } from '../../../analyses/models/finding.model';
+import {
+  DismissedFilter,
+  FindingCategory,
+  FindingFilter,
+  kindsOf,
+} from '../../../analyses/models/finding.model';
 import { AnalysesService } from '../../../analyses/services/analyses.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
+const toCategory = (value: unknown): FindingCategory =>
+  value === 'advisories' ? 'advisories' : 'code';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
@@ -57,6 +64,8 @@ export class IssuesPageComponent {
   readonly branch = input<string | undefined>();
   readonly allBranches = input(false, { transform: booleanAttribute });
   readonly severity = input(undefined, { transform: toSeverity });
+  /** `code` (the default) or `advisories`: code issues and dependency advisories are listed apart (ADR 0057). */
+  readonly category = input('code', { transform: toCategory });
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
@@ -77,6 +86,7 @@ export class IssuesPageComponent {
   protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
 
   protected readonly filter = computed<FindingFilter>(() => ({
+    kinds: kindsOf(this.category()),
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),

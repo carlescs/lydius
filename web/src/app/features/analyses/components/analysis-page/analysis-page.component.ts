@@ -18,7 +18,12 @@ import { severityParts } from '../../../../models/chart.model';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { COVERAGE_SORTS, CoverageFilter, CoverageSort } from '../../models/coverage.model';
-import { DismissedFilter, FindingFilter } from '../../models/finding.model';
+import {
+  CODE_KINDS,
+  ADVISORY_KINDS,
+  DismissedFilter,
+  FindingFilter,
+} from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
@@ -30,11 +35,12 @@ const toCoverageSort = (value: unknown): CoverageSort =>
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
-type AnalysisTab = 'findings' | 'fixed' | 'coverage';
+type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 
 /**
  * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
- * findings. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
+ * findings. Code issues and dependency advisories are listed apart: `?tab=advisories` shows the advisories
+ * (ADR 0057). Dismissed ones are hidden by default, and only those dismissed from this analysis's own
  * findings are listed. The filter lives in the query string so filtered views can be linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed,
  * and `?tab=coverage&file=…&newOnly=true&sort=Coverage&page=2` its code coverage (ADR 0051).
  */
@@ -77,12 +83,13 @@ export class AnalysisPageComponent {
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'findings', label: 'Findings' },
+    { id: 'advisories', label: 'Advisories' },
     { id: 'fixed', label: 'Fixed' },
     { id: 'coverage', label: 'Coverage' },
   ];
   protected readonly currentTab = computed<AnalysisTab>(() => {
     const tab = this.tab();
-    return tab === 'fixed' || tab === 'coverage' ? tab : 'findings';
+    return tab === 'fixed' || tab === 'coverage' || tab === 'advisories' ? tab : 'findings';
   });
 
   protected readonly coverageFilter = computed<CoverageFilter>(() => ({
@@ -93,6 +100,7 @@ export class AnalysisPageComponent {
   }));
 
   protected readonly filter = computed<FindingFilter>(() => ({
+    kinds: this.currentTab() === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
@@ -103,7 +111,11 @@ export class AnalysisPageComponent {
   protected readonly detail = this.service.analysis(this.analysisId);
   // Each tab loads only while it is shown.
   protected readonly findings = this.service.findings(
-    computed(() => (this.currentTab() === 'findings' ? this.analysisId() : undefined)),
+    computed(() =>
+      this.currentTab() === 'findings' || this.currentTab() === 'advisories'
+        ? this.analysisId()
+        : undefined,
+    ),
     this.filter,
   );
   protected readonly fixed = this.service.fixed(
@@ -127,6 +139,7 @@ export class AnalysisPageComponent {
     const next = { ...this.filter(), ...change, page: 1 };
     void this.router.navigate([], {
       queryParams: {
+        tab: this.currentTab() === 'advisories' ? 'advisories' : null,
         severity: next.severity ?? null,
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,

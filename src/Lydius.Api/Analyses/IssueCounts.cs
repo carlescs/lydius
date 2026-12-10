@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Analyses;
 
 /// <summary>One fingerprint an analysis reports: its most severe finding, whether it is new and whether it is dismissed.</summary>
-internal readonly record struct CountedIssue(bool IsNew, Severity Severity, bool Dismissed);
+internal readonly record struct CountedIssue(bool IsNew, Severity Severity, bool Dismissed, bool IsAdvisory = false);
 
 /// <summary>Non-dismissed issue counts split by <see cref="Severity"/>.</summary>
 internal readonly record struct SeverityCounts(int Info, int Low, int Medium, int High, int Critical)
@@ -22,6 +22,10 @@ internal readonly record struct SeverityCounts(int Info, int Low, int Medium, in
         Severity.Critical => this with { Critical = Critical + 1 },
         _ => this,
     };
+
+    /// <summary>These counts without <paramref name="other"/>'s, for the code issues once the advisories are known.</summary>
+    public SeverityCounts Minus(SeverityCounts other) =>
+        new(Info - other.Info, Low - other.Low, Medium - other.Medium, High - other.High, Critical - other.Critical);
 
     public int Count(Severity severity, QualityGateSeverityMatch match) => match switch
     {
@@ -49,26 +53,41 @@ internal readonly record struct SeverityCounts(int Info, int Low, int Medium, in
 
 /// <summary>
 /// An analysis's issue counts. Dismissed issues (false positive, won't fix) count for neither new nor existing, nor for the
-/// quality gate; they are counted on their own (ADR 0033).
+/// quality gate; they are counted on their own (ADR 0033). The totals include dependency advisories; the
+/// <c>Advisory</c> members are the advisories' part of them (ADR 0057).
 /// </summary>
 internal readonly record struct IssueCounts(
     int New,
     int Existing,
     int Dismissed,
     SeverityCounts NewBySeverity,
-    SeverityCounts OpenBySeverity)
+    SeverityCounts OpenBySeverity,
+    int AdvisoryNew = 0,
+    int AdvisoryExisting = 0,
+    SeverityCounts AdvisoryNewBySeverity = default,
+    SeverityCounts AdvisoryOpenBySeverity = default)
 {
-    public int Count(QualityGateCondition condition) => condition.Scope switch
+    public int Count(QualityGateCondition condition)
     {
-        QualityGateScope.New => NewBySeverity.Count(condition.Severity, condition.Match),
-        QualityGateScope.Open => OpenBySeverity.Count(condition.Severity, condition.Match),
-        _ => 0,
-    };
+        var (total, advisories) = condition.Scope switch
+        {
+            QualityGateScope.New => (NewBySeverity, AdvisoryNewBySeverity),
+            QualityGateScope.Open => (OpenBySeverity, AdvisoryOpenBySeverity),
+            _ => (default(SeverityCounts), default(SeverityCounts)),
+        };
+        var counts = condition.Category switch
+        {
+            QualityGateCategory.Advisories => advisories,
+            QualityGateCategory.Code => total.Minus(advisories),
+            _ => total,
+        };
+        return counts.Count(condition.Severity, condition.Match);
+    }
 
     public static IssueCounts Of(IEnumerable<CountedIssue> issues)
     {
-        int added = 0, existing = 0, dismissed = 0;
-        SeverityCounts newBySeverity = default, openBySeverity = default;
+        int added = 0, existing = 0, dismissed = 0, advisoryNew = 0, advisoryExisting = 0;
+        SeverityCounts newBySeverity = default, openBySeverity = default, advisoryNewBySeverity = default, advisoryOpenBySeverity = default;
         foreach (var issue in issues)
         {
             if (issue.Dismissed)
@@ -80,15 +99,26 @@ internal readonly record struct IssueCounts(
                 added++;
                 newBySeverity = newBySeverity.Add(issue.Severity);
                 openBySeverity = openBySeverity.Add(issue.Severity);
+                if (issue.IsAdvisory)
+                {
+                    advisoryNew++;
+                    advisoryNewBySeverity = advisoryNewBySeverity.Add(issue.Severity);
+                    advisoryOpenBySeverity = advisoryOpenBySeverity.Add(issue.Severity);
+                }
             }
             else
             {
                 existing++;
                 openBySeverity = openBySeverity.Add(issue.Severity);
+                if (issue.IsAdvisory)
+                {
+                    advisoryExisting++;
+                    advisoryOpenBySeverity = advisoryOpenBySeverity.Add(issue.Severity);
+                }
             }
         }
 
-        return new(added, existing, dismissed, newBySeverity, openBySeverity);
+        return new(added, existing, dismissed, newBySeverity, openBySeverity, advisoryNew, advisoryExisting, advisoryNewBySeverity, advisoryOpenBySeverity);
     }
 
     /// <summary>
@@ -115,13 +145,14 @@ internal readonly record struct IssueCounts(
         var ids = analyses.Select(a => a.Id).ToArray();
         var rows = await db.Findings
             .Where(f => ids.Contains(f.AnalysisId))
-            .Join(db.Analyses, f => f.AnalysisId, a => a.Id, (f, a) => new { f.AnalysisId, f.Fingerprint, f.IsNew, f.Severity, a.BranchId })
+            .Join(db.Analyses, f => f.AnalysisId, a => a.Id, (f, a) => new { f.AnalysisId, f.Fingerprint, f.IsNew, f.Severity, f.Kind, a.BranchId })
             .Select(x => new
             {
                 x.AnalysisId,
                 x.Fingerprint,
                 x.IsNew,
                 x.Severity,
+                IsAdvisory = x.Kind == FindingKind.Sca,
                 Dismissed = db.Issues.Any(i => i.BranchId == x.BranchId && i.Fingerprint == x.Fingerprint
                     && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix)),
             })
@@ -133,9 +164,11 @@ internal readonly record struct IssueCounts(
         {
             var counts = Of(byAnalysis[analysis.Id]
                 .GroupBy(r => r.Fingerprint, StringComparer.Ordinal)
-                .Select(g => new CountedIssue(g.Any(r => r.IsNew), g.Max(r => r.Severity), g.Any(r => r.Dismissed))));
+                .Select(g => new CountedIssue(g.Any(r => r.IsNew), g.Max(r => r.Severity), g.Any(r => r.Dismissed), g.Any(r => r.IsAdvisory))));
             analysis.NewIssues = counts.New;
             analysis.ExistingIssues = counts.Existing;
+            analysis.AdvisoryNewIssues = counts.AdvisoryNew;
+            analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
             analysis.DismissedIssues = counts.Dismissed;
             (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(
                 analysis.BaselineAnalysisId is not null, counts, AnalysisCoverage.Totals(analysis), policy);

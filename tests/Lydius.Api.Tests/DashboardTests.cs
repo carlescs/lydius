@@ -18,8 +18,8 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     {
         var name = $"dash-{Guid.NewGuid():N}";
         var (id, token) = await server.CreateProjectAsync(name);
-        await UploadAsync(token, "main", "a1a1a1a", Finding("A", Severity.High));
-        var latest = await UploadAsync(token, "main", "b2b2b2b", Finding("A", Severity.High), Finding("B", Severity.Critical));
+        await UploadAsync(token, "main", "a1a1a1a", Finding("A", Severity.High, FindingKind.Sast));
+        var latest = await UploadAsync(token, "main", "b2b2b2b", Finding("A", Severity.High, FindingKind.Sast), Finding("B", Severity.Critical, FindingKind.Sast));
         await UploadAsync(token, "feature/x", "c3c3c3c");
 
         using var client = await ReaderAsync();

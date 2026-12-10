@@ -8,9 +8,11 @@ export interface ProjectTrendPoint {
   readonly analysisId: string;
   readonly createdAt: string;
   readonly gate: GateStatus;
+  /** Code issues; the dependency advisories are counted in `advisoryIssues` (ADR 0057). */
   readonly openIssues: number;
   readonly newIssues: number;
   readonly fixedIssues: number;
+  readonly advisoryIssues?: number;
 }
 
 /** A project as listed by `GET /api/projects`. One per repository. */
@@ -23,7 +25,10 @@ export interface ProjectSummary {
   readonly branchCount: number;
   readonly activeBranchCount?: number;
   readonly latestMainAnalysis: AnalysisSummary | null;
+  /** Code issues of the latest main analysis by severity, most severe first. */
   readonly severities?: readonly { readonly severity: Severity; readonly count: number }[];
+  /** Its dependency advisories by severity. */
+  readonly advisorySeverities?: readonly { readonly severity: Severity; readonly count: number }[];
   readonly kinds?: readonly { readonly kind: FindingKind; readonly count: number }[];
   readonly mainTrend?: readonly ProjectTrendPoint[];
   readonly activeMergeRequestCount?: number;
@@ -138,4 +143,6 @@ export interface TrendPoint {
   readonly analysis: AnalysisSummary;
   /** Most severe first; severities without findings are left out. */
   readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
+  /** The dependency advisories by severity (`severities` are code issues only). */
+  readonly advisorySeverities?: readonly { readonly severity: Severity; readonly count: number }[];
 }

@@ -115,8 +115,8 @@
                       >
                     </td>
                     <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                    <td class="numeric">{{ a.newIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                    <td class="numeric">{{ a.codeNewIssues }}</td>
+                    <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
                     <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
                   </tr>
                 }

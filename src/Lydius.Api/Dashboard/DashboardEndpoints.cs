@@ -28,7 +28,8 @@ internal static class DashboardEndpoints
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
         a.MergeRequestTitle, a.MergeRequestUrl,
-        AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches));
+        AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+        a.AdvisoryNewIssues, a.AdvisoryExistingIssues);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -103,9 +104,10 @@ internal static class DashboardEndpoints
                         a.Id,
                         a.CreatedAt,
                         a.GateStatus,
-                        a.NewIssues + a.ExistingIssues,
-                        a.NewIssues,
-                        a.FixedIssues))
+                        a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues,
+                        a.NewIssues - a.AdvisoryNewIssues,
+                        a.FixedIssues,
+                        a.AdvisoryNewIssues + a.AdvisoryExistingIssues))
                     .ToList(),
                 BranchActivity = p.Branches.Select(b => new
                 {
@@ -149,6 +151,14 @@ internal static class DashboardEndpoints
             IReadOnlyList<SeverityCount> severities = p.LatestMain is null
                 ? []
                 : [.. findingsByAnalysis[p.LatestMain.Id]
+                    .Where(c => c.Kind != FindingKind.Sca)
+                    .GroupBy(c => c.Severity)
+                    .OrderByDescending(g => g.Key)
+                    .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+            IReadOnlyList<SeverityCount> advisorySeverities = p.LatestMain is null
+                ? []
+                : [.. findingsByAnalysis[p.LatestMain.Id]
+                    .Where(c => c.Kind == FindingKind.Sca)
                     .GroupBy(c => c.Severity)
                     .OrderByDescending(g => g.Key)
                     .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
@@ -171,7 +181,8 @@ internal static class DashboardEndpoints
                 severities,
                 kinds,
                 mainTrend,
-                activeMrCount);
+                activeMrCount,
+                advisorySeverities);
         }).ToList();
     }
 
@@ -390,7 +401,8 @@ internal static class DashboardEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
                 Baseline = db.Analyses
@@ -423,6 +435,14 @@ internal static class DashboardEndpoints
         var counted = db.Findings.AsNoTracking()
             .Where(f => f.AnalysisId == id && !dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint));
         var dismissed = DismissedFindings(db, id, dismissedIssues, filter.Scope ?? FindingScope.Analysis);
+
+        // Code issues and dependency advisories are listed apart (ADR 0057): the counts follow the kinds asked for.
+        if (filter.Kind is { Length: > 0 } kinds)
+        {
+            counted = counted.Where(f => kinds.Contains(f.Kind));
+            dismissed = dismissed.Where(f => kinds.Contains(f.Kind));
+        }
+
         var listed = filter.Dismissed switch
         {
             true => dismissed,
@@ -543,7 +563,8 @@ internal static class DashboardEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                 BaselineId = a.BaselineAnalysisId!.Value,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
@@ -600,7 +621,8 @@ internal static class DashboardEndpoints
                             a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                             a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                             a.MergeRequestTitle, a.MergeRequestUrl,
-                            AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                            AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                         a.Branch.ProjectId,
                         ProjectName = a.Branch.Project!.Name,
                     })
@@ -735,7 +757,8 @@ internal static class DashboardEndpoints
 /// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
 /// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize);
+/// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues (ADR 0057).</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

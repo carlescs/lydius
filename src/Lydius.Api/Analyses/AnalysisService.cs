@@ -129,9 +129,11 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
 
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
         var dismissed = await UpdateIssuesAsync(project.Id, branch.Id, analysis.Id, current, disabled, ct);
-        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key))));
+        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.Kind == FindingKind.Sca)));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
+        analysis.AdvisoryNewIssues = counts.AdvisoryNew;
+        analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
         (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
@@ -185,7 +187,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             summary,
             analysis.DismissedIssues,
             fixedCode,
-            coverageTotals);
+            coverageTotals,
+            analysis.AdvisoryNewIssues,
+            analysis.AdvisoryExistingIssues);
     }
 
     /// <summary>

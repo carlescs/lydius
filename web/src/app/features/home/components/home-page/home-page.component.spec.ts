@@ -109,7 +109,8 @@ describe('HomePageComponent', () => {
     const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
     expect(tiles).toEqual([
       'Projects passing the gate 1 of 3 ✕ 1 failing · 1 not analyzed',
-      'Open issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
+      'Open code issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
+      'Dependency advisories 0 nothing open',
       'Scans, last 30 days 4 75% passed the gate · 1 failed',
       'Active branches 5 of 7 3 active merge requests',
     ]);
