@@ -59,17 +59,11 @@
         class="metric-tile"
         [routerLink]="[]"
         [queryParams]="tabParams('findings', { newOnly: true })"
-        aria-label="Show the new code issues"
       >
         <span class="metric-label">New issues</span>
         <span class="metric-value">{{ a.codeNewIssues }}</span>
       </a>
-      <a
-        class="metric-tile"
-        [routerLink]="[]"
-        [queryParams]="tabParams('findings')"
-        aria-label="Show all code issues"
-      >
+      <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('findings')">
         <span class="metric-label">Existing issues</span>
         <span class="metric-value">{{ a.codeExistingIssues }}</span>
       </a>
@@ -83,17 +77,11 @@
           a.advisoryExistingIssues +
           ' existing vulnerable dependencies; not counted as code issues'
         "
-        aria-label="Show the dependency advisories"
       >
         <span class="metric-label">Advisories</span>
         <span class="metric-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
       </a>
-      <a
-        class="metric-tile"
-        [routerLink]="[]"
-        [queryParams]="tabParams('fixed')"
-        aria-label="Show the fixed issues"
-      >
+      <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('fixed')">
         <span class="metric-label">Fixed</span>
         <span class="metric-value">{{ a.fixedIssues }}</span>
       </a>
@@ -141,11 +129,11 @@
               >
                 {{ link.label }}
                 @if (link.id === 'coverage') {
-                  <span class="tabular-nums opacity-80">{{
+                  <span class="tabular-nums">{{
                     a.coverage ? (a.coverage.linePercent | coveragePercent) : '–'
                   }}</span>
                 } @else {
-                  <span class="tabular-nums opacity-80">{{
+                  <span class="tabular-nums">{{
                     link.id === 'fixed'
                       ? a.fixedIssues
                       : link.id === 'advisories'

@@ -49,7 +49,6 @@
             class="metric-tile"
             [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
             [queryParams]="panel.queryParams"
-            [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of the latest run'"
           >
             <span class="metric-label">{{ panel.label }}</span>
             <span class="metric-value">{{ latest[panel.count] }}</span>

@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { editor } from 'monaco-editor/editor/editor.api';
-import { Monaco, MonacoLoaderService } from '../../services/monaco-loader.service';
+import { Monaco, MonacoLoaderService, DARK_THEME } from '../../services/monaco-loader.service';
 import { ThemeService } from '../../services/theme.service';
 import { languageFor, LineRange } from '../code-viewer/code-viewer.component';
 
@@ -63,7 +63,7 @@ export class CodeDiffComponent {
 
     effect(() => {
       if (!this.ready()) return;
-      this.monaco!.editor.setTheme(this.scheme() === 'dark' ? 'vs-dark' : 'vs');
+      this.monaco!.editor.setTheme(this.scheme() === 'dark' ? DARK_THEME : 'vs');
     });
 
     afterRenderEffect(() => {

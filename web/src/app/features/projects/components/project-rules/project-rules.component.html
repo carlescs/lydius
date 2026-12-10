@@ -65,7 +65,7 @@
                     <button
                       type="button"
                       class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
-                      [attr.aria-label]="'Turn on every ' + section.label + ' rule'"
+                      [attr.aria-label]="'All on: turn on every ' + section.label + ' rule'"
                       (click)="setGroup(section, true)"
                       [disabled]="busy() || enabledIn(section) === section.rules.length"
                     >
@@ -74,7 +74,7 @@
                     <button
                       type="button"
                       class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
-                      [attr.aria-label]="'Turn off every ' + section.label + ' rule'"
+                      [attr.aria-label]="'All off: turn off every ' + section.label + ' rule'"
                       (click)="setGroup(section, false)"
                       [disabled]="busy() || enabledIn(section) === 0"
                     >

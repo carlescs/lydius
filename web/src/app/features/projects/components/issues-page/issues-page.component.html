@@ -35,9 +35,7 @@
               queryParamsHandling="merge"
               [attr.aria-current]="category() === 'code' ? 'page' : null"
               >Code issues
-              <span class="tabular-nums opacity-80">{{
-                a.codeNewIssues + a.codeExistingIssues
-              }}</span>
+              <span class="tabular-nums">{{ a.codeNewIssues + a.codeExistingIssues }}</span>
             </a>
           </li>
           <li>
@@ -49,9 +47,7 @@
               queryParamsHandling="merge"
               [attr.aria-current]="category() === 'advisories' ? 'page' : null"
               >Advisories
-              <span class="tabular-nums opacity-80">{{
-                a.advisoryNewIssues + a.advisoryExistingIssues
-              }}</span>
+              <span class="tabular-nums">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
             </a>
           </li>
         </ul>
