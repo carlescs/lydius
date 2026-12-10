@@ -24,7 +24,11 @@ import {
   ADVISORY_KINDS,
   DismissedFilter,
   FindingFilter,
+  listQueryParams,
+  toFindingGroupBy,
+  toFindingSort,
 } from '../../models/finding.model';
+import { effectiveGroupBy } from '../../models/finding-groups';
 import { AnalysesService } from '../../services/analyses.service';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
@@ -76,6 +80,10 @@ export class AnalysisPageComponent {
   readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /** Text search, order (`?order=location` or `rule`) and group by (ADR 0058); `auto` groups long lists by rule group. */
+  readonly q = input<string | undefined>();
+  readonly order = input(undefined, { transform: toFindingSort });
+  readonly groupBy = input('auto', { transform: toFindingGroupBy });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
   /** Query parameter; the findings when missing or unknown. */
   readonly tab = input<string | undefined>();
@@ -118,6 +126,9 @@ export class AnalysisPageComponent {
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
     dismissed: this.dismissed(),
+    q: this.q() || undefined,
+    sort: this.order(),
+    groupBy: this.groupBy(),
     page: this.page(),
   }));
 
@@ -145,6 +156,20 @@ export class AnalysisPageComponent {
     this.page,
   );
 
+  /** The grouping in effect: `auto` is flat for short lists and rule groups for long ones. */
+  protected readonly effectiveGroupBy = computed(() => {
+    const result = this.findings.hasValue() ? this.findings.value() : undefined;
+    // Dismissed findings are a list of their own, left flat.
+    return this.dismissed() === 'only'
+      ? 'none'
+      : effectiveGroupBy(this.groupBy(), result?.total ?? 0);
+  });
+
+  protected readonly isFiltered = computed(() => {
+    const f = this.filter();
+    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed);
+  });
+
   /** The analysis's findings by severity, whatever the filter (from the facets). */
   protected readonly severityParts = computed(() =>
     this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
@@ -164,6 +189,7 @@ export class AnalysisPageComponent {
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
+      ...listQueryParams(filter),
       page: filter.page > 1 ? filter.page : null,
     };
   });
@@ -177,6 +203,7 @@ export class AnalysisPageComponent {
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
+        ...listQueryParams(next),
         page: null,
       },
     });
