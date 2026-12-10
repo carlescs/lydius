@@ -78,6 +78,8 @@
             <app-findings-filters
               [facets]="result.facets"
               [filter]="filter()"
+              [total]="result.total"
+              [groupBy]="effectiveGroupBy()"
               (filterChange)="applyFilter($event)"
             />
             @if (result.items.length === 0) {
@@ -99,7 +101,14 @@
               </p>
             } @else {
               <div>
-                <app-findings-table [analysisId]="a.id" [findings]="result.items" />
+                <app-findings-table
+                  [analysisId]="a.id"
+                  [findings]="result.items"
+                  [groupBy]="effectiveGroupBy()"
+                  [sortable]="true"
+                  [sort]="filter().sort ?? ''"
+                  (sortChange)="applyFilter({ sort: $event })"
+                />
                 <app-pager
                   [page]="result.page"
                   [pageSize]="result.pageSize"

@@ -39,6 +39,42 @@
         }
       </div>
 
+      @if (result.items.length > 5 || activeFilters().length > 0) {
+        <app-list-toolbar
+          searchLabel="Search merge requests"
+          [search]="q()"
+          [sortOptions]="sorts"
+          [sort]="order()"
+          [activeFilters]="activeFilters()"
+          [summary]="summary()"
+          [hasFilterControls]="gates().length > 1 || !!gate()"
+          (searchChange)="setParam('q', $event)"
+          (sortChange)="setParam('order', $event)"
+          (removeFilter)="setParam($event === 'q' ? 'q' : 'gate', '')"
+          (clearAll)="clearFilters()"
+        >
+          <ng-container filters>
+            @if (gates().length > 1 || gate()) {
+              <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+                <span>Gate</span>
+                <select
+                  #gateSelect
+                  class="input w-auto"
+                  (change)="setParam('gate', gateSelect.value)"
+                >
+                  <option value="" [selected]="!gate()">All</option>
+                  @for (g of gates(); track g.value) {
+                    <option [value]="g.value" [selected]="g.value === gate()">
+                      {{ g.value }} ({{ g.count }})
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+          </ng-container>
+        </app-list-toolbar>
+      }
+
       @if (result.items.length === 0) {
         @if (result.totalCount > 0 && !all()) {
           <div class="card flex flex-col items-start gap-3">
@@ -55,6 +91,11 @@
             pipeline.
           </p>
         }
+      } @else if (visible().length === 0) {
+        <div class="card flex flex-wrap items-center justify-between gap-3">
+          <p class="message">No merge requests match these filters.</p>
+          <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+        </div>
       } @else {
         <div class="table-scroll">
           <table class="table">
@@ -71,7 +112,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (mr of result.items; track mr.id) {
+              @for (mr of visible(); track mr.id) {
                 <tr>
                   <td class="max-w-xs">
                     <div class="flex items-start gap-2">

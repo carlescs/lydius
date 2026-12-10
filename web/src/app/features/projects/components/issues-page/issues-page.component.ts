@@ -21,7 +21,11 @@ import {
   FindingCategory,
   FindingFilter,
   kindsOf,
+  listQueryParams,
+  toFindingGroupBy,
+  toFindingSort,
 } from '../../../analyses/models/finding.model';
+import { effectiveGroupBy } from '../../../analyses/models/finding-groups';
 import { AnalysesService } from '../../../analyses/services/analyses.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
@@ -74,6 +78,10 @@ export class IssuesPageComponent {
   readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /** Text search, order (`?order=location` or `rule`) and group by (ADR 0058); `auto` groups long lists by rule group. */
+  readonly q = input<string | undefined>();
+  readonly order = input(undefined, { transform: toFindingSort });
+  readonly groupBy = input('auto', { transform: toFindingGroupBy });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly project = this.projects.project(this.projectId, {
@@ -96,12 +104,15 @@ export class IssuesPageComponent {
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
     dismissed: this.dismissed(),
+    q: this.q() || undefined,
+    sort: this.order(),
+    groupBy: this.groupBy(),
     page: this.page(),
   }));
 
   protected readonly isFiltered = computed(() => {
     const f = this.filter();
-    return !!(f.severity || f.ruleId || f.newOnly || f.dismissed);
+    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed);
   });
 
   /** Open issues of the latest analysis, and every dismissed issue of the branch (ADR 0045). */
@@ -116,6 +127,14 @@ export class IssuesPageComponent {
     this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
   );
 
+  /** The grouping in effect: `auto` is flat for short lists and rule groups for long ones. */
+  protected readonly effectiveGroupBy = computed(() => {
+    const result = this.findings.hasValue() ? this.findings.value() : undefined;
+    return this.dismissed() === 'only'
+      ? 'none'
+      : effectiveGroupBy(this.groupBy(), result?.total ?? 0);
+  });
+
   protected applyFilter(change: Partial<FindingFilter>): void {
     const next = { ...this.filter(), ...change };
     void this.router.navigate([], {
@@ -124,6 +143,7 @@ export class IssuesPageComponent {
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
+        ...listQueryParams(next),
         page: null,
       },
       queryParamsHandling: 'merge',
@@ -132,6 +152,7 @@ export class IssuesPageComponent {
 
   protected clearFilter(): void {
     this.applyFilter({
+      q: undefined,
       severity: undefined,
       ruleId: undefined,
       newOnly: false,

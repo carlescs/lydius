@@ -16,7 +16,32 @@
   } @else if (users.isLoading() && users.value().length === 0) {
     <app-skeleton shape="table" />
   } @else {
-    <div class="table-scroll">
+    @if (showToolbar()) {
+      <app-list-toolbar
+        searchLabel="Search users"
+        [search]="q()"
+        [activeFilters]="activeFilters()"
+        [summary]="summary()"
+        (searchChange)="setParam('q', $event)"
+        (removeFilter)="setParam($event === 'q' ? 'q' : 'role', '')"
+        (clearAll)="clearFilters()"
+      >
+        <ng-container filters>
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>Role</span>
+            <select #roleSelect class="input w-auto" (change)="setParam('role', roleSelect.value)">
+              <option value="" [selected]="!role()">All</option>
+              <option value="admin" [selected]="role() === 'admin'">Admins</option>
+              <option value="user" [selected]="role() === 'user'">Users</option>
+            </select>
+          </label>
+        </ng-container>
+      </app-list-toolbar>
+    }
+    @if (shown().length === 0) {
+      <p class="message">No users match these filters.</p>
+    }
+    <div class="table-scroll" [class.hidden]="shown().length === 0">
       <table class="table">
         <thead>
           <tr>
@@ -28,7 +53,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (user of users.value(); track user.id) {
+          @for (user of shown(); track user.id) {
             <tr>
               <td class="min-w-32">
                 <span class="break-all">{{ user.userName }}</span>

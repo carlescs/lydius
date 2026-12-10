@@ -229,6 +229,10 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Gate conditions on overall and new-code line and branch coverage, global and per project; coverage in the merge request summary, the CLI output and the dashboard's Coverage tab (ADR 0051)
 - [ ] JaCoCo and Clover reports; coverage trend on the project page
 
+### Dashboard polish: lists
+- [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)
+- [ ] Projects, dependencies and rule settings on the shared toolbar; grouping across pages on the server
+
 ## Working agreements
 
 - Finish and test one milestone before starting the next.

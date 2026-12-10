@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { AuthService } from '../../../../services/auth.service';
 import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { currentUser } from '../../../../testing/fixtures';
@@ -185,5 +186,50 @@ describe('UsersPageComponent', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('last admin');
+  });
+
+  describe('toolbar', () => {
+    it('is left out for a short list', () => {
+      expect(element.querySelector('app-list-toolbar')).toBeNull();
+    });
+
+    it('searches by name and filters by role', () => {
+      fixture.componentRef.setInput('q', 'BOB');
+      fixture.detectChanges();
+      expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('bob')]);
+      expect(element.textContent).toContain('1 of 2 user');
+
+      fixture.componentRef.setInput('q', '');
+      fixture.componentRef.setInput('role', 'admin');
+      fixture.detectChanges();
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0].textContent).toContain('ada');
+
+      fixture.componentRef.setInput('q', 'nobody');
+      fixture.detectChanges();
+      expect(element.textContent).toContain('No users match these filters.');
+    });
+
+    it('puts the search, role and clear action in the query string', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('role', 'user');
+      fixture.detectChanges();
+
+      const select = element.querySelector<HTMLSelectElement>('select')!;
+      select.value = 'admin';
+      select.dispatchEvent(new Event('change'));
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { role: 'admin' },
+        queryParamsHandling: 'merge',
+      });
+
+      [...element.querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Clear all'))!
+        .click();
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { q: null, role: null },
+        queryParamsHandling: 'merge',
+      });
+    });
   });
 });

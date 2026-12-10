@@ -36,6 +36,9 @@ import {
   FindingFilter,
   FindingItem,
   IssueDismissal,
+  listQueryParams,
+  toFindingGroupBy,
+  toFindingSort,
 } from '../../models/finding.model';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
 import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
@@ -106,6 +109,10 @@ export class FindingPageComponent {
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /** Search, order and grouping of the list (ADR 0058); grouped lists page by 200, so the page number needs them. */
+  readonly q = input<string | undefined>();
+  readonly order = input(undefined, { transform: toFindingSort });
+  readonly groupBy = input('auto', { transform: toFindingGroupBy });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly detail = this.service.finding(this.analysisId, this.findingId);
@@ -130,6 +137,9 @@ export class FindingPageComponent {
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
     dismissed: this.dismissed(),
+    q: this.q() || undefined,
+    sort: this.order(),
+    groupBy: this.groupBy(),
     page: this.page(),
   }));
 
@@ -208,6 +218,7 @@ export class FindingPageComponent {
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
+      ...listQueryParams(filter),
       page: page > 1 ? page : null,
     };
   }
