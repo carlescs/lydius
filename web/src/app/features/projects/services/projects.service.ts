@@ -3,6 +3,7 @@ import { inject, Injectable, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AnalysisSummary, PagedResult } from '../../../models/analysis.model';
 import { ApiService } from '../../../services/api.service';
+import { LiveUpdatesService } from '../../../services/live-updates.service';
 import { DependencyList } from '../models/dependency.model';
 import {
   CreateProjectRequest,
@@ -24,13 +25,16 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
   private readonly api = inject(ApiService);
+  private readonly live = inject(LiveUpdatesService);
 
   static readonly historyPageSize = 20;
   static readonly trendLength = 30;
 
   /** All projects, ordered by name, each with its latest main-branch analysis. */
   projects() {
-    return httpResource<ProjectSummary[]>(() => this.api.url('/projects'), { defaultValue: [] });
+    return this.live.keepFresh(
+      httpResource<ProjectSummary[]>(() => this.api.url('/projects'), { defaultValue: [] }),
+    );
   }
 
   /** One project with its branches. No request while `id` is empty. */
@@ -41,41 +45,47 @@ export class ProjectsService {
       readonly includeAllBranches?: Signal<boolean>;
     },
   ) {
-    return httpResource<ProjectDetail>(() => {
-      const projectId = id();
-      if (!projectId) return undefined;
-      const url = this.api.url(`/projects/${encodeURIComponent(projectId)}`);
-      const branch = options?.branch?.();
-      const includeAll = options?.includeAllBranches?.();
-      if (!branch && !includeAll) return { url };
-      const params: Record<string, string | boolean> = {};
-      if (branch) params['branch'] = branch;
-      if (includeAll) params['includeAllBranches'] = true;
-      return { url, params };
-    });
+    return this.live.keepFresh(
+      httpResource<ProjectDetail>(() => {
+        const projectId = id();
+        if (!projectId) return undefined;
+        const url = this.api.url(`/projects/${encodeURIComponent(projectId)}`);
+        const branch = options?.branch?.();
+        const includeAll = options?.includeAllBranches?.();
+        if (!branch && !includeAll) return { url };
+        const params: Record<string, string | boolean> = {};
+        if (branch) params['branch'] = branch;
+        if (includeAll) params['includeAllBranches'] = true;
+        return { url, params };
+      }),
+    );
   }
 
   /** Merge requests of a project, newest first. */
   mergeRequests(projectId: Signal<string | undefined>, includeAll?: Signal<boolean>) {
-    return httpResource<MergeRequestList>(() => {
-      const id = projectId();
-      if (!id) return undefined;
-      const url = this.api.url(`/projects/${encodeURIComponent(id)}/merge-requests`);
-      return includeAll?.() ? { url, params: { includeAll: true } } : { url };
-    });
+    return this.live.keepFresh(
+      httpResource<MergeRequestList>(() => {
+        const id = projectId();
+        if (!id) return undefined;
+        const url = this.api.url(`/projects/${encodeURIComponent(id)}/merge-requests`);
+        return includeAll?.() ? { url, params: { includeAll: true } } : { url };
+      }),
+    );
   }
 
   /** Summary of a single merge request of a project. */
   mergeRequest(projectId: Signal<string | undefined>, mergeRequestId: Signal<string | undefined>) {
-    return httpResource<MergeRequestSummary>(() => {
-      const id = projectId();
-      const mrId = mergeRequestId();
-      return id && mrId
-        ? this.api.url(
-            `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}`,
-          )
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<MergeRequestSummary>(() => {
+        const id = projectId();
+        const mrId = mergeRequestId();
+        return id && mrId
+          ? this.api.url(
+              `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}`,
+            )
+          : undefined;
+      }),
+    );
   }
 
   /** Analyses of a merge request, newest first. */
@@ -84,18 +94,20 @@ export class ProjectsService {
     mergeRequestId: Signal<string | undefined>,
     page: Signal<number>,
   ) {
-    return httpResource<PagedResult<AnalysisSummary>>(() => {
-      const id = projectId();
-      const mrId = mergeRequestId();
-      return id && mrId
-        ? {
-            url: this.api.url(
-              `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}/analyses`,
-            ),
-            params: { page: page(), pageSize: ProjectsService.historyPageSize },
-          }
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<PagedResult<AnalysisSummary>>(() => {
+        const id = projectId();
+        const mrId = mergeRequestId();
+        return id && mrId
+          ? {
+              url: this.api.url(
+                `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}/analyses`,
+              ),
+              params: { page: page(), pageSize: ProjectsService.historyPageSize },
+            }
+          : undefined;
+      }),
+    );
   }
 
   /** The latest analyses of a merge request, oldest first, with findings per severity. */
@@ -103,52 +115,60 @@ export class ProjectsService {
     projectId: Signal<string | undefined>,
     mergeRequestId: Signal<string | undefined>,
   ) {
-    return httpResource<TrendPoint[]>(() => {
-      const id = projectId();
-      const mrId = mergeRequestId();
-      return id && mrId
-        ? {
-            url: this.api.url(
-              `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}/trend`,
-            ),
-            params: { limit: ProjectsService.trendLength },
-          }
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<TrendPoint[]>(() => {
+        const id = projectId();
+        const mrId = mergeRequestId();
+        return id && mrId
+          ? {
+              url: this.api.url(
+                `/projects/${encodeURIComponent(id)}/merge-requests/${encodeURIComponent(mrId)}/trend`,
+              ),
+              params: { limit: ProjectsService.trendLength },
+            }
+          : undefined;
+      }),
+    );
   }
 
   /** Analyses of a branch, newest first. No request while `branchId` is empty. */
   branchHistory(branchId: Signal<string | undefined>, page: Signal<number>) {
-    return httpResource<PagedResult<AnalysisSummary>>(() => {
-      const id = branchId();
-      return id
-        ? {
-            url: this.api.url(`/branches/${encodeURIComponent(id)}/analyses`),
-            params: { page: page(), pageSize: ProjectsService.historyPageSize },
-          }
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<PagedResult<AnalysisSummary>>(() => {
+        const id = branchId();
+        return id
+          ? {
+              url: this.api.url(`/branches/${encodeURIComponent(id)}/analyses`),
+              params: { page: page(), pageSize: ProjectsService.historyPageSize },
+            }
+          : undefined;
+      }),
+    );
   }
 
   /** The latest analyses of a branch, oldest first, with findings per severity: the issues chart. */
   branchTrend(branchId: Signal<string | undefined>) {
-    return httpResource<TrendPoint[]>(() => {
-      const id = branchId();
-      return id
-        ? {
-            url: this.api.url(`/branches/${encodeURIComponent(id)}/trend`),
-            params: { limit: ProjectsService.trendLength },
-          }
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<TrendPoint[]>(() => {
+        const id = branchId();
+        return id
+          ? {
+              url: this.api.url(`/branches/${encodeURIComponent(id)}/trend`),
+              params: { limit: ProjectsService.trendLength },
+            }
+          : undefined;
+      }),
+    );
   }
 
   /** All dependencies found by an analysis. No request while `analysisId` is empty. */
   dependencies(analysisId: Signal<string | undefined>) {
-    return httpResource<DependencyList>(() => {
-      const id = analysisId();
-      return id ? this.api.url(`/analyses/${encodeURIComponent(id)}/dependencies`) : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<DependencyList>(() => {
+        const id = analysisId();
+        return id ? this.api.url(`/analyses/${encodeURIComponent(id)}/dependencies`) : undefined;
+      }),
+    );
   }
 
   create(request: CreateProjectRequest): Promise<ProjectToken> {

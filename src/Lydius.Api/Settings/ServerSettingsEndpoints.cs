@@ -1,4 +1,5 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Live;
 using Lydius.Api.Rules;
 using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
@@ -52,7 +53,7 @@ internal static class ServerSettingsEndpoints
     }
 
     private static async Task<IResult> UpdateSettingsAsync(
-        UpdateServerSettingsRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
+        UpdateServerSettingsRequest request, LydiusDbContext db, IRuleRegistry rules, LiveUpdates live, CancellationToken ct)
     {
         if (request.ActiveBranchWindowDays is { } days && !BranchWindowLimits.IsValid(days))
         {
@@ -120,6 +121,7 @@ internal static class ServerSettingsEndpoints
         }
 
         await db.SaveChangesAsync(ct);
+        await live.PublishAsync(LiveUpdates.SettingsKind);
         return Results.Ok(new ServerSettingsResponse(
             settings.McpEnabled,
             settings.PasskeysEnabled,

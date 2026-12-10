@@ -6,6 +6,7 @@ import { IconComponent } from './components/icon/icon.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { AppUpdateService } from './services/app-update.service';
 import { AuthService } from './services/auth.service';
+import { LiveUpdatesService } from './services/live-updates.service';
 import { SidebarService } from './services/sidebar.service';
 import { ThemeService } from './services/theme.service';
 
@@ -24,6 +25,8 @@ export class AppComponent {
   protected readonly user = this.auth.user;
   protected readonly compact = inject(SidebarService).compact;
   protected readonly update = inject(AppUpdateService);
+  /** Keeps pages fresh while signed in: connects to the server's live updates (ADR 0056). */
+  private readonly live = inject(LiveUpdatesService);
   /** Applies the user's theme from the start, on every page. */
   private readonly theme = inject(ThemeService);
   protected readonly highlights = [
