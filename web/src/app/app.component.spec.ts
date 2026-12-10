@@ -33,7 +33,7 @@ describe('AppComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows nothing until the session is known', async () => {
+  it('shows only a loading sign until the session is known', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -42,6 +42,9 @@ describe('AppComponent', () => {
     expect(element.querySelector('app-header')).toBeNull();
     expect(element.querySelector('app-sidebar')).toBeNull();
     expect(element.querySelector('router-outlet')).toBeNull();
+    expect(element.querySelector('[data-testid="app-loading"]')?.textContent).toContain(
+      'Loading Lydius…',
+    );
   });
 
   it('gives signed-in users the header, sidebar and a router outlet', async () => {

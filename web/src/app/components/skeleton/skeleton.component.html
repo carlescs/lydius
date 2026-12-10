@@ -3,18 +3,18 @@
   @switch (shape()) {
     @case ('page') {
       <div class="flex flex-col gap-2" aria-hidden="true">
-        <div class="h-3.5 w-48 rounded bg-surface-muted"></div>
-        <div class="h-7 w-72 max-w-full rounded bg-surface-muted"></div>
-        <div class="h-3.5 w-96 max-w-full rounded bg-surface-muted"></div>
+        <div class="h-3.5 w-48 rounded bg-line"></div>
+        <div class="h-7 w-72 max-w-full rounded bg-line"></div>
+        <div class="h-3.5 w-96 max-w-full rounded bg-line"></div>
       </div>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-hidden="true">
         @for (i of [0, 1, 2, 3]; track i) {
-          <div class="h-16 rounded-lg bg-surface-muted"></div>
+          <div class="h-16 rounded-lg bg-line"></div>
         }
       </div>
       @for (i of rowList(); track i) {
         <div
-          class="h-4 rounded bg-surface-muted"
+          class="h-4 rounded bg-line"
           [style.width.%]="90 - (i % 3) * 15"
           aria-hidden="true"
         ></div>
@@ -27,9 +27,9 @@
       >
         @for (i of rowList(); track i) {
           <div class="flex items-center gap-4 px-3 py-3">
-            <div class="h-4 w-16 shrink-0 rounded bg-surface-muted"></div>
-            <div class="h-4 flex-1 rounded bg-surface-muted"></div>
-            <div class="hidden h-4 w-40 rounded bg-surface-muted md:block"></div>
+            <div class="h-4 w-16 shrink-0 rounded bg-line"></div>
+            <div class="h-4 flex-1 rounded bg-line"></div>
+            <div class="hidden h-4 w-40 rounded bg-line md:block"></div>
           </div>
         }
       </div>
@@ -37,7 +37,7 @@
     @default {
       @for (i of rowList(); track i) {
         <div
-          class="h-4 rounded bg-surface-muted"
+          class="h-4 rounded bg-line"
           [style.width.%]="90 - (i % 3) * 15"
           aria-hidden="true"
         ></div>

@@ -1,5 +1,23 @@
 @if (!loaded()) {
-  <!-- Until the session is known: an empty page, not the sign-in layout. -->
+  <!--
+    Until the session is known: not the sign-in layout, and nothing at all for a fast start; after a
+    moment, a sign that the dashboard is on its way.
+  -->
+  <div
+    class="flex min-h-dvh flex-col items-center justify-center gap-3 text-fg-muted motion-safe:animate-appear-late"
+    role="status"
+    data-testid="app-loading"
+  >
+    <span class="flex gap-1.5" aria-hidden="true">
+      @for (i of [0, 1, 2]; track i) {
+        <span
+          class="size-2 rounded-full bg-primary motion-safe:animate-pulse"
+          [style.animation-delay.ms]="i * 150"
+        ></span>
+      }
+    </span>
+    <span class="text-sm">Loading Lydius…</span>
+  </div>
 } @else if (!user()) {
   <!-- Setup and sign-in: a brand panel beside the page on wide screens, a brand bar above it on small ones. -->
   <div class="flex min-h-dvh">

@@ -115,7 +115,8 @@
       }
     } @else {
       <p class="message">
-        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token:
+        <a [routerLink]="['/projects', detail.id]">see how</a>.
       </p>
     }
   } @else {

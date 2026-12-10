@@ -1,6 +1,10 @@
-<div class="flex flex-wrap items-center gap-x-3 gap-y-2" role="alert">
-  <p class="message-error"><ng-content /></p>
-  <button type="button" class="btn" (click)="retry.emit()">
+<div
+  class="flex flex-col gap-3 rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 sm:flex-row sm:items-center"
+  role="alert"
+>
+  <app-icon name="warning" class="hidden size-5 shrink-0 text-danger sm:block" />
+  <p class="min-w-0 flex-1 text-danger"><ng-content /></p>
+  <button type="button" class="btn self-start sm:self-auto" (click)="retry.emit()">
     <app-icon name="refresh" class="size-4" />
     Try again
   </button>
