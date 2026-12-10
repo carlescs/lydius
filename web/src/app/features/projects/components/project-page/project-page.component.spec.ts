@@ -50,6 +50,7 @@ describe('ProjectPageComponent', () => {
   async function render(
     branch?: string,
     trend: TrendPoint[] = [],
+    project: ProjectDetail = detail,
   ): Promise<ComponentFixture<ProjectPageComponent>> {
     const fixture = TestBed.createComponent(ProjectPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
@@ -58,7 +59,7 @@ describe('ProjectPageComponent', () => {
     TestBed.tick();
     const projectRequest = http.expectOne((r) => r.url === '/api/projects/p1');
     expect(projectRequest.request.params.get('branch')).toBe(branch ?? null);
-    projectRequest.flush(detail);
+    projectRequest.flush(project);
     // The history request follows the project response; let it go out, but leave it to the
     // test to answer (whenStable() would wait for it).
     await new Promise((resolve) => setTimeout(resolve));
@@ -261,6 +262,44 @@ describe('ProjectPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'issues'], {
       queryParams: { branch: null, severity: 'High' },
+    });
+  });
+
+  it('shows the dependency advisories apart, each severity opening the advisories list', async () => {
+    const withAdvisories = analysisSummary({
+      id: 'a2',
+      newIssues: 1,
+      existingIssues: 2,
+      advisoryNewIssues: 1,
+      advisoryExistingIssues: 2,
+    });
+    const project: ProjectDetail = {
+      ...detail,
+      branches: [{ ...detail.branches[0], latestAnalysis: withAdvisories }, detail.branches[1]],
+    };
+    const trend: TrendPoint[] = [
+      {
+        analysis: withAdvisories,
+        severities: [{ severity: 'Low', count: 1 }],
+        advisorySeverities: [
+          { severity: 'Critical', count: 1 },
+          { severity: 'High', count: 2 },
+        ],
+      },
+    ];
+    const fixture = await render(undefined, trend, project);
+    flushHistory();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    expect(element.textContent).toContain('Dependency advisories 3· 1 new· 2 existing');
+    expect(element.textContent).toContain('All 3 advisories');
+    element.querySelector<HTMLButtonElement>('button[aria-label^="Critical: 1"]')?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'issues'], {
+      queryParams: { branch: null, category: 'advisories', severity: 'Critical' },
     });
   });
 

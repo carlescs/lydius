@@ -116,18 +116,46 @@
                   />
                 </div>
               }
-              <p class="text-[0.8125rem] text-fg-muted">
-                Dependency advisories:
-                <a
-                  class="font-semibold"
-                  [routerLink]="['/projects', detail.id, 'issues']"
-                  [queryParams]="{ branch: branchParam(), category: 'advisories' }"
-                  >{{ latest.advisoryNewIssues + latest.advisoryExistingIssues }}</a
-                >
-                @if (latest.advisoryNewIssues > 0) {
-                  <span class="font-medium text-danger">(+{{ latest.advisoryNewIssues }} new)</span>
+              @let advisories = latest.advisoryNewIssues + latest.advisoryExistingIssues;
+              <div class="border-t border-line pt-4">
+                <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h3
+                    class="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] font-normal text-fg-muted"
+                  >
+                    Dependency advisories
+                    <span class="font-semibold text-fg tabular-nums">{{ advisories }}</span>
+                    @if (latest.advisoryNewIssues > 0) {
+                      <span class="font-medium text-danger tabular-nums"
+                        >· {{ latest.advisoryNewIssues }} new</span
+                      >
+                    }
+                    @if (latest.advisoryExistingIssues > 0) {
+                      <span class="tabular-nums"
+                        >· {{ latest.advisoryExistingIssues }} existing</span
+                      >
+                    }
+                  </h3>
+                  @if (advisories > 0) {
+                    <a
+                      class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+                      [routerLink]="['/projects', detail.id, 'issues']"
+                      [queryParams]="{ branch: branchParam(), category: 'advisories' }"
+                      >All {{ advisories }} advisories
+                      <app-icon name="chevron-right" class="size-4"
+                    /></a>
+                  }
+                </div>
+                @if (latestAdvisorySeverities(); as advisoryParts) {
+                  <app-segmented-bar
+                    [parts]="advisoryParts"
+                    label="Dependency advisories of the latest analysis by severity"
+                    [selectable]="true"
+                    (partSelect)="openAdvisorySeverity($event)"
+                  />
+                } @else if (advisories === 0) {
+                  <p class="text-[0.8125rem] text-fg-muted">No vulnerable dependencies.</p>
                 }
-              </p>
+              </div>
             </div>
           </div>
         </section>

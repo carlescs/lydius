@@ -22,6 +22,9 @@ const SEVERITY_TONE: Readonly<Record<Severity, string>> = {
   Info: 'var(--color-severity-info)',
 };
 
+/** What the tiles count: code issues, or the dependency advisories (ADR 0057). */
+export type PanelCategory = 'issues' | 'advisories';
+
 export interface StatTile {
   readonly id: string;
   readonly name: string;
@@ -34,9 +37,11 @@ export interface StatTile {
   readonly parts: readonly BarPart[];
 }
 
-function tile(project: ProjectHealth): StatTile {
-  const open = project.severities.reduce((sum, s) => sum + s.count, 0);
-  const shown = project.severities.filter((s) => s.count > 0);
+function tile(project: ProjectHealth, category: PanelCategory): StatTile {
+  const counted =
+    category === 'advisories' ? (project.advisorySeverities ?? []) : project.severities;
+  const open = counted.reduce((sum, s) => sum + s.count, 0);
+  const shown = counted.filter((s) => s.count > 0);
   const analyzed = !!project.latestMainAnalysis;
   return {
     id: project.id,
@@ -57,12 +62,12 @@ function tile(project: ProjectHealth): StatTile {
             .join(' · ')
         : '✓ Nothing open',
     gateFailed: project.latestMainAnalysis?.gate === 'Failed',
-    parts: severityParts(project.severities),
+    parts: severityParts(counted),
   };
 }
 
 /**
- * Open issues of each project as stat tiles, in the order given, eight to a page with a dot page
+ * Open issues (or dependency advisories) of each project as stat tiles, in the order given, eight to a page with a dot page
  * indicator. A tile shows the latest main-branch count, coloured by the most severe issue, and
  * opens its project. Pages turn with the dots, the arrow keys or a swipe.
  */
@@ -75,6 +80,16 @@ function tile(project: ProjectHealth): StatTile {
 })
 export class OpenIssuesPanelComponent {
   readonly projects = input.required<readonly ProjectHealth[]>();
+  /** Open code issues (the default) or dependency advisories. */
+  readonly category = input<PanelCategory>('issues');
+  protected readonly noun = computed(() =>
+    this.category() === 'advisories' ? 'dependency advisories' : 'issues',
+  );
+  protected readonly title = computed(() =>
+    this.category() === 'advisories'
+      ? 'Dependency advisories by project'
+      : 'Open issues by project',
+  );
 
   protected readonly pageCount = computed(() =>
     Math.max(1, Math.ceil(this.projects().length / STATS_PER_PAGE)),
@@ -94,7 +109,7 @@ export class OpenIssuesPanelComponent {
     const start = this.page() * STATS_PER_PAGE;
     return this.projects()
       .slice(start, start + STATS_PER_PAGE)
-      .map(tile);
+      .map((p) => tile(p, this.category()));
   });
   /** Empty slots that keep the last page as tall as the others. */
   protected readonly fillers = computed(() =>

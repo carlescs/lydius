@@ -12,9 +12,7 @@
           : 'motion-safe:animate-page-previous'
       "
       [attr.aria-label]="
-        pageCount() > 1
-          ? 'Open issues by project, page ' + (p + 1) + ' of ' + pageCount()
-          : 'Open issues by project'
+        pageCount() > 1 ? title() + ', page ' + (p + 1) + ' of ' + pageCount() : title()
       "
     >
       @for (t of tiles(); track t.id) {
@@ -35,7 +33,7 @@
               }
             </span>
             <span class="stat-tile-value">
-              {{ t.value }}<span class="sr-only"> open issues</span>
+              {{ t.value }}<span class="sr-only"> open {{ noun() }}</span>
             </span>
             <span class="truncate text-xs text-fg-muted">{{ t.detail }}</span>
             @if (t.open > 0) {
@@ -43,7 +41,7 @@
                 class="mt-auto pt-1"
                 variant="thin"
                 [parts]="t.parts"
-                [label]="'Open issues of ' + t.name + ' by severity'"
+                [label]="'Open ' + noun() + ' of ' + t.name + ' by severity'"
               />
             } @else {
               <span class="mt-auto block pt-1" aria-hidden="true">
@@ -59,4 +57,4 @@
     </ul>
   }
 </div>
-<app-dot-pager [(page)]="page" [count]="pageCount()" label="Open issues by project" />
+<app-dot-pager [(page)]="page" [count]="pageCount()" [label]="title()" />
