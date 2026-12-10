@@ -42,6 +42,8 @@ export interface FindingItem {
    * that the listed analysis no longer reports, at the last analysis that did.
    */
   readonly analysisId?: string | null;
+  /** The rule's group (ADR 0051), or "Dependencies", "Secrets" or "Other" when it has none (ADR 0058). */
+  readonly ruleGroup?: string | null;
 }
 
 /**
@@ -50,7 +52,11 @@ export interface FindingItem {
  */
 export interface FindingFacets {
   readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
-  readonly rules: readonly { readonly ruleId: string; readonly count: number }[];
+  readonly rules: readonly {
+    readonly ruleId: string;
+    readonly count: number;
+    readonly group?: string | null;
+  }[];
   readonly newCount: number;
   readonly total: number;
   readonly dismissedCount: number;
@@ -85,8 +91,27 @@ export interface FindingFilter {
   readonly ruleId?: string;
   readonly newOnly: boolean;
   readonly dismissed?: DismissedFilter;
+  /** Text to find in the message, path or rule id. */
+  readonly q?: string;
+  /** `location` or `rule`; the default order (new, then severity) when missing. */
+  readonly sort?: FindingSort;
+  /** Only the grouping asks for more rows per page (the whole page is arranged into groups). */
+  readonly groupBy?: FindingGroupBy;
   readonly page: number;
 }
+
+export type FindingSort = 'location' | 'rule';
+export const FINDING_SORTS: readonly FindingSort[] = ['location', 'rule'];
+
+/** How a list arranges findings: one level only (ADR 0058). `auto` picks by list length. */
+export type FindingGroupBy = 'auto' | 'none' | 'ruleGroup' | 'rule' | 'file' | 'severity';
+export const FINDING_GROUP_BYS: readonly FindingGroupBy[] = [
+  'none',
+  'ruleGroup',
+  'rule',
+  'file',
+  'severity',
+];
 
 /** Lines of the file around a finding, as the CLI uploaded them (secrets masked). */
 export interface CodeSnippet {
@@ -159,3 +184,16 @@ export interface FixedFindingDetail {
   readonly projectId: string;
   readonly projectName: string;
 }
+
+/** Query parameter parsers shared by the pages that list findings. */
+export const toFindingSort = (value: unknown): FindingSort | undefined =>
+  FINDING_SORTS.find((s) => s === value);
+export const toFindingGroupBy = (value: unknown): FindingGroupBy =>
+  FINDING_GROUP_BYS.find((g) => g === value) ?? 'auto';
+
+/** The query parameters of a filter's list controls, `null` where the default applies. */
+export const listQueryParams = (f: FindingFilter) => ({
+  q: f.q || null,
+  order: f.sort ?? null,
+  groupBy: f.groupBy && f.groupBy !== 'auto' ? f.groupBy : null,
+});

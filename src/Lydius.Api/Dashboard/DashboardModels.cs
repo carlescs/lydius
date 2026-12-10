@@ -143,7 +143,8 @@ public sealed record FindingItem(
     string? HelpUri,
     bool IsNew,
     IssueDismissal? Dismissal = null,
-    Guid? AnalysisId = null);
+    Guid? AnalysisId = null,
+    string? RuleGroup = null);
 
 /// <summary>One finding with the code around it, for its page in the dashboard.</summary>
 /// <param name="EndLine">Last line when the finding spans several.</param>
@@ -189,7 +190,7 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page,
 
 public sealed record SeverityCount(Severity Severity, int Count);
 
-public sealed record RuleCount(string RuleId, int Count);
+public sealed record RuleCount(string RuleId, int Count, string? Group = null);
 
 /// <summary>Counts over all of an analysis's findings, regardless of the current filter, to build filter controls.</summary>
 /// <param name="Severities">Findings per severity, leaving out dismissed ones (ADR 0033); so do <paramref name="Rules"/> and <paramref name="NewCount"/>.</param>

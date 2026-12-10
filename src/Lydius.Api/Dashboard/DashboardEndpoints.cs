@@ -452,11 +452,11 @@ internal static class DashboardEndpoints
 
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed
-            .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true)
+            .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true, search: filter.Q)
             .Where(f => filter.NewOnly != true || f.AnalysisId == id);
         var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
         var rows = await query
-            .NewAndSevereFirst()
+            .Sorted(filter.Sort)
             .Skip((pageNumber - 1) * size).Take(size)
             .Select(f => new
             {
@@ -473,9 +473,10 @@ internal static class DashboardEndpoints
         {
             HelpUri = r.Item.HelpUri ?? rules.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
             Dismissal = r.Dismissal?.ToContract(),
+            RuleGroup = RuleGroups.Of(rules, r.Item.Kind, r.Item.RuleId),
         }).ToList();
 
-        var facets = await FacetsAsync(counted, dismissed, ct);
+        var facets = await FacetsAsync(counted, dismissed, rules, ct);
         return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
     }
 
@@ -498,10 +499,12 @@ internal static class DashboardEndpoints
     /// dismissed count include the dismissed findings the list shows.
     /// </summary>
     private static async Task<FindingFacets> FacetsAsync(
-        IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, CancellationToken ct)
+        IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, IRuleRegistry rules, CancellationToken ct)
     {
         var severityCounts = await counted.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
-        var ruleCounts = await counted.GroupBy(f => f.RuleId).Select(g => new RuleCount(g.Key, g.Count())).ToListAsync(ct);
+        var ruleCounts = (await counted.GroupBy(f => f.RuleId).Select(g => new { g.Key, Kind = g.Min(f => f.Kind), Count = g.Count() }).ToListAsync(ct))
+            .Select(g => new RuleCount(g.Key, g.Count, RuleGroups.Of(rules, g.Kind, g.Key)))
+            .ToList();
         var dismissedCount = await dismissed.CountAsync(ct);
         return new FindingFacets(
             [.. severityCounts.OrderByDescending(s => s.Key).Select(s => new SeverityCount(s.Key, s.Count))],
@@ -754,11 +757,11 @@ internal static class DashboardEndpoints
         FindingQueries.Paging(page, pageSize, DefaultPageSize, MaxPageSize);
 }
 
-/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
+/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?q=sql&amp;sort=location&amp;severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
 /// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
 /// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues (ADR 0057).</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null);
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

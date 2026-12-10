@@ -199,23 +199,28 @@
         <app-findings-filters
           [facets]="result.facets"
           [filter]="filter()"
+          [total]="result.total"
+          [groupBy]="effectiveGroupBy()"
           (filterChange)="applyFilter($event)"
         />
         @if (result.items.length === 0) {
           <p class="message">
             {{
-              result.facets.total === result.facets.dismissedCount &&
-              !filter().severity &&
-              !filter().ruleId &&
-              !filter().newOnly &&
-              !filter().dismissed
+              result.facets.total === result.facets.dismissedCount && !isFiltered()
                 ? 'All findings are dismissed.'
                 : 'No findings match these filters.'
             }}
           </p>
         } @else {
           <div>
-            <app-findings-table [analysisId]="analysisId()" [findings]="result.items" />
+            <app-findings-table
+              [analysisId]="analysisId()"
+              [findings]="result.items"
+              [groupBy]="effectiveGroupBy()"
+              [sortable]="true"
+              [sort]="filter().sort ?? ''"
+              (sortChange)="applyFilter({ sort: $event })"
+            />
             <app-pager
               [page]="result.page"
               [pageSize]="result.pageSize"
