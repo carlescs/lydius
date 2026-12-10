@@ -8,7 +8,7 @@
     </p>
   } @else if (result.coverage; as c) {
     <dl
-      class="flex flex-wrap gap-8 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
+      class="flex flex-wrap gap-x-8 gap-y-4 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
       aria-label="Coverage"
     >
       <div>
@@ -95,7 +95,7 @@
           <tbody>
             @for (f of result.items; track f.path) {
               <tr>
-                <td class="max-w-md break-all">
+                <td class="max-w-md min-w-40 [overflow-wrap:anywhere]">
                   <button
                     type="button"
                     class="inline-flex items-start gap-1 text-left font-mono text-[0.8125rem] hover:underline"
@@ -112,7 +112,7 @@
                 <td>
                   <span class="flex items-center gap-2">
                     <span
-                      class="block h-1.5 w-24 overflow-hidden rounded-full bg-danger-soft"
+                      class="block h-1.5 w-12 overflow-hidden rounded-full bg-danger-soft sm:w-24"
                       aria-hidden="true"
                     >
                       <span
