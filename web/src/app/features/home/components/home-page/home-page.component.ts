@@ -27,7 +27,7 @@ import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
-import { OpenIssuesPanelComponent } from '../open-issues-panel/open-issues-panel.component';
+import { ProjectHealthPanelComponent } from '../project-health-panel/project-health-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
@@ -57,17 +57,13 @@ function severe(severities: readonly SeverityCount[]): number {
     .reduce((sum, s) => sum + s.count, 0);
 }
 
-function advisoriesOf(project: ProjectHealth): number {
-  return total(project.advisorySeverities ?? []);
-}
-
 function openOf(project: ProjectHealth): number {
   return total(project.severities);
 }
 
 /**
  * `/?days=30`: the status of every project at a glance. Top to bottom: headline numbers (gates,
- * open issues, scans, active branches), where the open issues are (by project, severity and kind),
+ * open issues, scans, active branches), where the open issues and advisories are (by project, severity and kind),
  * how they and the scans evolve over the chosen range, then what needs attention now: the failing
  * gates and the latest analyses (ADR 0028). The full, filterable list is `/projects`.
  */
@@ -82,7 +78,7 @@ function openOf(project: ProjectHealth): number {
     ColumnChartComponent,
     GateBadgeComponent,
     LineChartComponent,
-    OpenIssuesPanelComponent,
+    ProjectHealthPanelComponent,
     ProjectPickerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
@@ -112,7 +108,7 @@ export class HomePageComponent {
   private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);
   private pendingSaves = 0;
   private saving: Promise<unknown> = Promise.resolve();
-  /** Projects the user hid from the "open issues by project" panel, saved for them on the server. */
+  /** Projects the user hid from the issues and advisories panel, saved for them on the server. */
   protected readonly hiddenProjects = computed(
     () => this.hiddenDraft() ?? this.auth.user()?.overview.hiddenProjects ?? [],
   );
@@ -194,24 +190,7 @@ export class HomePageComponent {
       .map((p) => ({ id: p.id, name: p.name }))
       .sort((a, b) => a.name.localeCompare(b.name));
     const hidden = new Set(this.hiddenProjects());
-    const shownProjects = projects
-      .filter((p) => !hidden.has(p.id))
-      .sort(
-        (a, b) =>
-          openOf(b) - openOf(a) ||
-          severe(b.severities) - severe(a.severities) ||
-          Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
-          a.name.localeCompare(b.name),
-      );
-    const shownAdvisoryProjects = projects
-      .filter((p) => !hidden.has(p.id))
-      .sort(
-        (a, b) =>
-          severe(b.advisorySeverities ?? []) - severe(a.advisorySeverities ?? []) ||
-          advisoriesOf(b) - advisoriesOf(a) ||
-          Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
-          a.name.localeCompare(b.name),
-      );
+    const shownProjects = projects.filter((p) => !hidden.has(p.id));
     const day = (date: string, pattern: string) =>
       formatDate(date.includes('T') ? date : `${date}T00:00:00Z`, pattern, this.locale, 'UTC');
     const openTrend: LineDatum[] = overview.trend.map((d) => ({
@@ -250,7 +229,6 @@ export class HomePageComponent {
       kinds,
       pickable,
       shownProjects,
-      shownAdvisoryProjects,
       advisorySeverityParts: severityParts(advisories),
       openTrend,
       scansPerDay,
