@@ -1,13 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { compactNumber } from '../../../../components/charts/chart-scale';
+import { DotPagerComponent } from '../../../../components/dot-pager/dot-pager.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { Severity } from '../../../../models/analysis.model';
 import { BarPart, severityParts } from '../../../../models/chart.model';
 import { ProjectHealth, SeverityCount } from '../../models/overview.model';
 
-/** Rows shown before "Show all". */
-export const ROWS_COLLAPSED = 8;
+/** Rows on a page. */
+export const ROWS_PER_PAGE = 5;
+
+/** Swipe distance, in pixels, that turns the page on touch screens. */
+const SWIPE = 40;
 
 export type PanelSort = 'issues' | 'advisories' | 'name';
 
@@ -111,11 +122,11 @@ function byFigure(key: 'issues' | 'advisories') {
  * The code issues and dependency advisories (ADR 0057) of each project, one row per project with
  * the two figures side by side, each coloured by its most severe item and drawn as a severity bar.
  * Figures open the project's issues and dependencies pages. Sorted by either figure or by name;
- * long lists show the first eight rows until expanded.
+ * long lists are paged, five rows at a time, with a dot pager (also arrow keys and swipes).
  */
 @Component({
   selector: 'app-project-health-panel',
-  imports: [RouterLink, SegmentedBarComponent],
+  imports: [RouterLink, DotPagerComponent, SegmentedBarComponent],
   templateUrl: './project-health-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-3' },
@@ -125,16 +136,46 @@ export class ProjectHealthPanelComponent {
 
   protected readonly sorts = PANEL_SORTS;
   protected readonly sort = signal<PanelSort>('issues');
-  protected readonly expanded = signal(false);
 
   private readonly sorted = computed(() => {
     const rows = this.projects().map(row);
     const sort = this.sort();
     return rows.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : byFigure(sort));
   });
-  protected readonly total = computed(() => this.sorted().length);
-  protected readonly collapsible = computed(() => this.total() > ROWS_COLLAPSED);
-  protected readonly rows = computed(() =>
-    this.expanded() ? this.sorted() : this.sorted().slice(0, ROWS_COLLAPSED),
+  protected readonly pageCount = computed(() =>
+    Math.max(1, Math.ceil(this.sorted().length / ROWS_PER_PAGE)),
   );
+  /** Kept when the projects or the sort change, unless that page no longer exists. */
+  protected readonly page = linkedSignal<number, number>({
+    source: this.pageCount,
+    computation: (count, previous) => Math.min(previous?.value ?? 0, count - 1),
+  });
+  /** Which way the last page turn went, for the slide-in. */
+  protected readonly direction = linkedSignal<number, 'next' | 'previous'>({
+    source: this.page,
+    computation: (page, previous) => (previous && page < previous.source ? 'previous' : 'next'),
+  });
+  protected readonly rows = computed(() => {
+    const start = this.page() * ROWS_PER_PAGE;
+    return this.sorted().slice(start, start + ROWS_PER_PAGE);
+  });
+  /** Empty slots that keep the last page as tall as the others. */
+  protected readonly fillers = computed(() =>
+    this.pageCount() > 1 ? Array.from({ length: ROWS_PER_PAGE - this.rows().length }) : [],
+  );
+
+  private touchX: number | undefined;
+
+  protected touchStart(event: TouchEvent): void {
+    this.touchX = event.touches.length === 1 ? event.touches[0].clientX : undefined;
+  }
+
+  protected touchEnd(event: TouchEvent): void {
+    if (this.touchX === undefined) return;
+    const dx = event.changedTouches[0].clientX - this.touchX;
+    this.touchX = undefined;
+    if (Math.abs(dx) < SWIPE) return;
+    const page = this.page() + (dx < 0 ? 1 : -1);
+    if (page >= 0 && page < this.pageCount()) this.page.set(page);
+  }
 }

@@ -89,20 +89,41 @@ describe('ProjectHealthPanelComponent', () => {
     expect(names()).toEqual(['project 1', 'project 2', 'project 3']);
   });
 
-  it('shows eight projects until all are asked for', () => {
-    const { fixture, element, rows } = render(Array.from({ length: 11 }, (_, i) => project(i + 1)));
+  it('pages five projects at a time', () => {
+    const { fixture, element, rows, names } = render(
+      Array.from({ length: 11 }, (_, i) => project(i + 1)),
+    );
+    const click = (label: string) => {
+      element.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click();
+      fixture.detectChanges();
+    };
+    expect(rows().length).toBe(5);
+    click('Next page');
+    expect(names()).toEqual(['project 4', 'project 5', 'project 6', 'project 7', 'project 8']);
+    click('Page 3 of 3');
+    expect(names()).toEqual(['project 9']);
+    expect(element.querySelectorAll('li[aria-hidden=true]').length).toBe(4);
 
-    expect(rows().length).toBe(8);
-    const toggle = element.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
-    expect(toggle.textContent).toContain('Show all 11 projects');
-    toggle.click();
+    // Fewer projects: back to the last page that exists.
+    fixture.componentRef.setInput('projects', [project(1)]);
     fixture.detectChanges();
-    expect(rows().length).toBe(11);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(names()).toEqual(['project 1']);
+    expect(element.querySelector('app-dot-pager button')).toBeNull();
   });
 
-  it('offers no toggle for a few projects', () => {
-    const { element } = render([project(1)]);
-    expect(element.querySelector('button[aria-expanded]')).toBeNull();
+  it('turns the page with a swipe', () => {
+    const { fixture, element, names } = render(Array.from({ length: 6 }, (_, i) => project(i + 1)));
+    const area = element.querySelector('.touch-pan-y')!;
+    const touch = (type: string, x: number) => {
+      const event = new Event(type) as Event & Record<string, unknown>;
+      const point = [{ clientX: x }];
+      Object.assign(event, { touches: type === 'touchstart' ? point : [], changedTouches: point });
+      area.dispatchEvent(event);
+    };
+
+    touch('touchstart', 200);
+    touch('touchend', 100);
+    fixture.detectChanges();
+    expect(names().length).toBe(1);
   });
 });
