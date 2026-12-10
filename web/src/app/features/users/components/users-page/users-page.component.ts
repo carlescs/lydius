@@ -35,7 +35,9 @@ export class UsersPageComponent {
   private readonly router = inject(Router);
 
   /** Query parameters. */
-  readonly q = input('');
+  readonly q = input<string, unknown>('', {
+    transform: (v) => (typeof v === 'string' ? v : ''),
+  });
   readonly role = input(undefined, {
     transform: (v: unknown): 'admin' | 'user' | undefined =>
       v === 'admin' || v === 'user' ? v : undefined,

@@ -206,6 +206,16 @@ describe('MergeRequestsPageComponent', () => {
     const titles = (el: HTMLElement) =>
       [...el.querySelectorAll('tbody tr td:first-child a:first-child')].map((a) => a.textContent);
 
+    it('lists the requests when the router leaves the search and filters undefined', async () => {
+      const el = await renderMany({
+        q: undefined as never,
+        gate: undefined as never,
+        order: undefined as never,
+      });
+
+      expect(titles(el)).toHaveLength(6);
+    });
+
     it('is left out for a short list', async () => {
       const fixture = await render();
 

@@ -53,7 +53,9 @@ export class MergeRequestsPageComponent {
   readonly all = input(false, { transform: booleanAttribute });
 
   /** Text to find in the number, title or branches. */
-  readonly q = input('');
+  readonly q = input<string, unknown>('', {
+    transform: (v) => (typeof v === 'string' ? v : ''),
+  });
   /** Only merge requests whose latest analysis has this gate result. */
   readonly gate = input(undefined, {
     transform: (v: unknown): GateStatus | undefined =>
