@@ -6,7 +6,8 @@ import { loadSession } from '../testing/session';
 import { LiveChange, LiveUpdatesService, liveRefreshDelayMs } from './live-updates.service';
 
 const hub = vi.hoisted(() => ({
-  handlers: {} as Record<string, (change: unknown) => void>,
+  handlers: {} as Record<string, (change?: unknown) => void>,
+  state: 'Disconnected',
   start: vi.fn(() => Promise.resolve()),
   stop: vi.fn(() => Promise.resolve()),
 }));
@@ -23,10 +24,12 @@ vi.mock('@microsoft/signalr', () => ({
     build() {
       return {
         on: (name: string, handler: (change: unknown) => void) => (hub.handlers[name] = handler),
-        state: 'Disconnected',
-        onreconnected: vi.fn(),
-        onreconnecting: vi.fn(),
-        onclose: vi.fn(),
+        get state() {
+          return hub.state;
+        },
+        onreconnected: (handler: () => void) => (hub.handlers['reconnected'] = handler),
+        onreconnecting: (handler: () => void) => (hub.handlers['reconnecting'] = handler),
+        onclose: (handler: () => void) => (hub.handlers['close'] = handler),
         start: hub.start,
         stop: hub.stop,
       };
@@ -48,6 +51,8 @@ describe('LiveUpdatesService', () => {
     vi.useFakeTimers();
     hub.start.mockClear();
     hub.stop.mockClear();
+    hub.start.mockImplementation(() => Promise.resolve());
+    hub.state = 'Disconnected';
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -101,5 +106,59 @@ describe('LiveUpdatesService', () => {
 
     expect(mine.reload).toHaveBeenCalledOnce();
     expect(other.reload).not.toHaveBeenCalled();
+  });
+
+  it('is settled and connected after the first connection', async () => {
+    const live = await connected();
+
+    expect(live.settled()).toBe(true);
+    expect(live.connected()).toBe(true);
+  });
+
+  it('refreshes everything when the client reconnects by itself', async () => {
+    const live = await connected();
+    hub.handlers['reconnecting']();
+    expect(live.connected()).toBe(false);
+
+    hub.handlers['reconnected']();
+    await vi.advanceTimersByTimeAsync(liveRefreshDelayMs);
+
+    expect(live.connected()).toBe(true);
+    expect(live.changes()).toEqual([{ kind: 'reconnected', projectId: null }]);
+  });
+
+  it('retries by hand after the client gave up, and refreshes once back', async () => {
+    const live = await connected();
+    hub.handlers['close']();
+    expect(live.connected()).toBe(false);
+
+    live.reconnect();
+    await vi.advanceTimersByTimeAsync(liveRefreshDelayMs);
+
+    expect(hub.start).toHaveBeenCalledTimes(2);
+    expect(live.connected()).toBe(true);
+    expect(live.revision()).toBe(1);
+  });
+
+  it('leaves a connection alone while the client is still retrying', async () => {
+    const live = await connected();
+    hub.handlers['reconnecting']();
+    hub.state = 'Reconnecting';
+
+    live.reconnect();
+
+    expect(hub.start).toHaveBeenCalledOnce();
+  });
+
+  it('keeps trying every minute when the server cannot be reached', async () => {
+    hub.start.mockImplementation(() => Promise.reject(new Error('offline')));
+    const live = await connected();
+    expect(live.connected()).toBe(false);
+    expect(live.settled()).toBe(true);
+
+    hub.start.mockImplementation(() => Promise.resolve());
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(live.connected()).toBe(true);
   });
 });
