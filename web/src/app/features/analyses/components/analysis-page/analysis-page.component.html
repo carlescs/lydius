@@ -12,7 +12,8 @@
         }}</a>
       </ng-container>
       <h1 pageTitle>
-        Analysis of <code>{{ a.commitSha | shortSha }}</code>
+        Analysis of <code [title]="a.commitSha">{{ a.commitSha | shortSha }}</code>
+        <app-copy-button [value]="a.commitSha" label="commit SHA" />
       </h1>
       <p pageSubtitle class="text-sm text-fg-muted">
         {{ a.createdAt | when }} ·

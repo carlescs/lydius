@@ -42,6 +42,7 @@ const ICONS = {
   fit: 'M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4',
   maximize: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
   minimize: 'M4 14h6v6M20 10h-6V4M21 3l-7 7M3 21l7-7',
+  copy: 'M9 9h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2zM5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1',
 } as const;
 
 export type IconName = keyof typeof ICONS;
