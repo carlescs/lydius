@@ -118,7 +118,7 @@ export class MergeRequestsPageComponent {
   protected readonly summary = computed(() => {
     const total = this.mergeRequests.value()?.items.length ?? 0;
     const shown = this.visible().length;
-    const noun = shown === 1 ? 'merge request' : 'merge requests';
+    const noun = total === 1 ? 'merge request' : 'merge requests';
     return this.activeFilters().length > 0 ? `${shown} of ${total} ${noun}` : `${total} ${noun}`;
   });
 

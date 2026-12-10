@@ -15,6 +15,10 @@ Every list had its own controls: findings had four native selects and no search,
 - **Paging**: a grouped list loads 200 findings per page instead of 50 and groups the page it has, so a group can continue on the next page and its count is the count on this page. Grouping across pages on the server was left out for now.
 - Also on this toolbar: merge requests (search, gate, sort) and users (search, role); both show it only when the list is long enough to need it (more than five rows).
 
+## Also on the toolbar
+
+The projects page (search, gate and severity filters, sort; the gate chips became a select) and the rules settings page (search over name, id, description and group; severity; "severity changed" only) use it as well. The rules toolbar shows from ten rules on.
+
 ## Not done yet
 
-Projects, dependencies and rules settings keep their own toolbars; moving them to `app-list-toolbar` is next. Sticky group headers on phones are not done because the tables scroll inside their own container.
+The dependencies page keeps its own toolbar: its search steps through matches and shares the row with graph controls (zoom, labels, fullscreen), which the shared toolbar does not model. Grouping across pages on the server, and sticky group headers on phones (the tables scroll inside their own container), are left out.

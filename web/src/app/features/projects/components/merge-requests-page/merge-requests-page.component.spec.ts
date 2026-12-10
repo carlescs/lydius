@@ -215,7 +215,7 @@ describe('MergeRequestsPageComponent', () => {
     it('searches, filters by gate and sorts the loaded list', async () => {
       const el = await renderMany({ q: 'change 3', order: 'title' });
       expect(titles(el)).toEqual(['#3: Change 3']);
-      expect(el.textContent).toContain('1 of 6 merge request');
+      expect(el.textContent).toContain('1 of 6 merge requests');
 
       const byGate = await renderMany({ gate: 'Passed', order: 'new' });
       expect(titles(byGate)).toEqual(['#6: Change 6', '#4: Change 4', '#2: Change 2']);
