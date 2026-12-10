@@ -55,6 +55,10 @@ function severe(severities: readonly SeverityCount[]): number {
     .reduce((sum, s) => sum + s.count, 0);
 }
 
+function advisoriesOf(project: ProjectHealth): number {
+  return total(project.advisorySeverities ?? []);
+}
+
 function openOf(project: ProjectHealth): number {
   return total(project.severities);
 }
@@ -206,6 +210,15 @@ export class HomePageComponent {
           Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
           a.name.localeCompare(b.name),
       );
+    const shownAdvisoryProjects = projects
+      .filter((p) => !hidden.has(p.id))
+      .sort(
+        (a, b) =>
+          severe(b.advisorySeverities ?? []) - severe(a.advisorySeverities ?? []) ||
+          advisoriesOf(b) - advisoriesOf(a) ||
+          Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
+          a.name.localeCompare(b.name),
+      );
     const day = (date: string, pattern: string) =>
       formatDate(date.includes('T') ? date : `${date}T00:00:00Z`, pattern, this.locale, 'UTC');
     const openTrend: LineDatum[] = overview.trend.map((d) => ({
@@ -244,6 +257,8 @@ export class HomePageComponent {
       kinds,
       pickable,
       shownProjects,
+      shownAdvisoryProjects,
+      advisorySeverityParts: severityParts(advisories),
       openTrend,
       scansPerDay,
     };

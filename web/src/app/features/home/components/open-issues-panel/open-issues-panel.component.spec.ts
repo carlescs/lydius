@@ -28,6 +28,35 @@ describe('OpenIssuesPanelComponent', () => {
     return { fixture, element, tiles };
   }
 
+  it('counts the dependency advisories instead of the code issues', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OpenIssuesPanelComponent);
+    fixture.componentRef.setInput('projects', [
+      {
+        ...project(1, [{ severity: 'Low', count: 5 }]),
+        advisorySeverities: [
+          { severity: 'Critical', count: 1 },
+          { severity: 'High', count: 2 },
+        ],
+      },
+      project(2, [{ severity: 'High', count: 3 }]),
+    ]);
+    fixture.componentRef.setInput('category', 'advisories');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tiles = [...element.querySelectorAll('.stat-tile')].map((t) =>
+      t.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+    expect(tiles).toEqual([
+      'project 1 3 open dependency advisories1 critical · 2 high',
+      'project 2 0 open dependency advisories✓ Nothing open',
+    ]);
+    expect(element.querySelector('ul')?.getAttribute('aria-label')).toBe(
+      'Dependency advisories by project',
+    );
+  });
+
   it('shows the open issues of each project, coloured by the most severe', () => {
     const { element, tiles } = render([
       {

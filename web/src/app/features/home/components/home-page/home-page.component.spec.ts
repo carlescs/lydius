@@ -121,6 +121,38 @@ describe('HomePageComponent', () => {
     expect(text(element.querySelector('[role=status]'))).toBe('Lydius 1.2.3');
   });
 
+  it('summarises the dependency advisories apart from the code issues', async () => {
+    const withAdvisories: Overview = {
+      ...overview,
+      projects: overview.projects.map((p) =>
+        p.id === 'p-alpha' ? { ...p, advisorySeverities: [{ severity: 'Critical', count: 2 }] } : p,
+      ),
+      advisorySeverities: [
+        { severity: 'Critical', count: 2 },
+        { severity: 'Low', count: 1 },
+      ],
+    };
+    const element = (await render(withAdvisories)).nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Dependency advisories by project');
+    expect(
+      element
+        .querySelector('[aria-label="Dependency advisories by severity"]')
+        ?.getAttribute('aria-label'),
+    ).toBeTruthy();
+    const tile = [...element.querySelectorAll('app-open-issues-panel')]
+      .at(-1)!
+      .querySelector('.stat-tile');
+    expect(tile?.textContent).toContain('alpha');
+    expect(tile?.textContent).toContain('2 critical');
+  });
+
+  it('leaves the advisories summary out when nothing is vulnerable', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.textContent).not.toContain('Dependency advisories by project');
+  });
+
   it('lists the failing projects with their gate reason', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
