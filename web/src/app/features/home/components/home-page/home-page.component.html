@@ -30,7 +30,10 @@
         class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
         [class.opacity-60]="overview.isLoading()"
       >
-        <div class="flex flex-col gap-1.5 rounded-lg border border-line bg-surface-muted px-4 py-3">
+        <!-- Full width on phones, so the five tiles fill rows of two with none left alone. -->
+        <div
+          class="col-span-2 flex flex-col gap-1.5 rounded-lg border border-line bg-surface-muted px-4 py-3 sm:col-span-1"
+        >
           <dt class="text-[0.8125rem] text-fg-muted">Projects passing the gate</dt>
           <dd class="text-2xl font-semibold tabular-nums">
             {{ v.passing
