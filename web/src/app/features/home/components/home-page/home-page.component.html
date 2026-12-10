@@ -244,7 +244,8 @@
               label="Dependency advisories by severity"
             />
             <p class="text-xs text-fg-muted">
-              {{ format(v.advisoryCount) }} open across {{ v.overview.projects.length }} projects.
+              {{ format(v.advisoryCount) }} open across {{ v.overview.projects.length }}
+              {{ v.overview.projects.length === 1 ? 'project' : 'projects' }}.
               @if (v.newAdvisories > 0) {
                 +{{ v.newAdvisories }} new in the latest scans.
               }
