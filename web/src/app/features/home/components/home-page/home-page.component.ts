@@ -23,7 +23,6 @@ import {
 } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
-import { ServerInfoService } from '../../../../services/server-info.service';
 import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/overview.model';
@@ -89,7 +88,6 @@ function openOf(project: ProjectHealth): number {
 export class HomePageComponent {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
-  private readonly serverInfo = inject(ServerInfoService).info;
   private readonly auth = inject(AuthService);
   protected readonly isAdmin = this.auth.isAdmin;
 
@@ -104,16 +102,6 @@ export class HomePageComponent {
   protected readonly overview = inject(OverviewService).overview(this.days);
   /** Only for the branches and merge requests in use, which the overview leaves out. */
   private readonly projects = inject(ProjectsService).projects();
-
-  protected readonly status = computed(() => {
-    if (this.serverInfo.isLoading()) {
-      return { kind: 'loading', text: 'Connecting to server…' } as const;
-    }
-    const info = this.serverInfo.hasValue() ? this.serverInfo.value() : undefined;
-    return info
-      ? ({ kind: 'online', text: `${info.name} ${info.version}` } as const)
-      : ({ kind: 'offline', text: 'Server unreachable' } as const);
-  });
 
   /** The user's pick while it is being saved; then their saved list. */
   private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);

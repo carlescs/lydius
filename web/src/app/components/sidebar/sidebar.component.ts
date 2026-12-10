@@ -13,6 +13,7 @@ import {
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { ServerInfoService } from '../../services/server-info.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { BrandComponent } from '../brand/brand.component';
 import { IconComponent, IconName } from '../icon/icon.component';
@@ -50,9 +51,15 @@ export class SidebarComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly sidebar = inject(SidebarService);
+  private readonly serverInfo = inject(ServerInfoService).info;
 
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly compact = this.sidebar.compact;
+  /** The server's name and version for the footer, e.g. "Lydius 1.2.3"; empty until known. */
+  protected readonly version = computed(() => {
+    const info = this.serverInfo.hasValue() ? this.serverInfo.value() : undefined;
+    return info ? `${info.name} ${info.version}` : '';
+  });
   protected readonly drawerOpen = this.sidebar.drawerOpen;
   /** The page's own menus, each shown in place of the one before it (ADR 0046). */
   protected readonly menus = this.sidebar.menus;

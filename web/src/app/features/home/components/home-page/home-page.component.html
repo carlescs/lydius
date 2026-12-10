@@ -6,19 +6,6 @@
         Quality gates and open issues across your projects, from their main branches.
       </p>
     </div>
-    <p
-      class="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-sm"
-      role="status"
-    >
-      <span
-        class="size-2 rounded-full"
-        [class.bg-success]="status().kind === 'online'"
-        [class.bg-danger]="status().kind === 'offline'"
-        [class.bg-fg-muted]="status().kind === 'loading'"
-        aria-hidden="true"
-      ></span>
-      {{ status().text }}
-    </p>
   </header>
 
   @if (overview.error()) {

@@ -179,7 +179,19 @@
     </button>
   </div>
 
-  <footer class="flex h-8 shrink-0 items-center justify-center border-t border-white/10">
+  <footer
+    class="flex h-8 shrink-0 items-center justify-center border-t border-white/10 text-[0.625rem] leading-none text-fg-inverse/40"
+  >
+    @if (version(); as v) {
+      <!-- Shrinks to nothing when compact, like the indicator's label, so the dot stays centred. -->
+      <span
+        class="grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none"
+        [class]="compact() ? 'grid-cols-[0fr] opacity-0' : 'grid-cols-[1fr]'"
+        [attr.aria-hidden]="compact() || null"
+      >
+        <span class="overflow-hidden whitespace-nowrap">{{ v }}</span>
+      </span>
+    }
     <app-live-indicator [compact]="compact()" />
   </footer>
 </aside>
