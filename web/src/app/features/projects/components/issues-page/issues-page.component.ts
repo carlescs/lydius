@@ -82,7 +82,8 @@ export class IssuesPageComponent {
   });
 
   protected readonly selectedBranch = computed(() => {
-    const branches = this.project.value()?.branches ?? [];
+    // value() throws while the project is in an error state.
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });

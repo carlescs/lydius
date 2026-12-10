@@ -92,14 +92,15 @@ export class DependenciesPageComponent {
   });
 
   protected readonly selectedBranch = computed(() => {
-    const branches = this.project.value()?.branches ?? [];
+    // value() throws while the project is in an error state.
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
 
   protected readonly hiddenBranchCount = computed(() => {
+    if (!this.project.hasValue()) return 0;
     const detail = this.project.value();
-    if (!detail) return 0;
     return Math.max(
       0,
       (detail.totalBranchCount ?? detail.branches.length) - detail.branches.length,

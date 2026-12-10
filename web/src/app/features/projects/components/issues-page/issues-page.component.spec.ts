@@ -170,4 +170,23 @@ describe('IssuesPageComponent', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No analyses yet');
   });
+
+  it('says when the project cannot be loaded and loads it again on request', async () => {
+    const fixture = TestBed.createComponent(IssuesPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.url === '/api/projects/p1')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this project.',
+    );
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    TestBed.tick();
+    expect(http.match((r) => r.url === '/api/projects/p1').length).toBe(1);
+  });
 });
