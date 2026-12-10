@@ -9,6 +9,8 @@ import {
   OidcProviderButton,
 } from '../../models/external-login.model';
 import { ExternalLoginsService } from '../../services/external-logins.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { ToastService } from '../../../../services/toast.service';
 
 /**
  * The signed-in user's accounts at OpenID Connect providers (ADR 0053): connect one, so it signs
@@ -17,11 +19,12 @@ import { ExternalLoginsService } from '../../services/external-logins.service';
  */
 @Component({
   selector: 'app-connected-accounts-card',
-  imports: [DatePipe, IconComponent],
+  imports: [LoadErrorComponent, DatePipe, IconComponent],
   templateUrl: './connected-accounts-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConnectedAccountsCardComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(ExternalLoginsService);
   private readonly dialogs = inject(DialogService);
 
@@ -34,7 +37,6 @@ export class ConnectedAccountsCardComponent {
   protected readonly logins = this.service.logins();
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   protected readonly visible = computed(
     () => this.providers.value().length > 0 || this.logins.value().length > 0,
@@ -74,7 +76,7 @@ export class ConnectedAccountsCardComponent {
     this.start();
     try {
       await this.service.disconnect(login.providerId);
-      this.notice.set(`Disconnected ${login.providerName}.`);
+      this.toasts.show(`Disconnected ${login.providerName}.`);
       this.logins.reload();
     } catch (error) {
       this.error.set(apiErrorMessage(error, `Could not disconnect ${login.providerName}.`));
@@ -86,6 +88,5 @@ export class ConnectedAccountsCardComponent {
   private start(): void {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
   }
 }

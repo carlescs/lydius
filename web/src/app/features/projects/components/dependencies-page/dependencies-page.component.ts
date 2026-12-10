@@ -32,6 +32,8 @@ import { DependencyGraphComponent } from '../dependency-graph/dependency-graph.c
 import { DependencyGridComponent } from '../dependency-grid/dependency-grid.component';
 import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.component';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const toView = (value: unknown): DependencyView =>
   value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
@@ -47,6 +49,8 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
 @Component({
   selector: 'app-dependencies-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     IconComponent,

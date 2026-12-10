@@ -33,9 +33,11 @@
   </header>
 
   @if (projects.error()) {
-    <p class="message-error" role="alert">Could not load projects. Is the API running?</p>
+    <app-load-error (retry)="projects.reload()"
+      >Could not load projects. Is the API running?</app-load-error
+    >
   } @else if (projects.isLoading() && projects.value().length === 0) {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   } @else {
     @let v = view();
     @if (v.total === 0) {

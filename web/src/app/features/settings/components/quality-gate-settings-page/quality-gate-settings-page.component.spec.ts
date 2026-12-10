@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DEFAULT_QUALITY_GATE_POLICY } from '../../../../models/quality-gate.model';
 import { QualityGateSettingsPageComponent } from './quality-gate-settings-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('QualityGateSettingsPageComponent', () => {
   let http: HttpTestingController;
@@ -80,7 +81,7 @@ describe('QualityGateSettingsPageComponent', () => {
     });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Quality gate saved');
+    expect(toastMessages()).toContain('Quality gate saved');
     expect(button('Save quality gate').disabled).toBe(true);
   });
 

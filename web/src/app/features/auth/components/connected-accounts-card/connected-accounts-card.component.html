@@ -8,7 +8,9 @@
     </div>
 
     @if (logins.error()) {
-      <p class="message-error" role="alert">Could not load your connected accounts.</p>
+      <app-load-error (retry)="logins.reload()"
+        >Could not load your connected accounts.</app-load-error
+      >
     } @else if (logins.value().length > 0) {
       <ul class="divide-y divide-line rounded-md border border-line">
         @for (login of logins.value(); track login.providerId) {
@@ -49,7 +51,7 @@
     @if (error() ?? callbackError(); as message) {
       <p class="message-error" role="alert">{{ message }}</p>
     }
-    @if (notice() ?? callbackNotice(); as message) {
+    @if (callbackNotice(); as message) {
       <p class="message" role="status">{{ message }}</p>
     }
 

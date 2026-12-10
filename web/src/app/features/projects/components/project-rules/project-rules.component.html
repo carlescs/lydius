@@ -2,14 +2,11 @@
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>
   }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
-  }
 
   @if (rules.error()) {
-    <p class="message-error" role="alert">Could not load the rules.</p>
+    <app-load-error (retry)="rules.reload()">Could not load the rules.</app-load-error>
   } @else if (rules.isLoading() && rules.value().length === 0) {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   } @else {
     <p class="text-sm text-fg-muted">
       {{ enabledCount() }} of {{ rules.value().length }} rules run on this project. Findings of

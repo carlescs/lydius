@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <div>
       <p class="breadcrumb"><a routerLink="/settings/projects">Projects</a> /</p>
@@ -25,6 +25,6 @@
       }
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   }
 </section>

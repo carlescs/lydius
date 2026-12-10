@@ -11,7 +11,7 @@
     </div>
 
     @if (settings.error()) {
-      <p class="message-error" role="alert">Could not load the settings.</p>
+      <app-load-error (retry)="settings.reload()">Could not load the settings.</app-load-error>
     } @else if (settings.value(); as current) {
       <label class="checkbox">
         <input
@@ -25,14 +25,11 @@
         Turn on the MCP endpoint
       </label>
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton />
     }
 
     @if (error(); as message) {
       <p class="message-error" role="alert">{{ message }}</p>
-    }
-    @if (notice(); as message) {
-      <p class="message" role="status">{{ message }}</p>
     }
   </section>
 
@@ -46,7 +43,7 @@
     </div>
 
     @if (settings.error()) {
-      <p class="message-error" role="alert">Could not load the settings.</p>
+      <app-load-error (retry)="settings.reload()">Could not load the settings.</app-load-error>
     } @else if (settings.value(); as current) {
       <form class="flex flex-col gap-3" (submit)="saveBranchWindow($event)" novalidate>
         <label class="field max-w-xs">
@@ -74,14 +71,11 @@
         </div>
       </form>
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton />
     }
 
     @if (windowError(); as message) {
       <p class="message-error" role="alert">{{ message }}</p>
-    }
-    @if (windowNotice(); as message) {
-      <p class="message" role="status">{{ message }}</p>
     }
   </section>
 
@@ -95,7 +89,7 @@
     </div>
 
     @if (settings.error()) {
-      <p class="message-error" role="alert">Could not load the settings.</p>
+      <app-load-error (retry)="settings.reload()">Could not load the settings.</app-load-error>
     } @else if (settings.value(); as current) {
       <form class="flex flex-col gap-3" (submit)="saveAnalysisRetention($event)" novalidate>
         <label class="field max-w-xs">
@@ -124,14 +118,11 @@
         </div>
       </form>
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton />
     }
 
     @if (retentionError(); as message) {
       <p class="message-error" role="alert">{{ message }}</p>
-    }
-    @if (retentionNotice(); as message) {
-      <p class="message" role="status">{{ message }}</p>
     }
   </section>
 </div>

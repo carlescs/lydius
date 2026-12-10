@@ -25,6 +25,7 @@ import {
 } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
+import { ToastService } from '../../../../services/toast.service';
 
 /** A project's settings, CI token and deletion, shown on its settings page. Admins only. */
 @Component({
@@ -34,6 +35,7 @@ import { ProjectTokenDialogComponent } from '../project-token-dialog/project-tok
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectSettingsComponent {
+  private readonly toasts = inject(ToastService);
   private readonly projects = inject(ProjectsService);
   private readonly dialogs = inject(DialogService);
   private readonly dialog = inject(Dialog);
@@ -49,7 +51,6 @@ export class ProjectSettingsComponent {
   protected readonly defaultWindowDays = DEFAULT_BRANCH_WINDOW_DAYS;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.maxLength(200)]],
     repoUrl: [''],
@@ -92,7 +93,7 @@ export class ProjectSettingsComponent {
     };
     await this.run(async () => {
       await this.projects.update(this.project().id, update);
-      this.notice.set('Settings saved.');
+      this.toasts.show('Settings saved.');
       this.saved.emit();
     }, 'The settings could not be saved.');
   }
@@ -136,7 +137,6 @@ export class ProjectSettingsComponent {
   private async run<T>(action: () => Promise<T>, failure: string): Promise<T | undefined> {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
     try {
       return await action();
     } catch (error) {

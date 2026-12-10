@@ -25,6 +25,8 @@ import {
 import { AnalysesService } from '../../../analyses/services/analyses.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const toCategory = (value: unknown): FindingCategory =>
   value === 'advisories' ? 'advisories' : 'code';
@@ -41,6 +43,8 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
 @Component({
   selector: 'app-issues-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     PagerComponent,

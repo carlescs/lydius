@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (detail.error()) {
-    <p class="message-error" role="alert">Could not load this analysis.</p>
+    <app-load-error (retry)="detail.reload()">Could not load this analysis.</app-load-error>
   } @else if (detail.value(); as d) {
     @let a = d.analysis;
     <app-page-header>
@@ -169,7 +169,7 @@
       @if (!a.baselineAnalysisId) {
         <p class="message">This is the first analysis: there is nothing it could have fixed.</p>
       } @else if (fixed.error()) {
-        <p class="message-error" role="alert">Could not load the fixed issues.</p>
+        <app-load-error (retry)="fixed.reload()">Could not load the fixed issues.</app-load-error>
       } @else if (fixed.value(); as result) {
         @if (result.items.length === 0) {
           <p class="message">This analysis fixed no issues.</p>
@@ -193,10 +193,10 @@
           </div>
         }
       } @else {
-        <p class="message">Loading…</p>
+        <app-skeleton shape="table" />
       }
     } @else if (findings.error()) {
-      <p class="message-error" role="alert">Could not load the findings.</p>
+      <app-load-error (retry)="findings.reload()">Could not load the findings.</app-load-error>
     } @else if (findings.value(); as result) {
       @if (result.facets.total === 0) {
         <p class="message">
@@ -252,9 +252,9 @@
         }
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton shape="table" />
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="page" />
   }
 </section>

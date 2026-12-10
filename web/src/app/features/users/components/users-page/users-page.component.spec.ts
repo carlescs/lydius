@@ -6,6 +6,7 @@ import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testin
 import { currentUser } from '../../../../testing/fixtures';
 import { UserSummary } from '../../models/user.model';
 import { UsersPageComponent } from './users-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('UsersPageComponent', () => {
   let http: HttpTestingController;
@@ -97,7 +98,7 @@ describe('UsersPageComponent', () => {
     await fixture.whenStable();
 
     expect(await hasOpenDialog()).toBe(false);
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Added carol');
+    expect(toastMessages()).toContain('Added carol');
   });
 
   it('cancels adding a user', async () => {
@@ -106,7 +107,7 @@ describe('UsersPageComponent', () => {
       .click();
     await clickDialogButton('Cancel');
     expect(await hasOpenDialog()).toBe(false);
-    expect(element.querySelector('[role="status"]')).toBeNull();
+    expect(toastMessages()).toBe('');
   });
 
   it('promotes a user and reloads the list', async () => {
@@ -119,7 +120,7 @@ describe('UsersPageComponent', () => {
 
     http.expectOne('/api/admin/users').flush([user({ isAdmin: true })]);
     await fixture.whenStable();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('now an admin');
+    expect(toastMessages()).toContain('now an admin');
   });
 
   it('resets a password in a dialog', async () => {
@@ -146,7 +147,7 @@ describe('UsersPageComponent', () => {
     await fixture.whenStable();
 
     expect(await hasOpenDialog()).toBe(false);
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Password of bob');
+    expect(toastMessages()).toContain('Password of bob');
   });
 
   it('keeps the reset dialog open with the API error', async () => {
@@ -164,7 +165,7 @@ describe('UsersPageComponent', () => {
     expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Nope.');
     await clickDialogButton('Cancel');
     expect(await hasOpenDialog()).toBe(false);
-    expect(element.querySelector('[role="status"]')).toBeNull();
+    expect(toastMessages()).toBe('');
   });
 
   it('deletes only after confirmation and shows API errors', async () => {

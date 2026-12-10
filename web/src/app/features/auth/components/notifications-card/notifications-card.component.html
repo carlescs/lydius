@@ -32,7 +32,7 @@
   </fieldset>
 
   @if (devices.error()) {
-    <p class="message-error" role="alert">Could not load your devices.</p>
+    <app-load-error (retry)="devices.reload()">Could not load your devices.</app-load-error>
   } @else if (devices.value().length > 0) {
     <ul class="divide-y divide-line rounded-md border border-line" aria-label="Devices">
       @for (device of devices.value(); track device.id) {
@@ -74,9 +74,6 @@
 
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>
-  }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
   }
 
   @if (!thisDevice() && unavailableReason(); as reason) {

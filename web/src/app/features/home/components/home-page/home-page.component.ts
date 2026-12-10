@@ -30,6 +30,8 @@ import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/over
 import { OverviewService } from '../../services/overview.service';
 import { OpenIssuesPanelComponent } from '../open-issues-panel/open-issues-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const DEFAULT_DAYS = 30;
 
@@ -72,6 +74,8 @@ function openOf(project: ProjectHealth): number {
 @Component({
   selector: 'app-home-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     PercentPipe,
     RouterLink,

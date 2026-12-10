@@ -29,6 +29,8 @@ import { AnalysesService } from '../../services/analyses.service';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
@@ -48,6 +50,8 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 @Component({
   selector: 'app-analysis-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     GateBadgeComponent,

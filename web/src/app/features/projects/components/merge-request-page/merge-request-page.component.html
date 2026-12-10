@@ -1,9 +1,11 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     @if (mergeRequest.error()) {
-      <p class="message-error" role="alert">Could not load this merge request.</p>
+      <app-load-error (retry)="mergeRequest.reload()"
+        >Could not load this merge request.</app-load-error
+      >
       <p>
         <a [routerLink]="['/projects', detail.id, 'merge-requests']">Back to merge requests</a>
       </p>
@@ -76,7 +78,9 @@
 
       <h2 class="mt-2">Runs of MR #{{ mr.id }}</h2>
       @if (history.error()) {
-        <p class="message-error" role="alert">Could not load the runs of this merge request.</p>
+        <app-load-error (retry)="history.reload()"
+          >Could not load the runs of this merge request.</app-load-error
+        >
       } @else if (history.value(); as result) {
         <div>
           <div class="table-scroll">
@@ -125,12 +129,12 @@
           />
         </div>
       } @else {
-        <p class="message">Loading…</p>
+        <app-skeleton shape="table" />
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton shape="table" />
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="page" />
   }
 </section>

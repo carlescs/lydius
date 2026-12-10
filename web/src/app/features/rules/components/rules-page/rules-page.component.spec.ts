@@ -5,6 +5,7 @@ import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ServerSettings } from '../../../settings/models/server-settings.model';
 import { PluginList } from '../../models/plugin.model';
 import { RulesPageComponent } from './rules-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('RulesPageComponent', () => {
   let http: HttpTestingController;
@@ -180,7 +181,7 @@ describe('RulesPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Severities saved');
+    expect(toastMessages()).toContain('Severities saved');
     expect(element.textContent).toContain('1 rule(s) have a severity changed');
     expect(button(element, 'Save severities').disabled).toBe(true);
   });

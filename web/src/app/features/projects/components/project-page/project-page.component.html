@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
@@ -11,9 +11,26 @@
     />
 
     @if (detail.branches.length === 0) {
-      <p class="message">
-        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
-      </p>
+      <section class="card flex flex-col gap-3" data-testid="first-scan">
+        <h2>No analyses yet</h2>
+        <p>Run a scan in this repository's CI to see its issues, advisories and coverage here.</p>
+        <ol class="flex list-decimal flex-col gap-2 pl-5">
+          <li>
+            Give the CI the project's token as <code>LYDIUS_TOKEN</code>.
+            @if (isAdmin()) {
+              <a [routerLink]="['/settings/projects', detail.id]">Issue a token in the settings</a>.
+            } @else {
+              An admin issues it in the project's settings.
+            }
+          </li>
+          <li>
+            Add a step that runs:
+            <pre
+              class="mt-1 overflow-x-auto rounded-md border border-line bg-surface-muted px-3 py-2 text-[0.8125rem]"
+            ><code>lydius scan --path . --server {{ serverUrl }}</code></pre>
+          </li>
+        </ol>
+      </section>
     } @else {
       @let current = selectedBranch();
       @if (current?.latestAnalysis; as latest) {
@@ -221,7 +238,9 @@
           }
         </div>
         @if (history.error()) {
-          <p class="message-error" role="alert">Could not load the analysis history.</p>
+          <app-load-error (retry)="history.reload()"
+            >Could not load the analysis history.</app-load-error
+          >
         } @else if (history.value(); as result) {
           <div>
             <div class="overflow-x-auto">
@@ -290,11 +309,11 @@
             />
           </div>
         } @else {
-          <p class="message px-4 pb-4 sm:px-6">Loading…</p>
+          <app-skeleton class="px-4 pb-4 sm:px-6" />
         }
       </section>
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="page" />
   }
 </section>

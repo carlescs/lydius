@@ -6,6 +6,8 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectQualityGateComponent } from '../project-quality-gate/project-quality-gate.component';
 import { ProjectRulesComponent } from '../project-rules/project-rules.component';
 import { ProjectSettingsComponent } from '../project-settings/project-settings.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 export type ProjectSettingsSection = 'general' | 'rules' | 'quality-gate';
 
@@ -18,6 +20,8 @@ export type ProjectSettingsSection = 'general' | 'rules' | 'quality-gate';
 @Component({
   selector: 'app-project-settings-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     RouterLink,
     ProjectSettingsComponent,
     ProjectRulesComponent,

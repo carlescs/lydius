@@ -18,6 +18,8 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
 import { ProjectSummary, ProjectTrendPoint } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 export type ProjectStatusFilter = 'all' | 'failed' | 'passed' | 'unanalyzed';
 export type ProjectSort = 'status' | 'issues' | 'severe' | 'recent' | 'name';
@@ -60,6 +62,8 @@ function statusRank(status: ProjectRow['status']): number {
 @Component({
   selector: 'app-project-list-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     GateBadgeComponent,

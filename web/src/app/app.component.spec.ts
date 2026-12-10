@@ -73,8 +73,9 @@ describe('AppComponent', () => {
     updates.announceNewVersion();
     await fixture.whenStable();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain(
-      'A new version of Lydius is available.',
+    const banner = [...element.querySelectorAll('[role="status"]')].find((e) =>
+      e.textContent?.includes('A new version of Lydius is available.'),
     );
+    expect(banner?.querySelector('button')?.textContent).toContain('Reload');
   });
 });

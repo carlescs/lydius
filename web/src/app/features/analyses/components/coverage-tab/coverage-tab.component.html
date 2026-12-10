@@ -1,5 +1,5 @@
 @if (files.error()) {
-  <p class="message-error" role="alert">Could not load the coverage.</p>
+  <app-load-error (retry)="files.reload()">Could not load the coverage.</app-load-error>
 } @else if (files.value(); as result) {
   @if (!result.coverage) {
     <p class="message">
@@ -142,7 +142,9 @@
                 <tr>
                   <td [attr.colspan]="result.newCodeKnown ? 5 : 4" class="bg-surface-muted/40">
                     @if (detail.error()) {
-                      <p class="message-error" role="alert">Could not load this file's lines.</p>
+                      <app-load-error (retry)="detail.reload()"
+                        >Could not load this file's lines.</app-load-error
+                      >
                     } @else if (detail.value(); as d) {
                       <dl class="flex flex-col gap-1 text-sm">
                         <div>
@@ -157,7 +159,7 @@
                         }
                       </dl>
                     } @else {
-                      <p class="message">Loading…</p>
+                      <app-skeleton shape="table" />
                     }
                   </td>
                 </tr>
@@ -175,5 +177,5 @@
     }
   }
 } @else {
-  <p class="message">Loading…</p>
+  <app-skeleton shape="table" />
 }

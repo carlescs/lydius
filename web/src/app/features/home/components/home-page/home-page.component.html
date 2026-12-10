@@ -22,7 +22,7 @@
   </header>
 
   @if (overview.error()) {
-    <p class="message-error" role="alert">Could not load the overview.</p>
+    <app-load-error (retry)="overview.reload()">Could not load the overview.</app-load-error>
   } @else if (view(); as v) {
     @if (v.projectCount === 0) {
       <div class="card flex flex-col items-start gap-3">
@@ -398,6 +398,6 @@
       </div>
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   }
 </section>

@@ -8,6 +8,7 @@ import { FakeEditor, provideFakeMonaco } from '../../../../testing/monaco';
 import { RuleDefinition } from '../../../rules/models/rule.model';
 import { FindingDetail, FindingItem, FindingsPage } from '../../models/finding.model';
 import { FindingPageComponent } from './finding-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('FindingPageComponent', () => {
   let http: HttpTestingController;
@@ -393,8 +394,17 @@ describe('FindingPageComponent', () => {
     expect(element.querySelector('[data-testid="dependency-paths"]')).toBeNull();
   });
 
-  it('reports a finding that cannot be loaded', async () => {
-    expect((await render(null)).textContent).toContain('Could not load this finding.');
+  it('reports a finding that cannot be loaded, and loads it again on request', async () => {
+    const element = await render(null);
+    expect(element.textContent).toContain('Could not load this finding.');
+
+    button(element, 'Try again')!.click();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2/findings/7').flush(detail);
+    await settle();
+    http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(listPage([detail.finding]));
+    await settle();
+    expect(element.querySelector('h1')?.textContent).toContain('csharp/sql-injection');
   });
 
   it('dismisses the finding with a reason and a comment', async () => {
@@ -426,6 +436,7 @@ describe('FindingPageComponent', () => {
     expect(banner?.textContent).toContain('by ana');
     expect(banner?.textContent).toContain('Only used in tests.');
     expect(button(element, 'Dismiss')).toBeUndefined();
+    expect(toastMessages()).toContain('Finding dismissed.');
   });
 
   it('keeps the dismiss dialog open with the API error', async () => {

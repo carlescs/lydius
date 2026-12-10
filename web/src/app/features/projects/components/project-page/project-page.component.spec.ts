@@ -71,6 +71,20 @@ describe('ProjectPageComponent', () => {
     return fixture;
   }
 
+  it('explains how to run a first scan while the project has none', async () => {
+    const fixture = await render(undefined, [], { ...detail, branches: [] });
+    await fixture.whenStable();
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="first-scan"]',
+    )!;
+
+    expect(card.querySelector('h2')?.textContent).toContain('No analyses yet');
+    expect(card.textContent).toContain('LYDIUS_TOKEN');
+    expect(card.querySelector('pre')?.textContent).toContain(
+      `lydius scan --path . --server ${location.origin}`,
+    );
+  });
+
   it('shows the main branch history by default', async () => {
     const fixture = await render();
 

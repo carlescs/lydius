@@ -21,6 +21,8 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { SidebarService } from '../../../../services/sidebar.service';
 import { projectMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 /**
  * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
@@ -29,6 +31,8 @@ import { ProjectsService } from '../../services/projects.service';
 @Component({
   selector: 'app-merge-request-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     ColumnChartComponent,

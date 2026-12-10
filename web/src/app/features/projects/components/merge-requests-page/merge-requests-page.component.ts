@@ -12,6 +12,8 @@ import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 /**
  * `/projects/:projectId/merge-requests?all=true`: lists the merge/pull requests analyzed for a
@@ -19,7 +21,15 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
  */
 @Component({
   selector: 'app-merge-requests-page',
-  imports: [DatePipe, RouterLink, GateBadgeComponent, IconComponent, ProjectHeaderComponent],
+  imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
+    DatePipe,
+    RouterLink,
+    GateBadgeComponent,
+    IconComponent,
+    ProjectHeaderComponent,
+  ],
   templateUrl: './merge-requests-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

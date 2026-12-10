@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
@@ -58,7 +58,7 @@
       </nav>
 
       @if (findings.error()) {
-        <p class="message-error" role="alert">Could not load the issues.</p>
+        <app-load-error (retry)="findings.reload()">Could not load the issues.</app-load-error>
       } @else if (findings.value(); as result) {
         @if (result.facets.total === 0) {
           <p class="message">No issues on {{ a.branchName }}. Nothing to fix here.</p>
@@ -111,7 +111,7 @@
           </div>
         }
       } @else {
-        <p class="message">Loading…</p>
+        <app-skeleton shape="table" />
       }
     } @else {
       <p class="message">
@@ -119,6 +119,6 @@
       </p>
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   }
 </section>

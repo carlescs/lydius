@@ -104,9 +104,6 @@
       @if (error(); as message) {
         <p class="message-error" role="alert">{{ message }}</p>
       }
-      @if (notice(); as message) {
-        <p class="message" role="status">{{ message }}</p>
-      }
 
       @if (data.mcpEnabled) {
         <form
