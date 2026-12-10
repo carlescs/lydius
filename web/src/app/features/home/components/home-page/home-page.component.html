@@ -134,39 +134,28 @@
           <div class="card min-w-0 lg:col-span-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2>Open issues by project</h2>
-              <div class="flex items-center gap-3">
-                @if (v.chartTruncated) {
-                  <span class="sub">Top 20 by open issues</span>
-                }
-                <app-project-picker
-                  label="Projects in the chart"
-                  [projects]="v.pickable"
-                  [hidden]="hiddenProjects()"
-                  (hiddenChange)="setHiddenProjects($event)"
-                />
-              </div>
+              <app-project-picker
+                label="Projects in the panel"
+                [projects]="v.pickable"
+                [hidden]="hiddenProjects()"
+                (hiddenChange)="setHiddenProjects($event)"
+              />
             </div>
             <p class="mb-3 text-[0.8125rem] text-fg-muted">
-              Latest main-branch findings per project, stacked by severity. Select a column to open
-              the project.
+              Latest main-branch findings per project, coloured by the most severe. Select a tile to
+              open the project.
             </p>
             @if (hiddenSaveFailed()) {
               <p class="message-error mb-3 text-sm" role="alert">
                 Could not save which projects to show.
               </p>
             }
-            @if (v.openByProject.length === 0) {
+            @if (v.shownProjects.length === 0) {
               <p class="message py-8 text-center">
                 Every project is hidden. Pick the projects to show with the selector above.
               </p>
             } @else {
-              <app-column-chart
-                [series]="severitySeries"
-                [data]="v.openByProject"
-                label="Open issues by project and severity"
-                categoryLabel="Project"
-                [height]="180"
-              />
+              <app-open-issues-panel [projects]="v.shownProjects" />
             }
           </div>
 
