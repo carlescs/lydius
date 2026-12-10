@@ -1,7 +1,7 @@
 @if (live.settled()) {
   <button
     type="button"
-    class="inline-flex h-6 cursor-pointer items-center rounded-full px-2 text-[0.625rem] leading-none transition-colors enabled:hover:bg-white/10 disabled:cursor-default"
+    class="inline-flex h-7 cursor-pointer items-center rounded-full px-2 text-[0.6875rem] leading-none transition-colors enabled:hover:bg-white/10 disabled:cursor-default"
     [class]="
       live.connected() ? 'text-fg-inverse/40' : 'text-severity-medium/80 hover:text-severity-medium'
     "
@@ -12,7 +12,7 @@
     (click)="live.reconnect()"
   >
     <span
-      class="size-1.5 shrink-0 rounded-full"
+      class="size-2 shrink-0 rounded-full"
       [class]="live.connected() ? 'bg-success/70' : 'bg-severity-medium'"
       aria-hidden="true"
     ></span>
