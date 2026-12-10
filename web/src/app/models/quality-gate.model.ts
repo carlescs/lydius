@@ -6,8 +6,13 @@ export type QualityGateScope = 'New' | 'Open';
 /** How a quality gate condition matches finding severities. */
 export type QualityGateSeverityMatch = 'AtOrAbove' | 'Exact';
 
+/** What a quality gate condition counts: code issues, dependency advisories or both (ADR 0057). */
+export type QualityGateCategory = 'All' | 'Code' | 'Advisories';
+
 /** One threshold in a {@link QualityGatePolicy}. */
 export interface QualityGateCondition {
+  /** Missing means `All`, how conditions worked before advisories were separated. */
+  readonly category?: QualityGateCategory;
   readonly scope: QualityGateScope;
   readonly severity: Severity;
   readonly match: QualityGateSeverityMatch;
@@ -71,6 +76,15 @@ export const QUALITY_GATE_SCOPES: readonly {
   { value: 'Open', label: 'All open issues' },
 ];
 
+export const QUALITY_GATE_CATEGORIES: readonly {
+  readonly value: QualityGateCategory;
+  readonly label: string;
+}[] = [
+  { value: 'Code', label: 'Code issues' },
+  { value: 'Advisories', label: 'Dependency advisories' },
+  { value: 'All', label: 'Code and advisories' },
+];
+
 export const QUALITY_GATE_MATCHES: readonly {
   readonly value: QualityGateSeverityMatch;
   readonly label: string;
@@ -83,6 +97,10 @@ export const QUALITY_GATE_SEVERITIES: readonly Severity[] = SEVERITIES;
 
 function effectiveMatch(condition: QualityGateCondition): QualityGateSeverityMatch {
   return condition.severity === 'Critical' ? 'AtOrAbove' : condition.match;
+}
+
+function conditionKey(condition: QualityGateCondition): string {
+  return `${condition.category ?? 'All'}:${condition.scope}:${condition.severity}:${effectiveMatch(condition)}`;
 }
 
 /** Validates a policy; returns an error message or `null` when valid. */
@@ -101,9 +119,9 @@ export function validateQualityGatePolicy(policy: QualityGatePolicy): string | n
       return `Max allowed issues must be a whole number between 0 and ${MAX_QUALITY_GATE_ISSUES}.`;
     }
 
-    const key = `${condition.scope}:${condition.severity}:${effectiveMatch(condition)}`;
+    const key = conditionKey(condition);
     if (seen.has(key)) {
-      return 'Each condition must target a distinct scope and severity combination.';
+      return 'Each condition must target a distinct category, scope and severity combination.';
     }
     seen.add(key);
   }
@@ -152,6 +170,7 @@ export function sameQualityGatePolicy(a: QualityGatePolicy, b: QualityGatePolicy
     a.conditions.every((left, index) => {
       const right = b.conditions[index];
       return (
+        (left.category ?? 'All') === (right.category ?? 'All') &&
         left.scope === right.scope &&
         left.severity === right.severity &&
         left.match === right.match &&
@@ -171,7 +190,13 @@ export function describeQualityGateCondition(condition: QualityGateCondition): s
           ? 'critical or high'
           : `${condition.severity.toLowerCase()} or higher`
       : `${condition.severity.toLowerCase()} only`;
-  return `${scope} ${severity} issues ≤ ${condition.maxIssues}`;
+  const noun =
+    condition.category === 'Code'
+      ? 'code issues'
+      : condition.category === 'Advisories'
+        ? 'dependency advisories'
+        : 'issues';
+  return `${scope} ${severity} ${noun} ≤ ${condition.maxIssues}`;
 }
 
 export function describeCoverageCondition(condition: CoverageCondition): string {
@@ -207,23 +232,26 @@ export function nextAvailableCoverageCondition(
 export function nextAvailableQualityGateCondition(
   existing: readonly QualityGateCondition[],
 ): QualityGateCondition {
-  const used = new Set(existing.map((c) => `${c.scope}:${c.severity}:${effectiveMatch(c)}`));
+  const used = new Set(existing.map(conditionKey));
   const scopes: readonly QualityGateScope[] = ['New', 'Open'];
   const matches: readonly QualityGateSeverityMatch[] = ['AtOrAbove', 'Exact'];
   for (const scope of scopes) {
     for (const severity of SEVERITIES) {
       for (const match of matches) {
-        const key = `${scope}:${severity}:${severity === 'Critical' ? 'AtOrAbove' : match}`;
-        if (!used.has(key)) {
-          return {
-            scope,
-            severity,
-            match: severity === 'Critical' ? 'AtOrAbove' : match,
-            maxIssues: 0,
-          };
+        const candidate: QualityGateCondition = {
+          scope,
+          severity,
+          match: severity === 'Critical' ? 'AtOrAbove' : match,
+          maxIssues: 0,
+        };
+        // Conditions without a category count everything, as before: new ones pick a side.
+        for (const category of ['Code', 'Advisories'] as const) {
+          if (!used.has(conditionKey({ ...candidate, category }))) {
+            return { ...candidate, category };
+          }
         }
       }
     }
   }
-  return { scope: 'New', severity: 'Medium', match: 'AtOrAbove', maxIssues: 0 };
+  return { scope: 'New', severity: 'Medium', match: 'AtOrAbove', maxIssues: 0, category: 'Code' };
 }

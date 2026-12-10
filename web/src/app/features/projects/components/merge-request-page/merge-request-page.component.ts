@@ -51,11 +51,14 @@ export class MergeRequestPageComponent {
 
   protected readonly issuePanels: readonly {
     readonly label: string;
-    readonly count: keyof Pick<AnalysisSummary, 'newIssues' | 'existingIssues' | 'fixedIssues'>;
+    readonly count: keyof Pick<
+      AnalysisSummary,
+      'codeNewIssues' | 'codeExistingIssues' | 'fixedIssues'
+    >;
     readonly queryParams: Record<string, string | boolean>;
   }[] = [
-    { label: 'New issues', count: 'newIssues', queryParams: { newOnly: true } },
-    { label: 'Existing issues', count: 'existingIssues', queryParams: {} },
+    { label: 'New issues', count: 'codeNewIssues', queryParams: { newOnly: true } },
+    { label: 'Existing issues', count: 'codeExistingIssues', queryParams: {} },
     { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
   ];
 
@@ -75,7 +78,7 @@ export class MergeRequestPageComponent {
       key: analysis.id,
       label: formatDate(analysis.createdAt, 'MMM d', this.locale),
       title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
-      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.newIssues} new, ${analysis.fixedIssues} fixed`,
+      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.codeNewIssues} new, ${analysis.fixedIssues} fixed`,
       values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
       link: ['/analyses', analysis.id],
     })),

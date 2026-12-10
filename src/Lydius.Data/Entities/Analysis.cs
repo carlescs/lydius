@@ -43,6 +43,12 @@ public sealed class Analysis
     /// <summary>Issues this analysis reports that are dismissed as false positive or won't fix; kept up to date when issues are dismissed or reopened (ADR 0033).</summary>
     public int DismissedIssues { get; set; }
 
+    /// <summary>Of <see cref="NewIssues"/>, the ones that are dependency advisories (SCA findings); the rest are code issues.</summary>
+    public int AdvisoryNewIssues { get; set; }
+
+    /// <summary>Of <see cref="ExistingIssues"/>, the ones that are dependency advisories.</summary>
+    public int AdvisoryExistingIssues { get; set; }
+
     public int FixedIssues { get; set; }
 
     public long? DependencySnapshotId { get; set; }

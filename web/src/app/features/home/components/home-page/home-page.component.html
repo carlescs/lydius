@@ -39,7 +39,10 @@
       </div>
     } @else {
       <!-- Headline numbers: the state now, plus the scans of the chosen range. -->
-      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4" [class.opacity-60]="overview.isLoading()">
+      <dl
+        class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+        [class.opacity-60]="overview.isLoading()"
+      >
         <div class="flex flex-col gap-1.5 rounded-lg border border-line bg-surface-muted px-4 py-3">
           <dt class="text-[0.8125rem] text-fg-muted">Projects passing the gate</dt>
           <dd class="text-2xl font-semibold tabular-nums">
@@ -73,7 +76,7 @@
           </dd>
         </div>
         <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Open issues</dt>
+          <dt class="text-[0.8125rem] text-fg-muted">Open code issues</dt>
           <dd class="text-2xl font-semibold tabular-nums">{{ format(v.open) }}</dd>
           <dd class="text-[0.8125rem] text-fg-muted">
             @if (v.severe > 0) {
@@ -91,6 +94,26 @@
           @if (v.newIssues > 0 || v.fixedIssues > 0) {
             <dd class="text-[0.8125rem] text-fg-muted">
               +{{ v.newIssues }} new / −{{ v.fixedIssues }} fixed in the latest scans
+            </dd>
+          }
+        </div>
+        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
+          <dt class="text-[0.8125rem] text-fg-muted">Dependency advisories</dt>
+          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.advisoryCount) }}</dd>
+          <dd class="text-[0.8125rem] text-fg-muted">
+            @if (v.advisorySevere > 0) {
+              <span class="font-semibold text-danger"
+                >{{ format(v.advisorySevere) }} critical &amp; high</span
+              >
+            } @else if (v.advisoryCount > 0) {
+              no critical or high
+            } @else {
+              nothing open
+            }
+          </dd>
+          @if (v.newAdvisories > 0) {
+            <dd class="text-[0.8125rem] text-fg-muted">
+              +{{ v.newAdvisories }} new in the latest scans
             </dd>
           }
         </div>
@@ -325,7 +348,12 @@
                   </div>
                   <div class="flex shrink-0 flex-col items-end gap-0.5">
                     <app-gate-badge [status]="r.analysis.gate" [reason]="r.analysis.gateReason" />
-                    <span class="sub tabular-nums">{{ r.analysis.newIssues }} new</span>
+                    <span class="sub tabular-nums"
+                      >{{ r.analysis.codeNewIssues }} new
+                      @if (r.analysis.advisoryNewIssues > 0) {
+                        · {{ r.analysis.advisoryNewIssues }} advisories
+                      }
+                    </span>
                   </div>
                 </li>
               }

@@ -59,11 +59,22 @@
     >
       <div>
         <dt>New</dt>
-        <dd>{{ a.newIssues }}</dd>
+        <dd>{{ a.codeNewIssues }}</dd>
       </div>
       <div>
         <dt>Existing</dt>
-        <dd>{{ a.existingIssues }}</dd>
+        <dd>{{ a.codeExistingIssues }}</dd>
+      </div>
+      <div
+        [title]="
+          a.advisoryNewIssues +
+          ' new and ' +
+          a.advisoryExistingIssues +
+          ' existing vulnerable dependencies; not counted as code issues'
+        "
+      >
+        <dt>Advisories</dt>
+        <dd>{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</dd>
       </div>
       <div>
         <dt>Fixed</dt>
@@ -112,7 +123,11 @@
                   }}</span>
                 } @else {
                   <span class="tabular-nums opacity-80">{{
-                    link.id === 'fixed' ? a.fixedIssues : a.newIssues + a.existingIssues
+                    link.id === 'fixed'
+                      ? a.fixedIssues
+                      : link.id === 'advisories'
+                        ? a.advisoryNewIssues + a.advisoryExistingIssues
+                        : a.codeNewIssues + a.codeExistingIssues
                   }}</span>
                 }
               </a>
@@ -162,7 +177,13 @@
       <p class="message-error" role="alert">Could not load the findings.</p>
     } @else if (findings.value(); as result) {
       @if (result.facets.total === 0) {
-        <p class="message">No findings. Nothing to fix here.</p>
+        <p class="message">
+          {{
+            currentTab() === 'advisories'
+              ? 'No vulnerable dependencies. Nothing to update here.'
+              : 'No findings. Nothing to fix here.'
+          }}
+        </p>
       } @else {
         @if (result.facets.severities.length > 0) {
           <div class="max-w-2xl">

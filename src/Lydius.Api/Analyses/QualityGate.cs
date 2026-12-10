@@ -120,8 +120,8 @@ internal static class QualityGate
         var scope = ScopeLabel(condition.Scope);
         var severity = SeverityLabel(condition.Severity, condition.Match);
         return condition.MaxIssues == 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} issue(s)")
-            : string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} issue(s) (max {condition.MaxIssues})");
+            ? string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} {Noun(condition.Category)}")
+            : string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} {Noun(condition.Category)} (max {condition.MaxIssues})");
     }
 
     private static string FormatPass(IReadOnlyList<QualityGateCondition> conditions)
@@ -131,13 +131,23 @@ internal static class QualityGate
             var condition = conditions[0];
             var scope = ScopeLabel(condition.Scope);
             var severity = SeverityLabel(condition.Severity, condition.Match);
+            var plural = condition.Category == QualityGateCategory.Advisories ? "dependency advisories" : "issues";
+            var noun = condition.Category == QualityGateCategory.Code ? "code issues" : plural;
             return condition.MaxIssues == 0
-                ? $"No {scope} {severity} issues."
-                : string.Create(CultureInfo.InvariantCulture, $"Within limit: max {condition.MaxIssues} {scope} {severity} issue(s).");
+                ? $"No {scope} {severity} {noun}."
+                : string.Create(CultureInfo.InvariantCulture, $"Within limit: max {condition.MaxIssues} {scope} {severity} {Noun(condition.Category)}.");
         }
 
         return string.Create(CultureInfo.InvariantCulture, $"All {conditions.Count} quality gate conditions passed.");
     }
+
+    /// <summary>What a condition counts, for the gate's reason (ADR 0057).</summary>
+    private static string Noun(QualityGateCategory category) => category switch
+    {
+        QualityGateCategory.Code => "code issue(s)",
+        QualityGateCategory.Advisories => "dependency advisory(ies)",
+        _ => "issue(s)",
+    };
 
     private static string ScopeLabel(QualityGateScope scope) => scope switch
     {

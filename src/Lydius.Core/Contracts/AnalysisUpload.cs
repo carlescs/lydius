@@ -137,6 +137,8 @@ public enum GateStatus
 /// (ADR 0041); at most <see cref="FixedFindingCode.MaxFixes"/>. Null from older servers.
 /// </param>
 /// <param name="Coverage">The analysis's coverage counts (ADR 0051); null when it uploaded none, and from older servers.</param>
+/// <param name="AdvisoryNewIssues">Of <paramref name="NewIssues"/>, the dependency advisories (ADR 0057); the rest are code issues.</param>
+/// <param name="AdvisoryExistingIssues">Of <paramref name="ExistingIssues"/>, the dependency advisories.</param>
 public sealed record AnalysisUploadResponse(
     Guid AnalysisId,
     string Project,
@@ -154,4 +156,6 @@ public sealed record AnalysisUploadResponse(
     string Summary,
     int DismissedIssues = 0,
     IReadOnlyList<FixedFindingCode>? FixedCode = null,
-    CoverageTotals? Coverage = null);
+    CoverageTotals? Coverage = null,
+    int AdvisoryNewIssues = 0,
+    int AdvisoryExistingIssues = 0);

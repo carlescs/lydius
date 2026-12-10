@@ -168,7 +168,17 @@ export class HomePageComponent {
 
     const open = total(overview.severities);
     const severeCount = severe(overview.severities);
-    const newIssues = projects.reduce((sum, p) => sum + (p.latestMainAnalysis?.newIssues ?? 0), 0);
+    const newIssues = projects.reduce(
+      (sum, p) => sum + (p.latestMainAnalysis?.codeNewIssues ?? 0),
+      0,
+    );
+    const advisories = overview.advisorySeverities ?? [];
+    const advisoryCount = total(advisories);
+    const advisorySevere = severe(advisories);
+    const newAdvisories = projects.reduce(
+      (sum, p) => sum + (p.latestMainAnalysis?.advisoryNewIssues ?? 0),
+      0,
+    );
     const fixedIssues = projects.reduce(
       (sum, p) => sum + (p.latestMainAnalysis?.fixedIssues ?? 0),
       0,
@@ -223,6 +233,9 @@ export class HomePageComponent {
       open,
       severe: severeCount,
       newIssues,
+      advisoryCount,
+      advisorySevere,
+      newAdvisories,
       fixedIssues,
       scans,
       failedScans,

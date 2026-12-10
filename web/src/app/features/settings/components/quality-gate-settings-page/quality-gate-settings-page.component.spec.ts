@@ -60,7 +60,13 @@ describe('QualityGateSettingsPageComponent', () => {
       qualityGate: {
         conditions: [
           { scope: 'New', severity: 'High', match: 'AtOrAbove', maxIssues: 0 },
-          { scope: 'New', severity: 'Critical', match: 'AtOrAbove', maxIssues: 0 },
+          {
+            scope: 'New',
+            severity: 'Critical',
+            match: 'AtOrAbove',
+            maxIssues: 0,
+            category: 'Code',
+          },
         ],
         coverage: null,
       },

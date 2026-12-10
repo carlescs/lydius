@@ -113,6 +113,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<int>("AdvisoryExistingIssues")
+                    .HasColumnType("integer");
+
+                b.Property<int>("AdvisoryNewIssues")
+                    .HasColumnType("integer");
+
                 b.Property<Guid?>("BaselineAnalysisId")
                     .HasColumnType("uuid");
 

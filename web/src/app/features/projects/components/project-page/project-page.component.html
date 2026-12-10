@@ -68,7 +68,7 @@
                       <a
                         class="text-3xl font-semibold tabular-nums no-underline hover:underline"
                         [class]="
-                          panel.count === 'newIssues' && latest.newIssues > 0
+                          panel.count === 'codeNewIssues' && latest.codeNewIssues > 0
                             ? 'text-danger'
                             : 'text-fg'
                         "
@@ -104,7 +104,7 @@
                       class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
                       [routerLink]="['/projects', detail.id, 'issues']"
                       [queryParams]="{ branch: branchParam() }"
-                      >All {{ latest.newIssues + latest.existingIssues }} open issues
+                      >All {{ latest.codeNewIssues + latest.codeExistingIssues }} open issues
                       <app-icon name="chevron-right" class="size-4"
                     /></a>
                   </div>
@@ -116,6 +116,18 @@
                   />
                 </div>
               }
+              <p class="text-[0.8125rem] text-fg-muted">
+                Dependency advisories:
+                <a
+                  class="font-semibold"
+                  [routerLink]="['/projects', detail.id, 'issues']"
+                  [queryParams]="{ branch: branchParam(), category: 'advisories' }"
+                  >{{ latest.advisoryNewIssues + latest.advisoryExistingIssues }}</a
+                >
+                @if (latest.advisoryNewIssues > 0) {
+                  <span class="font-medium text-danger">(+{{ latest.advisoryNewIssues }} new)</span>
+                }
+              </p>
             </div>
           </div>
         </section>
@@ -230,8 +242,8 @@
                         }
                       </td>
                       <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                      <td class="numeric">{{ a.newIssues }}</td>
-                      <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                      <td class="numeric">{{ a.codeNewIssues }}</td>
+                      <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
                       <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
                       <td class="numeric hidden md:table-cell">
                         {{ a.coverage?.linePercent | coveragePercent }}

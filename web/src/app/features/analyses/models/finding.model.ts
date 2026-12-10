@@ -65,8 +65,22 @@ export interface FindingsPage {
   readonly facets: FindingFacets;
 }
 
+/**
+ * Code issues and dependency advisories are listed apart (ADR 0057): advisories are the `Sca` findings, code issues
+ * the rest.
+ */
+export type FindingCategory = 'code' | 'advisories';
+
+export const CODE_KINDS: readonly FindingKind[] = ['Sast', 'Secret'];
+export const ADVISORY_KINDS: readonly FindingKind[] = ['Sca'];
+
+export const kindsOf = (category: FindingCategory): readonly FindingKind[] =>
+  category === 'advisories' ? ADVISORY_KINDS : CODE_KINDS;
+
 /** Findings filter, mirrored in the page's query string. Empty values mean "any". */
 export interface FindingFilter {
+  /** Only these kinds; any when missing. Not part of the query string: the page's tab decides it. */
+  readonly kinds?: readonly FindingKind[];
   readonly severity?: Severity;
   readonly ruleId?: string;
   readonly newOnly: boolean;

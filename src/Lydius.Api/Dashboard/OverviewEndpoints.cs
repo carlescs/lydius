@@ -69,14 +69,17 @@ internal static class OverviewEndpoints
                 .AsNoTracking()
                 .Where(f => ids.Contains(f.AnalysisId))
                 .NotDismissed(db)
-                .GroupBy(f => new { f.AnalysisId, f.Severity })
-                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, Count = g.Count() })
+                .GroupBy(f => new { f.AnalysisId, f.Severity, IsAdvisory = f.Kind == FindingKind.Sca })
+                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.IsAdvisory, Count = g.Count() })
                 .ToListAsync(ct))
             .ToLookup(c => c.AnalysisId);
 
         analyses.Reverse();
         return analyses
-            .Select(a => new TrendPoint(a, SeverityCounts(counts[a.Id].Select(c => (c.Severity, c.Count)))))
+            .Select(a => new TrendPoint(
+                a,
+                SeverityCounts(counts[a.Id].Where(c => !c.IsAdvisory).Select(c => (c.Severity, c.Count))),
+                SeverityCounts(counts[a.Id].Where(c => c.IsAdvisory).Select(c => (c.Severity, c.Count)))))
             .ToList();
     }
 
@@ -127,7 +130,8 @@ internal static class OverviewEndpoints
                 p.Id,
                 p.Name,
                 p.Latest,
-                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Select(c => (c.Severity, c.Count)))))
+                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca).Select(c => (c.Severity, c.Count))),
+                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count)))))
             .ToList();
 
         // Open issues per day: the sum, over projects, of the latest main-branch analysis made by the end of
@@ -135,14 +139,14 @@ internal static class OverviewEndpoints
         var mainAnalyses = await db.Analyses
             .AsNoTracking()
             .Where(a => a.Branch!.IsMain && a.CreatedAt >= windowStart)
-            .Select(a => new { a.Branch!.ProjectId, a.CreatedAt, Open = a.NewIssues + a.ExistingIssues })
+            .Select(a => new { a.Branch!.ProjectId, a.CreatedAt, Open = a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues, Advisories = a.AdvisoryNewIssues + a.AdvisoryExistingIssues })
             .ToListAsync(ct);
         var before = await db.Projects
             .AsNoTracking()
             .Select(p => db.Analyses
                 .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain && a.CreatedAt < windowStart)
                 .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                .Select(a => new { a.Branch!.ProjectId, Open = a.NewIssues + a.ExistingIssues })
+                .Select(a => new { a.Branch!.ProjectId, Open = a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues, Advisories = a.AdvisoryNewIssues + a.AdvisoryExistingIssues })
                 .FirstOrDefault())
             .ToListAsync(ct);
         var gates = await db.Analyses
@@ -152,6 +156,7 @@ internal static class OverviewEndpoints
             .ToListAsync(ct);
 
         var open = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Open);
+        var advisories = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Advisories);
         var mainByDay = mainAnalyses.OrderBy(a => a.CreatedAt).ToLookup(a => Day(a.CreatedAt));
         var gatesByDay = gates.ToLookup(g => Day(g.CreatedAt));
         var trend = new List<OverviewDay>(dayCount);
@@ -160,6 +165,7 @@ internal static class OverviewEndpoints
             foreach (var analysis in mainByDay[day])
             {
                 open[analysis.ProjectId] = analysis.Open;
+                advisories[analysis.ProjectId] = analysis.Advisories;
             }
 
             var dayGates = gatesByDay[day].ToList();
@@ -167,7 +173,8 @@ internal static class OverviewEndpoints
                 day,
                 open.Values.Sum(),
                 dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Passed),
-                dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Failed)));
+                dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Failed),
+                advisories.Values.Sum()));
         }
 
         var recent = await db.Analyses
@@ -180,7 +187,8 @@ internal static class OverviewEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
             })
@@ -189,10 +197,11 @@ internal static class OverviewEndpoints
         return new Overview(
             dayCount,
             health,
-            SeverityCounts(counts.Select(c => (c.Severity, c.Count))),
+            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca).Select(c => (c.Severity, c.Count))),
             [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
             trend,
-            [.. recent.Select(r => new RecentAnalysis(r.Summary, r.ProjectId, r.ProjectName))]);
+            [.. recent.Select(r => new RecentAnalysis(r.Summary, r.ProjectId, r.ProjectName))],
+            SeverityCounts(counts.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))));
     }
 
 }

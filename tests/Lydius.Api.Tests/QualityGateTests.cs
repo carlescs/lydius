@@ -17,6 +17,16 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     private static readonly UploadedFinding HighC = Finding("C", Severity.High);
     private static readonly UploadedFinding MediumD = Finding("D", Severity.Medium);
     private static readonly UploadedFinding MediumE = Finding("E", Severity.Medium);
+    private static readonly UploadedFinding CodeG = new(
+        "csharp/sql-injection",
+        FindingKind.Sast,
+        Severity.High,
+        "Problem G",
+        "src/Repo.cs",
+        Line: 3,
+        Fingerprint.Compute("csharp/sql-injection", "src/Repo.cs", "Repo.Run", "query").Value,
+        HelpUri: null);
+
     private static readonly UploadedFinding LowF = Finding("F", Severity.Low);
 
     [Fact]
@@ -39,6 +49,51 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
                 var historical = await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{beforeChange.AnalysisId}", Ct);
                 Assert.Equal(GateStatus.Passed, historical!.Analysis.Gate);
             });
+    }
+
+    [Fact]
+    public async Task Conditions_count_code_issues_and_dependency_advisories_separately()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        await SetProjectGateAsync(
+            projectId,
+            new QualityGatePolicy(
+            [
+                new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
+                new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 1, QualityGateCategory.Advisories),
+            ]));
+        await UploadAsync(token, "main", "a1a1a1a");
+
+        // One new high advisory is within its limit of 1, and does not count as a code issue.
+        var advisoryOnly = await UploadAsync(token, "main", "b2b2b2b", HighB);
+        Assert.Equal(GateStatus.Passed, advisoryOnly.Gate);
+        Assert.Equal((1, 1), (advisoryOnly.NewIssues, advisoryOnly.AdvisoryNewIssues));
+
+        // A new high code issue fails the code condition; the advisory stays within its limit.
+        var withCode = await UploadAsync(token, "main", "c3c3c3c", HighB, CodeG);
+        Assert.Equal(GateStatus.Failed, withCode.Gate);
+        Assert.Equal("1 new critical or high code issue(s).", withCode.GateReason);
+        Assert.Equal((1, 0), (withCode.NewIssues, withCode.AdvisoryNewIssues));
+        Assert.Equal((1, 1), (withCode.ExistingIssues, withCode.AdvisoryExistingIssues));
+
+        // Two new high advisories exceed the advisory limit.
+        var twoAdvisories = await UploadAsync(token, "main", "d4d4d4d", HighB, HighC, Finding("H", Severity.High));
+        Assert.Equal(GateStatus.Failed, twoAdvisories.Gate);
+        Assert.Equal("2 new critical or high dependency advisory(ies) (max 1).", twoAdvisories.GateReason);
+    }
+
+    [Fact]
+    public void Rejects_a_duplicate_condition_only_within_the_same_category()
+    {
+        var both = new QualityGatePolicy(
+        [
+            new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
+            new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Advisories),
+        ]);
+        Assert.Null(QualityGatePolicyValidator.Validate(both));
+
+        var duplicate = new QualityGatePolicy([both.Conditions[0], both.Conditions[0] with { MaxIssues = 3 }]);
+        Assert.NotNull(QualityGatePolicyValidator.Validate(duplicate));
     }
 
     [Fact]

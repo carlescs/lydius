@@ -74,21 +74,24 @@ export class ProjectPageComponent {
   protected readonly issuePanels: readonly {
     readonly label: string;
     readonly short: string;
-    readonly count: keyof Pick<AnalysisSummary, 'newIssues' | 'existingIssues' | 'fixedIssues'>;
+    readonly count: keyof Pick<
+      AnalysisSummary,
+      'codeNewIssues' | 'codeExistingIssues' | 'fixedIssues'
+    >;
     readonly target: 'issues' | 'analysis';
     readonly queryParams: Record<string, string | boolean>;
   }[] = [
     {
       label: 'New issues',
       short: 'New',
-      count: 'newIssues',
+      count: 'codeNewIssues',
       target: 'issues',
       queryParams: { newOnly: true },
     },
     {
       label: 'Existing issues',
       short: 'Existing',
-      count: 'existingIssues',
+      count: 'codeExistingIssues',
       target: 'issues',
       queryParams: {},
     },
@@ -136,7 +139,7 @@ export class ProjectPageComponent {
       key: analysis.id,
       label: formatDate(analysis.createdAt, 'MMM d', this.locale),
       title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
-      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.newIssues} new, ${analysis.fixedIssues} fixed`,
+      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.codeNewIssues} new, ${analysis.fixedIssues} fixed`,
       values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
       link: ['/analyses', analysis.id],
     })),

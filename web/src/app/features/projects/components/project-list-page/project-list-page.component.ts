@@ -103,7 +103,7 @@ export class ProjectListPageComponent {
         : latest.gate === 'Failed'
           ? 'failed'
           : 'passed';
-      const open = latest ? latest.newIssues + latest.existingIssues : 0;
+      const open = latest ? latest.codeNewIssues + latest.codeExistingIssues : 0;
       const severities = project.severities ?? [];
       const critical = countOf(severities, 'Critical');
       const high = countOf(severities, 'High');
