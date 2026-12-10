@@ -63,7 +63,7 @@ builder.Services.AddScoped<WebPushKeys>();
 builder.Services.AddScoped<WebPushSender>();
 builder.Services.AddScoped<PushNotifier>();
 builder.Services.AddHostedService<PushNotificationWorker>();
-// Live updates to the dashboard over SignalR (ADR 0055).
+// Live updates to the dashboard over SignalR (ADR 0056).
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddRateLimiter(options =>

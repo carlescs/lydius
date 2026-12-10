@@ -25,7 +25,7 @@ export class AppComponent {
   protected readonly user = this.auth.user;
   protected readonly compact = inject(SidebarService).compact;
   protected readonly update = inject(AppUpdateService);
-  /** Keeps pages fresh while signed in: connects to the server's live updates (ADR 0055). */
+  /** Keeps pages fresh while signed in: connects to the server's live updates (ADR 0056). */
   private readonly live = inject(LiveUpdatesService);
   /** Applies the user's theme from the start, on every page. */
   private readonly theme = inject(ThemeService);

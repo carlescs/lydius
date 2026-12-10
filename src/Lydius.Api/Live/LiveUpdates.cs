@@ -7,7 +7,7 @@ namespace Lydius.Api.Live;
 /// <param name="ProjectId">The project it concerns, or null when it concerns every project or is not known.</param>
 public sealed record LiveChange(string Kind, Guid? ProjectId);
 
-/// <summary>Tells connected dashboards that data changed, so their pages refresh (ADR 0055).</summary>
+/// <summary>Tells connected dashboards that data changed, so their pages refresh (ADR 0056).</summary>
 internal sealed partial class LiveUpdates(IHubContext<LiveHub> hub, ILogger<LiveUpdates> logger)
 {
     public const string ChangedMethod = "changed";

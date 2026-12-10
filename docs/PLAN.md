@@ -246,5 +246,5 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - ~~Triage (marking issues FalsePositive or WontFix): which milestone, and who may do it?~~ M6, any signed-in user or the admin key, from the dashboard or over MCP (ADR 0032).
 - ~~Dashboard (read) endpoints are still unauthenticated, though users exist (ADR 0012).~~ Reads need a signed-in user or the admin key (ADR 0015).
 - ~~SSO (OIDC) next to local passwords and passkeys: when?~~ M7, providers set up in the settings (ADR 0053).
-- ~~Real-time dashboard updates: SignalR or polling?~~ SignalR at `/api/live`, invalidation events that make pages refetch (ADR 0055). Several API replicas need a backplane first.
+- ~~Real-time dashboard updates: SignalR or polling?~~ SignalR at `/api/live`, invalidation events that make pages refetch (ADR 0056). Several API replicas need a backplane first.
 - Passkey-only accounts (no password), and should admins be able to see or remove a user's passkeys? (Users created by an OpenID Connect sign-in have no password until they set one; ADR 0053.)

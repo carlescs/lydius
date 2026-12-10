@@ -3,7 +3,7 @@ import type { HubConnection } from '@microsoft/signalr';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 
-/** What changed on the server, as pushed through `/api/live` (ADR 0055). */
+/** What changed on the server, as pushed through `/api/live` (ADR 0056). */
 export interface LiveChange {
   /** `analysis`, `issues`, `project` or `settings`. */
   readonly kind: string;

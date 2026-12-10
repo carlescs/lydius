@@ -3,7 +3,7 @@ using Lydius.Testing;
 
 namespace Lydius.Api.Tests;
 
-/// <summary>Who may connect to the dashboard's live updates (ADR 0055).</summary>
+/// <summary>Who may connect to the dashboard's live updates (ADR 0056).</summary>
 public sealed class LiveHubTests(LydiusTestServer server) : IClassFixture<LydiusTestServer>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
