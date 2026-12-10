@@ -55,7 +55,9 @@ export class RulesPageComponent {
   private readonly router = inject(Router);
 
   /** Query parameters. */
-  readonly q = input('');
+  readonly q = input<string, unknown>('', {
+    transform: (v) => (typeof v === 'string' ? v : ''),
+  });
   readonly severity = input(undefined, {
     transform: (v: unknown): Severity | undefined => SEVERITIES.find((s) => s === v),
   });
