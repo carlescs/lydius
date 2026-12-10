@@ -24,7 +24,6 @@ import {
   toFindingGroupBy,
   toFindingSort,
 } from '../../../analyses/models/finding.model';
-import { effectiveGroupBy } from '../../../analyses/models/finding-groups';
 import { AnalysesService } from '../../../analyses/services/analyses.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
@@ -108,7 +107,8 @@ export class IssuesPageComponent {
     dismissed: this.dismissed(),
     q: this.q() || undefined,
     sort: this.order(),
-    groupBy: this.groupBy(),
+    // Dismissed findings are a list of their own, left flat.
+    groupBy: this.dismissed() === 'only' ? 'none' : this.groupBy(),
     page: this.page(),
   }));
 
@@ -129,14 +129,6 @@ export class IssuesPageComponent {
     this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
   );
 
-  /** The grouping in effect: `auto` is flat for short lists and rule groups for long ones. */
-  protected readonly effectiveGroupBy = computed(() => {
-    const result = this.findings.hasValue() ? this.findings.value() : undefined;
-    return this.dismissed() === 'only'
-      ? 'none'
-      : effectiveGroupBy(this.groupBy(), result?.total ?? 0);
-  });
-
   protected applyFilter(change: Partial<FindingFilter>): void {
     const next = { ...this.filter(), ...change };
     void this.router.navigate([], {
@@ -145,7 +137,7 @@ export class IssuesPageComponent {
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
-        ...listQueryParams(next),
+        ...listQueryParams({ ...next, groupBy: change.groupBy ?? this.groupBy() }),
         page: null,
       },
       queryParamsHandling: 'merge',

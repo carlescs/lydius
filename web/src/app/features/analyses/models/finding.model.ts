@@ -69,6 +69,19 @@ export interface FindingsPage {
   readonly page: number;
   readonly pageSize: number;
   readonly facets: FindingFacets;
+  /** Set for a grouped list (and then `items` is empty): every group over the whole filtered list (ADR 0058). */
+  readonly groups?: readonly FindingGroupSummary[] | null;
+  /** How the list is grouped, or `none`; `groupBy=auto` is decided by the server. */
+  readonly groupedBy?: FindingGroupBy | null;
+}
+
+/** One group header of a grouped list; its findings are fetched with `group` when it is opened. */
+export interface FindingGroupSummary {
+  readonly key: string;
+  readonly label: string;
+  readonly count: number;
+  readonly worst: Severity;
+  readonly newCount: number;
 }
 
 /**
@@ -95,8 +108,11 @@ export interface FindingFilter {
   readonly q?: string;
   /** `location` or `rule`; the default order (new, then severity) when missing. */
   readonly sort?: FindingSort;
-  /** Only the grouping asks for more rows per page (the whole page is arranged into groups). */
+  /** One level of groups, listed over the whole result; `auto` groups long lists by rule group. */
   readonly groupBy?: FindingGroupBy;
+  /** With `groupBy`: only this group's findings. */
+  readonly group?: string;
+  readonly pageSize?: number;
   readonly page: number;
 }
 

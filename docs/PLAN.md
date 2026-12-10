@@ -232,7 +232,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 ### Dashboard polish: lists
 - [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)
 - [x] Projects and rule settings on the shared toolbar (ADR 0058)
-- [ ] Dependencies page on the shared toolbar; grouping across pages on the server
+- [x] Grouping over the whole result on the server: group summaries, and a group's findings when opened (ADR 0058)
+- [ ] Dependencies page on the shared toolbar
 
 ## Working agreements
 

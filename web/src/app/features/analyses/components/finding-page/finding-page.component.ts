@@ -119,7 +119,7 @@ export class FindingPageComponent {
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
   readonly dismissed = input(undefined, { transform: toDismissed });
-  /** Search, order and grouping of the list (ADR 0058); grouped lists page by 200, so the page number needs them. */
+  /** Search, order and grouping of the list (ADR 0058); kept so the link back to the list restores them. */
   readonly q = input<string | undefined>();
   readonly order = input(undefined, { transform: toFindingSort });
   readonly groupBy = input('auto', { transform: toFindingGroupBy });
@@ -157,7 +157,6 @@ export class FindingPageComponent {
     dismissed: this.dismissed(),
     q: this.q() || undefined,
     sort: this.order(),
-    groupBy: this.groupBy(),
     page: this.page(),
   }));
 
@@ -236,7 +235,7 @@ export class FindingPageComponent {
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
-      ...listQueryParams(filter),
+      ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
       page: page > 1 ? page : null,
     };
   }

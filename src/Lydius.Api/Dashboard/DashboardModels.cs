@@ -198,7 +198,12 @@ public sealed record RuleCount(string RuleId, int Count, string? Group = null);
 /// <param name="DismissedCount">Findings whose issue is dismissed as a false positive or won't fix (ADR 0032).</param>
 public sealed record FindingFacets(IReadOnlyList<SeverityCount> Severities, IReadOnlyList<RuleCount> Rules, int NewCount, int Total, int DismissedCount);
 
-public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets);
+/// <summary>One group of a grouped findings list: its findings are fetched with <c>group=</c> (ADR 0058).</summary>
+public sealed record FindingGroup(string Key, string Label, int Count, Severity Worst, int NewCount);
+
+/// <param name="GroupedBy">How the list is grouped (<c>ruleGroup</c>, <c>rule</c>, <c>file</c>, <c>severity</c>), or <c>none</c> when it is flat, which <c>groupBy=auto</c> decides by length.</param>
+/// <param name="Groups">Set when the list is grouped (<c>groupBy=</c>) and no group is opened: the groups over the whole filtered list, and no items.</param>
+public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets, IReadOnlyList<FindingGroup>? Groups = null, string? GroupedBy = null);
 
 /// <summary>An advisory affecting a dependency: one SCA finding of the same analysis.</summary>
 public sealed record DependencyAdvisory(string Id, Severity Severity, long FindingId);

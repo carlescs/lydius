@@ -1,0 +1,54 @@
+<tr>
+  <th scope="colgroup" colspan="3" class="bg-surface-muted p-0 font-normal">
+    <button
+      type="button"
+      class="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm tracking-normal text-fg normal-case"
+      [attr.aria-expanded]="open()"
+      (click)="toggle.emit()"
+    >
+      <app-icon [name]="open() ? 'chevron-down' : 'chevron-right'" class="size-4 shrink-0" />
+      <span class="min-w-0 font-semibold break-words">{{ group().label }}</span>
+      <span class="text-fg-muted tabular-nums">{{ group().count }}</span>
+      @if (groupBy() !== 'severity') {
+        <app-severity-badge [severity]="group().worst" />
+      }
+      @if (group().newCount > 0) {
+        <span class="rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase">
+          {{ group().newCount }} new
+        </span>
+      }
+    </button>
+  </th>
+</tr>
+@if (open()) {
+  @for (f of items(); track f.id) {
+    <ng-container [ngTemplateOutlet]="rowTemplate()" [ngTemplateOutletContext]="{ $implicit: f }" />
+  }
+  @if (rows.error()) {
+    <tr>
+      <td colspan="3" class="text-danger" role="alert">Could not load these findings.</td>
+    </tr>
+  } @else if (rows.isLoading() && items().length === 0) {
+    <tr>
+      <td colspan="3" class="text-fg-muted">Loading…</td>
+    </tr>
+  } @else if (canShowMore()) {
+    <tr>
+      <td colspan="3">
+        <button
+          type="button"
+          class="cursor-pointer text-[0.8125rem] text-primary hover:underline"
+          (click)="showMore()"
+        >
+          Show more ({{ items().length }} of {{ group().count }})
+        </button>
+      </td>
+    </tr>
+  } @else if (group().count > maximum) {
+    <tr>
+      <td colspan="3" class="text-[0.8125rem] text-fg-muted">
+        Showing the first {{ maximum }} of {{ group().count }}. Narrow the filters to see the rest.
+      </td>
+    </tr>
+  }
+}

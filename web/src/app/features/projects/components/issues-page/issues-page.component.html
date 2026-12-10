@@ -75,10 +75,10 @@
               [facets]="result.facets"
               [filter]="filter()"
               [total]="result.total"
-              [groupBy]="effectiveGroupBy()"
+              [groupBy]="result.groupedBy ?? 'none'"
               (filterChange)="applyFilter($event)"
             />
-            @if (result.items.length === 0) {
+            @if (result.total === 0) {
               <p class="message">
                 {{
                   result.facets.total === result.facets.dismissedCount && !isFiltered()
@@ -101,17 +101,22 @@
                   [projectId]="projectId()"
                   [analysisId]="a.id"
                   [findings]="result.items"
-                  [groupBy]="effectiveGroupBy()"
+                  [groups]="result.groups ?? null"
+                  [groupBy]="result.groupedBy ?? 'none'"
+                  [filter]="filter()"
+                  scope="branch"
                   [sortable]="true"
                   [sort]="filter().sort ?? ''"
                   (sortChange)="applyFilter({ sort: $event })"
                 />
-                <app-pager
-                  [page]="result.page"
-                  [pageSize]="result.pageSize"
-                  [total]="result.total"
-                  (pageChange)="goToPage($event)"
-                />
+                @if (!result.groups) {
+                  <app-pager
+                    [page]="result.page"
+                    [pageSize]="result.pageSize"
+                    [total]="result.total"
+                    (pageChange)="goToPage($event)"
+                  />
+                }
               </div>
             }
           </div>

@@ -592,4 +592,39 @@ describe('AnalysisPageComponent', () => {
       '/projects/p1/analyses/a2/findings/1?severity=Critical',
     );
   });
+
+  it('shows the groups the server made, without a pager, and asks for the grouping in the URL', async () => {
+    const grouped: FindingsPage = {
+      ...page,
+      items: [],
+      total: 300,
+      groupedBy: 'ruleGroup',
+      groups: [
+        { key: 'Injection', label: 'Injection', count: 200, worst: 'Critical', newCount: 2 },
+        { key: 'Other', label: 'Other', count: 100, worst: 'Low', newCount: 0 },
+      ],
+    };
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('groupBy', 'file');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(request.request.params.get('groupBy')).toBe('file');
+    request.flush(grouped);
+    await settle();
+    fixture.detectChanges();
+    TestBed.tick();
+    http.match((r) => r.params.has('group')).forEach((r) => r.flush({ ...page, items: [] }));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const headers = element.querySelectorAll('app-findings-table button[aria-expanded]');
+    expect(headers).toHaveLength(2);
+    expect(headers[0].textContent).toContain('200');
+    expect(element.querySelector('app-pager')).toBeNull();
+  });
 });

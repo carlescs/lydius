@@ -12,7 +12,7 @@ Every list had its own controls: findings had four native selects and no search,
 - **Findings** (analysis page and project issues tab): `GET /api/analyses/{id}/findings` takes `q` (case-insensitive text in message, path or rule id) and `sort` (`location` or `rule`; the default is new, then severity). The table headers sort the same way (`?order=location|rule` in the dashboard URL).
 - **Group by**, one level only: None, Rule group, Rule, File, Severity (`?groupBy=`). Filters narrow, grouping only arranges. Without `groupBy` the page chooses: flat up to 15 findings, rule groups above. A group header is a button (`aria-expanded`) with the name, count, worst severity and the number of new findings; groups start collapsed from six groups on, and "Expand all / Collapse all" sit above the table. The Fixed tab and the dismissed-only view stay flat.
 - **Rule group** comes from the rule registry (ADR 0051): every finding carries `ruleGroup`, and the rule facets carry `group` (the Rule filter shows them as sections). Dependency advisories fall back to "Dependencies", secrets to "Secrets", and rules without a group or no longer installed to "Other", listed last.
-- **Paging**: a grouped list loads 200 findings per page instead of 50 and groups the page it has, so a group can continue on the next page and its count is the count on this page. Grouping across pages on the server was left out for now.
+- **Grouping happens on the server, over the whole filtered list**: `GET /api/analyses/{id}/findings?groupBy=ruleGroup|rule|file|severity|auto` returns `groups` (key, label, count, worst severity, new count) for every group and no items, so the headers are exact whatever the list's length. A group's findings are fetched when it is opened, with `group=<key>` (plus the same filters), 50 at a time up to 200 ("Show more"); beyond that the list says to narrow the filters. `groupBy=auto` lets the server choose: flat up to 15 findings, rule groups above; the response says what it did (`groupedBy`). The finding page's previous/next list stays flat.
 - Also on this toolbar: merge requests (search, gate, sort) and users (search, role); both show it only when the list is long enough to need it (more than five rows).
 
 ## Also on the toolbar
@@ -21,4 +21,4 @@ The projects page (search, gate and severity filters, sort; the gate chips becam
 
 ## Not done yet
 
-The dependencies page keeps its own toolbar: its search steps through matches and shares the row with graph controls (zoom, labels, fullscreen), which the shared toolbar does not model. Grouping across pages on the server, and sticky group headers on phones (the tables scroll inside their own container), are left out.
+The dependencies page keeps its own toolbar: its search steps through matches and shares the row with graph controls (zoom, labels, fullscreen), which the shared toolbar does not model. Sticky group headers on phones are left out too (the tables scroll inside their own container).
