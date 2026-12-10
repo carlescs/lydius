@@ -72,9 +72,16 @@
                     <app-severity-badge [severity]="d.advisories[0].severity" />
                     <span class="text-[0.8125rem] [overflow-wrap:anywhere]">
                       @for (a of d.advisories; track a.id; let last = $last) {
-                        <a [routerLink]="['/analyses', analysisId(), 'findings', a.findingId]">{{
-                          a.id
-                        }}</a>{{ last ? '' : ', ' }}
+                        <a
+                          [routerLink]="[
+                            '/projects',
+                            projectId(),
+                            'analyses',
+                            analysisId(),
+                            'findings',
+                            a.findingId,
+                          ]"
+                          >{{ a.id }}</a>{{ last ? '' : ', ' }}
                       }
                     </span>
                   </div>

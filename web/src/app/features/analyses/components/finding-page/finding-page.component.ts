@@ -56,6 +56,7 @@ import {
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { nameProjectMenu } from '../../../projects/project-menus';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
@@ -69,7 +70,7 @@ export interface FindingNeighbour {
 }
 
 /**
- * `/analyses/:analysisId/findings/:findingId?tab=advisories&severity=…&ruleId=…&newOnly=true&dismissed=show&page=2`:
+ * `/projects/:projectId/analyses/:analysisId/findings/:findingId?tab=advisories&severity=…&ruleId=…&newOnly=true&dismissed=show&page=2`:
  * one finding, with the lines of code it points at. The query string is the filter of the analysis's
  * list the finding was opened from: the page links back to that list and to the previous and next
  * finding in it. The rule's name and description come from `GET /api/rules`.
@@ -123,6 +124,10 @@ export class FindingPageComponent {
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly detail = this.service.finding(this.analysisId, this.findingId);
+  private readonly projectMenuName = nameProjectMenu(() => {
+    const d = this.detail.hasValue() ? this.detail.value() : undefined;
+    return d && { id: d.projectId, name: d.projectName };
+  });
   private readonly tabTitle = pageTitle(this.detail, (d) => [
     this.rule()?.name ?? d.finding.ruleId,
     d.projectName,
@@ -252,9 +257,19 @@ export class FindingPageComponent {
     if (!target) return;
     event.preventDefault();
     this.focusHeading = true;
-    void this.router.navigate(['/analyses', target.analysisId, 'findings', target.id], {
-      queryParams: this.listParams(target.page),
-    });
+    void this.router.navigate(
+      [
+        '/projects',
+        this.detail.value()!.projectId,
+        'analyses',
+        target.analysisId,
+        'findings',
+        target.id,
+      ],
+      {
+        queryParams: this.listParams(target.page),
+      },
+    );
   }
 
   private neighbour(item: FindingItem, page: number): FindingNeighbour {

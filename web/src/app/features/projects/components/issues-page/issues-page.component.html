@@ -18,7 +18,7 @@
         </h2>
         <p class="text-[0.8125rem] text-fg-muted">
           From the
-          <a [routerLink]="['/analyses', a.id]"
+          <a [routerLink]="['/projects', projectId(), 'analyses', a.id]"
             >analysis of <code>{{ a.commitSha | shortSha }}</code></a
           >, {{ a.createdAt | date: 'MMM d, y, HH:mm' }}
         </p>
@@ -102,6 +102,7 @@
             } @else {
               <div>
                 <app-findings-table
+                  [projectId]="projectId()"
                   [analysisId]="a.id"
                   [findings]="result.items"
                   [groupBy]="effectiveGroupBy()"

@@ -106,12 +106,12 @@ export class MergeRequestPageComponent {
   protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
 
   protected readonly trendColumns = computed(() =>
-    trendColumns(this.trend.value() ?? [], this.locale),
+    trendColumns(this.projectId(), this.trend.value() ?? [], this.locale),
   );
 
   /** Line coverage of the runs that uploaded coverage, oldest first. */
   protected readonly coveragePoints = computed(() =>
-    coverageLinePoints(this.trend.value() ?? [], this.locale, this.percent),
+    coverageLinePoints(this.projectId(), this.trend.value() ?? [], this.locale, this.percent),
   );
 
   protected readonly formatPercent = (value: number) => this.percent.transform(value);

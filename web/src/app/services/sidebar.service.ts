@@ -31,6 +31,8 @@ export interface SidebarMenuItem {
   readonly link: readonly string[];
   readonly queryParams?: Params | null;
   readonly activeOptions: IsActiveMatchOptions;
+  /** Also current while the URL is at or below this path (an analysis within the project's Analyses). */
+  readonly alsoActiveUnder?: string;
 }
 
 /**
@@ -85,6 +87,8 @@ export class SidebarService {
 
   /** The menus the current route declares, outermost first (ADR 0046). */
   private readonly routeMenus = signal<readonly SidebarMenu[]>([]);
+  /** The path of the current URL, without query, for items that stay current below another path. */
+  readonly path = signal('');
   /** Better titles pages gave their menus, by scope. */
   private readonly titles = signal<Readonly<Record<string, string>>>({});
 
@@ -138,6 +142,13 @@ export class SidebarService {
     );
   }
 
+  /** Whether the URL is at or below `item.alsoActiveUnder`. */
+  isActiveUnder(item: SidebarMenuItem): boolean {
+    const base = item.alsoActiveUnder;
+    const path = this.path();
+    return !!base && (path === base || path.startsWith(base + '/'));
+  }
+
   /** Shows the page menu at `level` of `menus`, or the main menu with -1. */
   showLevel(level: number): void {
     this.shownLevel.set(Math.max(-1, Math.min(level, this.menus().length - 1)));
@@ -158,6 +169,7 @@ export class SidebarService {
    * shown at once, the innermost one; moving within the menus' scopes keeps whichever the user chose.
    */
   private readRouteMenus(): void {
+    this.path.set(this.router.url.split(/[?#]/)[0]);
     const next: SidebarMenu[] = [];
     for (
       let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;

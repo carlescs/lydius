@@ -25,6 +25,7 @@ describe('FindingsTableComponent grouping', () => {
   function render(findings: FindingItem[], groupBy: FindingGroupBy): void {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     fixture = TestBed.createComponent(FindingsTableComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.componentRef.setInput('findings', findings);
     fixture.componentRef.setInput('groupBy', groupBy);

@@ -28,6 +28,7 @@ describe('DependencyTreeComponent', () => {
     const fixture = TestBed.createComponent(DependencyTreeComponent);
     fixture.componentRef.setInput('items', items);
     fixture.componentRef.setInput('filter', filter);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
     return fixture;
@@ -66,7 +67,7 @@ describe('DependencyTreeComponent', () => {
     fixture.detectChanges();
     expect(lines(fixture).at(-1)).toBe('3 mkdirp 4.17.20 (circular) !');
     const link = (fixture.nativeElement as HTMLElement).querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/analyses/a1/findings/10');
+    expect(link?.getAttribute('href')).toBe('/projects/p1/analyses/a1/findings/10');
   });
 
   it('opens the way to the packages that match the filter, and hides the rest', () => {
@@ -100,6 +101,7 @@ describe('DependencyTreeComponent', () => {
       }),
     ]);
     fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
 
