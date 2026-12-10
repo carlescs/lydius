@@ -151,7 +151,7 @@
                 <p class="mb-3 text-[0.8125rem] text-fg-muted">
                   Line coverage of the last {{ coverage.length }} analyses of
                   {{ current?.name }} that uploaded a coverage report. Select a point to open its
-                  analysis.
+                  analysis, or the axis to switch between the values' range and 0–100%.
                 </p>
                 <app-line-chart
                   [data]="coverage"
@@ -159,6 +159,7 @@
                   valueLabel="line coverage"
                   categoryLabel="Analysis"
                   [max]="100"
+                  [zoomable]="true"
                   [format]="formatPercent"
                   [height]="180"
                 />

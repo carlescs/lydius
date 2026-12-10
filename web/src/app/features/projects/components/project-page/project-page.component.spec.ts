@@ -368,10 +368,15 @@ describe('ProjectPageComponent', () => {
     const rows = [...chart.querySelectorAll('tbody tr td')].map((c) => c.textContent?.trim());
     expect(rows).toEqual(['72.5%', '80%']);
     expect(chart.querySelector('text.font-semibold')?.textContent?.trim()).toBe('80%');
-    // The axis runs to 100%.
-    expect([...chart.querySelectorAll('svg > text')].map((t) => t.textContent?.trim())).toContain(
-      '100%',
-    );
+    // The axis starts zoomed to the values; a click on it shows 0–100%.
+    const ticks = () =>
+      [...chart.querySelectorAll('svg > text[text-anchor="end"]')].map((t) =>
+        t.textContent?.trim(),
+      );
+    expect(ticks()).toEqual(['72%', '74%', '76%', '78%', '80%']);
+    chart.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
+    await fixture.whenStable();
+    expect(ticks()).toEqual(['0%', '25%', '50%', '75%', '100%']);
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const svg = chart.querySelector('svg')!;

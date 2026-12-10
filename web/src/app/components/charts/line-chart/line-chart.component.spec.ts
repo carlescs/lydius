@@ -89,4 +89,26 @@ describe('LineChartComponent', () => {
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(navigate).toHaveBeenCalledWith(['/analyses', 'd1']);
   });
+
+  it('zooms the axis to the values, and switches to the full axis on a click', async () => {
+    fixture.componentRef.setInput('format', (v: number) => `${v}%`);
+    fixture.componentRef.setInput('max', 100);
+    fixture.componentRef.setInput('zoomable', true);
+    await fixture.whenStable();
+    const ticks = () =>
+      [...element.querySelectorAll('svg > text[text-anchor="end"]')].map((t) =>
+        t.textContent?.trim(),
+      );
+
+    expect(ticks()).toEqual(['4%', '6%', '8%', '10%']);
+    const button = element.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(element.querySelector('path.fill-primary\\/10')).toBeNull();
+
+    button.click();
+    await fixture.whenStable();
+    expect(ticks()).toEqual(['0%', '25%', '50%', '75%', '100%']);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(element.querySelector('path.fill-primary\\/10')).not.toBeNull();
+  });
 });

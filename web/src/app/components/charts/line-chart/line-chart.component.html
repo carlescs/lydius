@@ -46,7 +46,10 @@
     </text>
   }
 
-  <path [attr.d]="l.area" class="fill-primary/10" />
+  @if (!l.zoomed) {
+    <!-- The wash reads as an amount from 0, so it goes with the full axis only. -->
+    <path [attr.d]="l.area" class="fill-primary/10" />
+  }
   <path
     [attr.d]="l.line"
     class="fill-none stroke-primary"
@@ -91,6 +94,20 @@
     </text>
   }
 </svg>
+
+@if (zoomable()) {
+  <button
+    type="button"
+    class="absolute top-0 left-0 rounded-md hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
+    [class]="l.zoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'"
+    [style.width.px]="l.left - 2"
+    [style.height.px]="l.bottom + 6"
+    [attr.aria-pressed]="l.zoomed"
+    [attr.aria-label]="'Zoom the axis to the values'"
+    [title]="l.zoomed ? 'Show the full axis' : 'Zoom the axis to the values'"
+    (click)="toggleZoom()"
+  ></button>
+}
 
 @if (tooltip(); as tip) {
   <div

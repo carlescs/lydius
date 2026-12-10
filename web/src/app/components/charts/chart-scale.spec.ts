@@ -1,4 +1,4 @@
-import { columnPath, compactNumber, keyboardIndex, niceTicks } from './chart-scale';
+import { columnPath, compactNumber, keyboardIndex, niceRange, niceTicks } from './chart-scale';
 
 describe('chart scale', () => {
   it('picks round ticks from zero up past the maximum', () => {
@@ -31,5 +31,11 @@ describe('chart scale', () => {
     expect(keyboardIndex('End', 0, 3)).toBe(2);
     expect(keyboardIndex('Enter', 1, 3)).toBeUndefined();
     expect(keyboardIndex('ArrowRight', undefined, 0)).toBeUndefined();
+  });
+
+  it('picks round ticks around a range for a zoomed axis', () => {
+    expect(niceRange(61.2, 76.3)).toEqual([60, 65, 70, 75, 80]);
+    expect(niceRange(80.1, 81.4)).toEqual([80, 80.5, 81, 81.5]);
+    expect(niceRange(50, 50)).toEqual([49, 49.5, 50, 50.5, 51]);
   });
 });

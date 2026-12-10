@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { LineDatum } from '../../../models/chart.model';
-import { compactNumber, hostWidth, keyboardIndex, niceTicks } from '../chart-scale';
+import { compactNumber, hostWidth, keyboardIndex, niceRange, niceTicks } from '../chart-scale';
 
 const MARGIN = { top: 12, bottom: 24 } as const;
 
@@ -38,6 +38,15 @@ export class LineChartComponent {
   /** Exact values: the tooltip, the table and the summary. */
   protected readonly formatValue = computed(() => this.format() ?? String);
 
+  /**
+   * Starts with the axis zoomed to the data; clicking the axis switches between that and the full
+   * axis from 0 (to `max`). Without it the axis always starts at 0.
+   */
+  readonly zoomable = input(false);
+
+  /** Whether a zoomable chart shows the data's range rather than the full axis. */
+  readonly zoomed = signal(true);
+
   protected readonly width = hostWidth(640);
   protected readonly active = signal<number | undefined>(undefined);
 
@@ -46,7 +55,15 @@ export class LineChartComponent {
     const width = this.width();
     const height = this.height();
     const format = this.format() ?? compactNumber;
-    const ticks = niceTicks(Math.max(this.max(), ...data.map((d) => d.value)));
+    const values = data.map((d) => d.value);
+    const zoomed = this.zoomable() && this.zoomed() && values.length > 0;
+    const max = this.max();
+    const ticks = zoomed
+      ? niceRange(Math.min(...values), Math.max(...values)).filter(
+          (t) => t >= 0 && (max <= 0 || t <= max),
+        )
+      : niceTicks(Math.max(max, ...values));
+    const floor = ticks[0];
     const top = ticks[ticks.length - 1];
     const last = data.length > 0 ? format(data[data.length - 1].value) : '';
     const left = 12 + 7 * Math.max(...ticks.map((t) => format(t).length));
@@ -55,7 +72,8 @@ export class LineChartComponent {
     const bottom = height - MARGIN.bottom;
     const step = data.length > 1 ? (right - left) / (data.length - 1) : 0;
     const x = (i: number) => (data.length > 1 ? left + step * i : (left + right) / 2);
-    const y = (value: number) => bottom - (value / top) * (bottom - MARGIN.top);
+    const y = (value: number) =>
+      bottom - ((value - floor) / (top - floor || 1)) * (bottom - MARGIN.top);
     const points = data.map((d, i) => ({ datum: d, x: x(i), y: y(d.value) }));
     const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join('');
     const area =
@@ -66,6 +84,7 @@ export class LineChartComponent {
     return {
       left,
       right,
+      zoomed,
       top: MARGIN.top,
       bottom,
       step,
@@ -110,6 +129,10 @@ export class LineChartComponent {
     } else if (event.key === 'Enter') {
       this.open(this.active());
     }
+  }
+
+  protected toggleZoom(): void {
+    this.zoomed.update((zoomed) => !zoomed);
   }
 
   protected open(index: number | undefined): void {
