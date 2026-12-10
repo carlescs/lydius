@@ -484,5 +484,5 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     private Task<AnalysisUploadResponse> UploadAsync(string token, string branch, string commit, params UploadedFinding[] findings) =>
         server.UploadAsync(token, branch, commit, findings);
 
-    private static UploadedFinding Finding(string ruleId, Severity severity) => DashboardData.Finding(ruleId, severity);
+    private static UploadedFinding Finding(string ruleId, Severity severity, FindingKind kind = FindingKind.Sca) => DashboardData.Finding(ruleId, severity, kind);
 }
