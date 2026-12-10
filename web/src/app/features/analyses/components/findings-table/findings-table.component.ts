@@ -1,11 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Params, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { COLLAPSE_FROM_GROUPS, groupFindings } from '../../models/finding-groups';
 import { FindingGroupBy, FindingItem, FindingSort } from '../../models/finding.model';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
+import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
 
 /**
  * Findings of one analysis, as given (already filtered, sorted and paged by the server). Each message
@@ -23,6 +24,7 @@ import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
     IconComponent,
     SeverityBadgeComponent,
     DismissalReasonPipe,
+    FindingKindPipe,
   ],
   templateUrl: './findings-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,4 +73,10 @@ export class FindingsTableComponent {
     const active = column === 'severity' ? sort === '' : sort === column;
     return active ? 'ascending' : 'none';
   }
+
+  /**
+   * The list's filter, passed on to each finding's page so it links back to this list and to the previous
+   * and next finding in it.
+   */
+  readonly listParams = input<Params | null>(null);
 }

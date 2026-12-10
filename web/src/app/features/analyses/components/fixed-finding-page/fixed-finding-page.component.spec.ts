@@ -60,6 +60,7 @@ describe('FixedFindingPageComponent', () => {
     fixture.componentRef.setInput('findingId', '7');
     fixture.detectChanges();
     TestBed.tick();
+    http.expectOne('/api/rules').flush([]);
     const request = http.expectOne('/api/analyses/a2/fixed/7');
     if (body) {
       request.flush(body);

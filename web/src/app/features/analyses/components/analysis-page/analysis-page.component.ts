@@ -8,10 +8,11 @@ import {
   input,
   numberAttribute,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
@@ -44,7 +45,7 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 /**
  * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
  * findings. Code issues and dependency advisories are listed apart: `?tab=advisories` shows the advisories
- * (ADR 0057). Dismissed ones are hidden by default, and only those dismissed from this analysis's own
+ * (ADR 0057), and is where the page opens when the analysis has advisories but no code issues. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
  * findings are listed. The filter lives in the query string so filtered views can be linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed,
  * and `?tab=coverage&file=…&newOnly=true&sort=Coverage&page=2` its code coverage (ADR 0051).
  */
@@ -55,6 +56,7 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
     RouterLink,
     GateBadgeComponent,
     IconComponent,
+    PageHeaderComponent,
     PagerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
@@ -95,9 +97,20 @@ export class AnalysisPageComponent {
     { id: 'fixed', label: 'Fixed' },
     { id: 'coverage', label: 'Coverage' },
   ];
+  /** The tab without `?tab=`: the advisories when there are no code issues but advisories. */
+  private readonly defaultTab = computed<AnalysisTab>(() => {
+    const a = this.detail.hasValue() ? this.detail.value().analysis : null;
+    return a &&
+      a.codeNewIssues + a.codeExistingIssues === 0 &&
+      a.advisoryNewIssues + a.advisoryExistingIssues > 0
+      ? 'advisories'
+      : 'findings';
+  });
   protected readonly currentTab = computed<AnalysisTab>(() => {
     const tab = this.tab();
-    return tab === 'fixed' || tab === 'coverage' || tab === 'advisories' ? tab : 'findings';
+    return tab === 'findings' || tab === 'fixed' || tab === 'coverage' || tab === 'advisories'
+      ? tab
+      : this.defaultTab();
   });
 
   protected readonly coverageFilter = computed<CoverageFilter>(() => ({
@@ -123,7 +136,9 @@ export class AnalysisPageComponent {
   // Each tab loads only while it is shown.
   protected readonly findings = this.service.findings(
     computed(() =>
-      this.currentTab() === 'findings' || this.currentTab() === 'advisories'
+      // Without a tab in the query, the analysis decides the tab: wait for it.
+      (this.tab() || this.detail.hasValue()) &&
+      (this.currentTab() === 'findings' || this.currentTab() === 'advisories')
         ? this.analysisId()
         : undefined,
     ),
@@ -160,11 +175,30 @@ export class AnalysisPageComponent {
     this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
   );
 
+  /** The query string of `tab`, with nothing else but `extra`: the default tab has none. */
+  protected tabParams(tab: AnalysisTab, extra: Params = {}): Params {
+    return { tab: tab === this.defaultTab() ? null : tab, ...extra };
+  }
+
+  /** The findings list's filter as query parameters, for the finding pages it links to. */
+  protected readonly listParams = computed<Params>(() => {
+    const filter = this.filter();
+    return {
+      tab: this.currentTab() === 'advisories' ? 'advisories' : null,
+      severity: filter.severity ?? null,
+      ruleId: filter.ruleId ?? null,
+      newOnly: filter.newOnly ? true : null,
+      dismissed: filter.dismissed ?? null,
+      ...listQueryParams(filter),
+      page: filter.page > 1 ? filter.page : null,
+    };
+  });
+
   protected applyFilter(change: Partial<FindingFilter>): void {
     const next = { ...this.filter(), ...change, page: 1 };
     void this.router.navigate([], {
       queryParams: {
-        tab: this.currentTab() === 'advisories' ? 'advisories' : null,
+        tab: this.currentTab() === this.defaultTab() ? null : this.currentTab(),
         severity: next.severity ?? null,
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,

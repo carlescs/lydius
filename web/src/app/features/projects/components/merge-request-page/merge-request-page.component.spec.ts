@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { analysisSummary } from '../../../../testing/fixtures';
 import { MergeRequestSummary, ProjectDetail, TrendPoint } from '../../models/project.model';
+import { SidebarService } from '../../../../services/sidebar.service';
 import { MergeRequestPageComponent } from './merge-request-page.component';
 
 describe('MergeRequestPageComponent', () => {
@@ -79,6 +80,13 @@ describe('MergeRequestPageComponent', () => {
     return fixture;
   }
 
+  it('names the project menu in the sidebar after the project', async () => {
+    const setTitle = vi.spyOn(TestBed.inject(SidebarService), 'setTitle');
+    await render([]);
+
+    expect(setTitle).toHaveBeenCalledWith('/projects/p1', project.name);
+  });
+
   it('shows merge request title, branches, external link, and runs', async () => {
     const fixture = await render([
       { analysis: analysisSummary({ id: 'a1' }), severities: [{ severity: 'High', count: 1 }] },
@@ -86,7 +94,7 @@ describe('MergeRequestPageComponent', () => {
     ]);
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h2')?.textContent).toContain('MR #42: Add SSO login');
+    expect(element.querySelector('h1')?.textContent).toContain('MR #42: Add SSO login');
     const hostLink = element.querySelector<HTMLAnchorElement>(
       'a[href="https://github.com/acme/alpha/pull/42"]',
     );

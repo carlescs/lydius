@@ -2,8 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { CodeDiffComponent } from '../../../../components/code-diff/code-diff.component';
 import { CodeViewerComponent } from '../../../../components/code-viewer/code-viewer.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { RulesService } from '../../../rules/services/rules.service';
+import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
 import { AnalysesService } from '../../services/analyses.service';
 
 /**
@@ -18,8 +21,10 @@ import { AnalysesService } from '../../services/analyses.service';
     RouterLink,
     CodeDiffComponent,
     CodeViewerComponent,
+    PageHeaderComponent,
     SeverityBadgeComponent,
     ShortShaPipe,
+    FindingKindPipe,
   ],
   templateUrl: './fixed-finding-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +37,13 @@ export class FixedFindingPageComponent {
   readonly findingId = input.required<string>();
 
   protected readonly detail = this.service.fixedFinding(this.analysisId, this.findingId);
+  private readonly rules = inject(RulesService).rules();
+
+  /** The rule that reported the finding; null for dependency advisories and rules no plugin describes. */
+  protected readonly rule = computed(() => {
+    const d = this.detail.value();
+    return d ? (this.rules.value().find((r) => r.id === d.finding.ruleId) ?? null) : null;
+  });
 
   protected readonly highlight = computed(() => {
     const d = this.detail.value();

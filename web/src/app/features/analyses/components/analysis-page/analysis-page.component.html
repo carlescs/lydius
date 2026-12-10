@@ -3,106 +3,128 @@
     <p class="message-error" role="alert">Could not load this analysis.</p>
   } @else if (detail.value(); as d) {
     @let a = d.analysis;
-    <div>
-      <p class="breadcrumb break-words">
+    <app-page-header>
+      <ng-container pageBreadcrumb>
         <a routerLink="/projects">Projects</a> /
         <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
         <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
           a.branchName
         }}</a>
+      </ng-container>
+      <h1 pageTitle>
+        Analysis of <code>{{ a.commitSha | shortSha }}</code>
+      </h1>
+      <p pageSubtitle class="text-sm text-fg-muted">
+        {{ a.createdAt | date: 'medium' }} ·
+        @if (a.mergeRequestId) {
+          <a [routerLink]="['/projects', d.projectId, 'merge-requests', a.mergeRequestId]"
+            >merge request {{ a.mergeRequestId }}</a
+          >
+          into {{ a.targetBranch }}
+          @if (a.mergeRequestTitle) {
+            — {{ a.mergeRequestTitle }}
+          }
+          @if (a.mergeRequestUrl) {
+            <a
+              class="ml-1 inline-flex items-center gap-1"
+              [href]="a.mergeRequestUrl"
+              rel="noopener noreferrer"
+              target="_blank"
+              >Open PR/MR <app-icon name="external-link" class="size-3.5"
+            /></a>
+          }
+          ·
+        }
+        @if (a.baselineAnalysisId) {
+          compared with
+          <a [routerLink]="['/analyses', a.baselineAnalysisId]"
+            >{{ d.baselineBranch }} <code>{{ d.baselineCommitSha | shortSha }}</code></a
+          >
+        } @else {
+          first analysis (baseline established)
+        }
       </p>
-      <header class="page-header items-start">
-        <div class="min-w-0">
-          <h1>
-            Analysis of <code>{{ a.commitSha | shortSha }}</code>
-          </h1>
-          <p class="mt-1 text-sm text-fg-muted">
-            {{ a.createdAt | date: 'medium' }} ·
-            @if (a.mergeRequestId) {
-              <a [routerLink]="['/projects', d.projectId, 'merge-requests', a.mergeRequestId]"
-                >merge request {{ a.mergeRequestId }}</a
-              >
-              into {{ a.targetBranch }}
-              @if (a.mergeRequestTitle) {
-                — {{ a.mergeRequestTitle }}
-              }
-              @if (a.mergeRequestUrl) {
-                <a
-                  class="ml-1 inline-flex items-center gap-1"
-                  [href]="a.mergeRequestUrl"
-                  rel="noopener noreferrer"
-                  target="_blank"
-                  >Open PR/MR <app-icon name="external-link" class="size-3.5"
-                /></a>
-              }
-              ·
-            }
-            @if (a.baselineAnalysisId) {
-              compared with
-              <a [routerLink]="['/analyses', a.baselineAnalysisId]"
-                >{{ d.baselineBranch }} <code>{{ d.baselineCommitSha | shortSha }}</code></a
-              >
-            } @else {
-              first analysis (baseline established)
-            }
-          </p>
-        </div>
-        <div class="flex flex-col gap-1 sm:items-end sm:text-right">
-          <app-gate-badge [status]="a.gate" />
-          <span class="text-[0.8125rem] text-fg-muted">{{ a.gateReason }}</span>
-        </div>
-      </header>
-    </div>
+    </app-page-header>
 
-    <dl
-      class="flex flex-wrap gap-x-8 gap-y-3 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
-    >
-      <div>
-        <dt>New</dt>
-        <dd>{{ a.codeNewIssues }}</dd>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="analysis-stats">
+      <div class="metric-tile col-span-2 sm:col-span-3 lg:col-span-2">
+        <span class="metric-label">Quality gate</span>
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <app-gate-badge [status]="a.gate" />
+          <span class="metric-label">{{ a.gateReason }}</span>
+        </span>
       </div>
-      <div>
-        <dt>Existing</dt>
-        <dd>{{ a.codeExistingIssues }}</dd>
-      </div>
-      <div
+      <a
+        class="metric-tile"
+        [routerLink]="[]"
+        [queryParams]="tabParams('findings', { newOnly: true })"
+        aria-label="Show the new code issues"
+      >
+        <span class="metric-label">New issues</span>
+        <span class="metric-value">{{ a.codeNewIssues }}</span>
+      </a>
+      <a
+        class="metric-tile"
+        [routerLink]="[]"
+        [queryParams]="tabParams('findings')"
+        aria-label="Show all code issues"
+      >
+        <span class="metric-label">Existing issues</span>
+        <span class="metric-value">{{ a.codeExistingIssues }}</span>
+      </a>
+      <a
+        class="metric-tile"
+        [routerLink]="[]"
+        [queryParams]="tabParams('advisories')"
         [title]="
           a.advisoryNewIssues +
           ' new and ' +
           a.advisoryExistingIssues +
           ' existing vulnerable dependencies; not counted as code issues'
         "
+        aria-label="Show the dependency advisories"
       >
-        <dt>Advisories</dt>
-        <dd>{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</dd>
-      </div>
-      <div>
-        <dt>Fixed</dt>
-        <dd>{{ a.fixedIssues }}</dd>
-      </div>
-      @if (a.dismissedIssues) {
-        <div title="Dismissed as false positive or won't fix: not counted">
-          <dt>Dismissed</dt>
-          <dd class="text-fg-muted">{{ a.dismissedIssues }}</dd>
-        </div>
-      }
-      @if (a.coverage; as c) {
-        <div [title]="c.coveredLines + ' of ' + c.coverableLines + ' lines covered by tests'">
-          <dt>Coverage</dt>
-          <dd>{{ c.linePercent | coveragePercent }}</dd>
-        </div>
-        @if (c.newCoverableLines) {
-          <div
-            [title]="
-              c.newCoveredLines + ' of ' + c.newCoverableLines + ' changed lines covered by tests'
-            "
-          >
-            <dt>New code</dt>
-            <dd>{{ c.newLinePercent | coveragePercent }}</dd>
+        <span class="metric-label">Advisories</span>
+        <span class="metric-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
+      </a>
+      <a
+        class="metric-tile"
+        [routerLink]="[]"
+        [queryParams]="tabParams('fixed')"
+        aria-label="Show the fixed issues"
+      >
+        <span class="metric-label">Fixed</span>
+        <span class="metric-value">{{ a.fixedIssues }}</span>
+      </a>
+    </div>
+    @if (a.dismissedIssues || a.coverage) {
+      <dl
+        class="-mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm [&_dd]:font-semibold [&_dd]:tabular-nums [&_div]:flex [&_div]:gap-1.5 [&_dt]:text-fg-muted"
+      >
+        @if (a.dismissedIssues) {
+          <div title="Dismissed as false positive or won't fix: not counted">
+            <dt>Dismissed</dt>
+            <dd>{{ a.dismissedIssues }}</dd>
           </div>
         }
-      }
-    </dl>
+        @if (a.coverage; as c) {
+          <div [title]="c.coveredLines + ' of ' + c.coverableLines + ' lines covered by tests'">
+            <dt>Coverage</dt>
+            <dd>{{ c.linePercent | coveragePercent }}</dd>
+          </div>
+          @if (c.newCoverableLines) {
+            <div
+              [title]="
+                c.newCoveredLines + ' of ' + c.newCoverableLines + ' changed lines covered by tests'
+              "
+            >
+              <dt>New code</dt>
+              <dd>{{ c.newLinePercent | coveragePercent }}</dd>
+            </div>
+          }
+        }
+      </dl>
+    }
 
     <nav class="tabs-scroll mt-2" aria-label="Analysis">
       <ul class="tabs">
@@ -113,7 +135,7 @@
                 class="tab"
                 [class.tab-active]="link.id === currentTab()"
                 [routerLink]="[]"
-                [queryParams]="{ tab: link.id === 'findings' ? null : link.id }"
+                [queryParams]="tabParams(link.id)"
                 [attr.aria-current]="link.id === currentTab() ? 'page' : null"
               >
                 {{ link.label }}
@@ -220,6 +242,7 @@
               [sortable]="true"
               [sort]="filter().sort ?? ''"
               (sortChange)="applyFilter({ sort: $event })"
+              [listParams]="listParams()"
             />
             <app-pager
               [page]="result.page"

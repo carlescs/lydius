@@ -2,61 +2,55 @@
   @if (project.error()) {
     <p class="message-error" role="alert">Could not load this project.</p>
   } @else if (project.value(); as detail) {
-    <app-project-header [project]="detail" [showBranchPicker]="false" />
-
     @if (mergeRequest.error()) {
       <p class="message-error" role="alert">Could not load this merge request.</p>
       <p>
         <a [routerLink]="['/projects', detail.id, 'merge-requests']">Back to merge requests</a>
       </p>
     } @else if (mergeRequest.value(); as mr) {
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="breadcrumb">
-            <a [routerLink]="['/projects', detail.id, 'merge-requests']">Merge requests</a>
-          </p>
-          <h2 class="break-words">MR #{{ mr.id }}{{ mr.title ? ': ' + mr.title : '' }}</h2>
-          <p class="mt-1 text-sm text-fg-muted">
-            <a
-              [routerLink]="['/projects', detail.id]"
-              [queryParams]="{ branch: mr.sourceBranch }"
-              >{{ mr.sourceBranch }}</a
-            >
-            →
-            <a
-              [routerLink]="['/projects', detail.id]"
-              [queryParams]="{ branch: mr.targetBranch }"
-              >{{ mr.targetBranch }}</a
-            >
-            · {{ mr.analysisCount }} {{ mr.analysisCount === 1 ? 'run' : 'runs' }}
-          </p>
-        </div>
+      <app-page-header>
+        <ng-container pageBreadcrumb>
+          <a routerLink="/projects">Projects</a> /
+          <a [routerLink]="['/projects', detail.id]">{{ detail.name }}</a> /
+          <a [routerLink]="['/projects', detail.id, 'merge-requests']">Merge requests</a>
+        </ng-container>
+        <h1 pageTitle class="break-words">MR #{{ mr.id }}{{ mr.title ? ': ' + mr.title : '' }}</h1>
+        <p pageSubtitle class="text-sm text-fg-muted">
+          <a [routerLink]="['/projects', detail.id]" [queryParams]="{ branch: mr.sourceBranch }">{{
+            mr.sourceBranch
+          }}</a>
+          →
+          <a [routerLink]="['/projects', detail.id]" [queryParams]="{ branch: mr.targetBranch }">{{
+            mr.targetBranch
+          }}</a>
+          · {{ mr.analysisCount }} {{ mr.analysisCount === 1 ? 'run' : 'runs' }}
+        </p>
         @if (mr.url) {
-          <a class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
+          <a pageActions class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
             Open PR/MR
             <app-icon name="external-link" class="size-4" />
           </a>
         }
-      </div>
+      </app-page-header>
 
       @let latest = mr.latestAnalysis;
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div
-          class="col-span-2 flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 lg:col-span-1"
-        >
-          <span class="text-[0.8125rem] text-fg-muted">Quality gate</span>
-          <app-gate-badge [status]="latest.gate" />
-          <span class="text-[0.8125rem] text-fg-muted">{{ latest.gateReason }}</span>
+        <div class="metric-tile col-span-2 lg:col-span-1">
+          <span class="metric-label">Quality gate</span>
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <app-gate-badge [status]="latest.gate" />
+            <span class="metric-label">{{ latest.gateReason }}</span>
+          </span>
         </div>
         @for (panel of issuePanels; track panel.label) {
           <a
-            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline transition-colors hover:border-primary hover:no-underline"
+            class="metric-tile"
             [routerLink]="['/analyses', latest.id]"
             [queryParams]="panel.queryParams"
             [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of the latest run'"
           >
-            <span class="text-[0.8125rem] text-fg-muted">{{ panel.label }}</span>
-            <span class="text-2xl font-semibold tabular-nums">{{ latest[panel.count] }}</span>
+            <span class="metric-label">{{ panel.label }}</span>
+            <span class="metric-value">{{ latest[panel.count] }}</span>
           </a>
         }
       </div>
@@ -64,7 +58,7 @@
       @if (trend.value(); as points) {
         @if (points.length > 1) {
           <div class="card min-w-0" [class.opacity-60]="trend.isLoading()">
-            <h3>Issues over the latest runs</h3>
+            <h2>Issues over the latest runs</h2>
             <p class="mb-3 text-[0.8125rem] text-fg-muted">
               Findings of each of the last {{ points.length }} runs of MR #{{ mr.id }}, by severity.
               Select a column to open its analysis.
@@ -80,7 +74,7 @@
         }
       }
 
-      <h3 class="mt-2">Runs of MR #{{ mr.id }}</h3>
+      <h2 class="mt-2">Runs of MR #{{ mr.id }}</h2>
       @if (history.error()) {
         <p class="message-error" role="alert">Could not load the runs of this merge request.</p>
       } @else if (history.value(); as result) {
