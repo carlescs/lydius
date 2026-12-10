@@ -37,7 +37,7 @@ export function renderRules(rules) {
 <body>
 <header class="site">
   <div class="wrap">
-    <a class="brand" href="./"><img src="img/favicon.svg" alt="" width="28" height="28">Lydius</a>
+    <a class="brand" href="./" aria-label="Lydius home"><img src="img/favicon.svg" alt="" width="28" height="28">Lydius</a>
     <nav class="main" aria-label="Main"><a href="./#features">Features</a><a href="./#quick-start">Quick start</a><a href="https://github.com/carlescs/lydius">GitHub</a></nav>
   </div>
 </header>
