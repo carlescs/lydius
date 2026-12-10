@@ -10,13 +10,16 @@ import {
   numberAttribute,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
-import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
+import { ColumnDatum, LineDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
+import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
+import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { SidebarService } from '../../../../services/sidebar.service';
 import { projectMenuScope } from '../../project-menus';
@@ -37,6 +40,7 @@ import { pageTitle } from '../../../../services/page-title';
     DatePipe,
     RouterLink,
     ColumnChartComponent,
+    LineChartComponent,
     GateBadgeComponent,
     IconComponent,
     PagerComponent,
@@ -50,6 +54,7 @@ export class MergeRequestPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly percent = new CoveragePercentPipe();
 
   constructor() {
     // Without the project header, the page names the project's menu in the sidebar itself (ADR 0046).
@@ -100,16 +105,16 @@ export class MergeRequestPageComponent {
 
   protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
 
-  protected readonly trendColumns = computed((): ColumnDatum[] =>
-    (this.trend.value() ?? []).map(({ analysis, severities }) => ({
-      key: analysis.id,
-      label: formatDate(analysis.createdAt, 'MMM d', this.locale),
-      title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
-      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.codeNewIssues} new, ${analysis.fixedIssues} fixed`,
-      values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
-      link: ['/analyses', analysis.id],
-    })),
+  protected readonly trendColumns = computed(() =>
+    trendColumns(this.trend.value() ?? [], this.locale),
   );
+
+  /** Line coverage of the runs that uploaded coverage, oldest first. */
+  protected readonly coveragePoints = computed(() =>
+    coverageLinePoints(this.trend.value() ?? [], this.locale, this.percent),
+  );
+
+  protected readonly formatPercent = (value: number) => this.percent.transform(value);
 
   protected goToPage(page: number): void {
     void this.router.navigate([], {

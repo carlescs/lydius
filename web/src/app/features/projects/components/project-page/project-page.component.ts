@@ -24,6 +24,7 @@ import {
   SEVERITY_SERIES,
   severityParts,
 } from '../../../../models/chart.model';
+import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
@@ -154,34 +155,13 @@ export class ProjectPageComponent {
   /** Most severe at the bottom of each column. */
   protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
 
-  protected readonly trendColumns = computed((): ColumnDatum[] =>
-    (this.trend.value() ?? []).map(({ analysis, severities }) => ({
-      key: analysis.id,
-      label: formatDate(analysis.createdAt, 'MMM d', this.locale),
-      title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
-      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.codeNewIssues} new, ${analysis.fixedIssues} fixed`,
-      values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
-      link: ['/analyses', analysis.id],
-    })),
+  protected readonly trendColumns = computed(() =>
+    trendColumns(this.trend.value() ?? [], this.locale),
   );
 
   /** Line coverage of the trend's analyses that uploaded coverage, oldest first. */
-  protected readonly coveragePoints = computed((): LineDatum[] =>
-    (this.trend.value() ?? []).flatMap(({ analysis }) => {
-      const coverage = analysis.coverage;
-      if (coverage?.linePercent == null) return [];
-      const branches = this.percent.transform(coverage.branchPercent);
-      return [
-        {
-          key: analysis.id,
-          label: formatDate(analysis.createdAt, 'MMM d', this.locale),
-          title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
-          value: coverage.linePercent,
-          note: `${coverage.coveredLines.toLocaleString('en-US')} of ${coverage.coverableLines.toLocaleString('en-US')} lines${coverage.branchPercent == null ? '' : ` · ${branches} of branches`}`,
-          link: ['/analyses', analysis.id],
-        },
-      ];
-    }),
+  protected readonly coveragePoints = computed(() =>
+    coverageLinePoints(this.trend.value() ?? [], this.locale, this.percent),
   );
 
   protected readonly formatPercent = (value: number) => this.percent.transform(value);
