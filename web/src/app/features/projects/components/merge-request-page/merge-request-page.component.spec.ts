@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { analysisSummary } from '../../../../testing/fixtures';
+import { analysisSummary, coverageTotals } from '../../../../testing/fixtures';
 import { MergeRequestSummary, ProjectDetail, TrendPoint } from '../../models/project.model';
 import { SidebarService } from '../../../../services/sidebar.service';
 import { MergeRequestPageComponent } from './merge-request-page.component';
@@ -111,6 +111,47 @@ describe('MergeRequestPageComponent', () => {
   it('leaves the chart out when the merge request has only one run', async () => {
     const fixture = await render([{ analysis: mr.latestAnalysis, severities: [] }]);
     expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
+  });
+
+  it('charts the line coverage of the runs that uploaded coverage', async () => {
+    const fixture = await render([
+      {
+        analysis: analysisSummary({
+          id: 'a0',
+          createdAt: '2026-11-26T10:00:00Z',
+          coverage: coverageTotals({ linePercent: 72.5 }),
+        }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({ id: 'a1', createdAt: '2026-11-28T10:00:00Z' }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({
+          id: 'a2',
+          createdAt: '2026-11-30T10:00:00Z',
+          coverage: coverageTotals({ linePercent: 80, branchPercent: 60 }),
+        }),
+        severities: [],
+      },
+    ]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Coverage over time');
+    expect(element.querySelector('app-line-chart')).not.toBeNull();
+    expect(element.querySelector('app-column-chart')).not.toBeNull();
+  });
+
+  it('leaves the coverage chart out until two runs uploaded coverage', async () => {
+    const fixture = await render([
+      { analysis: analysisSummary({ id: 'a1' }), severities: [] },
+      { analysis: analysisSummary({ id: 'a2', coverage: coverageTotals() }), severities: [] },
+    ]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-column-chart')).not.toBeNull();
+    expect(element.querySelector('app-line-chart')).toBeNull();
   });
 
   it('says when the project or the merge request cannot be loaded', async () => {
