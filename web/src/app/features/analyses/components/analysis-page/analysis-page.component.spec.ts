@@ -546,7 +546,7 @@ describe('AnalysisPageComponent', () => {
   it('links each count to the list behind it, and each finding to its page with the filter', async () => {
     const element = (await render({ severity: 'Critical' })).nativeElement as HTMLElement;
 
-    const tiles = [...element.querySelectorAll('[data-testid="analysis-stats"] a.stat-tile')];
+    const tiles = [...element.querySelectorAll('[data-testid="analysis-stats"] a.metric-tile')];
     expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
       '/?newOnly=true',
       '/',

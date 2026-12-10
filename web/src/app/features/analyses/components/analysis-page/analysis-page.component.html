@@ -47,31 +47,33 @@
     </app-page-header>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="analysis-stats">
-      <div class="stat-tile col-span-2 sm:col-span-3 lg:col-span-2">
-        <span class="stat-label">Quality gate</span>
-        <app-gate-badge [status]="a.gate" />
-        <span class="stat-label">{{ a.gateReason }}</span>
+      <div class="metric-tile col-span-2 sm:col-span-3 lg:col-span-2">
+        <span class="metric-label">Quality gate</span>
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <app-gate-badge [status]="a.gate" />
+          <span class="metric-label">{{ a.gateReason }}</span>
+        </span>
       </div>
       <a
-        class="stat-tile"
+        class="metric-tile"
         [routerLink]="[]"
         [queryParams]="tabParams('findings', { newOnly: true })"
         aria-label="Show the new code issues"
       >
-        <span class="stat-label">New issues</span>
-        <span class="stat-value">{{ a.codeNewIssues }}</span>
+        <span class="metric-label">New issues</span>
+        <span class="metric-value">{{ a.codeNewIssues }}</span>
       </a>
       <a
-        class="stat-tile"
+        class="metric-tile"
         [routerLink]="[]"
         [queryParams]="tabParams('findings')"
         aria-label="Show all code issues"
       >
-        <span class="stat-label">Existing issues</span>
-        <span class="stat-value">{{ a.codeExistingIssues }}</span>
+        <span class="metric-label">Existing issues</span>
+        <span class="metric-value">{{ a.codeExistingIssues }}</span>
       </a>
       <a
-        class="stat-tile"
+        class="metric-tile"
         [routerLink]="[]"
         [queryParams]="tabParams('advisories')"
         [title]="
@@ -82,17 +84,17 @@
         "
         aria-label="Show the dependency advisories"
       >
-        <span class="stat-label">Advisories</span>
-        <span class="stat-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
+        <span class="metric-label">Advisories</span>
+        <span class="metric-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
       </a>
       <a
-        class="stat-tile"
+        class="metric-tile"
         [routerLink]="[]"
         [queryParams]="tabParams('fixed')"
         aria-label="Show the fixed issues"
       >
-        <span class="stat-label">Fixed</span>
-        <span class="stat-value">{{ a.fixedIssues }}</span>
+        <span class="metric-label">Fixed</span>
+        <span class="metric-value">{{ a.fixedIssues }}</span>
       </a>
     </div>
     @if (a.dismissedIssues || a.coverage) {

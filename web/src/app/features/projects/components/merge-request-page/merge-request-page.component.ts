@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   LOCALE_ID,
@@ -17,6 +18,8 @@ import { PagerComponent } from '../../../../components/pager/pager.component';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { SidebarService } from '../../../../services/sidebar.service';
+import { projectMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
 
 /**
@@ -42,6 +45,17 @@ export class MergeRequestPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
   private readonly locale = inject(LOCALE_ID);
+
+  constructor() {
+    // Without the project header, the page names the project's menu in the sidebar itself (ADR 0046).
+    const sidebar = inject(SidebarService);
+    effect(() => {
+      const detail = this.project.hasValue() ? this.project.value() : undefined;
+      if (detail) {
+        sidebar.setTitle(projectMenuScope(this.router, detail.id), detail.name);
+      }
+    });
+  }
 
   /** Route parameters. */
   readonly projectId = input.required<string>();

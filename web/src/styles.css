@@ -185,21 +185,24 @@
     @apply border-primary text-fg;
   }
 
-  /* A number with its label; as a link (`a.stat-tile`) it opens the list behind the number. */
-  .stat-tile {
-    @apply flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline;
+  /*
+   * A number with its label on a detail page; as a link (`a.metric-tile`) it opens the list behind the
+   * number. Compact on phones, so a row of them does not push the page's content down.
+   */
+  .metric-tile {
+    @apply flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-line bg-surface-muted px-3 py-2 text-fg no-underline sm:gap-1 sm:px-4 sm:py-3;
   }
 
-  a.stat-tile {
+  a.metric-tile {
     @apply transition-colors hover:border-primary hover:no-underline;
   }
 
-  .stat-label {
+  .metric-label {
     @apply text-[0.8125rem] text-fg-muted;
   }
 
-  .stat-value {
-    @apply text-2xl font-semibold tabular-nums;
+  .metric-value {
+    @apply text-xl font-semibold tabular-nums sm:text-2xl;
   }
 
   .page-header {

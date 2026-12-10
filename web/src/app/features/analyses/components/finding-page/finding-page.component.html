@@ -50,28 +50,32 @@
           <span class="flex items-center gap-1">
             @if (previous(); as p) {
               <a
-                class="btn px-2"
+                class="btn size-10 p-0 sm:size-auto sm:px-2 sm:py-1.5"
                 [routerLink]="['/analyses', p.analysisId, 'findings', p.id]"
                 [queryParams]="listParams(p.page)"
                 aria-label="Previous finding"
                 ><app-icon name="chevron-left" class="size-4"
               /></a>
             } @else {
-              <span class="btn px-2 opacity-40" aria-hidden="true"
+              <span
+                class="btn size-10 p-0 opacity-40 sm:size-auto sm:px-2 sm:py-1.5"
+                aria-hidden="true"
                 ><app-icon name="chevron-left" class="size-4"
               /></span>
             }
             <span class="px-1 text-fg-muted tabular-nums">{{ at.index }} of {{ at.total }}</span>
             @if (next(); as n) {
               <a
-                class="btn px-2"
+                class="btn size-10 p-0 sm:size-auto sm:px-2 sm:py-1.5"
                 [routerLink]="['/analyses', n.analysisId, 'findings', n.id]"
                 [queryParams]="listParams(n.page)"
                 aria-label="Next finding"
                 ><app-icon name="chevron-right" class="size-4"
               /></a>
             } @else {
-              <span class="btn px-2 opacity-40" aria-hidden="true"
+              <span
+                class="btn size-10 p-0 opacity-40 sm:size-auto sm:px-2 sm:py-1.5"
+                aria-hidden="true"
                 ><app-icon name="chevron-right" class="size-4"
               /></span>
             }
