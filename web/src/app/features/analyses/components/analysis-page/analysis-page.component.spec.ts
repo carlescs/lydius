@@ -74,6 +74,12 @@ describe('AnalysisPageComponent', () => {
 
   afterEach(() => http.verify());
 
+  /** Lets the page see the analysis: without a tab in the query, it decides the tab before the findings load. */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
   async function render(
     query: Record<string, string> = {},
     findings: FindingsPage = page,
@@ -86,6 +92,7 @@ describe('AnalysisPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(findings);
     await fixture.whenStable();
     return fixture;
@@ -98,7 +105,7 @@ describe('AnalysisPageComponent', () => {
     expect(element.textContent).toContain('1 new critical or high issue(s).');
     expect(element.textContent).toContain('compared with');
     expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe('/analyses/a1');
-    expect(element.querySelector('dl')?.textContent).not.toContain('Dismissed');
+    expect(element.textContent).not.toContain('Dismissed');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('New');
@@ -116,6 +123,7 @@ describe('AnalysisPageComponent', () => {
       ...detail,
       analysis: { ...detail.analysis, newIssues: 0, dismissedIssues: 2 },
     });
+    await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
@@ -140,6 +148,7 @@ describe('AnalysisPageComponent', () => {
       },
       baselineBranch: 'develop',
     });
+    await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
@@ -160,6 +169,7 @@ describe('AnalysisPageComponent', () => {
     defaultFixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const defaultParams = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request
       .params;
     expect(defaultParams.get('dismissed')).toBe('false');
@@ -177,6 +187,7 @@ describe('AnalysisPageComponent', () => {
     TestBed.tick();
 
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const params = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request.params;
 
     expect(params.get('severity')).toBe('High');
@@ -192,6 +203,7 @@ describe('AnalysisPageComponent', () => {
     codeFixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const codeRequest = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
     expect(codeRequest.request.params.getAll('kind')).toEqual(['Sast', 'Secret']);
     codeRequest.flush(page);
@@ -242,6 +254,7 @@ describe('AnalysisPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
     expect(request.request.params.get('dismissed')).toBe('true');
     request.flush(dismissed);
@@ -320,6 +333,7 @@ describe('AnalysisPageComponent', () => {
     TestBed.tick();
 
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const params = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request.params;
 
     expect(params.has('severity')).toBe(false);
@@ -499,6 +513,47 @@ describe('AnalysisPageComponent', () => {
 
     const tabs = [...element.querySelectorAll('nav a.tab')].map((t) => t.textContent);
     expect(tabs.some((t) => t?.includes('Coverage'))).toBe(false);
-    expect(element.querySelector('dl')?.textContent).not.toContain('Coverage');
+    expect(element.querySelector('dl')).toBeNull();
+  });
+  it('opens on the advisories when the analysis has advisories but no code issues', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: {
+        ...detail.analysis,
+        codeNewIssues: 0,
+        codeExistingIssues: 0,
+        advisoryNewIssues: 1,
+        advisoryExistingIssues: 3,
+      },
+    });
+    await settle();
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(request.request.params.getAll('kind')).toEqual(['Sca']);
+    request.flush(page);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    // The default tab has no query string, so the code issues' tab names itself.
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/?tab=findings', '/', '/?tab=fixed']);
+  });
+
+  it('links each count to the list behind it, and each finding to its page with the filter', async () => {
+    const element = (await render({ severity: 'Critical' })).nativeElement as HTMLElement;
+
+    const tiles = [...element.querySelectorAll('[data-testid="analysis-stats"] a.metric-tile')];
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
+      '/?newOnly=true',
+      '/',
+      '/?tab=advisories',
+      '/?tab=fixed',
+    ]);
+    const finding = element.querySelector('app-findings-table tbody a');
+    expect(finding?.getAttribute('href')).toBe('/analyses/a2/findings/1?severity=Critical');
   });
 });

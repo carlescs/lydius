@@ -1,15 +1,17 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe, LowerCasePipe } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
   input,
+  numberAttribute,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Params, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   CodeAnnotation,
@@ -17,12 +19,25 @@ import {
   CodeLineBadge,
   CodeViewerComponent,
 } from '../../../../components/code-viewer/code-viewer.component';
+import { IconComponent } from '../../../../components/icon/icon.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
+import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
-import { CodeSnippet, IssueDismissal } from '../../models/finding.model';
+import { RulesService } from '../../../rules/services/rules.service';
+import {
+  ADVISORY_KINDS,
+  CODE_KINDS,
+  CodeSnippet,
+  DismissedFilter,
+  FindingFilter,
+  FindingItem,
+  IssueDismissal,
+} from '../../models/finding.model';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
+import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
 import { PackageRefPipe } from '../../pipes/package-ref.pipe';
 import { AnalysesService } from '../../services/analyses.service';
 import { ComplexityBreakdownComponent } from '../complexity-breakdown/complexity-breakdown.component';
@@ -31,8 +46,22 @@ import {
   DismissDialogData,
 } from '../dismiss-dialog/dismiss-dialog.component';
 
+const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
+const toDismissed = (value: unknown): DismissedFilter | undefined =>
+  value === 'show' || value === 'only' ? value : undefined;
+
+/** A finding next to this one in the list it was opened from, and the list page it is on. */
+export interface FindingNeighbour {
+  readonly id: number;
+  readonly analysisId: string;
+  readonly page: number;
+}
+
 /**
- * `/analyses/:analysisId/findings/:findingId`: one finding, with the lines of code it points at.
+ * `/analyses/:analysisId/findings/:findingId?tab=advisories&severity=…&ruleId=…&newOnly=true&dismissed=show&page=2`:
+ * one finding, with the lines of code it points at. The query string is the filter of the analysis's
+ * list the finding was opened from: the page links back to that list and to the previous and next
+ * finding in it. The rule's name and description come from `GET /api/rules`.
  * Code comes from the CLI (a few lines around the finding, or the full method for cyclomatic
  * complexity), as the server never sees the repository. A vulnerable dependency shows its
  * dependency paths instead: how it gets into the project. Users dismiss the finding's issue
@@ -46,9 +75,12 @@ import {
     RouterLink,
     CodeViewerComponent,
     ComplexityBreakdownComponent,
+    IconComponent,
+    PageHeaderComponent,
     SeverityBadgeComponent,
     ShortShaPipe,
     DismissalReasonPipe,
+    FindingKindPipe,
     PackageRefPipe,
   ],
   templateUrl: './finding-page.component.html',
@@ -62,8 +94,121 @@ export class FindingPageComponent {
   /** Route parameters. */
   readonly analysisId = input.required<string>();
   readonly findingId = input.required<string>();
+  /** Query parameters: the filter of the list the finding was opened from. */
+  readonly tab = input<string | undefined>();
+  readonly severity = input(undefined, { transform: toSeverity });
+  readonly ruleId = input<string | undefined>();
+  readonly newOnly = input(false, { transform: booleanAttribute });
+  readonly dismissed = input(undefined, { transform: toDismissed });
+  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly detail = this.service.finding(this.analysisId, this.findingId);
+  private readonly rules = inject(RulesService).rules();
+
+  /** The rule that reported the finding; null for dependency advisories and rules no plugin describes. */
+  protected readonly rule = computed(() => {
+    const d = this.detail.value();
+    return d ? (this.rules.value().find((r) => r.id === d.finding.ruleId) ?? null) : null;
+  });
+
+  /** The tab of the analysis page the list is on: the advisories for a vulnerable dependency, unless the query says. */
+  private readonly listTab = computed(() => {
+    const tab = this.tab();
+    if (tab === 'advisories' || tab === 'findings') return tab;
+    return this.detail.value()?.finding.kind === 'Sca' ? 'advisories' : 'findings';
+  });
+
+  private readonly listFilter = computed<FindingFilter>(() => ({
+    kinds: this.listTab() === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
+    severity: this.severity(),
+    ruleId: this.ruleId() || undefined,
+    newOnly: this.newOnly(),
+    dismissed: this.dismissed(),
+    page: this.page(),
+  }));
+
+  // The list waits for the finding, whose kind decides which list it is on.
+  private readonly list = this.service.findings(
+    computed(() => (this.detail.hasValue() ? this.analysisId() : undefined)),
+    this.listFilter,
+  );
+
+  /** Where the finding is in its list page; null while loading, or when it is not on that page. */
+  private readonly position = computed(() => {
+    if (!this.list.hasValue()) return null;
+    const result = this.list.value();
+    const index = result.items.findIndex((f) => String(f.id) === this.findingId());
+    return index < 0 ? null : { result, index };
+  });
+
+  // At the edge of a page, the neighbour is on the page before or after.
+  private readonly previousPage = computed(() => {
+    const p = this.position();
+    return p && p.index === 0 && p.result.page > 1 ? p.result.page - 1 : undefined;
+  });
+  private readonly nextPage = computed(() => {
+    const p = this.position();
+    return p &&
+      p.index === p.result.items.length - 1 &&
+      p.result.page * p.result.pageSize < p.result.total
+      ? p.result.page + 1
+      : undefined;
+  });
+  private readonly previousList = this.service.findings(
+    computed(() => (this.previousPage() ? this.analysisId() : undefined)),
+    computed(() => ({ ...this.listFilter(), page: this.previousPage() ?? 1 })),
+  );
+  private readonly nextList = this.service.findings(
+    computed(() => (this.nextPage() ? this.analysisId() : undefined)),
+    computed(() => ({ ...this.listFilter(), page: this.nextPage() ?? 1 })),
+  );
+
+  /** "3 of 48": the finding's place in its list. */
+  protected readonly place = computed(() => {
+    const p = this.position();
+    return p
+      ? { index: (p.result.page - 1) * p.result.pageSize + p.index + 1, total: p.result.total }
+      : null;
+  });
+
+  protected readonly previous = computed<FindingNeighbour | null>(() => {
+    const p = this.position();
+    if (!p) return null;
+    if (p.index > 0) return this.neighbour(p.result.items[p.index - 1], p.result.page);
+    const page = this.previousPage();
+    if (!page || !this.previousList.hasValue()) return null;
+    const items = this.previousList.value().items;
+    return items.length ? this.neighbour(items[items.length - 1], page) : null;
+  });
+
+  protected readonly next = computed<FindingNeighbour | null>(() => {
+    const p = this.position();
+    if (!p) return null;
+    if (p.index < p.result.items.length - 1) {
+      return this.neighbour(p.result.items[p.index + 1], p.result.page);
+    }
+    const page = this.nextPage();
+    if (!page || !this.nextList.hasValue()) return null;
+    const items = this.nextList.value().items;
+    return items.length ? this.neighbour(items[0], page) : null;
+  });
+
+  /** The list's filter as the analysis page's query string, at `page`. */
+  protected listParams(page: number): Params {
+    const filter = this.listFilter();
+    return {
+      tab: this.listTab() === 'advisories' ? 'advisories' : null,
+      severity: filter.severity ?? null,
+      ruleId: filter.ruleId ?? null,
+      newOnly: filter.newOnly ? true : null,
+      dismissed: filter.dismissed ?? null,
+      page: page > 1 ? page : null,
+    };
+  }
+
+  private neighbour(item: FindingItem, page: number): FindingNeighbour {
+    return { id: item.id, analysisId: item.analysisId ?? this.analysisId(), page };
+  }
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
   protected readonly activeKind = signal<string | null>(null);

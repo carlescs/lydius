@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Params, RouterLink } from '@angular/router';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { FindingItem } from '../../models/finding.model';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
+import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
 
 /**
  * Findings of one analysis, as given (already filtered, sorted and paged by the server). Each message
@@ -10,7 +11,7 @@ import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
  */
 @Component({
   selector: 'app-findings-table',
-  imports: [RouterLink, SeverityBadgeComponent, DismissalReasonPipe],
+  imports: [RouterLink, SeverityBadgeComponent, DismissalReasonPipe, FindingKindPipe],
   templateUrl: './findings-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -23,4 +24,9 @@ export class FindingsTableComponent {
    * fix (the code before and after) instead of the finding's page.
    */
   readonly fixedIn = input<string | null>(null);
+  /**
+   * The list's filter, passed on to each finding's page so it links back to this list and to the previous
+   * and next finding in it.
+   */
+  readonly listParams = input<Params | null>(null);
 }

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   LOCALE_ID,
@@ -12,12 +13,14 @@ import { Router, RouterLink } from '@angular/router';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { SidebarService } from '../../../../services/sidebar.service';
+import { projectMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
-import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 /**
  * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
@@ -33,7 +36,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
     IconComponent,
     PagerComponent,
     ShortShaPipe,
-    ProjectHeaderComponent,
+    PageHeaderComponent,
   ],
   templateUrl: './merge-request-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +45,17 @@ export class MergeRequestPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
   private readonly locale = inject(LOCALE_ID);
+
+  constructor() {
+    // Without the project header, the page names the project's menu in the sidebar itself (ADR 0046).
+    const sidebar = inject(SidebarService);
+    effect(() => {
+      const detail = this.project.hasValue() ? this.project.value() : undefined;
+      if (detail) {
+        sidebar.setTitle(projectMenuScope(this.router, detail.id), detail.name);
+      }
+    });
+  }
 
   /** Route parameters. */
   readonly projectId = input.required<string>();
@@ -57,8 +71,12 @@ export class MergeRequestPageComponent {
     >;
     readonly queryParams: Record<string, string | boolean>;
   }[] = [
-    { label: 'New issues', count: 'codeNewIssues', queryParams: { newOnly: true } },
-    { label: 'Existing issues', count: 'codeExistingIssues', queryParams: {} },
+    {
+      label: 'New issues',
+      count: 'codeNewIssues',
+      queryParams: { tab: 'findings', newOnly: true },
+    },
+    { label: 'Existing issues', count: 'codeExistingIssues', queryParams: { tab: 'findings' } },
     { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
   ];
 
