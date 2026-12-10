@@ -185,6 +185,23 @@
     @apply border-primary text-fg;
   }
 
+  /* A number with its label; as a link (`a.stat-tile`) it opens the list behind the number. */
+  .stat-tile {
+    @apply flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline;
+  }
+
+  a.stat-tile {
+    @apply transition-colors hover:border-primary hover:no-underline;
+  }
+
+  .stat-label {
+    @apply text-[0.8125rem] text-fg-muted;
+  }
+
+  .stat-value {
+    @apply text-2xl font-semibold tabular-nums;
+  }
+
   .page-header {
     @apply flex flex-wrap items-center justify-between gap-3;
   }

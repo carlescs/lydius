@@ -33,12 +33,13 @@
                     ? ['/analyses', fixedIn(), 'fixed', f.id]
                     : ['/analyses', f.analysisId ?? analysisId(), 'findings', f.id]
                 "
+                [queryParams]="fixedIn() ? null : listParams()"
                 [class.text-fg-muted]="f.dismissal"
                 >{{ f.message }}</a
               >
             </div>
             <div class="mt-1 text-[0.8125rem] text-fg-muted">
-              <span class="mr-2 tracking-wider uppercase">{{ f.kind }}</span>
+              <span class="mr-2 tracking-wider uppercase">{{ f.kind | findingKind }}</span>
               @if (f.helpUri) {
                 <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
               } @else {

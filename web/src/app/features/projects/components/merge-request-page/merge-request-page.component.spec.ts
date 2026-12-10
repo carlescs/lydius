@@ -86,7 +86,7 @@ describe('MergeRequestPageComponent', () => {
     ]);
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h2')?.textContent).toContain('MR #42: Add SSO login');
+    expect(element.querySelector('h1')?.textContent).toContain('MR #42: Add SSO login');
     const hostLink = element.querySelector<HTMLAnchorElement>(
       'a[href="https://github.com/acme/alpha/pull/42"]',
     );

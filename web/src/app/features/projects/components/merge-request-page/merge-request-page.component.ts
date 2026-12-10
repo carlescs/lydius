@@ -12,12 +12,12 @@ import { Router, RouterLink } from '@angular/router';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
-import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 /**
  * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
@@ -33,7 +33,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
     IconComponent,
     PagerComponent,
     ShortShaPipe,
-    ProjectHeaderComponent,
+    PageHeaderComponent,
   ],
   templateUrl: './merge-request-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,8 +57,12 @@ export class MergeRequestPageComponent {
     >;
     readonly queryParams: Record<string, string | boolean>;
   }[] = [
-    { label: 'New issues', count: 'codeNewIssues', queryParams: { newOnly: true } },
-    { label: 'Existing issues', count: 'codeExistingIssues', queryParams: {} },
+    {
+      label: 'New issues',
+      count: 'codeNewIssues',
+      queryParams: { tab: 'findings', newOnly: true },
+    },
+    { label: 'Existing issues', count: 'codeExistingIssues', queryParams: { tab: 'findings' } },
     { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
   ];
 
