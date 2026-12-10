@@ -22,6 +22,26 @@ export function niceTicks(max: number, count = 4): number[] {
   return ticks;
 }
 
+/**
+ * Round tick values around `min`…`max` (about `count` steps), for an axis zoomed to the data:
+ * 60, 65, 70, 75 for values from 61.2 to 74. Steps may be fractions (0.5, 2.5).
+ */
+export function niceRange(min: number, max: number, count = 4): number[] {
+  if (!(max > min)) {
+    [min, max] = [min - 1, max + 1];
+  }
+  const raw = (max - min) / count;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= raw) ?? 10 * magnitude;
+  const round = (value: number) => Math.round(value * 1e9) / 1e9;
+  const ticks: number[] = [];
+  for (let value = Math.floor(min / step) * step; value < max + step; value += step) {
+    ticks.push(round(value));
+    if (round(value) >= max) break;
+  }
+  return ticks;
+}
+
 /** 950, 1,284, 12.9K, 4.2M: compact past 10,000, as axis ticks and stat tiles show numbers. */
 export function compactNumber(value: number): string {
   if (Math.abs(value) < 10_000) {

@@ -122,20 +122,49 @@
       }
 
       @if (trend.value(); as points) {
-        @if (points.length > 1) {
-          <div class="card min-w-0" [class.opacity-60]="trend.isLoading()">
-            <h2>Issues over the latest analyses</h2>
-            <p class="mb-3 text-[0.8125rem] text-fg-muted">
-              Findings of each of the last {{ points.length }} analyses of {{ current?.name }}, by
-              severity. Select a column to open its analysis.
-            </p>
-            <app-column-chart
-              [series]="severitySeries"
-              [data]="trendColumns()"
-              [label]="'Issues of ' + current?.name + ' by severity over its latest analyses'"
-              categoryLabel="Analysis"
-              [height]="180"
-            />
+        @let coverage = coveragePoints();
+        @if (points.length > 1 || coverage.length > 1) {
+          <div
+            class="grid gap-4"
+            [class]="points.length > 1 && coverage.length > 1 ? 'lg:grid-cols-2' : ''"
+            [class.opacity-60]="trend.isLoading()"
+          >
+            @if (points.length > 1) {
+              <div class="card min-w-0">
+                <h2>Issues over the latest analyses</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  Findings of each of the last {{ points.length }} analyses of {{ current?.name }},
+                  by severity. Select a column to open its analysis.
+                </p>
+                <app-column-chart
+                  [series]="severitySeries"
+                  [data]="trendColumns()"
+                  [label]="'Issues of ' + current?.name + ' by severity over its latest analyses'"
+                  categoryLabel="Analysis"
+                  [height]="180"
+                />
+              </div>
+            }
+            @if (coverage.length > 1) {
+              <div class="card min-w-0">
+                <h2>Coverage over time</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  Line coverage of the last {{ coverage.length }} analyses of
+                  {{ current?.name }} that uploaded a coverage report. Select a point to open its
+                  analysis, or the axis to switch between the values' range and 0–100%.
+                </p>
+                <app-line-chart
+                  [data]="coverage"
+                  [label]="'Line coverage of ' + current?.name + ' over its latest analyses'"
+                  valueLabel="line coverage"
+                  categoryLabel="Analysis"
+                  [max]="100"
+                  [zoomable]="true"
+                  [format]="formatPercent"
+                  [height]="180"
+                />
+              </div>
+            }
           </div>
         }
       }
