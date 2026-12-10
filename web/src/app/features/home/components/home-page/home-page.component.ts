@@ -14,13 +14,11 @@ import { compactNumber } from '../../../../components/charts/chart-scale';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
-import { SEVERITIES } from '../../../../models/analysis.model';
 import {
   BarPart,
   ChartSeries,
   ColumnDatum,
   LineDatum,
-  SEVERITY_SERIES,
   severityParts,
 } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
@@ -30,15 +28,10 @@ import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
+import { OpenIssuesPanelComponent } from '../open-issues-panel/open-issues-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 
 const DEFAULT_DAYS = 30;
-
-/**
- * Projects in the "open issues by project" chart; the rest are left out, fewest issues first.
- * Projects without open issues (or not analyzed yet) are charted too, after the others.
- */
-const MAX_CHART_PROJECTS = 20;
 
 const KIND_LABELS: Readonly<Record<FindingKind, string>> = {
   Sast: 'Code (SAST)',
@@ -81,6 +74,7 @@ function openOf(project: ProjectHealth): number {
     ColumnChartComponent,
     GateBadgeComponent,
     LineChartComponent,
+    OpenIssuesPanelComponent,
     ProjectPickerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
@@ -102,7 +96,6 @@ export class HomePageComponent {
 
   protected readonly ranges = OVERVIEW_RANGES;
   protected readonly gateSeries = GATE_SERIES;
-  protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
   protected readonly format = compactNumber;
   protected readonly overview = inject(OverviewService).overview(this.days);
   /** Only for the branches and merge requests in use, which the overview leaves out. */
@@ -122,7 +115,7 @@ export class HomePageComponent {
   private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);
   private pendingSaves = 0;
   private saving: Promise<unknown> = Promise.resolve();
-  /** Projects the user hid from the "open issues by project" chart, saved for them on the server. */
+  /** Projects the user hid from the "open issues by project" panel, saved for them on the server. */
   protected readonly hiddenProjects = computed(
     () => this.hiddenDraft() ?? this.auth.user()?.overview.hiddenProjects ?? [],
   );
@@ -203,21 +196,6 @@ export class HomePageComponent {
           Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
           a.name.localeCompare(b.name),
       );
-    const chartProjects = shownProjects.slice(0, MAX_CHART_PROJECTS);
-    const openByProject: ColumnDatum[] = chartProjects.map((p) => {
-      const latest = p.latestMainAnalysis;
-      return {
-        key: p.id,
-        label: p.name.length > 14 ? `${p.name.slice(0, 13)}…` : p.name,
-        title: p.name,
-        note: latest
-          ? `Quality gate ${latest.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${latest.newIssues} new, ${latest.fixedIssues} fixed`
-          : 'Not analyzed yet',
-        values: Object.fromEntries(p.severities.map((s) => [s.severity, s.count])),
-        link: ['/projects', p.id],
-      };
-    });
-
     const day = (date: string, pattern: string) =>
       formatDate(date.includes('T') ? date : `${date}T00:00:00Z`, pattern, this.locale, 'UTC');
     const openTrend: LineDatum[] = overview.trend.map((d) => ({
@@ -252,8 +230,7 @@ export class HomePageComponent {
       severityParts: severityParts(overview.severities),
       kinds,
       pickable,
-      openByProject,
-      chartTruncated: shownProjects.length > chartProjects.length,
+      shownProjects,
       openTrend,
       scansPerDay,
     };
@@ -268,7 +245,7 @@ export class HomePageComponent {
 
   /**
    * Shows the user's pick at once and saves it for them. Saves run one after another, so the last
-   * pick is the one kept; when one fails, the chart goes back to what is saved.
+   * pick is the one kept; when one fails, the panel goes back to what is saved.
    */
   protected setHiddenProjects(hidden: readonly string[]): void {
     this.hiddenDraft.set(hidden);

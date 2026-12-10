@@ -146,11 +146,8 @@ describe('HomePageComponent', () => {
   it('charts open issues by project, severity and kind, and the trends', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const columns = element.querySelectorAll('app-column-chart svg');
-    expect(columns.length).toBe(2);
-    expect(columns[0].getAttribute('aria-label')).toContain(
-      'Open issues by project and severity: 3 columns, from zeta to idle',
-    );
+    expect(element.querySelectorAll('app-column-chart svg').length).toBe(1); // scans per day
+    expect(element.querySelectorAll('app-open-issues-panel .stat-tile').length).toBe(3);
     expect(element.querySelector('app-line-chart svg')?.getAttribute('aria-label')).toContain(
       '6 open issues on Fri, Dec 4, 2026',
     );
@@ -167,26 +164,29 @@ describe('HomePageComponent', () => {
     expect(kinds).toEqual(['Code (SAST) 0', 'Dependencies 4', 'Secrets 2']);
   });
 
-  it('charts projects without open issues too, after the others', async () => {
+  it('shows projects without open issues too, after the others', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const chart = element.querySelector('app-column-chart')!;
-    const rows = [...chart.querySelectorAll('tbody tr')].map((row) =>
-      text(row.querySelector('th')),
-    );
-    expect(rows).toEqual(['zeta', 'alpha', 'idle']);
+    const tiles = [...element.querySelectorAll('app-open-issues-panel .stat-tile')];
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
+      '/projects/p-zeta',
+      '/projects/p-alpha',
+      '/projects/p-idle',
+    ]);
   });
 
   it("hides the projects the user hid, and saves the user's pick", async () => {
     await loadSession(http, currentUser({ overview: { hiddenProjects: ['p-zeta'] } }));
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
-    const chartLabel = () =>
-      element.querySelector('app-column-chart svg')?.getAttribute('aria-label');
+    const shown = () =>
+      [...element.querySelectorAll('app-open-issues-panel .stat-tile')].map((t) =>
+        t.getAttribute('href'),
+      );
 
-    expect(chartLabel()).toContain('2 columns, from alpha to idle');
+    expect(shown()).toEqual(['/projects/p-alpha', '/projects/p-idle']);
     const picker = element.querySelector<HTMLButtonElement>('app-project-picker button')!;
-    expect(picker.getAttribute('aria-label')).toBe('Projects in the chart: 2 of 3 shown');
+    expect(picker.getAttribute('aria-label')).toBe('Projects in the panel: 2 of 3 shown');
 
     picker.click();
     fixture.detectChanges();
@@ -201,14 +201,14 @@ describe('HomePageComponent', () => {
     boxes[1].click(); // hide idle
     fixture.detectChanges();
 
-    expect(chartLabel()).toContain('1 columns'); // shown at once
+    expect(shown()).toEqual(['/projects/p-alpha']); // shown at once
     await Promise.resolve();
     const save = http.expectOne('/api/auth/preferences');
     expect(save.request.method).toBe('PUT');
     expect(save.request.body).toEqual({ overview: { hiddenProjects: ['p-zeta', 'p-idle'] } });
     save.flush(currentUser({ overview: { hiddenProjects: ['p-zeta', 'p-idle'] } }));
     await fixture.whenStable();
-    expect(chartLabel()).toContain('1 columns');
+    expect(shown()).toEqual(['/projects/p-alpha']);
   });
 
   it('says so when every project is hidden', async () => {
@@ -219,7 +219,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('Every project is hidden.');
-    expect(element.querySelectorAll('app-column-chart').length).toBe(1); // only scans per day
+    expect(element.querySelector('app-open-issues-panel')).toBeNull();
   });
 
   it('opens the projects with issues of a selected severity', async () => {
