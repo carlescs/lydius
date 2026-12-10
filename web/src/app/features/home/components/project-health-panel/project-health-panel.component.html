@@ -1,0 +1,92 @@
+<div class="flex flex-wrap items-center gap-2 text-sm">
+  <span class="text-fg-muted" id="health-sort-label">Sort by</span>
+  <div
+    class="inline-flex rounded-md border border-line p-0.5"
+    role="group"
+    aria-labelledby="health-sort-label"
+  >
+    @for (s of sorts; track s.key) {
+      <button
+        type="button"
+        class="cursor-pointer rounded px-2.5 py-1 font-medium transition-colors"
+        [class]="s.key === sort() ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'"
+        [attr.aria-pressed]="s.key === sort()"
+        (click)="sort.set(s.key)"
+      >
+        {{ s.label }}
+      </button>
+    }
+  </div>
+</div>
+
+<div role="table" aria-label="Code issues and dependency advisories by project">
+  <div
+    role="row"
+    class="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)] gap-x-6 border-b border-line pb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase sm:grid"
+  >
+    <span role="columnheader">Project</span>
+    <span role="columnheader">Code issues</span>
+    <span role="columnheader">Dependency advisories</span>
+  </div>
+  <ul class="flex flex-col divide-y divide-line" role="rowgroup">
+    @for (r of rows(); track r.id) {
+      <li
+        role="row"
+        class="grid grid-cols-2 items-start gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)] sm:items-center sm:gap-x-6"
+      >
+        <div role="cell" class="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1">
+          <a class="truncate font-medium" [routerLink]="['/projects', r.id]" [title]="r.name">{{
+            r.name
+          }}</a>
+          @if (r.gateFailed) {
+            <span
+              class="shrink-0 rounded-full bg-danger-soft px-1.5 text-[0.6875rem] font-semibold text-danger"
+              title="Quality gate failed"
+              ><span class="sr-only">, quality gate </span>Failing</span
+            >
+          } @else if (!r.analyzed) {
+            <span class="shrink-0 text-xs text-fg-muted">not analyzed</span>
+          }
+        </div>
+
+        @for (f of r.figures; track f.key) {
+          <div role="cell" class="min-w-0">
+            <a
+              class="group flex min-w-0 flex-col gap-1 rounded-md no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              [style.--stat-tone]="f.tone"
+              [routerLink]="['/projects', r.id, f.path]"
+            >
+              <span class="text-xs text-fg-muted sm:sr-only">{{ f.label }}</span>
+              <span class="flex items-baseline gap-2">
+                <span class="stat-value !text-2xl">{{ f.value }}</span>
+                <span class="truncate text-xs text-fg-muted">{{ f.detail }}</span>
+              </span>
+              @if (f.open > 0) {
+                <app-segmented-bar
+                  variant="thin"
+                  [parts]="f.parts"
+                  [label]="f.label + ' of ' + r.name + ' by severity'"
+                />
+              } @else {
+                <span class="block" aria-hidden="true">
+                  <span class="block h-2 rounded-full bg-[var(--stat-tone)] opacity-25"></span>
+                </span>
+              }
+            </a>
+          </div>
+        }
+      </li>
+    }
+  </ul>
+</div>
+
+@if (collapsible()) {
+  <button
+    type="button"
+    class="btn self-start"
+    [attr.aria-expanded]="expanded()"
+    (click)="expanded.set(!expanded())"
+  >
+    {{ expanded() ? 'Show fewer projects' : 'Show all ' + total() + ' projects' }}
+  </button>
+}
