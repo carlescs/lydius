@@ -20,12 +20,13 @@ describe('PasskeysCardComponent', () => {
     isBackedUp: true,
   };
 
-  async function render(passkeys: Passkey[]): Promise<void> {
+  async function render(passkeys: Passkey[], enabled = true): Promise<void> {
     fixture = TestBed.createComponent(PasskeysCardComponent);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/auth/passkeys').flush(passkeys);
+    http.expectOne('/api/auth/passkey/status').flush({ enabled });
     await fixture.whenStable();
   }
 
@@ -106,6 +107,14 @@ describe('PasskeysCardComponent', () => {
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain('removed');
     http.expectOne('/api/auth/passkeys').flush([]);
+  });
+
+  it('offers only removing while an admin has turned passkeys off', async () => {
+    await render([laptop], false);
+
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('[role="note"]')?.textContent).toContain('turned passkeys off');
+    expect(button('Remove')).toBeDefined();
   });
 
   it('says so when the browser cannot create passkeys', async () => {

@@ -16,6 +16,7 @@ describe('QualityGateSettingsPageComponent', () => {
     TestBed.tick();
     http.expectOne('/api/admin/settings').flush({
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 90,
       qualityGate,
@@ -66,6 +67,7 @@ describe('QualityGateSettingsPageComponent', () => {
     });
     patch.flush({
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 90,
       qualityGate: patch.request.body.qualityGate,
@@ -100,6 +102,7 @@ describe('QualityGateSettingsPageComponent', () => {
     expect(patch.request.body).toEqual({ qualityGate: DEFAULT_QUALITY_GATE_POLICY });
     patch.flush({
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 90,
       qualityGate: DEFAULT_QUALITY_GATE_POLICY,

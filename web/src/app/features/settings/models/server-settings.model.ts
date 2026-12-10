@@ -5,6 +5,8 @@ import { SeverityOverrides } from '../../rules/models/rule.model';
 export interface ServerSettings {
   /** Whether `/mcp` answers and users may make access tokens for it (ADR 0031). */
   readonly mcpEnabled: boolean;
+  /** Whether people may sign in with passkeys and add new ones (ADR 0054). On by default. */
+  readonly passkeysEnabled: boolean;
   /** Default number of days a branch or merge request stays in a project's default list (`0` = all). */
   readonly activeBranchWindowDays: number;
   /** Days historical analyses are kept before background cleanup (`0` = keep forever). */

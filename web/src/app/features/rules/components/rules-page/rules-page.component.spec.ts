@@ -36,6 +36,7 @@ describe('RulesPageComponent', () => {
   function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings {
     return {
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 0,
       qualityGate: { conditions: [] },

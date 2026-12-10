@@ -14,6 +14,7 @@ internal static class ServerSettingsEndpoints
 {
     public sealed record ServerSettingsResponse(
         bool McpEnabled,
+        bool PasskeysEnabled,
         int ActiveBranchWindowDays,
         int AnalysisRetentionDays,
         QualityGatePolicy QualityGate,
@@ -25,6 +26,7 @@ internal static class ServerSettingsEndpoints
     /// </summary>
     public sealed record UpdateServerSettingsRequest(
         bool? McpEnabled = null,
+        bool? PasskeysEnabled = null,
         int? ActiveBranchWindowDays = null,
         int? AnalysisRetentionDays = null,
         QualityGatePolicy? QualityGate = null,
@@ -37,6 +39,7 @@ internal static class ServerSettingsEndpoints
             var settings = await ServerSettingsStore.GetAsync(db, ct);
             return new ServerSettingsResponse(
                 settings.McpEnabled,
+                settings.PasskeysEnabled,
                 settings.ActiveBranchWindowDays,
                 settings.AnalysisRetentionDays,
                 settings.QualityGate,
@@ -96,6 +99,11 @@ internal static class ServerSettingsEndpoints
             settings.McpEnabled = mcpEnabled;
         }
 
+        if (request.PasskeysEnabled is { } passkeysEnabled)
+        {
+            settings.PasskeysEnabled = passkeysEnabled;
+        }
+
         if (request.ActiveBranchWindowDays is { } windowDays)
         {
             settings.ActiveBranchWindowDays = windowDays;
@@ -114,6 +122,7 @@ internal static class ServerSettingsEndpoints
         await db.SaveChangesAsync(ct);
         return Results.Ok(new ServerSettingsResponse(
             settings.McpEnabled,
+            settings.PasskeysEnabled,
             settings.ActiveBranchWindowDays,
             settings.AnalysisRetentionDays,
             settings.QualityGate,
@@ -130,6 +139,15 @@ internal static class ServerSettingsStore
 
     public static async Task<bool> McpEnabledAsync(LydiusDbContext db, CancellationToken ct) =>
         await db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.SingletonId).Select(s => s.McpEnabled).SingleOrDefaultAsync(ct);
+
+    /// <summary>Whether passkeys sign people in and may be added (ADR 0054). On when there is no row.</summary>
+    public static async Task<bool> PasskeysEnabledAsync(LydiusDbContext db, CancellationToken ct) =>
+        await db.ServerSettings
+            .AsNoTracking()
+            .Where(s => s.Id == ServerSettings.SingletonId)
+            .Select(s => (bool?)s.PasskeysEnabled)
+            .SingleOrDefaultAsync(ct)
+        ?? true;
 
     public static async Task<int> ActiveBranchWindowDaysAsync(LydiusDbContext db, CancellationToken ct) =>
         await db.ServerSettings
