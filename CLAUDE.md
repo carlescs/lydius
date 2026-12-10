@@ -16,7 +16,7 @@ dotnet ef migrations add <Name> --project src/Lydius.Data --output-dir Migration
 cd web && npm start                            # http://localhost:4200, proxies /api to :5080
 cd web && npm test
 cd web && npx prettier --write "src/**/*.{ts,html,css}"
-node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
+node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs scripts/site/*.test.mjs
 ```
 
 ## Conventions
