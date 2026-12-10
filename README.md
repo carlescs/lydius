@@ -4,6 +4,8 @@ Self-hostable code quality and security platform: static analysis (SAST), depend
 
 > Early development — see [docs/PLAN.md](docs/PLAN.md) for scope and milestones.
 
+Website: https://carlescs.github.io/lydius/ (source in `site/`, ADR 0055).
+
 ## Layout
 
 | Path | What |
@@ -18,6 +20,7 @@ Self-hostable code quality and security platform: static analysis (SAST), depend
 | `tests/` | xUnit test projects and fixture repos |
 | `deploy/` | Docker Compose and Dockerfiles |
 | `docs/` | Plan and architecture decision records |
+| `site/` | The GitHub Pages website (the rules reference is generated from the rule sources) |
 
 ## Getting started
 

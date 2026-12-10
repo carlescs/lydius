@@ -1,0 +1,106 @@
+// Reads the [LydiusRule(...)] attributes from the C# sources, so the website's rules reference
+// never needs a hand-kept list (ADR 0055).
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+export function* csFiles(dir) {
+  for (const name of readdirSync(dir)) {
+    if (name === 'bin' || name === 'obj' || name === 'node_modules') continue;
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) yield* csFiles(path);
+    else if (name.endsWith('.cs')) yield path;
+  }
+}
+
+/** Splits attribute arguments on top-level commas, keeping string literals (and `+` joins) intact. */
+function splitArgs(text) {
+  const args = [];
+  let current = '';
+  let inString = false;
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      current += c;
+      if (c === '\\') current += text[++i];
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+      current += c;
+    } else if (c === '(' || c === '[') {
+      depth++;
+      current += c;
+    } else if (c === ')' || c === ']') {
+      depth--;
+      current += c;
+    } else if (c === ',' && depth === 0) {
+      args.push(current.trim());
+      current = '';
+    } else current += c;
+  }
+  if (current.trim()) args.push(current.trim());
+  return args;
+}
+
+function literal(expr) {
+  const parts = [...expr.matchAll(/"((?:[^"\\]|\\.)*)"/g)];
+  if (parts.length === 0) return undefined;
+  return parts.map((m) => JSON.parse(`"${m[1]}"`)).join('');
+}
+
+/** String constants (`const string RuleId = "csharp/x";`), by name, so ids held in constants resolve. */
+export function parseConstants(source) {
+  const map = new Map();
+  for (const m of source.matchAll(/const\s+string\s+(\w+)\s*=\s*("(?:[^"\\]|\\.)*")\s*;/g)) map.set(m[1], JSON.parse(m[2]));
+  return map;
+}
+
+export function parseRules(source, constants = new Map()) {
+  const rules = [];
+  let from = 0;
+  for (;;) {
+    const start = source.indexOf('[LydiusRule(', from);
+    if (start < 0) break;
+    let i = start + '[LydiusRule('.length;
+    let depth = 1;
+    let inString = false;
+    const begin = i;
+    for (; i < source.length && depth > 0; i++) {
+      const c = source[i];
+      if (inString) {
+        if (c === '\\') i++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === '(') depth++;
+      else if (c === ')') depth--;
+    }
+    from = i;
+    const args = splitArgs(source.slice(begin, i - 1));
+    const named = Object.fromEntries(
+      args.filter((a) => /^\w+\s*=/.test(a)).map((a) => [a.split('=')[0].trim(), literal(a)]),
+    );
+    const positional = args.filter((a) => !/^\w+\s*=/.test(a));
+    const [id, kind, name, severity, description] = positional;
+    const ruleId = literal(id ?? '') ?? constants.get((id ?? '').split('.').pop());
+    if (!ruleId) continue; // an id held in a constant: skipped rather than guessed
+    rules.push({
+      id: ruleId,
+      kind: kind.replace('FindingKind.', ''),
+      name: literal(name),
+      severity: severity.replace('Severity.', ''),
+      description: literal(description),
+      group: named.Group ?? null,
+      helpUri: named.HelpUri ?? null,
+    });
+  }
+  return rules;
+}
+
+export function readRules(srcDir) {
+  const texts = [...csFiles(srcDir)].map((file) => readFileSync(file, 'utf8'));
+  const constants = new Map();
+  for (const text of texts) for (const [k, v] of parseConstants(text)) constants.set(k, v);
+  const rules = [];
+  for (const text of texts) if (text.includes('[LydiusRule(')) rules.push(...parseRules(text, constants));
+  return rules.sort((a, b) => a.id.localeCompare(b.id));
+}
