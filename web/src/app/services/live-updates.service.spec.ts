@@ -23,6 +23,7 @@ vi.mock('@microsoft/signalr', () => ({
     build() {
       return {
         on: (name: string, handler: (change: unknown) => void) => (hub.handlers[name] = handler),
+        state: 'Disconnected',
         onreconnected: vi.fn(),
         onreconnecting: vi.fn(),
         onclose: vi.fn(),

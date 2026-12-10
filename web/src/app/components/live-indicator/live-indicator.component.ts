@@ -1,0 +1,18 @@
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { LiveUpdatesService } from '../../services/live-updates.service';
+
+/**
+ * Whether the page is kept up to date (ADR 0056): a green dot and "Live" while connected, an amber pulsing dot and
+ * "Reconnecting…" once the connection is lost, which a click retries at once. Nothing is shown until the first
+ * attempt has had its answer, so a page does not flash a warning while it opens. `compact` shows the dot alone.
+ */
+@Component({
+  selector: 'app-live-indicator',
+  templateUrl: './live-indicator.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LiveIndicatorComponent {
+  protected readonly live = inject(LiveUpdatesService);
+  /** Dot only, for the collapsed sidebar. */
+  readonly compact = input(false);
+}

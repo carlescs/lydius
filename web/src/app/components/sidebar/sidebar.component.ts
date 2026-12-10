@@ -16,6 +16,7 @@ import { AuthService } from '../../services/auth.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { BrandComponent } from '../brand/brand.component';
 import { IconComponent, IconName } from '../icon/icon.component';
+import { LiveIndicatorComponent } from '../live-indicator/live-indicator.component';
 
 interface NavItem {
   readonly label: string;
@@ -39,6 +40,7 @@ interface NavItem {
     CdkTrapFocus,
     BrandComponent,
     IconComponent,
+    LiveIndicatorComponent,
   ],
   templateUrl: './sidebar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
