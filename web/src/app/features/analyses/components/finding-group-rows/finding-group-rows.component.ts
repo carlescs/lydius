@@ -46,7 +46,7 @@ export class FindingGroupRowsComponent {
   readonly open = input(false);
   /** The table's row template, given the finding as `$implicit`. */
   readonly rowTemplate = input.required<TemplateRef<unknown>>();
-  readonly toggle = output<void>();
+  readonly toggled = output<void>();
 
   protected readonly limit = signal(GROUP_ROWS_STEP);
   protected readonly maximum = GROUP_ROWS_MAX;
