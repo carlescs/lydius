@@ -12,6 +12,12 @@ import { SkeletonComponent } from '../../../../components/skeleton/skeleton.comp
 
 export type ProjectSettingsSection = 'general' | 'rules' | 'quality-gate';
 
+const SECTION_NAMES: Record<ProjectSettingsSection, string> = {
+  general: 'Settings',
+  rules: 'Rules',
+  'quality-gate': 'Quality gate',
+};
+
 /**
  * `/settings/projects/:projectId[/rules|/quality-gate]`: a project's settings, General (name,
  * repository, main branch, CI token, deletion), Rules (which rules run) and Quality gate (pass/fail
@@ -40,7 +46,10 @@ export class ProjectSettingsPageComponent {
   readonly section = input<ProjectSettingsSection>('general');
 
   protected readonly project = inject(ProjectsService).project(this.projectId);
-  private readonly tabTitle = pageTitle(this.project, (p) => ['Settings', p.name]);
+  private readonly tabTitle = pageTitle(this.project, (p) => [
+    SECTION_NAMES[this.section()],
+    p.name,
+  ]);
 
   constructor() {
     const sidebar = inject(SidebarService);

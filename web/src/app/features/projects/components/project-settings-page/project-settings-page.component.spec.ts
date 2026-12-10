@@ -1,3 +1,4 @@
+import { Title } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -83,6 +84,7 @@ describe('ProjectSettingsPageComponent', () => {
 
     expect(element.querySelector('app-project-settings')).toBeNull();
     expect(element.querySelectorAll('app-project-rules input[type="checkbox"]').length).toBe(6);
+    expect(TestBed.inject(Title).getTitle()).toBe('Rules · alpha · Lydius');
   });
 
   it('shows the project quality gate in the Quality gate section', async () => {
@@ -91,6 +93,7 @@ describe('ProjectSettingsPageComponent', () => {
 
     expect(element.querySelector('app-project-settings')).toBeNull();
     expect(element.querySelector('app-project-quality-gate')).toBeTruthy();
+    expect(TestBed.inject(Title).getTitle()).toBe('Quality gate · alpha · Lydius');
   });
 
   it('reloads the project after saving', async () => {

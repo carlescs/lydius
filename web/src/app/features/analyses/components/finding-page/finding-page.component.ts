@@ -30,6 +30,7 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
 import { isShortcutKey } from '../../../../services/keyboard';
+import { useShortcuts } from '../../../../services/shortcuts.service';
 import { ToastService } from '../../../../services/toast.service';
 import { RulesService } from '../../../rules/services/rules.service';
 import {
@@ -235,6 +236,10 @@ export class FindingPageComponent {
   }
 
   /** `j` opens the next finding of the list and `k` the previous one, as in most review tools. */
+  private readonly shortcuts = useShortcuts([
+    { keys: ['j'], action: 'Next finding' },
+    { keys: ['k'], action: 'Previous finding' },
+  ]);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   /** Set by `j`/`k`: once the next finding shows, focus goes to its heading, so readers hear it. */
   private focusHeading = false;
