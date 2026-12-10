@@ -19,6 +19,8 @@ import { IconComponent } from '../../../../components/icon/icon.component';
 import { MergeRequestSummary } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 /**
  * `/projects/:projectId/merge-requests?all=true&q=…&gate=Failed&order=new`: lists the merge/pull requests analyzed
@@ -28,6 +30,8 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 @Component({
   selector: 'app-merge-requests-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     GateBadgeComponent,

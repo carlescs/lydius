@@ -7,6 +7,7 @@ import { clickDialogButton } from '../../../../testing/dialogs';
 import { loadSession } from '../../../../testing/session';
 import { AccessToken, AccessTokens } from '../../models/access-token.model';
 import { AccessTokensCardComponent } from './access-tokens-card.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('AccessTokensCardComponent', () => {
   let http: HttpTestingController;
@@ -129,7 +130,7 @@ describe('AccessTokensCardComponent', () => {
     http.expectOne({ method: 'DELETE', url: '/api/auth/tokens/tok-1' }).flush(null);
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('revoked');
+    expect(toastMessages()).toContain('revoked');
     http.expectOne('/api/auth/tokens').flush(tokens());
   });
 

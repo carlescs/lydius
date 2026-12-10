@@ -8,6 +8,8 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { RulesService } from '../../../rules/services/rules.service';
 import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
 import { AnalysesService } from '../../services/analyses.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 /**
  * `/analyses/:analysisId/fixed/:findingId`: a finding of the baseline that the analysis no longer
@@ -18,6 +20,8 @@ import { AnalysesService } from '../../services/analyses.service';
 @Component({
   selector: 'app-fixed-finding-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     RouterLink,
     CodeDiffComponent,
     CodeViewerComponent,

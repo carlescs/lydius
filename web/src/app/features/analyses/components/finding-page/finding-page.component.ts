@@ -26,6 +26,7 @@ import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
+import { ToastService } from '../../../../services/toast.service';
 import { RulesService } from '../../../rules/services/rules.service';
 import {
   ADVISORY_KINDS,
@@ -48,6 +49,8 @@ import {
   DismissDialogComponent,
   DismissDialogData,
 } from '../dismiss-dialog/dismiss-dialog.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
@@ -73,6 +76,8 @@ export interface FindingNeighbour {
 @Component({
   selector: 'app-finding-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     LowerCasePipe,
     RouterLink,
@@ -93,6 +98,7 @@ export class FindingPageComponent {
   private readonly service = inject(AnalysesService);
   private readonly dialog = inject(Dialog);
   private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
 
   /** Route parameters. */
   readonly analysisId = input.required<string>();
@@ -376,6 +382,7 @@ export class FindingPageComponent {
     const dismissal = await firstValueFrom(ref.closed);
     if (dismissal) {
       this.setDismissal(dismissal);
+      this.toasts.show('Finding dismissed. It no longer counts from the branch’s next scan.');
     }
   }
 
@@ -394,6 +401,7 @@ export class FindingPageComponent {
     try {
       await this.service.reopen(this.analysisId(), d.finding.id);
       this.setDismissal(null);
+      this.toasts.show('Finding reopened.');
     } catch (error) {
       this.actionError.set(apiErrorMessage(error, 'The finding could not be reopened.'));
     } finally {

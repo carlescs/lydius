@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
@@ -22,10 +22,13 @@
 
     @if (!analysis()) {
       <p class="message">
-        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token:
+        <a [routerLink]="['/projects', detail.id]">see how</a>.
       </p>
     } @else if (dependencies.error()) {
-      <p class="message-error" role="alert">Could not load the dependencies.</p>
+      <app-load-error (retry)="dependencies.reload()"
+        >Could not load the dependencies.</app-load-error
+      >
     } @else if (dependencies.hasValue()) {
       @let list = dependencies.value();
       @if (list.items.length === 0) {
@@ -522,9 +525,9 @@
         </div>
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton shape="table" />
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   }
 </section>

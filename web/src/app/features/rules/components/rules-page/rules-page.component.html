@@ -19,7 +19,7 @@
       <p class="message-error" role="alert">{{ message }}</p>
     }
     @if (plugins.error()) {
-      <p class="message-error" role="alert">Could not load the plugins.</p>
+      <app-load-error (retry)="plugins.reload()">Could not load the plugins.</app-load-error>
     } @else if (plugins.value(); as list) {
       <p class="sub">
         Read from <code class="break-all">{{ list.pluginsPath }}</code>
@@ -49,14 +49,14 @@
         </p>
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton />
     }
   </div>
 
   @if (rules.error()) {
-    <p class="message-error" role="alert">Could not load the rules.</p>
+    <app-load-error (retry)="rules.reload()">Could not load the rules.</app-load-error>
   } @else if (rules.isLoading() && rules.value().length === 0) {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   } @else {
     <div
       class="card flex flex-col gap-3"
@@ -108,11 +108,8 @@
       @if (saveError(); as message) {
         <p class="message-error" role="alert">{{ message }}</p>
       }
-      @if (saveNotice(); as message) {
-        <p class="message" role="status">{{ message }}</p>
-      }
       @if (settings.error()) {
-        <p class="message-error" role="alert">Could not load the severities.</p>
+        <app-load-error (retry)="settings.reload()">Could not load the severities.</app-load-error>
       }
     </div>
 

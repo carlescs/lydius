@@ -9,10 +9,18 @@ import { AuthService } from './services/auth.service';
 import { LiveUpdatesService } from './services/live-updates.service';
 import { SidebarService } from './services/sidebar.service';
 import { ThemeService } from './services/theme.service';
+import { ToastOutletComponent } from './components/toast-outlet/toast-outlet.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, BrandComponent, HeaderComponent, IconComponent, SidebarComponent],
+  imports: [
+    ToastOutletComponent,
+    RouterOutlet,
+    BrandComponent,
+    HeaderComponent,
+    IconComponent,
+    SidebarComponent,
+  ],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-h-dvh' },

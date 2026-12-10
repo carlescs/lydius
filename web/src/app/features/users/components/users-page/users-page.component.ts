@@ -13,6 +13,9 @@ import { UserSummary } from '../../models/user.model';
 import { UsersService } from '../../services/users.service';
 import { NewUserDialogComponent } from '../new-user-dialog/new-user-dialog.component';
 import { ResetPasswordDialogComponent } from '../reset-password-dialog/reset-password-dialog.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { ToastService } from '../../../../services/toast.service';
 
 /**
  * Admins list, add and remove users, change their role and reset their password. `?q=…&role=admin` searches
@@ -20,11 +23,12 @@ import { ResetPasswordDialogComponent } from '../reset-password-dialog/reset-pas
  */
 @Component({
   selector: 'app-users-page',
-  imports: [DatePipe, IconComponent, ListToolbarComponent],
+  imports: [SkeletonComponent, LoadErrorComponent, DatePipe, IconComponent, ListToolbarComponent],
   templateUrl: './users-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UsersPageComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(UsersService);
   private readonly dialogs = inject(DialogService);
   private readonly dialog = inject(Dialog);
@@ -41,7 +45,6 @@ export class UsersPageComponent {
   protected readonly currentUser = inject(AuthService).user;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   protected readonly shown = computed(() => {
     const search = this.q().trim().toLowerCase();
@@ -133,7 +136,6 @@ export class UsersPageComponent {
   private async run(action: () => Promise<unknown>, success: string): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
     try {
       await action();
       this.show(success);
@@ -147,6 +149,6 @@ export class UsersPageComponent {
 
   private show(message: string): void {
     this.error.set(null);
-    this.notice.set(message);
+    this.toasts.show(message);
   }
 }

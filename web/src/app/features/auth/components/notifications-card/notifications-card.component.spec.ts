@@ -8,6 +8,7 @@ import { loadSession } from '../../../../testing/session';
 import { PushDevice } from '../../models/push-device.model';
 import { PUSH_ENVIRONMENT, PushEnvironment } from '../../services/push-notifications.service';
 import { NotificationsCardComponent } from './notifications-card.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('NotificationsCardComponent', () => {
   let http: HttpTestingController;
@@ -82,7 +83,7 @@ describe('NotificationsCardComponent', () => {
       .flush([{ ...phone, endpoint: 'https://fcm.googleapis.com/fcm/send/new' }]);
     await settle();
 
-    expect(element.textContent).toContain('Notifications are on for Chrome on Android.');
+    expect(toastMessages()).toContain('Notifications are on for Chrome on Android.');
     expect(element.querySelector('li')?.textContent).toContain('(this device)');
     expect(button('Turn on for this device')).toBeUndefined();
     expect(button('Send a test notification')).toBeDefined();
@@ -134,7 +135,7 @@ describe('NotificationsCardComponent', () => {
     await settle();
     http.expectOne('/api/auth/push/subscriptions').flush([phone]);
     await settle();
-    expect(element.textContent).toContain('Test notification sent to your device.');
+    expect(toastMessages()).toContain('Test notification sent to your device.');
 
     button('Remove')!.click();
     await settle();
@@ -146,7 +147,7 @@ describe('NotificationsCardComponent', () => {
     await settle();
     http.expectOne('/api/auth/push/subscriptions').flush([]);
     await settle();
-    expect(element.textContent).toContain('Notifications are off for Chrome on Android.');
+    expect(toastMessages()).toContain('Notifications are off for Chrome on Android.');
   });
 
   it('turns this device off without asking and unsubscribes it', async () => {

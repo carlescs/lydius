@@ -14,6 +14,9 @@ import {
   MIN_BRANCH_WINDOW_DAYS,
 } from '../../../projects/models/project.model';
 import { ServerSettingsService } from '../../services/server-settings.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { ToastService } from '../../../../services/toast.service';
 
 export const DEFAULT_ANALYSIS_RETENTION_DAYS = 90;
 export const MIN_ANALYSIS_RETENTION_DAYS = 0;
@@ -22,11 +25,12 @@ export const MAX_ANALYSIS_RETENTION_DAYS = 3650;
 /** `/settings/server`: server-wide switches and defaults. */
 @Component({
   selector: 'app-server-settings-page',
-  imports: [RouterLink],
+  imports: [SkeletonComponent, LoadErrorComponent, RouterLink],
   templateUrl: './server-settings-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ServerSettingsPageComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(ServerSettingsService);
 
   protected readonly minWindowDays = MIN_BRANCH_WINDOW_DAYS;
@@ -37,12 +41,10 @@ export class ServerSettingsPageComponent {
   protected readonly settings = this.service.settings();
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   protected readonly windowDaysInput = signal(String(DEFAULT_BRANCH_WINDOW_DAYS));
   protected readonly windowSaving = signal(false);
   protected readonly windowError = signal<string | null>(null);
-  protected readonly windowNotice = signal<string | null>(null);
   protected readonly windowDaysUnchanged = computed(() => {
     const current = this.settings.value();
     return !!current && this.windowDaysInput().trim() === String(current.activeBranchWindowDays);
@@ -51,7 +53,6 @@ export class ServerSettingsPageComponent {
   protected readonly retentionDaysInput = signal(String(DEFAULT_ANALYSIS_RETENTION_DAYS));
   protected readonly retentionSaving = signal(false);
   protected readonly retentionError = signal<string | null>(null);
-  protected readonly retentionNotice = signal<string | null>(null);
   protected readonly retentionDaysUnchanged = computed(() => {
     const current = this.settings.value();
     return !!current && this.retentionDaysInput().trim() === String(current.analysisRetentionDays);
@@ -70,11 +71,10 @@ export class ServerSettingsPageComponent {
   protected async setMcp(input: HTMLInputElement): Promise<void> {
     this.saving.set(true);
     this.error.set(null);
-    this.notice.set(null);
     try {
       const saved = await this.service.update({ mcpEnabled: input.checked });
       this.settings.set(saved);
-      this.notice.set(
+      this.toasts.show(
         saved.mcpEnabled
           ? 'MCP is on. Users can make access tokens on their account page.'
           : 'MCP is off. Existing access tokens stop working until it is turned on again.',
@@ -100,17 +100,15 @@ export class ServerSettingsPageComponent {
       this.windowError.set(
         `Enter a whole number between ${MIN_BRANCH_WINDOW_DAYS} and ${MAX_BRANCH_WINDOW_DAYS} (0 shows all).`,
       );
-      this.windowNotice.set(null);
       return;
     }
 
     this.windowSaving.set(true);
     this.windowError.set(null);
-    this.windowNotice.set(null);
     try {
       const saved = await this.service.update({ activeBranchWindowDays: parsed });
       this.settings.set(saved);
-      this.windowNotice.set(
+      this.toasts.show(
         saved.activeBranchWindowDays === 0
           ? 'Saved. Projects show all branches and merge requests by default.'
           : `Saved. Projects show branches and merge requests analyzed in the last ${saved.activeBranchWindowDays} day(s) by default.`,
@@ -135,17 +133,15 @@ export class ServerSettingsPageComponent {
       this.retentionError.set(
         `Enter a whole number between ${MIN_ANALYSIS_RETENTION_DAYS} and ${MAX_ANALYSIS_RETENTION_DAYS} (0 keeps all).`,
       );
-      this.retentionNotice.set(null);
       return;
     }
 
     this.retentionSaving.set(true);
     this.retentionError.set(null);
-    this.retentionNotice.set(null);
     try {
       const saved = await this.service.update({ analysisRetentionDays: parsed });
       this.settings.set(saved);
-      this.retentionNotice.set(
+      this.toasts.show(
         saved.analysisRetentionDays === 0
           ? 'Saved. All historical analyses are kept indefinitely.'
           : `Saved. Historical analyses older than ${saved.analysisRetentionDays} day(s) are cleaned up automatically.`,

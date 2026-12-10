@@ -1,11 +1,13 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header [project]="detail" [showBranchPicker]="false" />
 
     @if (mergeRequests.error()) {
-      <p class="message-error" role="alert">Could not load the merge requests.</p>
+      <app-load-error (retry)="mergeRequests.reload()"
+        >Could not load the merge requests.</app-load-error
+      >
     } @else if (mergeRequests.value(); as result) {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -162,9 +164,9 @@
         </div>
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton shape="table" />
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   }
 </section>

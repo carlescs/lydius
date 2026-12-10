@@ -7,6 +7,8 @@ import { AuthService } from '../../../../services/auth.service';
 import { DialogService } from '../../../../services/dialog.service';
 import { PushDevice } from '../../models/push-device.model';
 import { PushNotificationsService } from '../../services/push-notifications.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { ToastService } from '../../../../services/toast.service';
 
 /**
  * Push notifications on the account page (ADR 0028): turn them on for this device, pick the events,
@@ -14,11 +16,12 @@ import { PushNotificationsService } from '../../services/push-notifications.serv
  */
 @Component({
   selector: 'app-notifications-card',
-  imports: [DatePipe, IconComponent],
+  imports: [LoadErrorComponent, DatePipe, IconComponent],
   templateUrl: './notifications-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationsCardComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(PushNotificationsService);
   private readonly auth = inject(AuthService);
   private readonly dialogs = inject(DialogService);
@@ -34,7 +37,6 @@ export class NotificationsCardComponent {
   );
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   protected isThisBrowser(device: PushDevice): boolean {
     return this.service.isThisBrowser(device);
@@ -45,7 +47,7 @@ export class NotificationsCardComponent {
     try {
       const device = await this.service.enable();
       if (device) {
-        this.notice.set(`Notifications are on for ${device.name}.`);
+        this.toasts.show(`Notifications are on for ${device.name}.`);
         this.devices.reload();
       } else {
         this.unavailableReason.set(this.service.unavailableReason());
@@ -73,7 +75,7 @@ export class NotificationsCardComponent {
     this.start();
     try {
       await this.service.remove(device);
-      this.notice.set(`Notifications are off for ${device.name}.`);
+      this.toasts.show(`Notifications are off for ${device.name}.`);
       this.devices.reload();
     } catch (error) {
       this.error.set(apiErrorMessage(error, 'Could not turn off notifications.'));
@@ -86,7 +88,7 @@ export class NotificationsCardComponent {
     this.start();
     try {
       const result = await this.service.test();
-      this.notice.set(
+      this.toasts.show(
         result.delivered === result.devices
           ? `Test notification sent to ${result.devices === 1 ? 'your device' : `all ${result.devices} devices`}.`
           : `Test notification sent to ${result.delivered} of ${result.devices} devices. Devices that no longer accept notifications were removed.`,
@@ -104,7 +106,6 @@ export class NotificationsCardComponent {
     input: HTMLInputElement,
   ): Promise<void> {
     this.error.set(null);
-    this.notice.set(null);
     try {
       await this.auth.setNotifications({ [event]: input.checked });
     } catch (error) {
@@ -116,6 +117,5 @@ export class NotificationsCardComponent {
   private start(): void {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
   }
 }

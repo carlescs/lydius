@@ -19,6 +19,7 @@ import {
 import { apiErrorMessage } from '../../../../services/api.service';
 import { ProjectDetail, UpdateProjectRequest } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { ToastService } from '../../../../services/toast.service';
 
 /**
  * Per-project quality gate configuration: either inherit the server's global policy or define a
@@ -31,6 +32,7 @@ import { ProjectsService } from '../../services/projects.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectQualityGateComponent {
+  private readonly toasts = inject(ToastService);
   private readonly projects = inject(ProjectsService);
 
   readonly project = input.required<ProjectDetail>();
@@ -41,7 +43,6 @@ export class ProjectQualityGateComponent {
   protected readonly edited = signal<QualityGatePolicy>(DEFAULT_QUALITY_GATE_POLICY);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   protected readonly globalPolicy = computed(
     () => this.project().defaultQualityGate ?? DEFAULT_QUALITY_GATE_POLICY,
@@ -80,13 +81,11 @@ export class ProjectQualityGateComponent {
     if (override && this.project().qualityGate == null) {
       this.edited.set(this.globalPolicy());
     }
-    this.notice.set(null);
     this.error.set(null);
   }
 
   protected onPolicyChange(policy: QualityGatePolicy): void {
     this.edited.set(policy);
-    this.notice.set(null);
     this.error.set(null);
   }
 
@@ -95,7 +94,6 @@ export class ProjectQualityGateComponent {
     const override = current.qualityGate ?? null;
     this.overriding.set(override !== null);
     this.edited.set(override ?? current.defaultQualityGate ?? DEFAULT_QUALITY_GATE_POLICY);
-    this.notice.set(null);
     this.error.set(null);
   }
 
@@ -110,10 +108,9 @@ export class ProjectQualityGateComponent {
 
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
     try {
       await this.projects.update(this.project().id, request);
-      this.notice.set(
+      this.toasts.show(
         this.overriding()
           ? 'Project quality gate saved. Applies from the next scan.'
           : 'Quality gate reset to global default. Applies from the next scan.',

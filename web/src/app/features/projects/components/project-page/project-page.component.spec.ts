@@ -71,6 +71,20 @@ describe('ProjectPageComponent', () => {
     return fixture;
   }
 
+  it('explains how to run a first scan while the project has none', async () => {
+    const fixture = await render(undefined, [], { ...detail, branches: [] });
+    await fixture.whenStable();
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="first-scan"]',
+    )!;
+
+    expect(card.querySelector('h2')?.textContent).toContain('No analyses yet');
+    expect(card.textContent).toContain('LYDIUS_TOKEN');
+    expect(card.querySelector('pre')?.textContent).toContain(
+      `lydius scan --path . --server ${location.origin}`,
+    );
+  });
+
   it('shows the main branch history by default', async () => {
     const fixture = await render();
 
@@ -438,5 +452,24 @@ describe('ProjectPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-column-chart')).not.toBeNull();
     expect(element.querySelector('app-line-chart')).toBeNull();
+  });
+
+  it('says when the project cannot be loaded and loads it again on request', async () => {
+    const fixture = TestBed.createComponent(ProjectPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.url === '/api/projects/p1')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this project.',
+    );
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    TestBed.tick();
+    expect(http.match((r) => r.url === '/api/projects/p1').length).toBe(1);
   });
 });

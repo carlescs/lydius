@@ -1,0 +1,28 @@
+<div
+  class="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-4 sm:items-end"
+  role="status"
+  aria-live="polite"
+>
+  @for (toast of service.toasts(); track toast.id) {
+    <div
+      class="card pointer-events-auto flex w-full max-w-sm animate-fade-in items-start gap-3 p-3 shadow-lg sm:p-3"
+      data-testid="toast"
+    >
+      <app-icon
+        [name]="toast.tone === 'error' ? 'warning' : 'check-circle'"
+        class="mt-0.5 size-4 shrink-0"
+        [class.text-danger]="toast.tone === 'error'"
+        [class.text-success]="toast.tone === 'success'"
+      />
+      <p class="min-w-0 flex-1 text-sm break-words">{{ toast.message }}</p>
+      <button
+        type="button"
+        class="-m-1 shrink-0 rounded p-1 text-fg-muted hover:text-fg"
+        aria-label="Close"
+        (click)="service.dismiss(toast.id)"
+      >
+        <app-icon name="close" class="size-4" />
+      </button>
+    </div>
+  }
+</div>

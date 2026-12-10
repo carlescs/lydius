@@ -112,4 +112,41 @@ describe('MergeRequestPageComponent', () => {
     const fixture = await render([{ analysis: mr.latestAnalysis, severities: [] }]);
     expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
   });
+
+  it('says when the project or the merge request cannot be loaded', async () => {
+    const fixture = TestBed.createComponent(MergeRequestPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('mrId', '42');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush(project);
+    http
+      .expectOne('/api/projects/p1/merge-requests/42')
+      .flush('', { status: 404, statusText: 'Not Found' });
+    for (const request of http.match(() => true)) {
+      request.flush('', { status: 500, statusText: 'Error' });
+    }
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this merge request.',
+    );
+    expect(element.querySelector('a[href="/projects/p1/merge-requests"]')?.textContent).toContain(
+      'Back to merge requests',
+    );
+
+    const other = TestBed.createComponent(MergeRequestPageComponent);
+    other.componentRef.setInput('projectId', 'p1');
+    other.componentRef.setInput('mrId', '42');
+    other.detectChanges();
+    TestBed.tick();
+    for (const request of http.match(() => true)) {
+      request.flush('', { status: 500, statusText: 'Error' });
+    }
+    await other.whenStable();
+    expect((other.nativeElement as HTMLElement).textContent).toContain(
+      'Could not load this project.',
+    );
+  });
 });

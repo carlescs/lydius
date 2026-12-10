@@ -32,6 +32,8 @@ import { DependencyGraphComponent } from '../dependency-graph/dependency-graph.c
 import { DependencyGridComponent } from '../dependency-grid/dependency-grid.component';
 import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.component';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const toView = (value: unknown): DependencyView =>
   value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
@@ -47,6 +49,8 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
 @Component({
   selector: 'app-dependencies-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     IconComponent,
@@ -88,14 +92,15 @@ export class DependenciesPageComponent {
   });
 
   protected readonly selectedBranch = computed(() => {
-    const branches = this.project.value()?.branches ?? [];
+    // value() throws while the project is in an error state.
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
 
   protected readonly hiddenBranchCount = computed(() => {
+    if (!this.project.hasValue()) return 0;
     const detail = this.project.value();
-    if (!detail) return 0;
     return Math.max(
       0,
       (detail.totalBranchCount ?? detail.branches.length) - detail.branches.length,

@@ -10,14 +10,11 @@
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>
   }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
-  }
 
   @if (users.error()) {
-    <p class="message-error" role="alert">Could not load users.</p>
+    <app-load-error (retry)="users.reload()">Could not load users.</app-load-error>
   } @else if (users.isLoading() && users.value().length === 0) {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   } @else {
     @if (showToolbar()) {
       <app-list-toolbar

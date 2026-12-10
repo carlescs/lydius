@@ -142,6 +142,36 @@ describe('MergeRequestsPageComponent', () => {
     );
   });
 
+  it('offers to load the project and the merge requests again when they fail', async () => {
+    const fixture = TestBed.createComponent(MergeRequestsPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush('', { status: 500, statusText: 'Error' });
+    http
+      .expectOne('/api/projects/p1/merge-requests')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this project.',
+    );
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush(project);
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load the merge requests.',
+    );
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1/merge-requests').flush(list);
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+
   describe('toolbar', () => {
     const many: MergeRequestList = {
       ...list,

@@ -29,6 +29,8 @@ import { effectiveGroupBy } from '../../../analyses/models/finding-groups';
 import { AnalysesService } from '../../../analyses/services/analyses.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 const toCategory = (value: unknown): FindingCategory =>
   value === 'advisories' ? 'advisories' : 'code';
@@ -45,6 +47,8 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
 @Component({
   selector: 'app-issues-page',
   imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
     DatePipe,
     RouterLink,
     PagerComponent,
@@ -86,7 +90,8 @@ export class IssuesPageComponent {
   });
 
   protected readonly selectedBranch = computed(() => {
-    const branches = this.project.value()?.branches ?? [];
+    // value() throws while the project is in an error state.
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });

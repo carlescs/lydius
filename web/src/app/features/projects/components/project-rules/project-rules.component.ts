@@ -30,6 +30,9 @@ import {
 import { RulesService } from '../../../rules/services/rules.service';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { ToastService } from '../../../../services/toast.service';
 
 /**
  * Which rules run on a project and how they are set up: one checkbox per rule, grouped by plugin, and a
@@ -39,11 +42,17 @@ import { ProjectsService } from '../../services/projects.service';
  */
 @Component({
   selector: 'app-project-rules',
-  imports: [SeveritySelectComponent, RuleParameterFieldComponent],
+  imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
+    SeveritySelectComponent,
+    RuleParameterFieldComponent,
+  ],
   templateUrl: './project-rules.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectRulesComponent {
+  private readonly toasts = inject(ToastService);
   private readonly projects = inject(ProjectsService);
 
   readonly project = input.required<ProjectDetail>();
@@ -87,7 +96,6 @@ export class ProjectRulesComponent {
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   constructor() {
     // Follow the project as loaded (again after each save).
@@ -109,7 +117,6 @@ export class ProjectRulesComponent {
 
   protected setOverride(rule: RuleDefinition, severity: Severity | null): void {
     this.overrides.set(withOverride(this.overrides(), rule.id, severity));
-    this.notice.set(null);
   }
 
   /** Every listed rule inherits its severity again (saved with the rest). */
@@ -118,7 +125,6 @@ export class ProjectRulesComponent {
     this.overrides.set(
       Object.fromEntries(Object.entries(this.overrides()).filter(([id]) => !listed.has(id))),
     );
-    this.notice.set(null);
   }
 
   /** The value a parameter's field shows: as edited, else the project's, else the default. */
@@ -139,7 +145,6 @@ export class ProjectRulesComponent {
   ): void {
     const current = this.settings();
     this.settings.set({ ...current, [rule.id]: { ...current[rule.id], [parameter.name]: value } });
-    this.notice.set(null);
   }
 
   protected isEnabled(id: string): boolean {
@@ -166,14 +171,12 @@ export class ProjectRulesComponent {
     this.disabled.set(new Set(this.project().disabledRules));
     this.settings.set(this.project().ruleSettings);
     this.overrides.set(this.project().severityOverrides ?? {});
-    this.notice.set(null);
     this.error.set(null);
   }
 
   protected async save(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
     try {
       const disabledRules = [...this.disabled()].sort((a, b) => a.localeCompare(b));
       await this.projects.update(this.project().id, {
@@ -181,7 +184,7 @@ export class ProjectRulesComponent {
         ruleSettings: this.toSave(),
         severityOverrides: this.overrides(),
       });
-      this.notice.set('Rules saved. They apply from the next scan.');
+      this.toasts.show('Rules saved. They apply from the next scan.');
       this.saved.emit();
     } catch (error) {
       this.error.set(apiErrorMessage(error, 'The rules could not be saved.'));
@@ -214,7 +217,6 @@ export class ProjectRulesComponent {
       }
     }
     this.disabled.set(next);
-    this.notice.set(null);
   }
 }
 

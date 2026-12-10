@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ServerSettingsPageComponent } from './server-settings-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('ServerSettingsPageComponent', () => {
   let http: HttpTestingController;
@@ -53,7 +54,7 @@ describe('ServerSettingsPageComponent', () => {
     await settle();
 
     expect(checkbox.checked).toBe(true);
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('MCP is on');
+    expect(toastMessages()).toContain('MCP is on');
   });
 
   it('turns MCP off and says what happens to the tokens', async () => {
@@ -66,7 +67,7 @@ describe('ServerSettingsPageComponent', () => {
       .flush({ mcpEnabled: false, activeBranchWindowDays: 30, analysisRetentionDays: 90 });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('stop working');
+    expect(toastMessages()).toContain('stop working');
   });
 
   it('puts the switch back when saving fails', async () => {
@@ -108,9 +109,7 @@ describe('ServerSettingsPageComponent', () => {
     save.flush({ mcpEnabled: false, activeBranchWindowDays: 14, analysisRetentionDays: 90 });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain(
-      'last 14 day(s) by default',
-    );
+    expect(toastMessages()).toContain('last 14 day(s) by default');
   });
 
   it('saves and validates the analysis retention days', async () => {
@@ -138,8 +137,6 @@ describe('ServerSettingsPageComponent', () => {
     save.flush({ mcpEnabled: false, activeBranchWindowDays: 30, analysisRetentionDays: 180 });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain(
-      'older than 180 day(s)',
-    );
+    expect(toastMessages()).toContain('older than 180 day(s)');
   });
 });
