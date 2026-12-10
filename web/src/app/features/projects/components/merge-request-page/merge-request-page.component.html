@@ -78,6 +78,13 @@
             />
           </div>
         }
+        <app-coverage-trend
+          [class.opacity-60]="trend.isLoading()"
+          [points]="points"
+          [subject]="'MR #' + mr.id"
+          noun="runs"
+          [headingLevel]="3"
+        />
       }
 
       <h3 class="mt-2">Runs of MR #{{ mr.id }}</h3>

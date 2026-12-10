@@ -17,6 +17,7 @@ import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import { ColumnDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
+import { CoverageTrendComponent } from '../coverage-trend/coverage-trend.component';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 
 /**
@@ -29,6 +30,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
     DatePipe,
     RouterLink,
     ColumnChartComponent,
+    CoverageTrendComponent,
     GateBadgeComponent,
     IconComponent,
     PagerComponent,

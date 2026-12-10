@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { analysisSummary } from '../../../../testing/fixtures';
+import { analysisSummary, coverageTotals } from '../../../../testing/fixtures';
 import { MergeRequestSummary, ProjectDetail, TrendPoint } from '../../models/project.model';
 import { MergeRequestPageComponent } from './merge-request-page.component';
 
@@ -103,5 +103,32 @@ describe('MergeRequestPageComponent', () => {
   it('leaves the chart out when the merge request has only one run', async () => {
     const fixture = await render([{ analysis: mr.latestAnalysis, severities: [] }]);
     expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
+  });
+
+  it('charts the coverage of the runs that uploaded it', async () => {
+    const fixture = await render([
+      {
+        analysis: analysisSummary({ id: 'a1', coverage: coverageTotals({ linePercent: 70 }) }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({ id: 'a2', coverage: coverageTotals({ linePercent: 75 }) }),
+        severities: [],
+      },
+    ]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Coverage over time');
+    expect(
+      [...element.querySelectorAll('app-line-chart tbody td')].map((c) => c.textContent?.trim()),
+    ).toEqual(['70%', '75%']);
+  });
+
+  it('leaves the coverage chart out without coverage', async () => {
+    const fixture = await render([
+      { analysis: analysisSummary({ id: 'a1' }), severities: [] },
+      { analysis: analysisSummary({ id: 'a2' }), severities: [] },
+    ]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-line-chart')).toBeNull();
   });
 });
