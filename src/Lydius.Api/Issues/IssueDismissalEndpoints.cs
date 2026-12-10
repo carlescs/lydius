@@ -1,4 +1,5 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Live;
 using Lydius.Core.Contracts;
 using Lydius.Data;
 using Lydius.Data.Entities;
@@ -19,7 +20,7 @@ internal static class IssueDismissalEndpoints
         var api = routes.MapGroup("/analyses/{id:guid}/findings/{findingId:long}/dismissal")
             .RequireAuthorization(LydiusAuthentication.ReaderPolicy);
 
-        api.MapPut("", async (Guid id, long findingId, DismissRequest request, HttpContext context, LydiusDbContext db, IssueDismissals dismissals, CancellationToken ct) =>
+        api.MapPut("", async (Guid id, long findingId, DismissRequest request, HttpContext context, LydiusDbContext db, IssueDismissals dismissals, LiveUpdates live, CancellationToken ct) =>
         {
             if (request.Reason is not { } reason)
             {
@@ -32,6 +33,11 @@ internal static class IssueDismissalEndpoints
             }
 
             var (outcome, dismissal) = await dismissals.DismissAsync(findingId, null, reason, request.Comment, IssueDismissals.Actor(context.User), ct);
+            if (outcome == DismissalOutcome.Done)
+            {
+                await live.PublishAsync(LiveUpdates.IssuesKind);
+            }
+
             return outcome switch
             {
                 DismissalOutcome.Done => Results.Ok(dismissal),
@@ -43,14 +49,20 @@ internal static class IssueDismissalEndpoints
             };
         });
 
-        api.MapDelete("", async (Guid id, long findingId, LydiusDbContext db, IssueDismissals dismissals, CancellationToken ct) =>
+        api.MapDelete("", async (Guid id, long findingId, LydiusDbContext db, IssueDismissals dismissals, LiveUpdates live, CancellationToken ct) =>
         {
             if (!await db.Findings.AnyAsync(f => f.Id == findingId && f.AnalysisId == id, ct))
             {
                 return Results.NotFound();
             }
 
-            return await dismissals.ReopenAsync(findingId, null, ct) == DismissalOutcome.Done ? Results.NoContent() : Results.NotFound();
+            if (await dismissals.ReopenAsync(findingId, null, ct) != DismissalOutcome.Done)
+            {
+                return Results.NotFound();
+            }
+
+            await live.PublishAsync(LiveUpdates.IssuesKind);
+            return Results.NoContent();
         });
 
         return routes;

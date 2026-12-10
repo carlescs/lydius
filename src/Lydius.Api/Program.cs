@@ -6,6 +6,7 @@ using Lydius.Api.Dashboard;
 using Lydius.Api.Dependencies;
 using Lydius.Api.Endpoints;
 using Lydius.Api.Issues;
+using Lydius.Api.Live;
 using Lydius.Api.Mcp;
 using Lydius.Api.Notifications;
 using Lydius.Api.Oidc;
@@ -62,6 +63,9 @@ builder.Services.AddScoped<WebPushKeys>();
 builder.Services.AddScoped<WebPushSender>();
 builder.Services.AddScoped<PushNotifier>();
 builder.Services.AddHostedService<PushNotificationWorker>();
+// Live updates to the dashboard over SignalR (ADR 0055).
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddRateLimiter(options =>
 {
     // Slows password guessing: a few sign-in attempts per minute and client address.
@@ -100,6 +104,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 
 app.MapHealthEndpoints();
 app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapOidcEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
+app.MapHub<LiveHub>(LiveHub.Path);
 app.MapLydiusMcp();
 app.MapWebApp();
 

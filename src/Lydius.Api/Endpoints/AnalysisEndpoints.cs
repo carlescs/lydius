@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dependencies;
+using Lydius.Api.Live;
 using Lydius.Api.Notifications;
 using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
@@ -21,6 +22,7 @@ internal static class AnalysisEndpoints
             AnalysisService service,
             PushNotificationQueue notifications,
             PackageMetadataQueue metadataQueue,
+            LiveUpdates live,
             HttpRequest http,
             IConfiguration configuration,
             CancellationToken ct) =>
@@ -34,6 +36,7 @@ internal static class AnalysisEndpoints
             var normalized = request with { Findings = request.Findings ?? [], Dependencies = request.Dependencies ?? [] };
             var dashboardUrl = DashboardUrl(http, configuration);
             var response = await service.ProcessAsync(user.GetProjectId(), normalized, dashboardUrl, ct);
+            await live.PublishAsync(LiveUpdates.AnalysisKind, user.GetProjectId());
             if (response.Gate == GateStatus.Failed)
             {
                 // Sent in the background: the CLI does not wait for push services (ADR 0028).

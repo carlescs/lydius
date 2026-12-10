@@ -1,4 +1,5 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Live;
 using Lydius.Api.Oidc;
 using Lydius.Api.Rules;
 using Lydius.Api.Settings;
@@ -72,7 +73,7 @@ internal static class AdminEndpoints
         return api;
     }
 
-    private static async Task<IResult> CreateProjectAsync(CreateProjectRequest request, LydiusDbContext db, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> CreateProjectAsync(CreateProjectRequest request, LydiusDbContext db, TimeProvider time, LiveUpdates live, CancellationToken ct)
     {
         var name = request.Name?.Trim() ?? "";
         var mainBranch = string.IsNullOrWhiteSpace(request.MainBranch) ? "main" : request.MainBranch.Trim();
@@ -99,11 +100,12 @@ internal static class AdminEndpoints
         };
         db.Projects.Add(project);
         await db.SaveChangesAsync(ct);
+        await live.PublishAsync(LiveUpdates.ProjectKind, project.Id);
 
         return Results.Created($"/api/projects/{project.Id}", new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
     }
 
-    private static async Task<IResult> UpdateProjectAsync(Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
+    private static async Task<IResult> UpdateProjectAsync(Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, LiveUpdates live, CancellationToken ct)
     {
         var project = await db.Projects.FindAsync([id], ct);
         if (project is null)
@@ -161,6 +163,7 @@ internal static class AdminEndpoints
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        await live.PublishAsync(LiveUpdates.ProjectKind, id);
 
         return Results.Ok(new ProjectSettings(
             project.Id,
@@ -174,11 +177,17 @@ internal static class AdminEndpoints
             project.SeverityOverrides));
     }
 
-    private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, CancellationToken ct)
+    private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, LiveUpdates live, CancellationToken ct)
     {
         // Branches, analyses, findings and issues go with it (cascading foreign keys).
         var deleted = await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
-        return deleted == 0 ? Results.NotFound() : Results.NoContent();
+        if (deleted == 0)
+        {
+            return Results.NotFound();
+        }
+
+        await live.PublishAsync(LiveUpdates.ProjectKind, id);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> RegenerateTokenAsync(Guid id, LydiusDbContext db, CancellationToken ct)
