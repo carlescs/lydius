@@ -30,7 +30,8 @@
               [href]="a.mergeRequestUrl"
               rel="noopener noreferrer"
               target="_blank"
-              >Open PR/MR <app-icon name="external-link" class="size-3.5"
+              >Open on {{ a.mergeRequestUrl | codeHost }}
+              <app-icon name="external-link" class="size-3.5"
             /></a>
           }
           ·

@@ -28,6 +28,7 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
+import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
 
 /**
  * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
@@ -36,6 +37,7 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
 @Component({
   selector: 'app-merge-request-page',
   imports: [
+    CodeHostPipe,
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,

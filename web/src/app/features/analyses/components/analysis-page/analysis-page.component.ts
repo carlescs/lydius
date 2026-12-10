@@ -36,6 +36,7 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
+import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
@@ -55,6 +56,7 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 @Component({
   selector: 'app-analysis-page',
   imports: [
+    CodeHostPipe,
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,

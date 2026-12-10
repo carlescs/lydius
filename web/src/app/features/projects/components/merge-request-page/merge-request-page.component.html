@@ -29,7 +29,7 @@
         </p>
         @if (mr.url) {
           <a pageActions class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
-            Open PR/MR
+            Open on {{ mr.url | codeHost }}
             <app-icon name="external-link" class="size-4" />
           </a>
         }

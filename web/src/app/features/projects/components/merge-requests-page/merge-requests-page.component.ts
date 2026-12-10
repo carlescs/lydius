@@ -22,6 +22,7 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
+import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
 
 /**
  * `/projects/:projectId/merge-requests?all=true&q=…&gate=Failed&order=new`: lists the merge/pull requests analyzed
@@ -31,6 +32,7 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
 @Component({
   selector: 'app-merge-requests-page',
   imports: [
+    CodeHostPipe,
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,

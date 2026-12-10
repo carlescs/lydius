@@ -127,8 +127,10 @@
                           [href]="mr.url"
                           rel="noopener noreferrer"
                           target="_blank"
-                          [attr.aria-label]="'Open merge request #' + mr.id + ' on host'"
-                          title="Open PR/MR on host"
+                          [attr.aria-label]="
+                            'Open merge request #' + mr.id + ' on ' + (mr.url | codeHost)
+                          "
+                          [title]="'Open on ' + (mr.url | codeHost)"
                         >
                           <app-icon name="external-link" class="size-4" />
                         </a>

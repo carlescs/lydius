@@ -98,7 +98,7 @@ describe('MergeRequestPageComponent', () => {
     const hostLink = element.querySelector<HTMLAnchorElement>(
       'a[href="https://github.com/acme/alpha/pull/42"]',
     );
-    expect(hostLink?.textContent).toContain('Open PR/MR');
+    expect(hostLink?.textContent).toContain('Open on GitHub');
     expect(hostLink?.getAttribute('target')).toBe('_blank');
 
     expect(element.querySelector('app-column-chart')).toBeTruthy();
