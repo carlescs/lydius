@@ -71,7 +71,7 @@ describe('ProjectSettingsPageComponent', () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('nav')).toBeNull();
+    expect(element.querySelector('nav:not([aria-label="Breadcrumb"])')).toBeNull();
     expect(setTitle).toHaveBeenCalledWith('/settings/projects/p1', 'alpha');
     expect(element.querySelector('app-project-settings')).toBeTruthy();
     expect(element.querySelector('app-project-rules')).toBeNull();

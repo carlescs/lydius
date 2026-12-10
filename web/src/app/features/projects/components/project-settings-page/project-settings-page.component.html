@@ -2,13 +2,11 @@
   @if (project.error()) {
     <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
-    <div>
-      <p class="breadcrumb"><a routerLink="/settings/projects">Projects</a> /</p>
-      <header class="page-header">
-        <h2 class="break-words">{{ detail.name }}</h2>
-        <a class="btn" [routerLink]="['/projects', detail.id]">View project</a>
-      </header>
-    </div>
+    <app-page-header>
+      <ng-container pageBreadcrumb><a routerLink="/settings/projects">Projects</a> /</ng-container>
+      <h2 pageTitle class="break-words">{{ detail.name }}</h2>
+      <a pageActions class="btn" [routerLink]="['/projects', detail.id]">View project</a>
+    </app-page-header>
     @switch (section()) {
       @case ('rules') {
         <app-project-rules [project]="detail" (saved)="project.reload()" />

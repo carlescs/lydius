@@ -8,6 +8,7 @@ import { ProjectQualityGateComponent } from '../project-quality-gate/project-qua
 import { ProjectRulesComponent } from '../project-rules/project-rules.component';
 import { ProjectSettingsComponent } from '../project-settings/project-settings.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 export type ProjectSettingsSection = 'general' | 'rules' | 'quality-gate';
@@ -27,6 +28,7 @@ const SECTION_NAMES: Record<ProjectSettingsSection, string> = {
 @Component({
   selector: 'app-project-settings-page',
   imports: [
+    PageHeaderComponent,
     SkeletonComponent,
     LoadErrorComponent,
     RouterLink,
