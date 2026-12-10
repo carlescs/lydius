@@ -1,23 +1,25 @@
 @if (live.settled()) {
   <button
     type="button"
-    class="inline-flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md px-2.5 text-sm text-fg-inverse/60 transition-colors enabled:hover:bg-white/10 enabled:hover:text-fg-inverse disabled:cursor-default"
+    class="inline-flex h-4 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md px-2.5 text-[0.625rem] leading-none transition-colors enabled:hover:bg-white/10 disabled:cursor-default"
+    [class]="
+      live.connected() ? 'text-fg-inverse/35' : 'text-severity-medium/80 hover:text-severity-medium'
+    "
     [disabled]="live.connected()"
     [attr.title]="
       live.connected() ? 'Live updates connected' : 'Live connection lost. Click to reconnect'
     "
     (click)="live.reconnect()"
   >
-    <span class="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
+    <span class="flex w-6 shrink-0 items-center justify-center" aria-hidden="true">
       <span
-        class="size-2 rounded-full"
-        [class]="live.connected() ? 'bg-success' : 'animate-pulse bg-severity-medium'"
+        class="size-1 rounded-full"
+        [class]="live.connected() ? 'bg-success/60' : 'bg-severity-medium'"
       ></span>
     </span>
     <span
       class="whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none"
       [class.opacity-0]="compact()"
-      [class.text-severity-medium]="!live.connected()"
       role="status"
       >{{ live.connected() ? 'Live' : 'Reconnecting…' }}</span
     >
