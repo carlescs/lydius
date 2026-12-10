@@ -300,6 +300,9 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         var secrets = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup&group=Secrets");
         var oneRule = await GetFindingsAsync(analysisId, "?groupBy=rule&group=csharp/x&sort=location");
         var oneSeverity = await GetFindingsAsync(analysisId, "?groupBy=severity&group=High");
+        var byFile = await GetFindingsAsync(analysisId, "?groupBy=file");
+        var oneFile = await GetFindingsAsync(analysisId, "?groupBy=file&group=" + byFile.Groups![0].Key);
+        var unknownSeverity = await GetFindingsAsync(analysisId, "?groupBy=severity&group=Bogus");
 
         // Every group is listed whatever the page size; the list itself holds no findings until a group is opened.
         Assert.Empty(byRule.Items);
@@ -314,6 +317,9 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         Assert.Equal(["secrets/y"], secrets.Items.Select(f => f.RuleId));
         Assert.Equal(2, oneRule.Total);
         Assert.Equal(["csharp/x"], oneSeverity.Items.Select(f => f.RuleId));
+        Assert.Equal(4, byFile.Groups!.Sum(g => g.Count));
+        Assert.Equal(byFile.Groups![0].Count, oneFile.Total);
+        Assert.Empty(unknownSeverity.Items);
     }
 
     [Fact]

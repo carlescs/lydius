@@ -458,20 +458,13 @@ internal static class DashboardEndpoints
 
         // Grouped lists (ADR 0058): the groups over the whole result, then the findings of the group that is opened.
         // `auto` leaves short lists flat and groups long ones by rule group.
-        string groupedBy = "none";
-        if (filter.GroupBy is { } requested)
+        var groupedBy = await FindingGrouping.ChooseAsync(query, filter.GroupBy, filter.Group is not null, ct);
+        if (groupedBy is null)
         {
-            if (requested != "auto" && !FindingGrouping.Kinds.Contains(requested, StringComparer.Ordinal))
-            {
-                return Results.BadRequest($"groupBy must be auto or one of {string.Join(", ", FindingGrouping.Kinds)}.");
-            }
-
-            groupedBy = requested == "auto"
-                ? filter.Group is not null || await query.CountAsync(ct) > FindingGrouping.AutoMinimum ? "ruleGroup" : "none"
-                : requested;
+            return Results.BadRequest($"groupBy must be auto or one of {string.Join(", ", FindingGrouping.Kinds)}.");
         }
 
-        if (groupedBy != "none")
+        if (groupedBy != FindingGrouping.None)
         {
             if (filter.Group is { } group)
             {

@@ -14,7 +14,29 @@ internal static class FindingGrouping
     /// <summary>With <c>groupBy=auto</c>, lists up to this long stay flat.</summary>
     public const int AutoMinimum = 15;
 
+    public const string None = "none";
+
     public static readonly string[] Kinds = ["ruleGroup", "rule", "file", "severity"];
+
+    /// <summary>
+    /// How a list is grouped for <c>groupBy=</c>: that kind, or for <c>auto</c> rule groups when the list is long (or a
+    /// group is opened) and flat otherwise; <see cref="None"/> when not asked for; null for an unknown kind.
+    /// </summary>
+    public static async Task<string?> ChooseAsync(IQueryable<FindingRecord> query, string? requested, bool groupOpened, CancellationToken ct)
+    {
+        if (requested is null)
+        {
+            return None;
+        }
+
+        if (requested != "auto")
+        {
+            return Kinds.Contains(requested, StringComparer.Ordinal) ? requested : null;
+        }
+
+        var isLong = groupOpened || await query.CountAsync(ct) > AutoMinimum;
+        return isLong ? Kinds[0] : None;
+    }
 
     /// <summary>One header per group, worst severity first, then the largest, then by name; "Other" goes last among rule groups.</summary>
     public static async Task<IReadOnlyList<FindingGroup>> SummariesAsync(
