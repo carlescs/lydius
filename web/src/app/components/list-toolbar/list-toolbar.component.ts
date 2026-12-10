@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   OnDestroy,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
+import { isShortcutKey } from '../../services/keyboard';
 import { IconComponent } from '../icon/icon.component';
 import { ActiveFilter, ToolbarOption } from './list-toolbar.model';
 
@@ -16,14 +19,25 @@ import { ActiveFilter, ToolbarOption } from './list-toolbar.model';
  * state in the query string and pass it in; the toolbar only emits changes (ADR 0006, ADR 0058).
  *
  * On a phone the filters collapse behind one "Filters" button with a count badge; search stays visible.
+ * `/` anywhere on the page (outside a field) puts the cursor in the search box.
  */
 @Component({
   selector: 'app-list-toolbar',
   imports: [IconComponent],
   templateUrl: './list-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'focusSearchOnSlash($event)' },
 })
 export class ListToolbarComponent implements OnDestroy {
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
+  protected focusSearchOnSlash(event: KeyboardEvent): void {
+    const input = this.searchInput()?.nativeElement;
+    if (event.key !== '/' || !input || !isShortcutKey(event)) return;
+    event.preventDefault();
+    input.focus();
+  }
+
   /** Accessible name and placeholder of the search box, e.g. "Search findings". Omit for no search. */
   readonly searchLabel = input<string | null>(null);
   readonly search = input('');

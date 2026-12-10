@@ -32,6 +32,7 @@ export const projectMenu: SidebarMenuFactory = (route: ActivatedRouteSnapshot): 
   return {
     scope: projectMenuScope(inject(Router), id),
     title: 'Project',
+    awaitsTitle: true,
     icon: 'folder',
     items: [
       {
@@ -75,6 +76,7 @@ export const projectSettingsMenu: SidebarMenuFactory = (
   return {
     scope: projectSettingsMenuScope(inject(Router), id),
     title: 'Project',
+    awaitsTitle: true,
     icon: 'folder',
     items: [
       { label: 'General', icon: 'settings', link: base, activeOptions: EXACT_ACTIVE },

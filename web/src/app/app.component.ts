@@ -37,6 +37,15 @@ export class AppComponent {
   private readonly live = inject(LiveUpdatesService);
   /** Applies the user's theme from the start, on every page. */
   private readonly theme = inject(ThemeService);
+  /**
+   * The skip link moves focus to the page itself, past the sidebar and header; a plain `#main` link
+   * would make the router leave the page.
+   */
+  protected skipToMain(event: Event, main: HTMLElement): void {
+    event.preventDefault();
+    main.focus();
+  }
+
   protected readonly highlights = [
     'Static analysis for C#',
     'Vulnerable npm and NuGet dependencies',

@@ -95,6 +95,7 @@ describe('SidebarComponent', () => {
       return {
         scope: `/projects/${id}`,
         title: 'Project',
+        awaitsTitle: true,
         icon: 'folder',
         items: [
           {
@@ -175,11 +176,15 @@ describe('SidebarComponent', () => {
       expect(mainNav().classList).toContain('transition-none');
     });
 
-    it('takes the title a page gives its menu', async () => {
+    it('takes the title a page gives its menu, with a placeholder until then', async () => {
       const sidebar = await open('/projects/p1');
+      const heading = () => nav(sidebar.menus()[0].title)!.querySelector('p')!;
+      expect(heading().querySelector('.animate-pulse, [class*="animate-pulse"]')).toBeTruthy();
+
       sidebar.setTitle('/projects/p1', 'alpha');
       await fixture.whenStable();
       expect(nav('alpha')).toBeTruthy();
+      expect(heading().textContent?.trim()).toBe('alpha');
     });
 
     it('goes back to the main menu and returns to the page menu', async () => {

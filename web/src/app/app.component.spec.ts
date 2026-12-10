@@ -88,4 +88,16 @@ describe('AppComponent', () => {
     );
     expect(banner?.querySelector('button')?.textContent).toContain('Reload');
   });
+
+  it('lets keyboard users skip to the page', async () => {
+    await loadSession(http, currentUser());
+    const element = await render(true);
+    document.body.appendChild(element);
+
+    const skip = element.querySelector<HTMLAnchorElement>('a[href="#main"]')!;
+    expect(skip.textContent).toContain('Skip to main content');
+    skip.click();
+    expect(document.activeElement?.id).toBe('main');
+    element.remove();
+  });
 });

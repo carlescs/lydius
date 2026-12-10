@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { analysisSummary } from '../../../../testing/fixtures';
 import { FakeEditor, provideFakeMonaco } from '../../../../testing/monaco';
@@ -174,6 +174,16 @@ describe('FindingPageComponent', () => {
       '/analyses/a2/findings/8?severity=High&page=2',
     ]);
     expect(nav.textContent).toContain('52 of 103');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    expect(navigate).toHaveBeenLastCalledWith(['/analyses', 'a2', 'findings', 8], {
+      queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
+    });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    expect(navigate).toHaveBeenLastCalledWith(['/analyses', 'a2', 'findings', 6], {
+      queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
+    });
   });
 
   it('finds the next finding on the next page of the list', async () => {

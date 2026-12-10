@@ -21,6 +21,7 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
 
 /**
  * `/projects/:projectId/merge-requests?all=true&q=…&gate=Failed&order=new`: lists the merge/pull requests analyzed
@@ -70,6 +71,12 @@ export class MergeRequestsPageComponent {
   ];
 
   protected readonly project = this.service.project(this.projectId);
+  /** Names the browser tab after the loaded page. */
+  private readonly tabTitle = pageTitle(() => {
+    if (!this.project.hasValue()) return null;
+    const p = this.project.value();
+    return ['Merge requests', p.name];
+  });
   protected readonly mergeRequests = this.service.mergeRequests(this.projectId, this.all);
 
   /** The loaded merge requests that match the search and gate filter, in the order asked for. */

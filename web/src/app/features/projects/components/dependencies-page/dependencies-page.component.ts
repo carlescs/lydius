@@ -34,6 +34,7 @@ import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.comp
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
 
 const toView = (value: unknown): DependencyView =>
   value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
@@ -89,6 +90,12 @@ export class DependenciesPageComponent {
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,
+  });
+  /** Names the browser tab after the loaded page. */
+  private readonly tabTitle = pageTitle(() => {
+    if (!this.project.hasValue()) return null;
+    const p = this.project.value();
+    return ['Dependencies', p.name];
   });
 
   protected readonly selectedBranch = computed(() => {

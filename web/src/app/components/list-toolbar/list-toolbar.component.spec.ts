@@ -28,6 +28,25 @@ describe('ListToolbarComponent', () => {
     expect(emitted).toEqual(['sql']);
   });
 
+  it('puts the cursor in the search box on /, unless typing elsewhere', () => {
+    fixture.detectChanges();
+    document.body.appendChild(el());
+    const input = el().querySelector<HTMLInputElement>('input[type=search]')!;
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    expect(document.activeElement).toBe(input);
+
+    input.blur();
+    const other = document.createElement('textarea');
+    document.body.appendChild(other);
+    other.focus();
+    other.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    expect(document.activeElement).toBe(other);
+
+    other.remove();
+    el().remove();
+  });
+
   it('shows chips that remove their filter, and a clear action', () => {
     const removed: string[] = [];
     let cleared = 0;

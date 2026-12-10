@@ -31,6 +31,7 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
 
 const toCategory = (value: unknown): FindingCategory =>
   value === 'advisories' ? 'advisories' : 'code';
@@ -87,6 +88,12 @@ export class IssuesPageComponent {
   protected readonly project = this.projects.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,
+  });
+  /** Names the browser tab after the loaded page. */
+  private readonly tabTitle = pageTitle(() => {
+    if (!this.project.hasValue()) return null;
+    const p = this.project.value();
+    return ['Issues', p.name];
   });
 
   protected readonly selectedBranch = computed(() => {

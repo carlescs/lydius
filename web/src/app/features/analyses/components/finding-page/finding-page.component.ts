@@ -11,7 +11,7 @@ import {
   numberAttribute,
   signal,
 } from '@angular/core';
-import { Params, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   CodeAnnotation,
@@ -26,6 +26,7 @@ import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
+import { isShortcutKey } from '../../../../services/keyboard';
 import { ToastService } from '../../../../services/toast.service';
 import { RulesService } from '../../../rules/services/rules.service';
 import {
@@ -51,6 +52,7 @@ import {
 } from '../dismiss-dialog/dismiss-dialog.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
@@ -93,12 +95,14 @@ export interface FindingNeighbour {
   ],
   templateUrl: './finding-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class FindingPageComponent {
   private readonly service = inject(AnalysesService);
   private readonly dialog = inject(Dialog);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly router = inject(Router);
 
   /** Route parameters. */
   readonly analysisId = input.required<string>();
@@ -116,6 +120,12 @@ export class FindingPageComponent {
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly detail = this.service.finding(this.analysisId, this.findingId);
+  /** Names the browser tab after the loaded page. */
+  private readonly tabTitle = pageTitle(() => {
+    if (!this.detail.hasValue()) return null;
+    const d = this.detail.value();
+    return [this.rule()?.name ?? d.finding.ruleId, d.projectName];
+  });
   private readonly rules = inject(RulesService).rules();
 
   /** The rule that reported the finding; null for dependency advisories and rules no plugin describes. */
@@ -221,6 +231,17 @@ export class FindingPageComponent {
       ...listQueryParams(filter),
       page: page > 1 ? page : null,
     };
+  }
+
+  /** `j` opens the next finding of the list and `k` the previous one, as in most review tools. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (!isShortcutKey(event)) return;
+    const target = event.key === 'j' ? this.next() : event.key === 'k' ? this.previous() : null;
+    if (!target) return;
+    event.preventDefault();
+    void this.router.navigate(['/analyses', target.analysisId, 'findings', target.id], {
+      queryParams: this.listParams(target.page),
+    });
   }
 
   private neighbour(item: FindingItem, page: number): FindingNeighbour {

@@ -54,6 +54,8 @@
                 [routerLink]="['/analyses', p.analysisId, 'findings', p.id]"
                 [queryParams]="listParams(p.page)"
                 aria-label="Previous finding"
+                aria-keyshortcuts="k"
+                title="Previous finding (K)"
                 ><app-icon name="chevron-left" class="size-4"
               /></a>
             } @else {
@@ -70,6 +72,8 @@
                 [routerLink]="['/analyses', n.analysisId, 'findings', n.id]"
                 [queryParams]="listParams(n.page)"
                 aria-label="Next finding"
+                aria-keyshortcuts="j"
+                title="Next finding (J)"
                 ><app-icon name="chevron-right" class="size-4"
               /></a>
             } @else {

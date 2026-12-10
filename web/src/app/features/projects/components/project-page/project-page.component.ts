@@ -31,6 +31,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { AuthService } from '../../../../services/auth.service';
+import { pageTitle } from '../../../../services/page-title';
 
 /**
  * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
@@ -115,6 +116,12 @@ export class ProjectPageComponent {
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,
+  });
+  /** Names the browser tab after the loaded page. */
+  private readonly tabTitle = pageTitle(() => {
+    if (!this.project.hasValue()) return null;
+    const p = this.project.value();
+    return [p.name];
   });
 
   protected readonly selectedBranch = computed(() => {
