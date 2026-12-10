@@ -28,8 +28,6 @@ export class AnalysesService {
   private readonly live = inject(LiveUpdatesService);
 
   static readonly findingsPageSize = 50;
-  /** Grouped lists load more rows per page, so a group is rarely cut by the page border. */
-  static readonly groupedPageSize = 200;
   static readonly coveragePageSize = 50;
 
   analysis(id: Signal<string | undefined>) {
@@ -53,14 +51,25 @@ export class AnalysesService {
           return undefined;
         }
 
-        const { severity, ruleId, newOnly, dismissed, page, kinds, q, sort, groupBy } = filter();
+        const {
+          severity,
+          ruleId,
+          newOnly,
+          dismissed,
+          page,
+          kinds,
+          q,
+          sort,
+          groupBy,
+          group,
+          pageSize,
+        } = filter();
         const params: Record<string, string | number | boolean | readonly string[]> = {
           page,
-          pageSize:
-            groupBy && groupBy !== 'none'
-              ? AnalysesService.groupedPageSize
-              : AnalysesService.findingsPageSize,
+          pageSize: pageSize ?? AnalysesService.findingsPageSize,
         };
+        if (groupBy && groupBy !== 'none') params['groupBy'] = groupBy;
+        if (group !== undefined) params['group'] = group;
         if (q) params['q'] = q;
         if (sort) params['sort'] = sort;
         if (severity) params['severity'] = severity;

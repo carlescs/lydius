@@ -455,6 +455,29 @@ internal static class DashboardEndpoints
             .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true, search: filter.Q)
             .Where(f => filter.NewOnly != true || f.AnalysisId == id);
         var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
+
+        // Grouped lists (ADR 0058): the groups over the whole result, then the findings of the group that is opened.
+        // `auto` leaves short lists flat and groups long ones by rule group.
+        var groupedBy = await FindingGrouping.ChooseAsync(query, filter.GroupBy, filter.Group is not null, ct);
+        if (groupedBy is null)
+        {
+            return Results.BadRequest($"groupBy must be auto or one of {string.Join(", ", FindingGrouping.Kinds)}.");
+        }
+
+        if (groupedBy != FindingGrouping.None)
+        {
+            if (filter.Group is { } group)
+            {
+                query = await FindingGrouping.InGroupAsync(query, groupedBy, group, rules, ct);
+            }
+            else
+            {
+                var groups = await FindingGrouping.SummariesAsync(query, id, groupedBy, rules, ct);
+                return Results.Ok(new FindingsPage(
+                    [], groups.Sum(g => g.Count), 1, size, await FacetsAsync(counted, dismissed, rules, ct), groups, groupedBy));
+            }
+        }
+
         var rows = await query
             .Sorted(filter.Sort)
             .Skip((pageNumber - 1) * size).Take(size)
@@ -477,7 +500,7 @@ internal static class DashboardEndpoints
         }).ToList();
 
         var facets = await FacetsAsync(counted, dismissed, rules, ct);
-        return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
+        return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets, null, groupedBy));
     }
 
     /// <summary>
@@ -761,7 +784,7 @@ internal static class DashboardEndpoints
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
 /// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
 /// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues (ADR 0057).</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null);
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

@@ -161,7 +161,7 @@
       } @else if (fixed.error()) {
         <app-load-error (retry)="fixed.reload()">Could not load the fixed issues.</app-load-error>
       } @else if (fixed.value(); as result) {
-        @if (result.items.length === 0) {
+        @if (result.total === 0) {
           <p class="message">This analysis fixed no issues.</p>
         } @else {
           <div>
@@ -213,10 +213,10 @@
           [facets]="result.facets"
           [filter]="filter()"
           [total]="result.total"
-          [groupBy]="effectiveGroupBy()"
+          [groupBy]="result.groupedBy ?? 'none'"
           (filterChange)="applyFilter($event)"
         />
-        @if (result.items.length === 0) {
+        @if (result.total === 0) {
           <p class="message">
             {{
               result.facets.total === result.facets.dismissedCount && !isFiltered()
@@ -230,18 +230,22 @@
               [projectId]="projectId()"
               [analysisId]="analysisId()"
               [findings]="result.items"
-              [groupBy]="effectiveGroupBy()"
+              [groups]="result.groups ?? null"
+              [groupBy]="result.groupedBy ?? 'none'"
+              [filter]="filter()"
               [sortable]="true"
               [sort]="filter().sort ?? ''"
               (sortChange)="applyFilter({ sort: $event })"
               [listParams]="listParams()"
             />
-            <app-pager
-              [page]="result.page"
-              [pageSize]="result.pageSize"
-              [total]="result.total"
-              (pageChange)="goToPage($event)"
-            />
+            @if (!result.groups) {
+              <app-pager
+                [page]="result.page"
+                [pageSize]="result.pageSize"
+                [total]="result.total"
+                (pageChange)="goToPage($event)"
+              />
+            }
           </div>
         }
       }

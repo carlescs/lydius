@@ -56,7 +56,7 @@
   </tr>
 </ng-template>
 
-@if (groupBy() !== 'none') {
+@if (groups()) {
   <div class="mb-2 flex justify-end gap-3 text-[0.8125rem]">
     <button
       type="button"
@@ -125,49 +125,26 @@
         </th>
       </tr>
     </thead>
-    @if (groupBy() === 'none') {
+    @if (groups(); as groups) {
+      @for (g of groups; track g.key) {
+        <tbody
+          appFindingGroupRows
+          [analysisId]="analysisId()"
+          [group]="g"
+          [groupBy]="groupBy()"
+          [filter]="filter()!"
+          [scope]="scope()"
+          [open]="isOpen(g.key)"
+          [rowTemplate]="row"
+          (toggled)="toggle(g.key)"
+        ></tbody>
+      }
+    } @else {
       <tbody>
         @for (f of findings(); track f.id) {
           <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: f }" />
         }
       </tbody>
-    } @else {
-      @for (g of groups(); track g.key) {
-        <tbody>
-          <tr>
-            <th scope="colgroup" colspan="3" class="bg-surface-muted p-0 font-normal">
-              <button
-                type="button"
-                class="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm tracking-normal text-fg normal-case"
-                [attr.aria-expanded]="isOpen(g.key)"
-                (click)="toggle(g.key)"
-              >
-                <app-icon
-                  [name]="isOpen(g.key) ? 'chevron-down' : 'chevron-right'"
-                  class="size-4 shrink-0"
-                />
-                <span class="min-w-0 font-semibold break-words">{{ g.label }}</span>
-                <span class="text-fg-muted tabular-nums">{{ g.findings.length }}</span>
-                @if (groupBy() !== 'severity') {
-                  <app-severity-badge [severity]="g.worst" />
-                }
-                @if (g.newCount > 0) {
-                  <span
-                    class="rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
-                  >
-                    {{ g.newCount }} new
-                  </span>
-                }
-              </button>
-            </th>
-          </tr>
-          @if (isOpen(g.key)) {
-            @for (f of g.findings; track f.id) {
-              <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: f }" />
-            }
-          }
-        </tbody>
-      }
     }
   </table>
 </div>

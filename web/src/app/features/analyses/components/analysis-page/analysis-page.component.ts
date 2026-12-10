@@ -27,7 +27,6 @@ import {
   toFindingGroupBy,
   toFindingSort,
 } from '../../models/finding.model';
-import { effectiveGroupBy } from '../../models/finding-groups';
 import { AnalysesService } from '../../services/analyses.service';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
@@ -139,7 +138,8 @@ export class AnalysisPageComponent {
     dismissed: this.dismissed(),
     q: this.q() || undefined,
     sort: this.order(),
-    groupBy: this.groupBy(),
+    // Dismissed findings are a list of their own, left flat.
+    groupBy: this.dismissed() === 'only' ? 'none' : this.groupBy(),
     page: this.page(),
   }));
 
@@ -175,15 +175,6 @@ export class AnalysisPageComponent {
     this.page,
   );
 
-  /** The grouping in effect: `auto` is flat for short lists and rule groups for long ones. */
-  protected readonly effectiveGroupBy = computed(() => {
-    const result = this.findings.hasValue() ? this.findings.value() : undefined;
-    // Dismissed findings are a list of their own, left flat.
-    return this.dismissed() === 'only'
-      ? 'none'
-      : effectiveGroupBy(this.groupBy(), result?.total ?? 0);
-  });
-
   protected readonly isFiltered = computed(() => {
     const f = this.filter();
     return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed);
@@ -208,7 +199,7 @@ export class AnalysisPageComponent {
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
-      ...listQueryParams(filter),
+      ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
       page: filter.page > 1 ? filter.page : null,
     };
   });
@@ -222,7 +213,7 @@ export class AnalysisPageComponent {
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
-        ...listQueryParams(next),
+        ...listQueryParams({ ...next, groupBy: change.groupBy ?? this.groupBy() }),
         page: null,
       },
     });
