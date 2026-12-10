@@ -80,11 +80,7 @@
                       : 'does not expire'
                   }}
                   ·
-                  {{
-                    token.lastUsedAt
-                      ? 'last used ' + (token.lastUsedAt | date: 'medium')
-                      : 'never used'
-                  }}
+                  {{ token.lastUsedAt ? 'last used ' + (token.lastUsedAt | when) : 'never used' }}
                 </div>
               </div>
               <button

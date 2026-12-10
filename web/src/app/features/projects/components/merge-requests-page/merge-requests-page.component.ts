@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -22,6 +21,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * `/projects/:projectId/merge-requests?all=true&q=…&gate=Failed&order=new`: lists the merge/pull requests analyzed
@@ -31,9 +31,9 @@ import { pageTitle } from '../../../../services/page-title';
 @Component({
   selector: 'app-merge-requests-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     GateBadgeComponent,
     IconComponent,

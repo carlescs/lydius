@@ -27,11 +27,7 @@
                   {{ login.email }} ·
                 }
                 Connected {{ login.createdAt | date: 'mediumDate' }} ·
-                {{
-                  login.lastUsedAt
-                    ? 'last used ' + (login.lastUsedAt | date: 'medium')
-                    : 'never used'
-                }}
+                {{ login.lastUsedAt ? 'last used ' + (login.lastUsedAt | when) : 'never used' }}
               </div>
             </div>
             <button

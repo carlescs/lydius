@@ -14,6 +14,7 @@ import {
 } from '../../models/access-token.model';
 import { AccessTokensService } from '../../services/access-tokens.service';
 import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * The signed-in user's personal access tokens on the account page: they connect an assistant such as Claude to the
@@ -21,7 +22,7 @@ import { ToastService } from '../../../../services/toast.service';
  */
 @Component({
   selector: 'app-access-tokens-card',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, IconComponent],
+  imports: [WhenPipe, DatePipe, ReactiveFormsModule, RouterLink, IconComponent],
   templateUrl: './access-tokens-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

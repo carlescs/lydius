@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -36,6 +35,7 @@ import { FindingsTableComponent } from '../findings-table/findings-table.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
@@ -55,9 +55,9 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 @Component({
   selector: 'app-analysis-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     GateBadgeComponent,
     IconComponent,

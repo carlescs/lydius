@@ -16,7 +16,7 @@
         <a [routerLink]="['/analyses', a.id]"
           >analysis of <code>{{ a.commitSha | shortSha }}</code></a
         >
-        on {{ a.branchName }}, {{ a.createdAt | date: 'medium' }}
+        on {{ a.branchName }}, {{ a.createdAt | when }}
       </p>
     }
 

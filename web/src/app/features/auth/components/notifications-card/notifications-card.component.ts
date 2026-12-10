@@ -9,6 +9,7 @@ import { PushDevice } from '../../models/push-device.model';
 import { PushNotificationsService } from '../../services/push-notifications.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * Push notifications on the account page (ADR 0028): turn them on for this device, pick the events,
@@ -16,7 +17,7 @@ import { ToastService } from '../../../../services/toast.service';
  */
 @Component({
   selector: 'app-notifications-card',
-  imports: [LoadErrorComponent, DatePipe, IconComponent],
+  imports: [WhenPipe, LoadErrorComponent, DatePipe, IconComponent],
   templateUrl: './notifications-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

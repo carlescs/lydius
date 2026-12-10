@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,6 +27,7 @@ import { ProjectsService } from '../../services/projects.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
@@ -35,9 +36,9 @@ import { pageTitle } from '../../../../services/page-title';
 @Component({
   selector: 'app-merge-request-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     ColumnChartComponent,
     LineChartComponent,

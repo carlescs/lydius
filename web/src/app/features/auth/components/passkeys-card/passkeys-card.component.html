@@ -35,11 +35,7 @@
             <div class="font-medium break-words">{{ passkey.name }}</div>
             <div class="sub">
               Added {{ passkey.createdAt | date: 'mediumDate' }} ·
-              {{
-                passkey.lastUsedAt
-                  ? 'last used ' + (passkey.lastUsedAt | date: 'medium')
-                  : 'never used'
-              }}
+              {{ passkey.lastUsedAt ? 'last used ' + (passkey.lastUsedAt | when) : 'never used' }}
               @if (passkey.isBackedUp) {
                 · synced
               }

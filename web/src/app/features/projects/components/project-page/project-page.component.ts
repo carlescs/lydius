@@ -1,4 +1,4 @@
-import { DatePipe, formatDate, DOCUMENT } from '@angular/common';
+import { formatDate, DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -33,6 +33,7 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { AuthService } from '../../../../services/auth.service';
 import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
@@ -42,9 +43,9 @@ import { pageTitle } from '../../../../services/page-title';
 @Component({
   selector: 'app-project-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     RouterLink,
     ColumnChartComponent,
     LineChartComponent,

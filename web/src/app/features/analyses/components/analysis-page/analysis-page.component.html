@@ -15,7 +15,7 @@
         Analysis of <code>{{ a.commitSha | shortSha }}</code>
       </h1>
       <p pageSubtitle class="text-sm text-fg-muted">
-        {{ a.createdAt | date: 'medium' }} ·
+        {{ a.createdAt | when }} ·
         @if (a.mergeRequestId) {
           <a [routerLink]="['/projects', d.projectId, 'merge-requests', a.mergeRequestId]"
             >merge request {{ a.mergeRequestId }}</a

@@ -325,7 +325,7 @@
                     }
                     <p class="sub">
                       <a [routerLink]="['/analyses', row.analysis.id]">{{
-                        row.analysis.createdAt | date: 'short'
+                        row.analysis.createdAt | when
                       }}</a>
                       · <code>{{ row.analysis.commitSha | shortSha }}</code>
                     </p>
@@ -365,7 +365,7 @@
                     <p class="sub break-words">
                       {{ r.analysis.branchName }} ·
                       <code>{{ r.analysis.commitSha | shortSha }}</code> ·
-                      {{ r.analysis.createdAt | date: 'short' }}
+                      {{ r.analysis.createdAt | when }}
                     </p>
                   </div>
                   <div class="flex shrink-0 flex-col items-end gap-0.5">

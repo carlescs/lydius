@@ -20,7 +20,7 @@
           From the
           <a [routerLink]="['/analyses', a.id]"
             >analysis of <code>{{ a.commitSha | shortSha }}</code></a
-          >, {{ a.createdAt | date: 'MMM d, y, HH:mm' }}
+          >, {{ a.createdAt | when }}
         </p>
       </div>
 

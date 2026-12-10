@@ -104,7 +104,7 @@
           <p class="font-semibold">
             Dismissed as {{ dismissal.reason | dismissalReason | lowercase }}
           </p>
-          <p class="sub">by {{ dismissal.by }}, {{ dismissal.at | date: 'medium' }}</p>
+          <p class="sub">by {{ dismissal.by }}, {{ dismissal.at | when }}</p>
           @if (dismissal.comment) {
             <p class="mt-2 break-words whitespace-pre-line">{{ dismissal.comment }}</p>
           }

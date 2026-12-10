@@ -131,7 +131,7 @@
                 @for (a of result.items; track a.id) {
                   <tr>
                     <td>
-                      <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
+                      <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | when }}</a>
                     </td>
                     <td class="hidden sm:table-cell">
                       <code>{{ a.commitSha | shortSha }}</code>

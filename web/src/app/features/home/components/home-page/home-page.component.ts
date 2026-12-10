@@ -1,4 +1,4 @@
-import { DatePipe, formatDate, PercentPipe } from '@angular/common';
+import { formatDate, PercentPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -31,6 +31,7 @@ import { OpenIssuesPanelComponent } from '../open-issues-panel/open-issues-panel
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const DEFAULT_DAYS = 30;
 
@@ -73,9 +74,9 @@ function openOf(project: ProjectHealth): number {
 @Component({
   selector: 'app-home-page',
   imports: [
+    WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
-    DatePipe,
     PercentPipe,
     RouterLink,
     ColumnChartComponent,
