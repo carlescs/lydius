@@ -13,12 +13,14 @@ import { Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
+import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import {
   BarPart,
   ColumnDatum,
+  LineDatum,
   SEVERITY_SERIES,
   severityParts,
 } from '../../../../models/chart.model';
@@ -29,7 +31,8 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 
 /**
  * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
- * with the latest analysis of a branch, its issues over the latest analyses and the branch's history.
+ * with the latest analysis of a branch, its issues and coverage over the latest analyses and the
+ * branch's history.
  */
 @Component({
   selector: 'app-project-page',
@@ -37,6 +40,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
     DatePipe,
     RouterLink,
     ColumnChartComponent,
+    LineChartComponent,
     IconComponent,
     SegmentedBarComponent,
     GateBadgeComponent,
@@ -52,6 +56,7 @@ export class ProjectPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly percent = new CoveragePercentPipe();
 
   /** Route parameter. */
   readonly projectId = input.required<string>();
@@ -136,6 +141,27 @@ export class ProjectPageComponent {
       link: ['/analyses', analysis.id],
     })),
   );
+
+  /** Line coverage of the trend's analyses that uploaded coverage, oldest first. */
+  protected readonly coveragePoints = computed((): LineDatum[] =>
+    (this.trend.value() ?? []).flatMap(({ analysis }) => {
+      const coverage = analysis.coverage;
+      if (coverage?.linePercent == null) return [];
+      const branches = this.percent.transform(coverage.branchPercent);
+      return [
+        {
+          key: analysis.id,
+          label: formatDate(analysis.createdAt, 'MMM d', this.locale),
+          title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
+          value: coverage.linePercent,
+          note: `${coverage.coveredLines.toLocaleString('en-US')} of ${coverage.coverableLines.toLocaleString('en-US')} lines${coverage.branchPercent == null ? '' : ` · ${branches} of branches`}`,
+          link: ['/analyses', analysis.id],
+        },
+      ];
+    }),
+  );
+
+  protected readonly formatPercent = (value: number) => this.percent.transform(value);
 
   /** The main branch is the default, so it stays out of the URL. */
   protected readonly branchParam = computed(() => {

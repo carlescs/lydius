@@ -8,10 +8,12 @@
   role="img"
   tabindex="0"
   [attr.aria-label]="summary()"
+  [class.cursor-pointer]="tooltip()?.point?.datum?.link"
   (pointermove)="onPointerMove($event, svg)"
   (pointerleave)="active.set(undefined)"
   (blur)="active.set(undefined)"
   (keydown)="onKeydown($event)"
+  (click)="open(active())"
 >
   @for (t of l.ticks; track t.value) {
     <line
@@ -30,7 +32,7 @@
       dominant-baseline="middle"
       class="fill-fg-muted text-[11px] tabular-nums"
     >
-      {{ format(t.value) }}
+      {{ t.text }}
     </text>
   }
   @for (p of l.labels; track p.datum.key) {
@@ -98,9 +100,12 @@
   >
     <p class="text-fg-muted">{{ tip.point.datum.title }}</p>
     <p>
-      <span class="font-semibold tabular-nums">{{ tip.point.datum.value }}</span>
+      <span class="font-semibold tabular-nums">{{ formatValue()(tip.point.datum.value) }}</span>
       <span class="text-fg-muted"> {{ valueLabel() }}</span>
     </p>
+    @if (tip.point.datum.note) {
+      <p class="text-fg-muted">{{ tip.point.datum.note }}</p>
+    }
   </div>
 }
 
@@ -127,7 +132,7 @@
             <th scope="row" class="text-sm font-normal tracking-normal text-fg normal-case">
               {{ p.datum.title }}
             </th>
-            <td class="numeric">{{ p.datum.value }}</td>
+            <td class="numeric">{{ formatValue()(p.datum.value) }}</td>
           </tr>
         }
       </tbody>

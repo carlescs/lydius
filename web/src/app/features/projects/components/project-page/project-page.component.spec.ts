@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { analysisSummary, currentUser } from '../../../../testing/fixtures';
+import { analysisSummary, coverageTotals, currentUser } from '../../../../testing/fixtures';
 import { SidebarService } from '../../../../services/sidebar.service';
 import { loadSession } from '../../../../testing/session';
 import { ProjectDetail, TrendPoint } from '../../models/project.model';
@@ -334,5 +334,65 @@ describe('ProjectPageComponent', () => {
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
+  });
+
+  it('charts the line coverage of the analyses that uploaded coverage', async () => {
+    const fixture = await render(undefined, [
+      {
+        analysis: analysisSummary({
+          id: 'a0',
+          createdAt: '2026-11-26T10:00:00Z',
+          coverage: coverageTotals({ linePercent: 72.5 }),
+        }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({ id: 'a1', createdAt: '2026-11-28T10:00:00Z' }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({
+          id: 'a2',
+          createdAt: '2026-11-30T10:00:00Z',
+          coverage: coverageTotals({ linePercent: 80, branchPercent: 60 }),
+        }),
+        severities: [],
+      },
+    ]);
+    flushHistory();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const chart = element.querySelector('app-line-chart')!;
+    expect(element.textContent).toContain('Coverage over time');
+    const rows = [...chart.querySelectorAll('tbody tr td')].map((c) => c.textContent?.trim());
+    expect(rows).toEqual(['72.5%', '80%']);
+    expect(chart.querySelector('text.font-semibold')?.textContent?.trim()).toBe('80%');
+    // The axis runs to 100%.
+    expect([...chart.querySelectorAll('svg > text')].map((t) => t.textContent?.trim())).toContain(
+      '100%',
+    );
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const svg = chart.querySelector('svg')!;
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(navigate).toHaveBeenCalledWith(['/analyses', 'a2']);
+  });
+
+  it('leaves the coverage chart out until two analyses uploaded coverage', async () => {
+    const fixture = await render(undefined, [
+      { analysis: analysisSummary({ id: 'a1' }), severities: [] },
+      {
+        analysis: analysisSummary({ id: 'a2', coverage: coverageTotals() }),
+        severities: [],
+      },
+    ]);
+    flushHistory();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-column-chart')).not.toBeNull();
+    expect(element.querySelector('app-line-chart')).toBeNull();
   });
 });
