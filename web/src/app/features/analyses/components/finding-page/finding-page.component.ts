@@ -120,12 +120,10 @@ export class FindingPageComponent {
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly detail = this.service.finding(this.analysisId, this.findingId);
-  /** Names the browser tab after the loaded page. */
-  private readonly tabTitle = pageTitle(() => {
-    if (!this.detail.hasValue()) return null;
-    const d = this.detail.value();
-    return [this.rule()?.name ?? d.finding.ruleId, d.projectName];
-  });
+  private readonly tabTitle = pageTitle(this.detail, (d) => [
+    this.rule()?.name ?? d.finding.ruleId,
+    d.projectName,
+  ]);
   private readonly rules = inject(RulesService).rules();
 
   /** The rule that reported the finding; null for dependency advisories and rules no plugin describes. */

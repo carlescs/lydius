@@ -87,15 +87,10 @@ export class MergeRequestPageComponent {
 
   protected readonly project = this.service.project(this.projectId);
   protected readonly mergeRequest = this.service.mergeRequest(this.projectId, this.mrId);
-  /** Names the browser tab after the loaded page. */
-  private readonly tabTitle = pageTitle(() => {
-    if (!this.mergeRequest.hasValue()) return null;
-    const mr = this.mergeRequest.value();
-    return [
-      `MR #${mr.id}${mr.title ? ': ' + mr.title : ''}`,
-      this.project.hasValue() ? this.project.value().name : null,
-    ];
-  });
+  private readonly tabTitle = pageTitle(this.mergeRequest, (mr) => [
+    `MR #${mr.id}${mr.title ? ': ' + mr.title : ''}`,
+    this.project.hasValue() ? this.project.value().name : null,
+  ]);
   protected readonly history = this.service.mergeRequestHistory(
     this.projectId,
     this.mrId,

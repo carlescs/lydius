@@ -138,12 +138,10 @@ export class AnalysisPageComponent {
   }));
 
   protected readonly detail = this.service.analysis(this.analysisId);
-  /** Names the browser tab after the loaded page. */
-  private readonly tabTitle = pageTitle(() => {
-    if (!this.detail.hasValue()) return null;
-    const d = this.detail.value();
-    return [`Analysis ${d.analysis.commitSha.slice(0, 7)}`, d.projectName];
-  });
+  private readonly tabTitle = pageTitle(this.detail, (d) => [
+    `Analysis ${d.analysis.commitSha.slice(0, 7)}`,
+    d.projectName,
+  ]);
   // Each tab loads only while it is shown.
   protected readonly findings = this.service.findings(
     computed(() =>

@@ -42,12 +42,10 @@ export class FixedFindingPageComponent {
   readonly findingId = input.required<string>();
 
   protected readonly detail = this.service.fixedFinding(this.analysisId, this.findingId);
-  /** Names the browser tab after the loaded page. */
-  private readonly tabTitle = pageTitle(() => {
-    if (!this.detail.hasValue()) return null;
-    const d = this.detail.value();
-    return [`Fixed: ${this.rule()?.name ?? d.finding.ruleId}`, d.projectName];
-  });
+  private readonly tabTitle = pageTitle(this.detail, (d) => [
+    `Fixed: ${this.rule()?.name ?? d.finding.ruleId}`,
+    d.projectName,
+  ]);
   private readonly rules = inject(RulesService).rules();
 
   /** The rule that reported the finding; null for dependency advisories and rules no plugin describes. */

@@ -71,12 +71,7 @@ export class MergeRequestsPageComponent {
   ];
 
   protected readonly project = this.service.project(this.projectId);
-  /** Names the browser tab after the loaded page. */
-  private readonly tabTitle = pageTitle(() => {
-    if (!this.project.hasValue()) return null;
-    const p = this.project.value();
-    return ['Merge requests', p.name];
-  });
+  private readonly tabTitle = pageTitle(this.project, (p) => ['Merge requests', p.name]);
   protected readonly mergeRequests = this.service.mergeRequests(this.projectId, this.all);
 
   /** The loaded merge requests that match the search and gate filter, in the order asked for. */

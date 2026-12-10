@@ -8,7 +8,11 @@ class PageComponent {
   readonly name = signal<string | null>(null);
 
   constructor() {
-    pageTitle(() => (this.name() ? [this.name(), null, 'alpha'] : null));
+    pageTitle({ hasValue: () => !!this.name(), value: () => this.name() }, (name) => [
+      name,
+      null,
+      'alpha',
+    ]);
   }
 }
 

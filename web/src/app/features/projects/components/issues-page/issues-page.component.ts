@@ -89,12 +89,7 @@ export class IssuesPageComponent {
     branch: this.branch,
     includeAllBranches: this.allBranches,
   });
-  /** Names the browser tab after the loaded page. */
-  private readonly tabTitle = pageTitle(() => {
-    if (!this.project.hasValue()) return null;
-    const p = this.project.value();
-    return ['Issues', p.name];
-  });
+  private readonly tabTitle = pageTitle(this.project, (p) => ['Issues', p.name]);
 
   protected readonly selectedBranch = computed(() => {
     // value() throws while the project is in an error state.
