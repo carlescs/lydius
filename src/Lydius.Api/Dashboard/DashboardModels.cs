@@ -119,7 +119,9 @@ public sealed record ProjectDetail(
     SeverityOverrides? SeverityOverrides = null,
     SeverityOverrides? DefaultSeverityOverrides = null,
     IReadOnlyList<string>? AnalysisExclusions = null,
-    IReadOnlyList<string>? CoverageExclusions = null);
+    IReadOnlyList<string>? CoverageExclusions = null,
+    IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
+    IReadOnlyList<BranchRetentionRule>? DefaultBranchRetentionRules = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

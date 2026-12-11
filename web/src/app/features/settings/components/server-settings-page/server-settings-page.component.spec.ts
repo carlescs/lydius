@@ -139,4 +139,41 @@ describe('ServerSettingsPageComponent', () => {
 
     expect(toastMessages()).toContain('older than 180 day(s)');
   });
+
+  it('saves branch cleanup rules', async () => {
+    await render(false);
+    const add = [...element.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Add rule'),
+    )!;
+    add.click();
+    await settle();
+
+    const pattern = element.querySelector<HTMLInputElement>('input[aria-label="Branch pattern"]')!;
+    const days = element.querySelector<HTMLInputElement>(
+      'input[aria-label="Days without an analysis"]',
+    )!;
+    pattern.value = ' claude/* ';
+    pattern.dispatchEvent(new Event('input'));
+    await settle();
+    days.value = '7';
+    days.dispatchEvent(new Event('input'));
+    await settle();
+
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Save rules'))!
+      .click();
+    await settle();
+
+    const save = http.expectOne({ method: 'PATCH', url: '/api/admin/settings' });
+    expect(save.request.body).toEqual({ branchRetentionRules: [{ pattern: 'claude/*', days: 7 }] });
+    save.flush({
+      mcpEnabled: false,
+      activeBranchWindowDays: 30,
+      analysisRetentionDays: 90,
+      branchRetentionRules: [{ pattern: 'claude/*', days: 7 }],
+    });
+    await settle();
+
+    expect(toastMessages()).toContain('Inactive branches are removed');
+  });
 });

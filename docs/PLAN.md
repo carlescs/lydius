@@ -104,7 +104,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings, SeverityOverrides, AnalysisExclusions, CoverageExclusions, ActiveBranchWindowDays, QualityGate | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); globs of paths left out of the analysis and of coverage (`text[]`; ADR 0060); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040); rule severities that win over the server-wide ones (`jsonb`, rule id → severity; ADR 0048); optional active branch window and quality gate override (ADR 0043) |
+| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings, SeverityOverrides, AnalysisExclusions, CoverageExclusions, ActiveBranchWindowDays, QualityGate, BranchRetentionRules | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); globs of paths left out of the analysis and of coverage (`text[]`; ADR 0061); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040); rule severities that win over the server-wide ones (`jsonb`, rule id → severity; ADR 0048); optional active branch window and quality gate override (ADR 0043); optional branch removal rules (ADR 0061) |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, DependencySnapshotId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues, Coverable/CoveredLines, Coverable/CoveredBranches, their New* counterparts, CoverageHash | One per scan; coverage totals are null when the scan sent no coverage, per-line coverage lives in `ContentBlob` (ADR 0051); a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033); links to deduplicated dependency snapshot (ADR 0037) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, SnippetHash, DependencyPathsHash, ComplexityHash | Snapshot of one scan; large snippet, dependency paths and complexity payloads live in `ContentBlob` by SHA-256 (ADR 0018, 0019, 0036, 0037); default rule URLs are omitted and resolved on read |
@@ -115,7 +115,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
-| ServerSettings | Id (always 1), McpEnabled, PasskeysEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), passkey switch (on by default; ADR 0054), active branch window, historical analysis retention days (ADR 0037), default quality gate policy, coverage conditions included (ADR 0043, 0051), and rule severity overrides (ADR 0048) |
+| ServerSettings | Id (always 1), McpEnabled, PasskeysEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, BranchRetentionRules, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), passkey switch (on by default; ADR 0054), active branch window, historical analysis retention days (ADR 0037), branch removal rules by name pattern (ADR 0061), default quality gate policy, coverage conditions included (ADR 0043, 0051), and rule severity overrides (ADR 0048) |
 | User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed, HiddenOverviewProjectIds | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012); projects hidden from the overview's chart (ADR 0042); an empty PasswordHash for users created by an OpenID Connect sign-in until they set one (ADR 0053) |
 | UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
 | OidcProvider | Id, Name, Authority, ClientId, ProtectedClientSecret, Scopes, Enabled, AutoCreateUsers, CreatedAt | OpenID Connect providers set up in Settings → Sign-in; the client secret is encrypted with Data Protection (ADR 0053) |
@@ -235,6 +235,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Projects and rule settings on the shared toolbar (ADR 0058)
 - [x] Grouping over the whole result on the server: group summaries, and a group's findings when opened (ADR 0058)
 - [ ] Dependencies page on the shared toolbar
+
+### Branch cleanup
+- [x] Branch removal rules by name pattern (`claude/*` after 7 days, `feature/*` after 14, `qa` after 90; first match wins, `0` keeps), server-wide and per project, applied by the retention worker; main branches are never removed (ADR 0061)
 
 ## Working agreements
 

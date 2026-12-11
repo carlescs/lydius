@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211053439_AddProjectExclusions";
+    public override string LastMigrationId => "20261211115800_AddBranchRetentionRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -575,6 +575,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text[]");
 
+                b.Property<string>("BranchRetentionRules")
+                    .HasColumnType("jsonb");
+
                 b.Property<List<string>>("CoverageExclusions")
                     .IsRequired()
                     .HasColumnType("text[]");
@@ -690,6 +693,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(90);
+
+                b.Property<string>("BranchRetentionRules")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'[]'::jsonb");
 
                 b.Property<bool>("McpEnabled")
                     .HasColumnType("boolean");

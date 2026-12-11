@@ -35,6 +35,13 @@ public sealed class ServerSettings
     public int AnalysisRetentionDays { get; set; } = RetentionLimits.DefaultDays;
 
     /// <summary>
+    /// Rules that remove branches with no analysis for some days, by branch name pattern; the first matching rule
+    /// applies, and a project's main branch is never removed (ADR 0061). Empty by default: no branch is removed.
+    /// Projects may override them.
+    /// </summary>
+    public List<BranchRetentionRule> BranchRetentionRules { get; set; } = [];
+
+    /// <summary>
     /// Default quality gate policy for all projects. Projects may override this individually.
     /// </summary>
     public QualityGatePolicy QualityGate { get; set; } = QualityGatePolicy.Default;

@@ -19,11 +19,13 @@ internal static class ServerSettingsEndpoints
         int ActiveBranchWindowDays,
         int AnalysisRetentionDays,
         QualityGatePolicy QualityGate,
-        SeverityOverrides SeverityOverrides);
+        SeverityOverrides SeverityOverrides,
+        IReadOnlyList<BranchRetentionRule> BranchRetentionRules);
 
     /// <summary>
     /// Fields left out (null) keep their value. <c>SeverityOverrides</c> replaces the server-wide severity overrides
-    /// (rule id → severity; ADR 0048): a rule left out goes back to its own severity.
+    /// (rule id → severity; ADR 0048): a rule left out goes back to its own severity. <c>BranchRetentionRules</c> replaces
+    /// the rules that remove inactive branches (ADR 0061); an empty list removes none.
     /// </summary>
     public sealed record UpdateServerSettingsRequest(
         bool? McpEnabled = null,
@@ -31,7 +33,8 @@ internal static class ServerSettingsEndpoints
         int? ActiveBranchWindowDays = null,
         int? AnalysisRetentionDays = null,
         QualityGatePolicy? QualityGate = null,
-        SeverityOverrides? SeverityOverrides = null);
+        SeverityOverrides? SeverityOverrides = null,
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null);
 
     public static RouteGroupBuilder MapServerSettingsEndpoints(this RouteGroupBuilder admin)
     {
@@ -44,7 +47,8 @@ internal static class ServerSettingsEndpoints
                 settings.ActiveBranchWindowDays,
                 settings.AnalysisRetentionDays,
                 settings.QualityGate,
-                settings.SeverityOverrides);
+                settings.SeverityOverrides,
+                settings.BranchRetentionRules);
         });
 
         admin.MapPatch("/settings", UpdateSettingsAsync);
@@ -55,25 +59,9 @@ internal static class ServerSettingsEndpoints
     private static async Task<IResult> UpdateSettingsAsync(
         UpdateServerSettingsRequest request, LydiusDbContext db, IRuleRegistry rules, LiveUpdates live, CancellationToken ct)
     {
-        if (request.ActiveBranchWindowDays is { } days && !BranchWindowLimits.IsValid(days))
+        if (Validate(request) is { } errors)
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
-            });
-        }
-
-        if (request.AnalysisRetentionDays is { } retention && !RetentionLimits.IsValid(retention))
-        {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["analysisRetentionDays"] = [$"Must be between {RetentionLimits.MinimumDays} and {RetentionLimits.MaximumDays} days (0 keeps all)."],
-            });
-        }
-
-        if (request.QualityGate is not null && QualityGatePolicyValidator.Validate(request.QualityGate) is { } gateErrors)
-        {
-            return Results.ValidationProblem(gateErrors);
+            return Results.ValidationProblem(errors);
         }
 
         var settings = await db.ServerSettings.SingleOrDefaultAsync(ct);
@@ -120,6 +108,11 @@ internal static class ServerSettingsEndpoints
             settings.QualityGate = QualityGatePolicyValidator.Normalize(qualityGate);
         }
 
+        if (request.BranchRetentionRules is { } branchRetentionRules)
+        {
+            settings.BranchRetentionRules = BranchRetention.Normalize(branchRetentionRules);
+        }
+
         await db.SaveChangesAsync(ct);
         await live.PublishAsync(LiveUpdates.SettingsKind);
         return Results.Ok(new ServerSettingsResponse(
@@ -128,7 +121,41 @@ internal static class ServerSettingsEndpoints
             settings.ActiveBranchWindowDays,
             settings.AnalysisRetentionDays,
             settings.QualityGate,
-            settings.SeverityOverrides));
+            settings.SeverityOverrides,
+            settings.BranchRetentionRules));
+    }
+
+    /// <summary>Checks the fields of <paramref name="request"/> that need no stored state; null when they are valid.</summary>
+    private static Dictionary<string, string[]>? Validate(UpdateServerSettingsRequest request)
+    {
+        if (request.ActiveBranchWindowDays is { } days && !BranchWindowLimits.IsValid(days))
+        {
+            return new Dictionary<string, string[]>
+            {
+                ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
+            };
+        }
+
+        if (request.AnalysisRetentionDays is { } retention && !RetentionLimits.IsValid(retention))
+        {
+            return new Dictionary<string, string[]>
+            {
+                ["analysisRetentionDays"] = [$"Must be between {RetentionLimits.MinimumDays} and {RetentionLimits.MaximumDays} days (0 keeps all)."],
+            };
+        }
+
+        if (request.QualityGate is not null && QualityGatePolicyValidator.Validate(request.QualityGate) is { } gateErrors)
+        {
+            return gateErrors;
+        }
+
+        if (request.BranchRetentionRules is not null
+            && BranchRetention.Validate(request.BranchRetentionRules, "branchRetentionRules") is { } retentionErrors)
+        {
+            return retentionErrors;
+        }
+
+        return null;
     }
 }
 

@@ -43,6 +43,7 @@ describe('RulesPageComponent', () => {
       analysisRetentionDays: 0,
       qualityGate: { conditions: [] },
       severityOverrides: {},
+      branchRetentionRules: [],
       ...overrides,
     };
   }

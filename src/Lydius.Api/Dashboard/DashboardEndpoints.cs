@@ -263,7 +263,9 @@ internal static class DashboardEndpoints
             project.SeverityOverrides,
             serverSettings.SeverityOverrides,
             project.AnalysisExclusions,
-            project.CoverageExclusions));
+            project.CoverageExclusions,
+            project.BranchRetentionRules,
+            serverSettings.BranchRetentionRules));
     }
 
     private static async Task<IResult> ListMergeRequestsAsync(

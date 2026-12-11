@@ -30,6 +30,8 @@ internal static class AdminEndpoints
     /// inherits the server-wide override, or else its own severity.
     /// <c>AnalysisExclusions</c> and <c>CoverageExclusions</c> replace the project's glob patterns of paths left out of the
     /// analysis and of coverage (ADR 0060); <c>[]</c> leaves nothing out.
+    /// <c>BranchRetentionRules</c> overrides the server's branch removal rules (an empty list removes no branch);
+    /// <c>ClearBranchRetentionRules</c> goes back to the server's (ADR 0061).
     /// </summary>
     public sealed record UpdateProjectRequest(
         string? Name,
@@ -43,7 +45,9 @@ internal static class AdminEndpoints
         bool ClearQualityGate = false,
         SeverityOverrides? SeverityOverrides = null,
         IReadOnlyList<string>? AnalysisExclusions = null,
-        IReadOnlyList<string>? CoverageExclusions = null);
+        IReadOnlyList<string>? CoverageExclusions = null,
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
+        bool ClearBranchRetentionRules = false);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
@@ -59,7 +63,8 @@ internal static class AdminEndpoints
         QualityGatePolicy? QualityGate = null,
         SeverityOverrides? SeverityOverrides = null,
         IReadOnlyList<string>? AnalysisExclusions = null,
-        IReadOnlyList<string>? CoverageExclusions = null);
+        IReadOnlyList<string>? CoverageExclusions = null,
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -183,7 +188,8 @@ internal static class AdminEndpoints
             project.QualityGate,
             project.SeverityOverrides,
             project.AnalysisExclusions,
-            project.CoverageExclusions));
+            project.CoverageExclusions,
+            project.BranchRetentionRules));
     }
 
     private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, LiveUpdates live, CancellationToken ct)
@@ -255,6 +261,12 @@ internal static class AdminEndpoints
             return (null, gateErrors);
         }
 
+        if (!request.ClearBranchRetentionRules && request.BranchRetentionRules is not null
+            && BranchRetention.Validate(request.BranchRetentionRules, "branchRetentionRules") is { } retentionErrors)
+        {
+            return (null, retentionErrors);
+        }
+
         return (ruleSettings, null);
     }
 
@@ -313,6 +325,15 @@ internal static class AdminEndpoints
         else if (request.QualityGate is { } qualityGate)
         {
             project.QualityGate = QualityGatePolicyValidator.Normalize(qualityGate);
+        }
+
+        if (request.ClearBranchRetentionRules)
+        {
+            project.BranchRetentionRules = null;
+        }
+        else if (request.BranchRetentionRules is { } branchRetentionRules)
+        {
+            project.BranchRetentionRules = BranchRetention.Normalize(branchRetentionRules);
         }
     }
 

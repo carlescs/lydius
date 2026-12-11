@@ -7,6 +7,12 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BranchRetentionEditorComponent } from '../../../../components/branch-retention-editor/branch-retention-editor.component';
+import {
+  BranchRetentionRule,
+  sameBranchRetentionRules,
+  validateBranchRetentionRules,
+} from '../../../../models/branch-retention.model';
 import { apiErrorMessage } from '../../../../services/api.service';
 import {
   DEFAULT_BRANCH_WINDOW_DAYS,
@@ -25,7 +31,7 @@ export const MAX_ANALYSIS_RETENTION_DAYS = 3650;
 /** `/settings/server`: server-wide switches and defaults. */
 @Component({
   selector: 'app-server-settings-page',
-  imports: [SkeletonComponent, LoadErrorComponent, RouterLink],
+  imports: [SkeletonComponent, LoadErrorComponent, RouterLink, BranchRetentionEditorComponent],
   templateUrl: './server-settings-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,14 +64,59 @@ export class ServerSettingsPageComponent {
     return !!current && this.retentionDaysInput().trim() === String(current.analysisRetentionDays);
   });
 
+  protected readonly branchRules = signal<readonly BranchRetentionRule[]>([]);
+  protected readonly branchRulesSaving = signal(false);
+  protected readonly branchRulesError = signal<string | null>(null);
+  protected readonly branchRulesUnchanged = computed(() => {
+    const current = this.settings.value();
+    return (
+      !!current && sameBranchRetentionRules(this.branchRules(), current.branchRetentionRules ?? [])
+    );
+  });
+  protected readonly branchRulesValid = computed(
+    () => validateBranchRetentionRules(this.branchRules()) === null,
+  );
+
   constructor() {
     effect(() => {
       const current = this.settings.value();
       if (current) {
         this.windowDaysInput.set(String(current.activeBranchWindowDays));
         this.retentionDaysInput.set(String(current.analysisRetentionDays));
+        this.branchRules.set(current.branchRetentionRules ?? []);
       }
     });
+  }
+
+  protected discardBranchRules(): void {
+    this.branchRules.set(this.settings.value()?.branchRetentionRules ?? []);
+    this.branchRulesError.set(null);
+  }
+
+  protected async saveBranchRules(): Promise<void> {
+    if (!this.branchRulesValid()) {
+      return;
+    }
+    this.branchRulesSaving.set(true);
+    this.branchRulesError.set(null);
+    try {
+      const saved = await this.service.update({
+        branchRetentionRules: this.branchRules().map((rule) => ({
+          pattern: rule.pattern.trim(),
+          days: rule.days,
+        })),
+      });
+      this.settings.set(saved);
+      this.toasts.show(
+        saved.branchRetentionRules.some((rule) => rule.days > 0)
+          ? 'Saved. Inactive branches are removed at the next cleanup.'
+          : 'Saved. No branch is removed automatically.',
+      );
+    } catch (error) {
+      this.branchRulesError.set(apiErrorMessage(error, 'Could not save the rules.'));
+    } finally {
+      this.branchRulesSaving.set(false);
+    }
   }
 
   protected async setMcp(input: HTMLInputElement): Promise<void> {
