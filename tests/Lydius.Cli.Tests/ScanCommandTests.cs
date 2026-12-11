@@ -95,7 +95,7 @@ public sealed class ScanCommandTests
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Billing.cs"),
             $$"""
-            class Billing
+            namespace App; class Billing
             {
                 const string Password = "{{key}}";
                 const string AdminPassword = "hunter2";
@@ -176,7 +176,7 @@ public sealed class ScanCommandTests
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Billing.cs"),
             """
-            class Billing
+            namespace App; class Billing
             {
                 const string AdminPassword = "hunter2";
                 byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
@@ -198,7 +198,7 @@ public sealed class ScanCommandTests
     {
         using var repo = await GitRepository.CreateAsync("main");
         const string Code = """
-            class Billing
+            namespace App; class Billing
             {
                 byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
             }
@@ -237,7 +237,7 @@ public sealed class ScanCommandTests
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Billing.cs"),
             """
-            class Billing
+            namespace App; class Billing
             {
                 byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
             }
@@ -274,7 +274,7 @@ public sealed class ScanCommandTests
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
             """
-            class Router
+            namespace App; class Router
             {
                 int Route(int a, int b)
                 {
@@ -300,7 +300,7 @@ public sealed class ScanCommandTests
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
             """
-            class Router
+            namespace App; class Router
             {
                 int Route(int a, bool b)
                 {
@@ -337,7 +337,7 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
-            "class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
+            "namespace App; class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
             TestContext.Current.CancellationToken);
         server.MaxCyclomaticComplexity = 4;
 
@@ -352,7 +352,7 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
-            "class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
+            "namespace App; class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
             TestContext.Current.CancellationToken);
         server.MaxCyclomaticComplexity = 1;
         server.MaxCognitiveComplexity = 1;
@@ -373,7 +373,7 @@ public sealed class ScanCommandTests
         var body = string.Concat(Enumerable.Range(1, 10).Select(i => $"    int F{i}() => {i};\n"));
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Billing.cs"),
-            "class Billing\n{\n" + body
+            "namespace App; class Billing\n{\n" + body
                 + $"    const string Password = \"{key}\";\n"
                 + $"    const string AdminPassword = \"{weak}\";\n"
                 + "    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}\n",
@@ -403,7 +403,7 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Hashing.cs"),
-            "class Hashing { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }",
+            "namespace App; class Hashing { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }",
             TestContext.Current.CancellationToken);
 
         await RunAsync(Scan(repo.Path, "--no-snippets"));
@@ -465,7 +465,7 @@ public sealed class ScanCommandTests
     public async Task Csharp_problems_are_warnings()
     {
         using var repo = await GitRepository.CreateAsync("main");
-        await File.WriteAllTextAsync(Path.Combine(repo.Path, "A.cs"), "class A { }", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "A.cs"), "namespace App; class A { }", TestContext.Current.CancellationToken);
 
         var (exitCode, _, error) = await RunAsync(Scan(repo.Path, "--solution", "missing.slnx"));
 

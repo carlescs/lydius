@@ -48,3 +48,5 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/type-name-handling` | High | Json.NET `TypeNameHandling` other than `None` without a `SerializationBinder`, and `JavaScriptSerializer` with a `SimpleTypeResolver` |
 | `csharp/empty-catch` | Low | `catch` blocks with no statements and no comment (cancellation exceptions left out) |
 | `csharp/missing-authorization` | Medium | Controller actions, Razor pages and Minimal API endpoints with neither `[Authorize]`/`RequireAuthorization()` nor `[AllowAnonymous]`/`AllowAnonymous()`, in apps that use authorization and set no fallback policy, global `AuthorizeFilter` or `RequireAuthorization()` on `MapControllers`/`MapRazorPages` |
+| `csharp/todo-comment` | Info | Comments whose line starts with `TODO`, `FIXME` or `HACK` (not XML documentation comments) |
+| `csharp/missing-namespace` | Low | Classes, records, structs, interfaces, enums and delegates declared in the global namespace (`partial class Program` left out) |
