@@ -29,9 +29,13 @@ export interface DependencyGraph {
   readonly children: ReadonlyMap<number, readonly number[]>;
 }
 
+// Shared collators: `localeCompare` with options builds a new collator on every call, which
+// dominates sorting thousands of packages.
+const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+const versionCollator = new Intl.Collator(undefined, { numeric: true });
+
 const byName = (a: DependencyItem, b: DependencyItem) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
-  a.version.localeCompare(b.version, undefined, { numeric: true });
+  nameCollator.compare(a.name, b.name) || versionCollator.compare(a.version, b.version);
 
 export function buildGraph(items: readonly DependencyItem[]): DependencyGraph {
   const byId = new Map(items.map((d) => [d.id, d]));
@@ -97,7 +101,7 @@ function reachable(start: readonly number[], children: ReadonlyMap<number, reado
     const id = stack.pop()!;
     if (seen.has(id)) continue;
     seen.add(id);
-    stack.push(...(children.get(id) ?? []));
+    for (const c of children.get(id) ?? []) stack.push(c);
   }
   return seen;
 }
@@ -119,28 +123,34 @@ export function matches(item: DependencyItem, filter: DependencyFilter): boolean
 }
 
 /** Ids of the dependencies `matching` holds, and of every dependency that leads to one of them. */
-export function leadingTo(graph: DependencyGraph, matching: ReadonlySet<number>): Set<number> {
-  return walkUp(graph, [...matching]);
+export function leadingTo(
+  graph: DependencyGraph,
+  matching: ReadonlySet<number>,
+  parents: ReadonlyMap<number, readonly number[]> = parentsOf(graph),
+): Set<number> {
+  return walkUp(graph, [...matching], parents);
 }
 
 /**
  * For each dependency with advisories somewhere below it in the tree (not counting its own), the
  * most severe of them: the tree flags the packages a vulnerable one is pulled in through.
  */
-export function worstBelow(graph: DependencyGraph): Map<number, Severity> {
-  const parents = parentsOf(graph);
+export function worstBelow(
+  graph: DependencyGraph,
+  parents: ReadonlyMap<number, readonly number[]> = parentsOf(graph),
+): Map<number, Severity> {
   const result = new Map<number, Severity>();
+  const items = [...graph.byId.values()];
   for (const severity of SEVERITIES) {
-    const vulnerable = [...graph.byId.values()].filter((d) =>
-      d.advisories.some((a) => a.severity === severity),
-    );
-    const above = walkUp(
-      graph,
-      vulnerable.flatMap((d) => parents.get(d.id) ?? []),
-      parents,
-    );
-    for (const id of above) {
-      if (!result.has(id)) result.set(id, severity);
+    const start: number[] = [];
+    for (const d of items) {
+      if (d.advisories.some((a) => a.severity === severity)) {
+        for (const p of parents.get(d.id) ?? []) start.push(p);
+      }
+    }
+    // Packages already flagged with a worse severity, and everything above them, are done.
+    for (const id of walkUp(graph, start, parents, result)) {
+      result.set(id, severity);
     }
   }
   return result;
@@ -158,19 +168,20 @@ function parentsOf(graph: DependencyGraph): Map<number, number[]> {
   return parents;
 }
 
-/** `start` and everything that leads to it. */
+/** `start` and everything that leads to it, not entering the ids in `skip`. */
 function walkUp(
   graph: DependencyGraph,
   start: readonly number[],
-  parents = parentsOf(graph),
+  parents: ReadonlyMap<number, readonly number[]> = parentsOf(graph),
+  skip?: ReadonlyMap<number, unknown>,
 ): Set<number> {
   const result = new Set<number>();
   const stack = [...start];
   while (stack.length > 0) {
     const id = stack.pop()!;
-    if (result.has(id)) continue;
+    if (result.has(id) || skip?.has(id)) continue;
     result.add(id);
-    stack.push(...(parents.get(id) ?? []));
+    for (const p of parents.get(id) ?? []) stack.push(p);
   }
   return result;
 }
@@ -219,7 +230,7 @@ export function buildDiagramData(
 ): DiagramData {
   const graph = buildGraph(items);
   const parents = parentsOf(graph);
-  const below = worstBelow(graph);
+  const below = worstBelow(graph, parents);
 
   let matchingIds: Set<number>;
   let shownIds: Set<number>;
@@ -231,7 +242,7 @@ export function buildDiagramData(
     matchingIds = new Set(
       [...graph.byId.values()].filter((d) => matches(d, filter)).map((d) => d.id),
     );
-    shownIds = leadingTo(graph, matchingIds);
+    shownIds = leadingTo(graph, matchingIds, parents);
     if (filter.query?.trim() && !filter.vulnerableOnly) {
       for (const id of reachable([...matchingIds], graph.children)) {
         shownIds.add(id);
@@ -249,13 +260,21 @@ export function buildDiagramData(
         byName(a, b),
     );
 
+  // Parents sort by name like children do; rank once instead of comparing names per pair.
+  const order = new Map(
+    [...shownIds]
+      .map((id) => graph.byId.get(id)!)
+      .sort(byName)
+      .map((d, i) => [d.id, i]),
+  );
+
   const nodes: DiagramNode[] = orderedItems.map((item) => {
     const childIds = (graph.children.get(item.id) ?? []).filter(
       (cid) => shownIds.has(cid) && cid !== item.id,
     );
     const parentIds = (parents.get(item.id) ?? [])
       .filter((pid) => shownIds.has(pid) && pid !== item.id)
-      .sort((a, b) => byName(graph.byId.get(a)!, graph.byId.get(b)!));
+      .sort((a, b) => order.get(a)! - order.get(b)!);
     const degree = childIds.length + parentIds.length;
     const radius = item.isDirect
       ? 10 + Math.min(6, Math.sqrt(degree) * 1.6)

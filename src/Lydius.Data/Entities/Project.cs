@@ -23,6 +23,15 @@ public sealed class Project
     /// <summary>Ids of the rules turned off for this project (<see cref="RuleCatalog"/>); every other rule is on, new ones included.</summary>
     public List<string> DisabledRules { get; set; } = [];
 
+    /// <summary>
+    /// Glob patterns of paths left out of the analysis (ADR 0060): the CLI does not scan them, and the server drops
+    /// findings in them and leaves their issues as they are. Matched as <see cref="Lydius.Core.Analysis.PathExclusions"/> does.
+    /// </summary>
+    public List<string> AnalysisExclusions { get; set; } = [];
+
+    /// <summary>Glob patterns of paths left out of code coverage only, overall and on new code (ADR 0060).</summary>
+    public List<string> CoverageExclusions { get; set; } = [];
+
     /// <summary>The project's values for rule parameters, checked against the plugins' parameter definitions when set (ADR 0040).</summary>
     public RuleSettings RuleSettings { get; set; } = [];
 
@@ -44,7 +53,7 @@ public sealed class Project
     public QualityGatePolicy? QualityGate { get; set; }
 
     /// <summary>
-    /// Optional per-project branch removal rules (ADR 0060); <c>null</c> inherits the server's rules, an empty list
+    /// Optional per-project branch removal rules (ADR 0061); <c>null</c> inherits the server's rules, an empty list
     /// removes no branch of this project.
     /// </summary>
     public List<BranchRetentionRule>? BranchRetentionRules { get; set; }

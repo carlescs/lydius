@@ -22,7 +22,7 @@ import { ProjectsService } from '../../services/projects.service';
 
 /**
  * Per-project branch cleanup: inherit the server's branch removal rules or use the project's own
- * (ADR 0060). Admins only.
+ * (ADR 0061). Admins only.
  */
 @Component({
   selector: 'app-project-branch-retention',

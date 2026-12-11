@@ -85,7 +85,11 @@ export interface ProjectDetail {
   readonly severityOverrides?: SeverityOverrides;
   /** The server-wide severity overrides, which rules the project leaves out inherit. */
   readonly defaultSeverityOverrides?: SeverityOverrides;
-  /** The project's branch removal rules (ADR 0060); null inherits the server's. */
+  /** Globs of paths left out of the analysis: not scanned, their findings dropped (ADR 0060). */
+  readonly analysisExclusions?: readonly string[];
+  /** Globs of paths left out of code coverage only (ADR 0060). */
+  readonly coverageExclusions?: readonly string[];
+  /** The project's branch removal rules (ADR 0061); null inherits the server's. */
   readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
   /** The server's branch removal rules. */
   readonly defaultBranchRetentionRules?: readonly BranchRetentionRule[];
@@ -108,6 +112,7 @@ export interface CreateProjectRequest {
  * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `ruleSettings` replaces the
  * rule parameter values, checked against the parameters the plugins declare. `severityOverrides` replaces the
  * project's severity overrides: a rule left out inherits the server-wide one (ADR 0048).
+ * `analysisExclusions` and `coverageExclusions` replace the project's path globs (`[]` leaves nothing out; ADR 0060).
  */
 export interface UpdateProjectRequest {
   readonly name?: string;
@@ -120,7 +125,9 @@ export interface UpdateProjectRequest {
   readonly qualityGate?: QualityGatePolicy;
   readonly clearQualityGate?: boolean;
   readonly severityOverrides?: SeverityOverrides;
-  /** Replaces the project's branch removal rules; `[]` removes no branch of the project (ADR 0060). */
+  readonly analysisExclusions?: readonly string[];
+  readonly coverageExclusions?: readonly string[];
+  /** Replaces the project's branch removal rules; `[]` removes no branch of the project (ADR 0061). */
   readonly branchRetentionRules?: readonly BranchRetentionRule[];
   /** Goes back to the server's branch removal rules. */
   readonly clearBranchRetentionRules?: boolean;
@@ -137,6 +144,8 @@ export interface ProjectSettings {
   readonly activeBranchWindowDays?: number | null;
   readonly qualityGate?: QualityGatePolicy | null;
   readonly severityOverrides?: SeverityOverrides;
+  readonly analysisExclusions?: readonly string[];
+  readonly coverageExclusions?: readonly string[];
   readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
 }
 

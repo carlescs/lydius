@@ -77,6 +77,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             project.Property(p => p.TokenHash).HasMaxLength(64);
             project.HasIndex(p => p.TokenHash).IsUnique();
             project.Property(p => p.DisabledRules).HasColumnType("text[]");
+            project.Property(p => p.AnalysisExclusions).HasColumnType("text[]");
+            project.Property(p => p.CoverageExclusions).HasColumnType("text[]");
             project.Property(p => p.RuleSettings)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql("'{}'::jsonb")

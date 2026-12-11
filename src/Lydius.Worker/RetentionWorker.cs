@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace Lydius.Worker;
 
-/// <summary>Periodically removes expired branches (ADR 0060), expired historical analyses and unreferenced snapshots and content blobs.</summary>
+/// <summary>Periodically removes expired branches (ADR 0061), expired historical analyses and unreferenced snapshots and content blobs.</summary>
 internal sealed partial class RetentionWorker(
     IServiceScopeFactory scopes, IOptions<RetentionOptions> options, TimeProvider time, ILogger<RetentionWorker> logger)
     : BackgroundService

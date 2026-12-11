@@ -1,0 +1,78 @@
+<div class="flex max-w-3xl flex-col gap-4">
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+
+  <section class="card flex flex-col gap-4" aria-labelledby="project-exclusions-title">
+    <div class="flex flex-col gap-1">
+      <h3 id="project-exclusions-title">Exclusions</h3>
+      <p class="message text-sm">
+        Paths to leave out, as globs relative to the repository root, one per line. A pattern
+        without a slash matches in any folder (<code>*.Designer.cs</code>), and one ending in
+        <code>/</code> matches everything under that folder (<code>samples/</code>). The CLI reads
+        them before it scans; they apply from the next scan.
+      </p>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="analysis-exclusions">Analysis exclusions</label>
+      <span id="analysis-exclusions-hint" class="sub text-sm">
+        Not scanned at all: no issues, advisories or secrets are reported in them, and they have no
+        coverage. Their open issues are kept as they are.
+      </span>
+      <textarea
+        id="analysis-exclusions"
+        aria-describedby="analysis-exclusions-hint"
+        class="input min-h-28 font-mono text-sm"
+        rows="6"
+        spellcheck="false"
+        autocapitalize="off"
+        placeholder="samples/&#10;**/Migrations/**&#10;*.Designer.cs"
+        [value]="analysisText()"
+        [disabled]="busy()"
+        [attr.aria-invalid]="analysisError() ? true : null"
+        (input)="analysisText.set($any($event.target).value)"
+      ></textarea>
+      @if (analysisError(); as message) {
+        <span class="field-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="coverage-exclusions">Coverage exclusions</label>
+      <span id="coverage-exclusions-hint" class="sub text-sm">
+        Still analyzed, but left out of code coverage, overall and on new code.
+      </span>
+      <textarea
+        id="coverage-exclusions"
+        aria-describedby="coverage-exclusions-hint"
+        class="input min-h-28 font-mono text-sm"
+        rows="6"
+        spellcheck="false"
+        autocapitalize="off"
+        placeholder="**/*Tests/**&#10;src/Generated/"
+        [value]="coverageText()"
+        [disabled]="busy()"
+        [attr.aria-invalid]="coverageError() ? true : null"
+        (input)="coverageText.set($any($event.target).value)"
+      ></textarea>
+      @if (coverageError(); as message) {
+        <span class="field-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn" [disabled]="busy() || !dirty()" (click)="discard()">
+        Discard changes
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary w-full sm:w-auto"
+        [disabled]="busy() || !dirty() || !valid()"
+        (click)="save()"
+      >
+        Save exclusions
+      </button>
+    </div>
+  </section>
+</div>

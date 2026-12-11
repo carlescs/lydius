@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Lydius.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261211054200_AddBranchRetentionRules : Migration
+public partial class _20261211115800_AddBranchRetentionRules : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -3,7 +3,7 @@ using Lydius.Core.Contracts;
 
 namespace Lydius.Data;
 
-/// <summary>How <see cref="BranchRetentionRule"/> lists are stored in their <c>jsonb</c> columns (ADR 0060).</summary>
+/// <summary>How <see cref="BranchRetentionRule"/> lists are stored in their <c>jsonb</c> columns (ADR 0061).</summary>
 internal static class BranchRetentionRulesJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);

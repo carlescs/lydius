@@ -70,6 +70,48 @@ const AUTO_LABEL_THRESHOLD = 60;
 const ZOOM_LABEL_THRESHOLD = 0.9;
 const MAX_ZOOM_SCALE = 8;
 const LARGE_GRAPH_THRESHOLD = 200;
+const LABEL_EMPHASIS_SCALE = 1.1;
+
+/** How a link looks in each highlight state (see `linkState`). */
+const LINK_STYLES = {
+  outgoing: { stroke: 'var(--color-primary)', width: '2', opacity: '0.95', marker: 'outgoing' },
+  incoming: {
+    stroke: 'var(--color-severity-high)',
+    width: '2',
+    opacity: '0.95',
+    marker: 'incoming',
+  },
+  dimmed: { stroke: 'var(--color-line)', width: '1.25', opacity: '0.12', marker: 'muted' },
+  match: { stroke: 'var(--color-primary)', width: '1.25', opacity: '0.75', marker: 'outgoing' },
+  faded: { stroke: 'var(--color-line)', width: '1.25', opacity: '0.14', marker: 'muted' },
+  normal: { stroke: 'var(--color-line)', width: '1.25', opacity: '0.75', marker: 'muted' },
+} as const;
+
+type LinkState = keyof typeof LINK_STYLES;
+
+/** Label size and offset (in SVG units) at a zoom scale, so labels stay legible on screen. */
+function labelMetrics(scale: number): { fontPx: number; offsetPx: number; strokePx: number } {
+  const safeScale = Math.max(scale, 0.15);
+  const fontPx =
+    safeScale >= 1
+      ? Math.min(14, 11.5 + (safeScale - 1) * 1.2) / safeScale
+      : Math.min(16, 11.5 / Math.pow(safeScale, 0.45));
+  const gapPx = 3 / Math.max(0.5, safeScale);
+  return {
+    fontPx,
+    offsetPx: fontPx * 0.95 + gapPx,
+    strokePx: Math.min(4.5, 3.2 / Math.max(0.4, safeScale)),
+  };
+}
+
+/** Sets an attribute or inline style only when it differs from what was last written. */
+function setAttr(el: Element, name: string, value: string | null): void {
+  if (value === null) {
+    if (el.hasAttribute(name)) el.removeAttribute(name);
+  } else if (el.getAttribute(name) !== value) {
+    el.setAttribute(name, value);
+  }
+}
 
 /**
  * Interactive force-directed (gravity layout) dependency graph diagram.
@@ -154,6 +196,9 @@ export class DependencyGraphComponent {
   protected readonly hoveredId = signal<number | null>(null);
   readonly zoomScale = signal(1);
   readonly zoomPercent = computed(() => Math.round(this.zoomScale() * 100));
+  /** Zoom thresholds that change which labels show and how; zooming between them restyles nothing. */
+  private readonly zoomRevealsLabels = computed(() => this.zoomScale() >= ZOOM_LABEL_THRESHOLD);
+  private readonly zoomEmphasizesLabels = computed(() => this.zoomScale() >= LABEL_EMPHASIS_SCALE);
 
   protected readonly activeId = computed(() => this.hoveredId() ?? this.selectedId());
 
@@ -213,6 +258,10 @@ export class DependencyGraphComponent {
   private simNodes: SimNode[] = [];
   private simNodesById = new Map<number, SimNode>();
   private simLinks: SimLink[] = [];
+  private nodeElements: SVGGElement[] = [];
+  private linkElements: SVGLineElement[] = [];
+  /** Last highlight state written to each element, so updates touch only what changed. */
+  private renderedState = new WeakMap<Element, string>();
   private renderPositionsFn: (() => void) | null = null;
   private refitFrameId: number | null = null;
 
@@ -272,7 +321,7 @@ export class DependencyGraphComponent {
         .scaleExtent([0.15, MAX_ZOOM_SCALE])
         .on('zoom', (event) => {
           this.currentTransform = event.transform;
-          select(viewportEl).attr('transform', event.transform.toString());
+          viewportEl.setAttribute('transform', event.transform.toString());
           if (event.sourceEvent) {
             this.userTransformed = true;
           }
@@ -308,10 +357,19 @@ export class DependencyGraphComponent {
       const hasSearch = this.hasSearchQuery();
       const matches = this.searchMatchIds();
       const showAll = this.showAllLabels();
+      const zoomReveals = this.zoomRevealsLabels();
+      const zoomEmphasizes = this.zoomEmphasizesLabels();
+      this.selectedId();
+      if (!this.viewportRef()) return;
+      this.applyVisualState(active, hasSearch, matches, showAll, zoomReveals, zoomEmphasizes);
+    });
+
+    // Label size follows every zoom step: set once on the nodes layer, inherited by all labels.
+    effect(() => {
       const scale = this.zoomScale();
       const viewportEl = this.viewportRef()?.nativeElement;
       if (!viewportEl) return;
-      this.applyVisualState(viewportEl, active, hasSearch, matches, showAll, scale);
+      this.applyLabelMetrics(viewportEl, scale);
     });
   }
 
@@ -480,6 +538,8 @@ export class DependencyGraphComponent {
       this.simNodes = [];
       this.simNodesById = new Map();
       this.simLinks = [];
+      this.nodeElements = [];
+      this.linkElements = [];
       this.renderPositionsFn = null;
       linksLayer.selectAll('*').remove();
       nodesLayer.selectAll('*').remove();
@@ -536,7 +596,13 @@ export class DependencyGraphComponent {
           .attr('class', 'node-label')
           .attr('text-anchor', 'middle')
           .style('pointer-events', 'none')
-          .style('font-size', '11px');
+          // Size and offset come from the nodes layer (`applyLabelMetrics`), so zooming
+          // updates one element instead of every label.
+          .style('transform', 'translateY(var(--dep-label-offset))')
+          .style('paint-order', 'stroke')
+          .style('stroke', 'var(--color-surface)')
+          .style('stroke-width', 'var(--dep-label-stroke)')
+          .style('stroke-linejoin', 'round');
         return g;
       });
 
@@ -575,8 +641,11 @@ export class DependencyGraphComponent {
 
     nodeSel
       .select<SVGTextElement>('text.node-label')
-      .attr('y', (d) => d.data.radius + 14)
+      .attr('y', (d) => d.data.radius)
       .text((d) => d.data.item.name);
+
+    this.nodeElements = nodeSel.nodes();
+    this.linkElements = linkSel.nodes();
 
     const simulation = forceSimulation<SimNode>(this.simNodes)
       .force(
@@ -609,7 +678,8 @@ export class DependencyGraphComponent {
         'collide',
         forceCollide<SimNode>((d) => d.data.radius + 18)
           .strength(0.85)
-          .iterations(3),
+          // Each iteration walks a quadtree of every node per tick; large graphs settle fine with one.
+          .iterations(this.simNodes.length > LARGE_GRAPH_THRESHOLD ? 1 : 3),
       )
       .force('center', forceCenter<SimNode>(cx, cy).strength(0.05));
 
@@ -632,31 +702,40 @@ export class DependencyGraphComponent {
 
     nodeSel.call(dragBehavior);
 
+    const links = this.simLinks;
+    const linkElements = this.linkElements;
+    const nodes = this.simNodes;
+    const nodeElements = this.nodeElements;
+    const round = (v: number) => String(Math.round(v * 100) / 100);
+    // Plain loops over cached elements: this runs every animation frame while the layout settles.
     const renderTick = () => {
-      linkSel.each(function (l) {
+      for (let i = 0; i < links.length; i++) {
+        const l = links[i];
         const s = l.source as SimNode;
         const t = l.target as SimNode;
         const dx = t.x - s.x;
         const dy = t.y - s.y;
         const dist = Math.hypot(dx, dy);
         const minLen = s.data.radius + t.data.radius + 7;
-        const line = this as SVGLineElement;
+        const line = linkElements[i];
         if (dist > minLen) {
           const ux = dx / dist;
           const uy = dy / dist;
-          line.setAttribute('x1', String(s.x + ux * (s.data.radius + 2)));
-          line.setAttribute('y1', String(s.y + uy * (s.data.radius + 2)));
-          line.setAttribute('x2', String(t.x - ux * (t.data.radius + 5)));
-          line.setAttribute('y2', String(t.y - uy * (t.data.radius + 5)));
+          line.setAttribute('x1', round(s.x + ux * (s.data.radius + 2)));
+          line.setAttribute('y1', round(s.y + uy * (s.data.radius + 2)));
+          line.setAttribute('x2', round(t.x - ux * (t.data.radius + 5)));
+          line.setAttribute('y2', round(t.y - uy * (t.data.radius + 5)));
         } else {
-          line.setAttribute('x1', String(s.x));
-          line.setAttribute('y1', String(s.y));
-          line.setAttribute('x2', String(t.x));
-          line.setAttribute('y2', String(t.y));
+          line.setAttribute('x1', round(s.x));
+          line.setAttribute('y1', round(s.y));
+          line.setAttribute('x2', round(t.x));
+          line.setAttribute('y2', round(t.y));
         }
-      });
-
-      nodeSel.attr('transform', (d) => `translate(${d.x},${d.y})`);
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        const d = nodes[i];
+        nodeElements[i].setAttribute('transform', `translate(${round(d.x)},${round(d.y)})`);
+      }
     };
 
     this.renderPositionsFn = renderTick;
@@ -683,13 +762,14 @@ export class DependencyGraphComponent {
         .restart();
     }
 
+    this.applyLabelMetrics(viewportEl, this.zoomScale());
     this.applyVisualState(
-      viewportEl,
       this.activeId(),
       this.hasSearchQuery(),
       this.searchMatchIds(),
       this.showAllLabels(),
-      this.zoomScale(),
+      this.zoomRevealsLabels(),
+      this.zoomEmphasizesLabels(),
     );
   }
 
@@ -697,15 +777,28 @@ export class DependencyGraphComponent {
     this.renderPositionsFn?.();
   }
 
+  private applyLabelMetrics(viewportEl: SVGGElement, scale: number): void {
+    const { fontPx, offsetPx, strokePx } = labelMetrics(scale);
+    const layer = viewportEl.querySelector<SVGGElement>('g.nodes');
+    if (!layer) return;
+    layer.style.fontSize = `${fontPx.toFixed(2)}px`;
+    layer.style.setProperty('--dep-label-offset', `${offsetPx.toFixed(2)}px`);
+    layer.style.setProperty('--dep-label-stroke', `${strokePx.toFixed(2)}px`);
+  }
+
+  /**
+   * Highlights the active package, its neighbours and search matches. Each element's state is
+   * compared with what was last written, so hovering across a large graph only touches the
+   * elements whose look changes.
+   */
   private applyVisualState(
-    viewportEl: SVGGElement,
     activeId: number | null,
     hasSearch: boolean,
     searchMatches: ReadonlySet<number>,
     showAllLabels: boolean,
-    scale: number,
+    zoomRevealsLabels: boolean,
+    zoomEmphasizesLabels: boolean,
   ): void {
-    const viewport = select(viewportEl);
     const activeNode = activeId === null ? undefined : this.graphData().byId.get(activeId);
     const connectedIds = new Set<number>();
     if (activeNode) {
@@ -713,121 +806,91 @@ export class DependencyGraphComponent {
       for (const id of activeNode.childIds) connectedIds.add(id);
       for (const id of activeNode.parentIds) connectedIds.add(id);
     }
+    const rendered = this.renderedState;
 
-    const totalNodes = this.simNodes.length;
-    const autoShowAll = totalNodes <= AUTO_LABEL_THRESHOLD || scale >= ZOOM_LABEL_THRESHOLD;
-
-    viewport
-      .selectAll<SVGLineElement, SimLink>('line.graph-link')
-      .attr('stroke', (l) => {
-        if (activeId !== null) {
-          if (l.sourceId === activeId) return 'var(--color-primary)';
-          if (l.targetId === activeId) return 'var(--color-severity-high)';
-          return 'var(--color-line)';
-        }
-        if (hasSearch && (searchMatches.has(l.sourceId) || searchMatches.has(l.targetId))) {
-          return 'var(--color-primary)';
-        }
-        return 'var(--color-line)';
-      })
-      .attr('stroke-width', (l) =>
-        activeId !== null && (l.sourceId === activeId || l.targetId === activeId) ? 2 : 1.25,
-      )
-      .attr('stroke-opacity', (l) => {
-        if (activeId !== null) {
-          return l.sourceId === activeId || l.targetId === activeId ? 0.95 : 0.12;
-        }
-        if (hasSearch) {
-          return searchMatches.has(l.sourceId) || searchMatches.has(l.targetId) ? 0.75 : 0.14;
-        }
-        return 0.75;
-      })
-      .attr('marker-end', (l) => {
-        if (activeId !== null) {
-          if (l.sourceId === activeId) return 'url(#dep-arrow-outgoing)';
-          if (l.targetId === activeId) return 'url(#dep-arrow-incoming)';
-          return 'url(#dep-arrow-muted)';
-        }
-        if (hasSearch && (searchMatches.has(l.sourceId) || searchMatches.has(l.targetId))) {
-          return 'url(#dep-arrow-outgoing)';
-        }
-        return 'url(#dep-arrow-muted)';
-      });
+    for (let i = 0; i < this.simLinks.length; i++) {
+      const l = this.simLinks[i];
+      const el = this.linkElements[i];
+      const state = this.linkState(l, activeId, hasSearch, searchMatches);
+      if (rendered.get(el) === state) continue;
+      rendered.set(el, state);
+      const style = LINK_STYLES[state];
+      el.setAttribute('stroke', style.stroke);
+      el.setAttribute('stroke-width', style.width);
+      el.setAttribute('stroke-opacity', style.opacity);
+      el.setAttribute('marker-end', `url(#dep-arrow-${style.marker})`);
+    }
 
     const selected = this.selectedId();
+    const showAll =
+      showAllLabels || this.simNodes.length <= AUTO_LABEL_THRESHOLD || zoomRevealsLabels;
 
-    const nodes = viewport.selectAll<SVGGElement, SimNode>('g.graph-node');
-    nodes
-      .attr('data-search-match', (d) => (hasSearch && searchMatches.has(d.id) ? 'true' : null))
-      .style('opacity', (d) => {
-        const isMatch = hasSearch && searchMatches.has(d.id);
-        if (activeId !== null) {
-          return connectedIds.has(d.id) || isMatch ? 1 : 0.18;
-        }
-        if (hasSearch) {
-          return isMatch ? 1 : 0.22;
-        }
-        return d.data.isMatch ? 1 : 0.65;
-      });
+    for (let i = 0; i < this.simNodes.length; i++) {
+      const d = this.simNodes[i];
+      const el = this.nodeElements[i];
+      const isMatch = hasSearch && searchMatches.has(d.id);
+      const isConnected = activeId !== null && connectedIds.has(d.id);
+      const isFocused = d.id === selected || d.id === activeId;
 
-    nodes
-      .select<SVGCircleElement>('circle.node-halo')
-      .attr('stroke', (d) => {
-        if (d.id === selected || d.id === activeId) return 'var(--color-fg)';
-        if (hasSearch && searchMatches.has(d.id)) {
-          return d.data.item.isDirect && !d.data.worstAdvisory
+      let opacity: string;
+      if (activeId !== null) opacity = isConnected || isMatch ? '1' : '0.18';
+      else if (hasSearch) opacity = isMatch ? '1' : '0.22';
+      else opacity = d.data.isMatch ? '1' : '0.65';
+
+      let haloStroke: string;
+      if (isFocused) haloStroke = 'var(--color-fg)';
+      else if (isMatch) {
+        haloStroke =
+          d.data.item.isDirect && !d.data.worstAdvisory
             ? 'var(--color-fg)'
             : 'var(--color-primary)';
-        }
-        if (d.data.worstBelow) return SEVERITY_CSS_VAR[d.data.worstBelow];
-        return 'none';
-      })
-      .attr('stroke-width', (d) => {
-        if (d.id === selected || d.id === activeId) return 2.25;
-        if (hasSearch && searchMatches.has(d.id)) return 2.25;
-        return 1.5;
-      })
-      .attr('stroke-dasharray', (d) => {
-        if (d.id === selected || d.id === activeId) return null;
-        if (hasSearch && searchMatches.has(d.id)) return null;
-        return d.data.worstBelow ? '3 2' : null;
-      });
+      } else if (d.data.worstBelow) haloStroke = SEVERITY_CSS_VAR[d.data.worstBelow];
+      else haloStroke = 'none';
+      const haloWidth = isFocused || isMatch ? '2.25' : '1.5';
+      const haloDash = isFocused || isMatch || !d.data.worstBelow ? null : '3 2';
 
-    const safeScale = Math.max(scale, 0.15);
-    const labelFontPx =
-      safeScale >= 1
-        ? Math.min(14, 11.5 + (safeScale - 1) * 1.2) / safeScale
-        : Math.min(16, 11.5 / Math.pow(safeScale, 0.45));
-    const labelStrokePx = Math.min(4.5, 3.2 / Math.max(0.4, safeScale));
-    const labelGapPx = 3 / Math.max(0.5, safeScale);
+      const labelShown =
+        showAll ||
+        isMatch ||
+        isConnected ||
+        d.data.item.isDirect ||
+        d.data.worstAdvisory !== undefined;
+      const labelStrong = isMatch || isConnected;
+      const labelFill =
+        zoomEmphasizesLabels || labelStrong ? 'var(--color-fg)' : 'var(--color-fg-muted)';
 
-    nodes
-      .select<SVGTextElement>('text.node-label')
-      .attr('y', (d) => d.data.radius + labelFontPx * 0.95 + labelGapPx)
-      .style('font-size', `${labelFontPx.toFixed(2)}px`)
-      .style('display', (d) => {
-        if (showAllLabels || autoShowAll) return null;
-        if (hasSearch && searchMatches.has(d.id)) return null;
-        if (activeId !== null && connectedIds.has(d.id)) return null;
-        if (d.data.item.isDirect || d.data.worstAdvisory !== undefined) return null;
-        return 'none';
-      })
-      .style('font-weight', (d) =>
-        (hasSearch && searchMatches.has(d.id)) || (activeId !== null && connectedIds.has(d.id))
-          ? '600'
-          : '500',
-      )
-      .attr('fill', (d) =>
-        safeScale >= 1.1 ||
-        (hasSearch && searchMatches.has(d.id)) ||
-        (activeId !== null && connectedIds.has(d.id))
-          ? 'var(--color-fg)'
-          : 'var(--color-fg-muted)',
-      )
-      .style('paint-order', 'stroke')
-      .style('stroke', 'var(--color-surface)')
-      .style('stroke-width', `${labelStrokePx.toFixed(2)}px`)
-      .style('stroke-linejoin', 'round');
+      const state = `${opacity}|${isMatch}|${haloStroke}|${haloWidth}|${haloDash}|${labelShown}|${labelStrong}|${labelFill}`;
+      if (rendered.get(el) === state) continue;
+      rendered.set(el, state);
+
+      setAttr(el, 'data-search-match', isMatch ? 'true' : null);
+      el.style.opacity = opacity;
+      const halo = el.firstElementChild as SVGCircleElement;
+      setAttr(halo, 'stroke', haloStroke);
+      setAttr(halo, 'stroke-width', haloWidth);
+      setAttr(halo, 'stroke-dasharray', haloDash);
+      const label = el.lastElementChild as SVGTextElement;
+      label.style.display = labelShown ? '' : 'none';
+      label.style.fontWeight = labelStrong ? '600' : '500';
+      setAttr(label, 'fill', labelFill);
+    }
+  }
+
+  private linkState(
+    l: SimLink,
+    activeId: number | null,
+    hasSearch: boolean,
+    searchMatches: ReadonlySet<number>,
+  ): LinkState {
+    if (activeId !== null) {
+      if (l.sourceId === activeId) return 'outgoing';
+      if (l.targetId === activeId) return 'incoming';
+      return 'dimmed';
+    }
+    if (hasSearch) {
+      return searchMatches.has(l.sourceId) || searchMatches.has(l.targetId) ? 'match' : 'faded';
+    }
+    return 'normal';
   }
 
   private nodeFill(node: DiagramNode): string {

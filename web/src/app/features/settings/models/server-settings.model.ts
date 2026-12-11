@@ -14,7 +14,7 @@ export interface ServerSettings {
   readonly analysisRetentionDays: number;
   /**
    * Rules that remove branches with no analysis for some days, by name pattern; the first match
-   * applies and main branches are never removed (ADR 0060). Projects may override them.
+   * applies and main branches are never removed (ADR 0061). Projects may override them.
    */
   readonly branchRetentionRules: readonly BranchRetentionRule[];
   /** Default quality gate policy for projects without an override. */

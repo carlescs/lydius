@@ -1,4 +1,4 @@
-# 0060 — Branch removal rules by name pattern
+# 0061 — Branch removal rules by name pattern
 
 Status: accepted (extends ADR 0037)
 

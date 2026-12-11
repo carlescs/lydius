@@ -10,7 +10,7 @@ import {
 import { IconComponent } from '../icon/icon.component';
 
 /**
- * Edits an ordered list of {@link BranchRetentionRule}s (ADR 0060): a branch pattern and the days
+ * Edits an ordered list of {@link BranchRetentionRule}s (ADR 0061): a branch pattern and the days
  * without an analysis before a matching branch is removed. The first matching rule applies, so
  * rules can be moved up and down; a field tries a branch name against the rules.
  */

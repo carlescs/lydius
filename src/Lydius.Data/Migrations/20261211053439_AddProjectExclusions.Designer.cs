@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 [DbContext(typeof(LydiusDbContext))]
-[Migration("20261211054200_AddBranchRetentionRules")]
-partial class _20261211054200_AddBranchRetentionRules
+[Migration("20261211053439_AddProjectExclusions")]
+partial class _20261211053439_AddProjectExclusions
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -569,8 +569,13 @@ partial class _20261211054200_AddBranchRetentionRules
                 b.Property<int?>("ActiveBranchWindowDays")
                     .HasColumnType("integer");
 
-                b.Property<string>("BranchRetentionRules")
-                    .HasColumnType("jsonb");
+                b.Property<List<string>>("AnalysisExclusions")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<List<string>>("CoverageExclusions")
+                    .IsRequired()
+                    .HasColumnType("text[]");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -683,12 +688,6 @@ partial class _20261211054200_AddBranchRetentionRules
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(90);
-
-                b.Property<string>("BranchRetentionRules")
-                    .IsRequired()
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("jsonb")
-                    .HasDefaultValueSql("'[]'::jsonb");
 
                 b.Property<bool>("McpEnabled")
                     .HasColumnType("boolean");

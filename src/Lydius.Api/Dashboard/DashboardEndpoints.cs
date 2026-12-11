@@ -262,6 +262,8 @@ internal static class DashboardEndpoints
             defaultQualityGate,
             project.SeverityOverrides,
             serverSettings.SeverityOverrides,
+            project.AnalysisExclusions,
+            project.CoverageExclusions,
             project.BranchRetentionRules,
             serverSettings.BranchRetentionRules));
     }
@@ -544,7 +546,7 @@ internal static class DashboardEndpoints
         var analysis = await db.Analyses
             .AsNoTracking()
             .Where(a => a.Id == id)
-            .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules })
+            .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules, a.Branch.Project.AnalysisExclusions })
             .SingleOrDefaultAsync(ct);
         if (analysis is null)
         {
@@ -557,13 +559,13 @@ internal static class DashboardEndpoints
             return Results.Ok(new PagedResult<FindingItem>([], 0, pageNumber, size));
         }
 
-        var disabled = analysis.DisabledRules.ToHashSet(StringComparer.Ordinal);
+        var scope = new AnalysisScope(analysis.DisabledRules, analysis.AnalysisExclusions);
         var fixedFindings = (await db.Findings
                 .AsNoTracking()
                 .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))
                 .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                 .ToListAsync(ct))
-            .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+            .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
             .Select(f => f with { HelpUri = f.HelpUri ?? rules.DefaultHelpUri(f.Kind, f.RuleId) })
             .OrderByDescending(f => f.Severity)
             .ThenBy(f => f.FilePath, StringComparer.Ordinal)

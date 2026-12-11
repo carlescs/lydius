@@ -1,5 +1,5 @@
 /**
- * Removes a branch whose name matches `pattern` once it has had no analysis for `days` days (ADR 0060).
+ * Removes a branch whose name matches `pattern` once it has had no analysis for `days` days (ADR 0061).
  * `*` matches any run of characters (`/` included), `?` one character. `days: 0` keeps matching
  * branches, so a rule can exempt them from later, broader rules. The first matching rule applies,
  * and a project's main branch is never removed.

@@ -25,7 +25,7 @@ internal static class ServerSettingsEndpoints
     /// <summary>
     /// Fields left out (null) keep their value. <c>SeverityOverrides</c> replaces the server-wide severity overrides
     /// (rule id → severity; ADR 0048): a rule left out goes back to its own severity. <c>BranchRetentionRules</c> replaces
-    /// the rules that remove inactive branches (ADR 0060); an empty list removes none.
+    /// the rules that remove inactive branches (ADR 0061); an empty list removes none.
     /// </summary>
     public sealed record UpdateServerSettingsRequest(
         bool? McpEnabled = null,

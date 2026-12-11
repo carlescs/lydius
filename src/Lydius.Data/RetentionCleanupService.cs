@@ -7,7 +7,7 @@ namespace Lydius.Data;
 public sealed record RetentionCleanupResult(int DeletedAnalyses, int DeletedDependencySnapshots, int DeletedContentBlobs, int DeletedBranches = 0);
 
 /// <summary>
-/// Removes branches that the branch retention rules expire (ADR 0060), with their analyses and issues, then expired historical analyses beyond <see cref="ServerSettings.AnalysisRetentionDays"/> while always keeping
+/// Removes branches that the branch retention rules expire (ADR 0061), with their analyses and issues, then expired historical analyses beyond <see cref="ServerSettings.AnalysisRetentionDays"/> while always keeping
 /// each branch's latest analysis, active baselines and the last analyses of open and dismissed issues (dismissed
 /// issues are listed from there; ADR 0045), then reclaims unreferenced dependency
 /// snapshots and content blobs.

@@ -2,7 +2,7 @@ namespace Lydius.Core.Contracts;
 
 /// <summary>
 /// Removes a branch whose name matches <see cref="Pattern"/> once it has had no analysis for <see cref="Days"/> days
-/// (ADR 0060). <c>0</c> days keeps matching branches, so a rule can exempt them from later, broader ones.
+/// (ADR 0061). <c>0</c> days keeps matching branches, so a rule can exempt them from later, broader ones.
 /// </summary>
 /// <param name="Pattern">
 /// A branch name pattern: <c>*</c> matches any run of characters (<c>/</c> included) and <c>?</c> one character; the
@@ -11,7 +11,7 @@ namespace Lydius.Core.Contracts;
 /// <param name="Days">Days without an analysis before the branch is removed; <c>0</c> keeps it.</param>
 public sealed record BranchRetentionRule(string Pattern, int Days);
 
-/// <summary>Limits, matching and validation of <see cref="BranchRetentionRule"/> lists (ADR 0060).</summary>
+/// <summary>Limits, matching and validation of <see cref="BranchRetentionRule"/> lists (ADR 0061).</summary>
 public static class BranchRetention
 {
     public const int MaxRules = 50;
