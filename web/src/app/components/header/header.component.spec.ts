@@ -62,13 +62,13 @@ describe('HeaderComponent', () => {
     http.verify();
   });
 
-  it('shows the signed-in user as a badge with initials, and a sign-out button', async () => {
+  it('shows the signed-in user as a badge with initials', async () => {
     await render(true);
     expect(userMenuTrigger().textContent?.trim()).toBe('A');
     expect(userMenuTrigger().getAttribute('aria-label')).toBe('User menu for Ada');
     expect(userMenuTrigger().title).toBe('Ada');
     expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('false');
-    expect(button('Sign out')).toBeTruthy();
+    expect(button('Sign out')).toBeUndefined();
     expect(userMenu()).toBeNull();
   });
 
@@ -125,11 +125,16 @@ describe('HeaderComponent', () => {
     expect(initialsOf('  ')).toBe('?');
   });
 
-  it('ends on the sign-in page after signing out', async () => {
+  it('signs out from the user menu and ends on the sign-in page', async () => {
     await render(true);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-    button('Sign out').click();
+    userMenuTrigger().click();
+    await fixture.whenStable();
+    const signOut = [
+      ...userMenu()!.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'),
+    ].find((b) => b.textContent?.includes('Sign out'))!;
+    signOut.click();
     http.expectOne('/api/auth/sign-out').flush(null);
     await new Promise((resolve) => setTimeout(resolve));
 
