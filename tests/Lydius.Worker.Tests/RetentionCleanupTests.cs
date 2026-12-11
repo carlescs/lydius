@@ -231,16 +231,16 @@ public sealed class RetentionCleanupTests(PostgresDatabase database) : IClassFix
 
         Assert.Equal(4, result.DeletedBranches);
         var remaining = await cleanupDb.Branches.Select(b => b.ProjectId + ":" + b.Name).ToListAsync(Ct);
-        Assert.Equal(
-            [
-                $"{mainProjectId}:claude/fresh",
-                $"{mainProjectId}:develop",
-                $"{mainProjectId}:feature/fresh",
-                $"{mainProjectId}:feature/keep-forever",
-                $"{mainProjectId}:master",
-                $"{overrideProjectId}:claude/old",
-            ],
-            remaining.Order(StringComparer.Ordinal));
+        string[] expected =
+        [
+            $"{mainProjectId}:claude/fresh",
+            $"{mainProjectId}:develop",
+            $"{mainProjectId}:feature/fresh",
+            $"{mainProjectId}:feature/keep-forever",
+            $"{mainProjectId}:master",
+            $"{overrideProjectId}:claude/old",
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), remaining.Order(StringComparer.Ordinal));
 
         // Their analyses and issues went with them.
         Assert.Equal(6, await cleanupDb.Analyses.CountAsync(Ct));
