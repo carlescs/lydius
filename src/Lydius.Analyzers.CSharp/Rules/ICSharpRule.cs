@@ -30,9 +30,14 @@ public interface ICSharpRule
 /// <param name="Severity">Overrides the rule's severity for this match.</param>
 /// <param name="SnippetNode">When set, the snippet covers this node instead of only a few lines around <paramref name="Node"/>.</param>
 /// <param name="Complexity">For complexity findings, how the score was calculated.</param>
+/// <param name="Span">
+/// When set, the finding's lines and the text in its fingerprint come from this span (a comment, a type's name) instead of
+/// <paramref name="Node"/>, which still gives the enclosing member.
+/// </param>
 public sealed record RuleMatch(
     SyntaxNode Node,
     string Message,
     Severity? Severity = null,
     SyntaxNode? SnippetNode = null,
-    ComplexityBreakdown? Complexity = null);
+    ComplexityBreakdown? Complexity = null,
+    Microsoft.CodeAnalysis.Text.TextSpan? Span = null);

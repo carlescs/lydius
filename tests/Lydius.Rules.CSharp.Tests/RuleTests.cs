@@ -281,6 +281,19 @@ public sealed class RuleTests
         { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() { Release(); } void Release() { } public void Dispose() { Release(); } }""" },
         { "csharp/missing-suppress-finalize", """class B { ~B() { } } class C : B, System.IDisposable { public void Dispose() { } }""" },
         { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() => Dispose(false); protected virtual void Dispose(bool d) { } public void Dispose() => Dispose(true); }""" },
+
+        // Unfinished-work comments (CWE-546); "@@" keeps the repository's own scan from reporting these lines
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // TO@@DO: handle retries\n}" },
+        { "csharp/todo-comment", "namespace N; class C {\n    // FIX@@ME\n    void M() { }\n}" },
+        { "csharp/todo-comment", """namespace N; class C { /* HA@@CK(ana) until the API is fixed */ int M() => 1; }""" },
+        { "csharp/todo-comment", "namespace N; class C {\n    /*\n     * Retries.\n     * TO@@DO: back off\n     */\n    void M() { }\n}" },
+
+        // Types outside a namespace
+        { "csharp/missing-namespace", """class C { }""" },
+        { "csharp/missing-namespace", """public record Point(int X, int Y);""" },
+        { "csharp/missing-namespace", """enum Color { Red }""" },
+        { "csharp/missing-namespace", """delegate void Handler(); namespace N { class C { } }""" },
+        { "csharp/missing-namespace", """class Program { static void Main() { } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -561,15 +574,25 @@ public sealed class RuleTests
         { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() => Dispose(false); void Dispose(bool d) { if (d) System.GC.SuppressFinalize(this); } public void Dispose() => Dispose(true); }""" },
         { "csharp/missing-suppress-finalize", """class C : System.IDisposable { public void Dispose() { } }""" },
         { "csharp/missing-suppress-finalize", """class B : System.IDisposable { ~B() { } public virtual void Dispose() => System.GC.SuppressFinalize(this); } class C : B { public override void Dispose() { base.Dispose(); } }""" },
+
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // Keeps the TO@@DO list in order.\n}" },
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // to@@do: lower case is prose\n}" },
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // TO@@DOS are counted elsewhere\n}" },
+        { "csharp/todo-comment", "namespace N; class C {\n    /// <summary>TO@@DO items, as the dashboard lists them.</summary>\n    void M() { }\n}" },
+        { "csharp/todo-comment", """namespace N; class C { string M() => "TO@@DO: not a comment"; }""" },
+
+        { "csharp/missing-namespace", """namespace N; class C { }""" },
+        { "csharp/missing-namespace", """namespace N { record R; enum E { A } delegate void D(); }""" },
+        { "csharp/missing-namespace", """System.Console.WriteLine("hi"); public partial class Program;""" },
     };
 
     [Theory]
     [MemberData(nameof(Positives))]
-    public void Finds(string ruleId, string code) => Assert.Contains(ruleId, Analyze(code).Select(f => f.RuleId));
+    public void Finds(string ruleId, string code) => Assert.Contains(ruleId, AnalyzeWithEveryRule(code).Select(f => f.RuleId));
 
     [Theory]
     [MemberData(nameof(NearMisses))]
-    public void Ignores(string ruleId, string code) => Assert.DoesNotContain(ruleId, Analyze(code).Select(f => f.RuleId));
+    public void Ignores(string ruleId, string code) => Assert.DoesNotContain(ruleId, AnalyzeWithEveryRule(code).Select(f => f.RuleId));
 
     [Fact]
     public void Every_rule_has_positive_and_negative_cases()
@@ -617,7 +640,8 @@ public sealed class RuleTests
             .WithNullableContextOptions(Microsoft.CodeAnalysis.NullableContextOptions.Disable));
         var tree = unit.Trees.Single();
 
-        var findings = new CSharpAnalyzer(TestRules.All).Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken).ToList();
+        var findings = new CSharpAnalyzer(TestRules.All).Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken)
+            .Where(f => f.RuleId != MissingNamespace).ToList();
 
         var finding = Assert.Single(findings);
         Assert.Equal(("csharp/null-dereference", Severity.Low), (finding.RuleId, finding.Severity));
@@ -712,7 +736,12 @@ public sealed class RuleTests
         return [.. unit.Trees.SelectMany(t => analyzer.Analyze(t.FilePath, t.GetRoot(), unit.Compilation.GetSemanticModel(t), TestContext.Current.CancellationToken))];
     }
 
-    internal static List<Finding> Analyze(string code)
+    private const string MissingNamespace = "csharp/missing-namespace";
+
+    /// <summary>Every rule's findings but <c>csharp/missing-namespace</c>: most snippets declare their types globally to stay short.</summary>
+    internal static List<Finding> Analyze(string code) => [.. AnalyzeWithEveryRule(code).Where(f => f.RuleId != MissingNamespace)];
+
+    private static List<Finding> AnalyzeWithEveryRule(string code)
     {
         code = code.Replace("@@", string.Empty, StringComparison.Ordinal);
         var unit = SourceOnlyCompilation.Create([("Code.cs", code)]);

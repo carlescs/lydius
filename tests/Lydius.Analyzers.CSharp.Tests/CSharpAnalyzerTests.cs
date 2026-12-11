@@ -150,7 +150,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         CopyFixture("app");
         File.Delete(Path.Combine(root, "app", "VulnerableApp.slnx"));
         Write("tools/Broken.csproj", "<Project><this is not xml");
-        Write("tools/Tool.cs", "class Tool { byte[] H(byte[] b) => System.Security.Cryptography.SHA1.HashData(b); }");
+        Write("tools/Tool.cs", "namespace Tools; class Tool { byte[] H(byte[] b) => System.Security.Cryptography.SHA1.HashData(b); }");
 
         var result = await ScanAsync();
 
@@ -163,7 +163,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
     [Fact]
     public async Task Loose_files_without_projects_are_analyzed_source_only()
     {
-        Write("script.cs", "class S { byte[] H(byte[] b) => System.Security.Cryptography.SHA1.HashData(b); }");
+        Write("script.cs", "namespace Scripts; class S { byte[] H(byte[] b) => System.Security.Cryptography.SHA1.HashData(b); }");
 
         var result = await ScanAsync();
 
