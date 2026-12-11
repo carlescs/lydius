@@ -175,6 +175,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rules: blocking on tasks, unobserved tasks, and undisposed locals and fields (ADR 0039)
 - [x] Rules as self-describing plugins (built-in C# and secrets rules included), loaded from a plugins folder by CLI and server, with per-project settings built from each rule's parameters (ADR 0040)
 - [x] Separate cyclomatic (`csharp/cyclomatic-complexity`) and cognitive (`csharp/cognitive-complexity`) complexity rules, each with its own per-project maximum (ADR 0046)
+- [x] Rules for correct use of `IDisposable`: disposed objects returned, tasks that outlive their `using`, use after dispose, `Dispose` overrides that skip the base class, and `Dispose` methods that leave a finalizer on (ADR 0062)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
