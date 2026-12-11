@@ -36,8 +36,7 @@ public static class CoverageReportFinder
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(options);
-        var excludes = new Matcher(StringComparison.OrdinalIgnoreCase);
-        excludes.AddIncludePatterns(options.Exclude);
+        var excludes = new PathExclusions(options.Exclude);
 
         var found = new List<string>();
         var pending = new Stack<string>();
@@ -52,7 +51,7 @@ public static class CoverageReportFinder
 
             found.AddRange(Directory.EnumerateFiles(directory, "*", Entries).Where(f =>
                 WellKnownNames.Contains(Path.GetFileName(f))
-                && (options.Exclude.Count == 0 || !excludes.Match(workspace.GetRelativePath(f)).HasMatches)));
+                && !excludes.IsExcluded(workspace.GetRelativePath(f))));
         }
 
         found.Sort(StringComparer.Ordinal);

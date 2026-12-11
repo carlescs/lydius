@@ -1,5 +1,3 @@
-using Microsoft.Extensions.FileSystemGlobbing;
-
 namespace Lydius.Core.Analysis;
 
 /// <summary>The checked-out repository being scanned.</summary>
@@ -31,9 +29,8 @@ public sealed record Workspace(string RootPath)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var excludes = new Matcher(StringComparison.OrdinalIgnoreCase);
-        excludes.AddIncludePatterns(options.Exclude);
-        bool Excluded(string relativePath) => options.Exclude.Count > 0 && excludes.Match(relativePath).HasMatches;
+        var excludes = new PathExclusions(options.Exclude);
+        bool Excluded(string relativePath) => excludes.IsExcluded(relativePath);
 
         var rootRules = new List<GitIgnore>();
         if (options.RespectGitIgnore)

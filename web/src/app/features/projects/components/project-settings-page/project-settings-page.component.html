@@ -14,6 +14,9 @@
       @case ('quality-gate') {
         <app-project-quality-gate [project]="detail" (saved)="project.reload()" />
       }
+      @case ('exclusions') {
+        <app-project-exclusions [project]="detail" (saved)="project.reload()" />
+      }
       @default {
         <app-project-settings
           [project]="detail"

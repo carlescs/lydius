@@ -84,6 +84,10 @@ export interface ProjectDetail {
   readonly severityOverrides?: SeverityOverrides;
   /** The server-wide severity overrides, which rules the project leaves out inherit. */
   readonly defaultSeverityOverrides?: SeverityOverrides;
+  /** Globs of paths left out of the analysis: not scanned, their findings dropped (ADR 0060). */
+  readonly analysisExclusions?: readonly string[];
+  /** Globs of paths left out of code coverage only (ADR 0060). */
+  readonly coverageExclusions?: readonly string[];
 }
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
@@ -103,6 +107,7 @@ export interface CreateProjectRequest {
  * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `ruleSettings` replaces the
  * rule parameter values, checked against the parameters the plugins declare. `severityOverrides` replaces the
  * project's severity overrides: a rule left out inherits the server-wide one (ADR 0048).
+ * `analysisExclusions` and `coverageExclusions` replace the project's path globs (`[]` leaves nothing out; ADR 0060).
  */
 export interface UpdateProjectRequest {
   readonly name?: string;
@@ -115,6 +120,8 @@ export interface UpdateProjectRequest {
   readonly qualityGate?: QualityGatePolicy;
   readonly clearQualityGate?: boolean;
   readonly severityOverrides?: SeverityOverrides;
+  readonly analysisExclusions?: readonly string[];
+  readonly coverageExclusions?: readonly string[];
 }
 
 /** Response of `PATCH /api/admin/projects/{id}`. */
@@ -128,6 +135,8 @@ export interface ProjectSettings {
   readonly activeBranchWindowDays?: number | null;
   readonly qualityGate?: QualityGatePolicy | null;
   readonly severityOverrides?: SeverityOverrides;
+  readonly analysisExclusions?: readonly string[];
+  readonly coverageExclusions?: readonly string[];
 }
 
 /** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */

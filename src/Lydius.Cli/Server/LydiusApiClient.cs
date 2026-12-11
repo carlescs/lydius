@@ -24,7 +24,14 @@ internal sealed class LydiusApiClient(HttpClient http) : ILydiusServer
     {
         var body = await SendAsync<ProjectRulesResponse>(
             () => http.GetAsync(new Uri("api/project/rules", UriKind.Relative), ct), "the rules request", ct, notFoundIsEmpty: true);
-        return body is null ? new ProjectRulesResponse([]) : body with { DisabledRules = body.DisabledRules ?? [] };
+        return body is null
+            ? new ProjectRulesResponse([], AnalysisExclusions: [], CoverageExclusions: [])
+            : body with
+            {
+                DisabledRules = body.DisabledRules ?? [],
+                AnalysisExclusions = body.AnalysisExclusions ?? [],
+                CoverageExclusions = body.CoverageExclusions ?? [],
+            };
     }
 
     public Task<ProjectBaselineResponse?> GetBaselineAsync(string branch, string? targetBranch, CancellationToken ct)

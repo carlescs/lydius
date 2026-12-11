@@ -100,6 +100,12 @@ export const projectSettingsMenu: SidebarMenuFactory = (
         link: [...base, 'quality-gate'],
         activeOptions: EXACT_ACTIVE,
       },
+      {
+        label: 'Exclusions',
+        icon: 'eye-off',
+        link: [...base, 'exclusions'],
+        activeOptions: EXACT_ACTIVE,
+      },
     ],
   };
 };
