@@ -39,8 +39,8 @@ export function initialsOf(name: string): string {
 
 /**
  * The app's top bar for signed-in users: on smaller screens it holds the navigation drawer toggle
- * and brand; on every screen size it right-aligns the user badge (opening a menu with account
- * settings) and sign-out button.
+ * and brand; on every screen size it right-aligns the user badge, which opens a menu with account
+ * settings and sign-out.
  */
 @Component({
   selector: 'app-header',
