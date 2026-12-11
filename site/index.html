@@ -50,7 +50,7 @@
     <h2>One scan, everything that can go wrong</h2>
     <p class="sub">Analysis runs where your code already is, in CI. Only findings (and a few masked lines of code) go to your server, never the repository.</p>
     <div class="grid">
-      <div class="card"><span class="tag">SAST</span><h3>Code analysis</h3><p>{{count:csharp}} C# rules on Roslyn, {{count:typescript}} for TypeScript and JavaScript, and {{count:html}} HTML plus {{count:css}} CSS rules, including accessibility.</p></div>
+      <div class="card"><span class="tag">SAST</span><h3>Code analysis</h3><p>{{count:csharp}} C# rules on Roslyn, {{count:typescript}} for TypeScript and JavaScript, and {{count:html}} HTML plus {{count:css}} CSS rules, including accessibility. ESLint reports are tracked too.</p></div>
       <div class="card"><span class="tag">SCA</span><h3>Dependency scanning</h3><p>Reads lockfiles and .NET restore output, checks them against OSV advisories and shows the dependency path that pulls each vulnerable package in.</p></div>
       <div class="card"><span class="tag">Secrets</span><h3>Secrets detection</h3><p>{{count:secret}} rules for cloud keys, tokens, private keys and passwords in URLs. The secret itself is never printed or uploaded.</p></div>
       <div class="card"><span class="tag">Coverage</span><h3>Coverage tracking</h3><p>Reads Cobertura, LCOV and OpenCover reports, measures the coverage of the lines a change adds and charts it over time.</p></div>

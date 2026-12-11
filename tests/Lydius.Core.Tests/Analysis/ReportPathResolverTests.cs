@@ -1,10 +1,12 @@
-namespace Lydius.Coverage.Tests;
+using Lydius.Core.Analysis;
 
-public class CoveragePathResolverTests
+namespace Lydius.Core.Tests.Analysis;
+
+public class ReportPathResolverTests
 {
     private static readonly string Root = OperatingSystem.IsWindows() ? @"C:\repo" : "/repo";
 
-    private static readonly CoveragePathResolver Resolver = new(Root,
+    private static readonly ReportPathResolver Resolver = new(Root,
     [
         "src/App/Services/Foo.cs",
         "src/Lib/Services/Foo.cs",

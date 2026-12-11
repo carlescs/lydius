@@ -42,7 +42,7 @@ export interface FindingItem {
    * that the listed analysis no longer reports, at the last analysis that did.
    */
   readonly analysisId?: string | null;
-  /** The rule's group (ADR 0051), or "Dependencies", "Secrets" or "Other" when it has none (ADR 0058). */
+  /** The rule's group (ADR 0051), or "Dependencies", "Secrets", "ESLint" (ADR 0064) or "Other" when it has none (ADR 0058). */
   readonly ruleGroup?: string | null;
 }
 

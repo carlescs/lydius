@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Lydius.Analyzers.CSharp/Lydius.Analyzers.CSharp.csproj" />
+    <Project Path="src/Lydius.Analyzers.ESLint/Lydius.Analyzers.ESLint.csproj" />
     <Project Path="src/Lydius.Analyzers.Sca/Lydius.Analyzers.Sca.csproj" />
     <Project Path="src/Lydius.Analyzers.Secrets/Lydius.Analyzers.Secrets.csproj" />
     <Project Path="src/Lydius.Analyzers.TypeScript/Lydius.Analyzers.TypeScript.csproj" />
@@ -21,6 +22,7 @@
     <Project Path="tests/Lydius.EndToEnd.Tests/Lydius.EndToEnd.Tests.csproj" />
     <Project Path="tests/Lydius.Worker.Tests/Lydius.Worker.Tests.csproj" />
     <Project Path="tests/Lydius.Analyzers.CSharp.Tests/Lydius.Analyzers.CSharp.Tests.csproj" />
+    <Project Path="tests/Lydius.Analyzers.ESLint.Tests/Lydius.Analyzers.ESLint.Tests.csproj" />
     <Project Path="tests/Lydius.Analyzers.Sca.Tests/Lydius.Analyzers.Sca.Tests.csproj" />
     <Project Path="tests/Lydius.Analyzers.Secrets.Tests/Lydius.Analyzers.Secrets.Tests.csproj" />
     <Project Path="tests/Lydius.Api.Tests/Lydius.Api.Tests.csproj" />

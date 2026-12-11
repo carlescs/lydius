@@ -286,6 +286,22 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Findings_read_from_eslint_reports_are_kept_and_grouped_as_eslint()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var analysisId = (await UploadAsync(token, "main", "e5e5e5e",
+            Finding("eslint/@typescript-eslint/no-explicit-any", Severity.Low, FindingKind.Sast),
+            Finding("csharp/x", Severity.Low, FindingKind.Sast))).AnalysisId;
+
+        var page = await GetFindingsAsync(analysisId, "");
+        var byGroup = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup&group=ESLint");
+
+        Assert.Equal("ESLint", page.Items.Single(f => f.RuleId.StartsWith("eslint/", StringComparison.Ordinal)).RuleGroup);
+        Assert.Equal("ESLint", page.Facets.Rules.Single(r => r.RuleId == "eslint/@typescript-eslint/no-explicit-any").Group);
+        Assert.Equal(["eslint/@typescript-eslint/no-explicit-any"], byGroup.Items.Select(f => f.RuleId));
+    }
+
+    [Fact]
     public async Task Grouped_findings_list_every_group_over_the_whole_result_and_open_one_group_at_a_time()
     {
         var (_, token) = await server.CreateProjectAsync();
