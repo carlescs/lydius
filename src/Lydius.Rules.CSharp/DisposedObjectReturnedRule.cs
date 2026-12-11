@@ -27,34 +27,33 @@ namespace Lydius.Rules.CSharp;
     Group = "Reliability")]
 public sealed class DisposedObjectReturnedRule : ICSharpRule
 {
-    public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)
-    {
-        foreach (var variable in Disposables.UsingVariables(root, model, ct))
-        {
-            foreach (var statement in variable.Scope.DescendantNodesAndSelf().OfType<ReturnStatementSyntax>())
-            {
-                if (statement.Expression is not { } returned || AsyncCode.EnclosingFunction(statement) != variable.Function)
-                {
-                    continue;
-                }
+    public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct) =>
+        Disposables.UsingVariables(root, model, ct).SelectMany(variable => ReturnedValues(variable)
+            .Select(value => Match(value, variable.Symbol, model, ct)).OfType<RuleMatch>());
 
-                foreach (var value in Values(returned))
-                {
-                    if (Disposables.Names(value, variable.Symbol, model, ct))
-                    {
-                        yield return new RuleMatch(value,
-                            $"'{variable.Symbol.Name}' is returned from inside the using that disposes it, so the caller gets a disposed object and its first use throws ObjectDisposedException (CWE-672). Drop the using and let the caller dispose it.");
-                    }
-                    else if (value is BaseObjectCreationExpressionSyntax { ArgumentList: { } arguments } creation
-                        && arguments.Arguments.Any(a => Disposables.Names(Disposables.Unwrap(a.Expression), variable.Symbol, model, ct))
-                        && model.GetTypeInfo(creation, ct).Type is { TypeKind: not TypeKind.Error } wrapper && Disposables.IsDisposable(wrapper))
-                    {
-                        yield return new RuleMatch(creation,
-                            $"This {Disposables.Display(wrapper)} wraps '{variable.Symbol.Name}', which the using around it disposes as the method returns, so the caller gets an object built on a disposed one (CWE-672). Drop the using and let the wrapper own it.");
-                    }
-                }
-            }
+    /// <summary>What the function returns while <paramref name="variable"/> is alive.</summary>
+    private static IEnumerable<ExpressionSyntax> ReturnedValues(Disposables.UsingVariable variable) =>
+        variable.Scope.DescendantNodesAndSelf().OfType<ReturnStatementSyntax>()
+            .Where(statement => statement.Expression is not null && AsyncCode.EnclosingFunction(statement) == variable.Function)
+            .SelectMany(statement => Values(statement.Expression!));
+
+    private static RuleMatch? Match(ExpressionSyntax value, ISymbol symbol, SemanticModel model, CancellationToken ct)
+    {
+        if (Disposables.Names(value, symbol, model, ct))
+        {
+            return new RuleMatch(value,
+                $"'{symbol.Name}' is returned from inside the using that disposes it, so the caller gets a disposed object and its first use throws ObjectDisposedException (CWE-672). Drop the using and let the caller dispose it.");
         }
+
+        if (value is BaseObjectCreationExpressionSyntax { ArgumentList: { } arguments } creation
+            && arguments.Arguments.Any(a => Disposables.Names(Disposables.Unwrap(a.Expression), symbol, model, ct))
+            && model.GetTypeInfo(creation, ct).Type is { TypeKind: not TypeKind.Error } wrapper && Disposables.IsDisposable(wrapper))
+        {
+            return new RuleMatch(creation,
+                $"This {Disposables.Display(wrapper)} wraps '{symbol.Name}', which the using around it disposes as the method returns, so the caller gets an object built on a disposed one (CWE-672). Drop the using and let the wrapper own it.");
+        }
+
+        return null;
     }
 
     /// <summary>What a return statement may give back: the expression, or both arms of a conditional.</summary>

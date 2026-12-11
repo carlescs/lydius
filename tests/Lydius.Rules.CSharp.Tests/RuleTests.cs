@@ -254,18 +254,23 @@ public sealed class RuleTests
         { "csharp/disposed-object-returned", """class C { System.IO.StreamReader M(string p) { using (var s = System.IO.File.OpenRead(p)) { return new System.IO.StreamReader(s); } } }""" },
         { "csharp/disposed-object-returned", """class C { System.Net.Http.HttpClient M() { using var h = new System.Net.Http.HttpClientHandler(); return new System.Net.Http.HttpClient(h); } }""" },
         { "csharp/disposed-object-returned", """class C { System.IO.Stream? M(System.IO.Stream s, bool ok) { using (s) { return ok ? s : null; } } }""" },
+        { "csharp/disposed-object-returned", """class C { System.IO.Stream M(string p) { using System.IO.Stream? s = System.IO.File.OpenRead(p); return (System.IO.Stream)s!; } }""" },
 
         // Tasks that outlive their using
         { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(string u) { using var client = new System.Net.Http.HttpClient(); return client.GetStringAsync(u); } }""" },
         { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(System.IO.Stream to, string p) { using (var from = System.IO.File.OpenRead(p)) { return from.CopyToAsync(to); } } }""" },
         { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(System.Net.Http.HttpClient c, string u) { using var cts = new System.Threading.CancellationTokenSource(5000); return c.GetStringAsync(u, cts.Token); } }""" },
         { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(string p) { using var r = new System.IO.StreamReader(p); return Task.Run(() => r.ReadToEnd()); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(object o, string u) { using var client = new System.Net.Http.HttpClient(); return ((System.Net.Http.HttpClient)client).GetStringAsync(u); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(System.IO.Stream? s) { using (s) { return s?.FlushAsync()!; } } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(string p) { using var s = System.IO.File.OpenRead(p); return Copy(new System.IO.BufferedStream(s)); } static Task Copy(System.IO.Stream s) => Task.CompletedTask; } """ },
 
         // Use after dispose
         { "csharp/use-after-dispose", """class C { string M(string p) { var r = new System.IO.StreamReader(p); r.Dispose(); return r.ReadToEnd(); } }""" },
         { "csharp/use-after-dispose", """class C { void M(System.IO.Stream s) { using (s) { s.WriteByte(1); } s.Flush(); } }""" },
         { "csharp/use-after-dispose", """using System.Threading.Tasks; class C { async Task M(System.IO.Stream s) { await s.DisposeAsync().ConfigureAwait(false); await s.FlushAsync(); } }""" },
         { "csharp/use-after-dispose", """class C { void M(System.Threading.CancellationTokenSource? cts) { cts?.Dispose(); cts?.Cancel(); } }""" },
+        { "csharp/use-after-dispose", """class C { void M(System.IO.Stream s, int k) { switch (k) { case 1: s.Dispose(); s.Flush(); break; } } }""" },
 
         // Dispose overrides that skip the base class
         { "csharp/missing-base-dispose", """class B : System.IDisposable { protected virtual void Dispose(bool d) { System.Console.WriteLine(d); } public void Dispose() => Dispose(true); } class D : B { protected override void Dispose(bool d) { System.Console.WriteLine("D"); } }""" },

@@ -131,41 +131,25 @@ internal static class Disposables
     /// Variables disposed by <c>using</c>: <c>using var x = …;</c> (alive to the end of its block), <c>using (var x = …)</c> and
     /// <c>using (x)</c> on a local or parameter (alive inside the statement), with <c>await using</c> alike.
     /// </summary>
-    public static IEnumerable<UsingVariable> UsingVariables(SyntaxNode root, SemanticModel model, CancellationToken ct)
+    public static IEnumerable<UsingVariable> UsingVariables(SyntaxNode root, SemanticModel model, CancellationToken ct) =>
+        root.DescendantNodes().SelectMany(node => DisposedBy(node, model, ct));
+
+    /// <summary>The variables that <paramref name="node"/> disposes, if it is a <c>using</c>.</summary>
+    private static IEnumerable<UsingVariable> DisposedBy(SyntaxNode node, SemanticModel model, CancellationToken ct) => node switch
     {
-        foreach (var node in root.DescendantNodes())
-        {
-            switch (node)
-            {
-                case LocalDeclarationStatementSyntax declaration when !declaration.UsingKeyword.IsKind(SyntaxKind.None) && declaration.Parent is { } block:
-                    foreach (var variable in declaration.Declaration.Variables)
-                    {
-                        if (model.GetDeclaredSymbol(variable, ct) is ILocalSymbol local)
-                        {
-                            yield return new UsingVariable(local, block, AsyncCode.EnclosingFunction(declaration));
-                        }
-                    }
+        LocalDeclarationStatementSyntax declaration when !declaration.UsingKeyword.IsKind(SyntaxKind.None) && declaration.Parent is { } block =>
+            Declared(declaration.Declaration, block, declaration, model, ct),
+        UsingStatementSyntax { Declaration: { } declared } statement => Declared(declared, statement.Statement, statement, model, ct),
+        UsingStatementSyntax { Expression: { } expression } statement
+            when Unwrap(expression) is IdentifierNameSyntax name && model.GetSymbolInfo(name, ct).Symbol is { } symbol and (ILocalSymbol or IParameterSymbol) =>
+            [new UsingVariable(symbol, statement.Statement, AsyncCode.EnclosingFunction(statement))],
+        _ => [],
+    };
 
-                    break;
-
-                case UsingStatementSyntax { Declaration: { } declared } statement:
-                    foreach (var variable in declared.Variables)
-                    {
-                        if (model.GetDeclaredSymbol(variable, ct) is ILocalSymbol local)
-                        {
-                            yield return new UsingVariable(local, statement.Statement, AsyncCode.EnclosingFunction(statement));
-                        }
-                    }
-
-                    break;
-
-                case UsingStatementSyntax { Expression: { } expression } statement
-                    when Unwrap(expression) is IdentifierNameSyntax name && model.GetSymbolInfo(name, ct).Symbol is ILocalSymbol or IParameterSymbol:
-                    yield return new UsingVariable(model.GetSymbolInfo(name, ct).Symbol!, statement.Statement, AsyncCode.EnclosingFunction(statement));
-                    break;
-            }
-        }
-    }
+    private static IEnumerable<UsingVariable> Declared(
+        VariableDeclarationSyntax declaration, SyntaxNode scope, SyntaxNode statement, SemanticModel model, CancellationToken ct) =>
+        declaration.Variables.Select(variable => model.GetDeclaredSymbol(variable, ct)).OfType<ILocalSymbol>()
+            .Select(local => new UsingVariable(local, scope, AsyncCode.EnclosingFunction(statement)));
 
     /// <summary>Whether <paramref name="node"/> names <paramref name="symbol"/>.</summary>
     public static bool Names(SyntaxNode? node, ISymbol symbol, SemanticModel model, CancellationToken ct) =>
