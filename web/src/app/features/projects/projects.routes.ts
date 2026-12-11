@@ -73,4 +73,10 @@ export const PROJECT_SETTINGS_ROUTES: Routes = [
     data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'quality-gate' },
     title: 'Project quality gate · Lydius',
   },
+  {
+    path: ':projectId/exclusions',
+    component: ProjectSettingsPageComponent,
+    data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'exclusions' },
+    title: 'Project exclusions · Lydius',
+  },
 ];

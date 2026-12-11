@@ -50,6 +50,34 @@ public sealed class ScanCoverageTests : IDisposable
     }
 
     [Fact]
+    public async Task Leaves_out_the_coverage_of_paths_the_project_excluded()
+    {
+        server.CoverageExclusions.Add("web/**");
+
+        var (exitCode, output, _) = await RunAsync(Scan(
+            CoverageRepo, "--coverage", Report("coverage.cobertura.xml"), Report("lcov.info")));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(["src/Calc/Calculator.cs"], Assert.Single(server.Uploads).Coverage!.Files.Select(f => f.Path));
+        Assert.Contains("Paths excluded from coverage for this project: web/**", output, StringComparison.Ordinal);
+        Assert.Contains("Left 1 file(s) out of coverage (the project's coverage exclusions).", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Finds_reports_under_paths_the_project_excluded_from_analysis()
+    {
+        CopyDirectory(CoverageRepo, temp);
+        Directory.CreateDirectory(Path.Combine(temp, "tests", "coverage"));
+        File.Copy(Report("lcov.info"), Path.Combine(temp, "tests", "coverage", "lcov.info"));
+        server.AnalysisExclusions.Add("tests/**");
+
+        var (_, output, _) = await RunAsync(Scan(temp));
+
+        Assert.Equal(["web/math.ts"], Assert.Single(server.Uploads).Coverage!.Files.Select(f => f.Path));
+        Assert.Contains("tests/coverage/lcov.info (LCOV)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Uploads_no_coverage_without_reports_or_with_no_coverage()
     {
         CopyDirectory(CoverageRepo, temp);

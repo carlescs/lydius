@@ -194,6 +194,43 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Leaves_out_the_paths_the_project_excluded()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        const string Code = """
+            class Billing
+            {
+                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+            }
+            """;
+        foreach (var path in (string[])["src/Billing.cs", "samples/Demo/Billing.cs", "src/Billing.Designer.cs", "vendor/Billing.cs"])
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(repo.Path, path))!);
+            await File.WriteAllTextAsync(Path.Combine(repo.Path, path), Code, TestContext.Current.CancellationToken);
+        }
+
+        server.AnalysisExclusions.AddRange(["samples/", "*.Designer.cs"]);
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path, "--exclude", "vendor/**"));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(["src/Billing.cs"], server.Uploads.Single().Findings.Select(f => f.FilePath));
+        Assert.Contains("Paths excluded from analysis for this project: samples/, *.Designer.cs", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_server_without_exclusions_excludes_nothing()
+    {
+        var handler = new FakeHttpHandler();
+        var client = new LydiusApiClient(new HttpClient(handler) { BaseAddress = new Uri(Server + "/") });
+
+        var rules = await client.GetProjectRulesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(rules.AnalysisExclusions!);
+        Assert.Empty(rules.CoverageExclusions!);
+    }
+
+    [Fact]
     public async Task Gives_findings_the_severities_the_server_set_for_their_rules()
     {
         using var repo = await GitRepository.CreateAsync("main");

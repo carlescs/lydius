@@ -71,7 +71,7 @@ internal static class ScanCommand
 
         var excludeOption = new Option<string[]>("--exclude")
         {
-            Description = "Glob of paths to skip, relative to --path (repeatable), e.g. \"samples/**\".",
+            Description = "Glob of paths to skip, relative to --path (repeatable), e.g. \"samples/**\"; added to the exclusions set in the project's settings on the server.",
             AllowMultipleArgumentsPerToken = true,
         };
 
@@ -154,7 +154,7 @@ internal static class ScanCommand
             }
 
             var workspace = new Workspace(directory.FullName);
-            var options = new AnalyzerOptions { Exclude = parseResult.GetValue(excludeOption) ?? [] };
+            var excluded = parseResult.GetValue(excludeOption) ?? [];
             var lydius = environment.CreateServer(server, token);
             output.WriteLine(Headline(workspace, branch, commit, mergeRequest));
 
@@ -162,6 +162,13 @@ internal static class ScanCommand
             {
                 var projectRules = await lydius.GetProjectRulesAsync(ct);
                 WriteProjectRules(output, projectRules);
+
+                // The project's exclusions add to --exclude (ADR 0060). Coverage reports are still looked for under the
+                // project's excluded paths (tests/** often holds them), so the search only skips --exclude.
+                var options = new AnalyzerOptions { Exclude = [.. excluded, .. projectRules.AnalysisExclusions ?? []] };
+                var coverageOptions = new CoverageOptions(
+                    new AnalyzerOptions { Exclude = excluded },
+                    new PathExclusions(projectRules.CoverageExclusions));
 
                 var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(pluginsOption), environment));
                 ScanReport.WritePlugins(output, error, catalog);
@@ -179,7 +186,7 @@ internal static class ScanCommand
                     ct);
 
                 var coverage = await CollectCoverageAsync(
-                    parseResult, coverageOption, noCoverageOption, workspace, options, lydius, branch, mergeRequest, output, error, ct);
+                    parseResult, coverageOption, noCoverageOption, workspace, options, coverageOptions, lydius, branch, mergeRequest, output, error, ct);
 
                 var result = await lydius.UploadAnalysisAsync(
                     new AnalysisUploadRequest(
@@ -224,6 +231,7 @@ internal static class ScanCommand
         Option<bool> noCoverageOption,
         Workspace workspace,
         AnalyzerOptions options,
+        CoverageOptions coverageOptions,
         ILydiusServer lydius,
         string branch,
         MergeRequestRef? mergeRequest,
@@ -237,7 +245,7 @@ internal static class ScanCommand
         }
 
         return await CoverageCollector.CollectAsync(
-            workspace, options, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
+            workspace, options, coverageOptions, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
     }
 
     /// <summary>The options naming the revision scanned and its merge request.</summary>
@@ -286,9 +294,22 @@ internal static class ScanCommand
         return $"Scanning {workspace.RootPath} ({branch} @ {shortCommit}){target}";
     }
 
-    /// <summary>Says which rules the project turned off and which severities the server changed (ADR 0020, 0048).</summary>
+    /// <summary>
+    /// Says which rules the project turned off, which severities the server changed and which paths the project leaves out
+    /// (ADR 0020, 0048, 0060).
+    /// </summary>
     private static void WriteProjectRules(TextWriter output, ProjectRulesResponse projectRules)
     {
+        if (projectRules.AnalysisExclusions is { Count: > 0 } analysisExclusions)
+        {
+            output.WriteLine($"Paths excluded from analysis for this project: {string.Join(", ", analysisExclusions)}");
+        }
+
+        if (projectRules.CoverageExclusions is { Count: > 0 } coverageExclusions)
+        {
+            output.WriteLine($"Paths excluded from coverage for this project: {string.Join(", ", coverageExclusions)}");
+        }
+
         if (projectRules.DisabledRules.Count > 0)
         {
             output.WriteLine($"Rules turned off for this project: {string.Join(", ", projectRules.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))}");

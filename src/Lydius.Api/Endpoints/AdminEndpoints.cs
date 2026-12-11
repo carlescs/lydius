@@ -4,6 +4,7 @@ using Lydius.Api.Oidc;
 using Lydius.Api.Rules;
 using Lydius.Api.Settings;
 using Lydius.Api.Users;
+using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
 using Lydius.Data;
@@ -27,6 +28,8 @@ internal static class AdminEndpoints
     /// <c>QualityGate</c> overrides the global quality gate policy; <c>ClearQualityGate</c> resets to the global default.
     /// <c>SeverityOverrides</c> replaces the project's severity overrides (rule id → severity; ADR 0048): a rule left out
     /// inherits the server-wide override, or else its own severity.
+    /// <c>AnalysisExclusions</c> and <c>CoverageExclusions</c> replace the project's glob patterns of paths left out of the
+    /// analysis and of coverage (ADR 0060); <c>[]</c> leaves nothing out.
     /// </summary>
     public sealed record UpdateProjectRequest(
         string? Name,
@@ -38,7 +41,9 @@ internal static class AdminEndpoints
         bool ClearActiveBranchWindowDays = false,
         QualityGatePolicy? QualityGate = null,
         bool ClearQualityGate = false,
-        SeverityOverrides? SeverityOverrides = null);
+        SeverityOverrides? SeverityOverrides = null,
+        IReadOnlyList<string>? AnalysisExclusions = null,
+        IReadOnlyList<string>? CoverageExclusions = null);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
@@ -52,7 +57,9 @@ internal static class AdminEndpoints
         RuleSettings RuleSettings,
         int? ActiveBranchWindowDays,
         QualityGatePolicy? QualityGate = null,
-        SeverityOverrides? SeverityOverrides = null);
+        SeverityOverrides? SeverityOverrides = null,
+        IReadOnlyList<string>? AnalysisExclusions = null,
+        IReadOnlyList<string>? CoverageExclusions = null);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -174,7 +181,9 @@ internal static class AdminEndpoints
             project.RuleSettings,
             project.ActiveBranchWindowDays,
             project.QualityGate,
-            project.SeverityOverrides));
+            project.SeverityOverrides,
+            project.AnalysisExclusions,
+            project.CoverageExclusions));
     }
 
     private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, LiveUpdates live, CancellationToken ct)
@@ -227,6 +236,11 @@ internal static class AdminEndpoints
             }
         }
 
+        if (ValidateExclusions(request) is { } exclusionErrors)
+        {
+            return (null, exclusionErrors);
+        }
+
         if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
         {
             return (null, new Dictionary<string, string[]>
@@ -244,6 +258,22 @@ internal static class AdminEndpoints
         return (ruleSettings, null);
     }
 
+    private static Dictionary<string, string[]>? ValidateExclusions(UpdateProjectRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.AnalysisExclusions is not null && PathExclusions.Validate(request.AnalysisExclusions!) is { } analysisError)
+        {
+            errors["analysisExclusions"] = [analysisError];
+        }
+
+        if (request.CoverageExclusions is not null && PathExclusions.Validate(request.CoverageExclusions!) is { } coverageError)
+        {
+            errors["coverageExclusions"] = [coverageError];
+        }
+
+        return errors.Count > 0 ? errors : null;
+    }
+
     /// <summary>Applies the validated rule and quality gate changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
     private static void ApplyRules(Project project, UpdateProjectRequest request, RuleSettings? ruleSettings)
     {
@@ -255,6 +285,16 @@ internal static class AdminEndpoints
         if (ruleSettings is not null)
         {
             project.RuleSettings = ruleSettings;
+        }
+
+        if (request.AnalysisExclusions is not null)
+        {
+            project.AnalysisExclusions = [.. PathExclusions.Normalize(request.AnalysisExclusions)];
+        }
+
+        if (request.CoverageExclusions is not null)
+        {
+            project.CoverageExclusions = [.. PathExclusions.Normalize(request.CoverageExclusions)];
         }
 
         if (request.ClearActiveBranchWindowDays)
