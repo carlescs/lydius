@@ -1,0 +1,105 @@
+<div class="flex flex-col gap-3">
+  @if (rules().length === 0) {
+    <p class="rounded-md border border-dashed border-line p-4 text-sm text-fg-muted">
+      No rules: branches are never removed.
+    </p>
+  } @else {
+    <ol class="flex flex-col gap-2" aria-label="Branch removal rules">
+      @for (rule of rules(); track $index; let first = $first; let last = $last) {
+        <li
+          class="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-muted/40 p-3"
+          [attr.data-rule-index]="$index"
+        >
+          <span class="w-6 text-sm text-fg-muted tabular-nums">{{ $index + 1 }}.</span>
+          <input
+            type="text"
+            class="input w-56 grow font-mono sm:grow-0"
+            aria-label="Branch pattern"
+            placeholder="feature/*"
+            autocomplete="off"
+            spellcheck="false"
+            [value]="rule.pattern"
+            [disabled]="disabled()"
+            (input)="setPattern($index, $any($event.target).value)"
+          />
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>removed after</span>
+            <input
+              type="number"
+              class="input w-24"
+              aria-label="Days without an analysis"
+              [min]="minDays"
+              [max]="maxDays"
+              step="1"
+              [value]="daysValue(rule)"
+              [disabled]="disabled()"
+              (input)="setDays($index, $any($event.target).value)"
+            />
+            <span>days</span>
+          </label>
+
+          <div class="ml-auto flex gap-1">
+            <button
+              type="button"
+              class="btn"
+              aria-label="Move rule up"
+              [disabled]="disabled() || first"
+              (click)="moveRule($index, -1)"
+            >
+              <app-icon name="chevron-down" class="size-4 rotate-180" />
+            </button>
+            <button
+              type="button"
+              class="btn"
+              aria-label="Move rule down"
+              [disabled]="disabled() || last"
+              (click)="moveRule($index, 1)"
+            >
+              <app-icon name="chevron-down" class="size-4" />
+            </button>
+            <button
+              type="button"
+              class="btn"
+              aria-label="Remove rule"
+              [disabled]="disabled()"
+              (click)="removeRule($index)"
+            >
+              <app-icon name="close" class="size-4" />
+            </button>
+          </div>
+        </li>
+      }
+    </ol>
+  }
+
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <button type="button" class="btn" [disabled]="!canAdd()" (click)="addRule()">
+      <app-icon name="plus" class="size-4" />
+      Add rule
+    </button>
+    <span class="sub">
+      <code>*</code> matches anything (<code>/</code> too), <code>?</code> one character. The first
+      matching rule applies; <code>0</code> days keeps matching branches.
+    </span>
+  </div>
+
+  @if (validationError(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+  }
+
+  <label class="field max-w-md">
+    <span class="field-label">Try a branch name</span>
+    <input
+      type="text"
+      class="input font-mono"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="claude/fix-login"
+      [value]="tryBranch()"
+      (input)="tryBranch.set($any($event.target).value)"
+    />
+    @if (tryResult(); as result) {
+      <span class="sub" aria-live="polite">{{ result }}</span>
+    }
+  </label>
+</div>

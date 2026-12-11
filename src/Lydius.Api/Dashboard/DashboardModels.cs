@@ -117,7 +117,9 @@ public sealed record ProjectDetail(
     QualityGatePolicy? EffectiveQualityGate = null,
     QualityGatePolicy? DefaultQualityGate = null,
     SeverityOverrides? SeverityOverrides = null,
-    SeverityOverrides? DefaultSeverityOverrides = null);
+    SeverityOverrides? DefaultSeverityOverrides = null,
+    IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
+    IReadOnlyList<BranchRetentionRule>? DefaultBranchRetentionRules = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

@@ -173,6 +173,81 @@ public sealed class RetentionCleanupTests(PostgresDatabase database) : IClassFix
     }
 
     [Fact]
+    public async Task Removes_branches_that_their_first_matching_rule_expires()
+    {
+        var mainProjectId = Guid.NewGuid();
+        var overrideProjectId = Guid.NewGuid();
+        var branchIds = new Dictionary<string, Guid>();
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ServerSettings.Add(new ServerSettings
+            {
+                AnalysisRetentionDays = 0,
+                BranchRetentionRules =
+                [
+                    new("claude/*", 7),
+                    new("feature/keep-*", 0),
+                    new("feature/*", 14),
+                    new("qa", 90),
+                    new("master", 90),
+                ],
+            });
+            db.Projects.AddRange(
+                new Project { Id = mainProjectId, Name = "inherits", MainBranch = "master", TokenHash = "b1", CreatedAt = Now.AddDays(-400) },
+                // An empty override removes nothing in this project.
+                new Project { Id = overrideProjectId, Name = "overrides", MainBranch = "main", TokenHash = "b2", CreatedAt = Now.AddDays(-400), BranchRetentionRules = [] });
+
+            void AddBranch(Guid projectId, string name, int? daysSinceAnalysis, bool isMain = false, int createdDaysAgo = 300)
+            {
+                var id = Guid.NewGuid();
+                branchIds[$"{projectId}:{name}"] = id;
+                db.Branches.Add(new Branch { Id = id, ProjectId = projectId, Name = name, IsMain = isMain, CreatedAt = Now.AddDays(-createdDaysAgo) });
+                if (daysSinceAnalysis is { } days)
+                {
+                    db.Analyses.Add(new Analysis { Id = Guid.NewGuid(), BranchId = id, CommitSha = "abcdef0", CreatedAt = Now.AddDays(-days), GateStatus = GateStatus.Passed, GateReason = name });
+                }
+            }
+
+            AddBranch(mainProjectId, "master", 200, isMain: true); // the main branch: never removed
+            AddBranch(mainProjectId, "claude/old", 8);
+            AddBranch(mainProjectId, "claude/fresh", 6);
+            AddBranch(mainProjectId, "feature/old", 15);
+            AddBranch(mainProjectId, "feature/fresh", 13);
+            AddBranch(mainProjectId, "feature/keep-forever", 300); // 0 days: kept, though feature/* would expire it
+            AddBranch(mainProjectId, "qa", 91);
+            AddBranch(mainProjectId, "develop", 300); // no rule matches
+            AddBranch(mainProjectId, "claude/never-analyzed", null, createdDaysAgo: 10);
+            AddBranch(overrideProjectId, "claude/old", 30);
+            await db.SaveChangesAsync(Ct);
+
+            var oldClaude = branchIds[$"{mainProjectId}:claude/old"];
+            db.Issues.Add(new Issue { Id = Guid.NewGuid(), ProjectId = mainProjectId, BranchId = oldClaude, Fingerprint = "fp", Status = IssueStatus.Open });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var cleanupDb = database.CreateDbContext();
+        var result = await new RetentionCleanupService(cleanupDb, new FakeTimeProvider(Now)).CleanAsync(Ct);
+
+        Assert.Equal(4, result.DeletedBranches);
+        var remaining = await cleanupDb.Branches.Select(b => b.ProjectId + ":" + b.Name).ToListAsync(Ct);
+        Assert.Equal(
+            [
+                $"{mainProjectId}:claude/fresh",
+                $"{mainProjectId}:develop",
+                $"{mainProjectId}:feature/fresh",
+                $"{mainProjectId}:feature/keep-forever",
+                $"{mainProjectId}:master",
+                $"{overrideProjectId}:claude/old",
+            ],
+            remaining.Order(StringComparer.Ordinal));
+
+        // Their analyses and issues went with them.
+        Assert.Equal(6, await cleanupDb.Analyses.CountAsync(Ct));
+        Assert.Equal(0, await cleanupDb.Issues.CountAsync(Ct));
+    }
+
+    [Fact]
     public async Task Keeps_blobs_that_fix_snippets_use()
     {
         var projectId = Guid.NewGuid();

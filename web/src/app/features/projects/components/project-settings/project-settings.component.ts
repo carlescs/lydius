@@ -24,13 +24,14 @@ import {
   UpdateProjectRequest,
 } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { ProjectBranchRetentionComponent } from '../project-branch-retention/project-branch-retention.component';
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
 import { ToastService } from '../../../../services/toast.service';
 
 /** A project's settings, CI token and deletion, shown on its settings page. Admins only. */
 @Component({
   selector: 'app-project-settings',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ProjectBranchRetentionComponent],
   templateUrl: './project-settings.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,3 +1,4 @@
+import { BranchRetentionRule } from '../../../models/branch-retention.model';
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { SeverityOverrides } from '../../rules/models/rule.model';
 
@@ -11,6 +12,11 @@ export interface ServerSettings {
   readonly activeBranchWindowDays: number;
   /** Days historical analyses are kept before background cleanup (`0` = keep forever). */
   readonly analysisRetentionDays: number;
+  /**
+   * Rules that remove branches with no analysis for some days, by name pattern; the first match
+   * applies and main branches are never removed (ADR 0060). Projects may override them.
+   */
+  readonly branchRetentionRules: readonly BranchRetentionRule[];
   /** Default quality gate policy for projects without an override. */
   readonly qualityGate: QualityGatePolicy;
   /**

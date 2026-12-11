@@ -79,6 +79,51 @@
     }
   </section>
 
+  <section class="card flex flex-col gap-4" aria-labelledby="branch-cleanup-title">
+    <div class="flex flex-col gap-1">
+      <h2 id="branch-cleanup-title">Branch cleanup</h2>
+      <p class="message text-sm">
+        Remove branches that have had no analysis for a while, with their analyses and issues, by
+        branch name. A project's main branch is never removed, and individual projects can use their
+        own rules. A removed branch comes back with its next scan.
+      </p>
+    </div>
+
+    @if (settings.error()) {
+      <app-load-error (retry)="settings.reload()">Could not load the settings.</app-load-error>
+    } @else if (settings.value()) {
+      <app-branch-retention-editor
+        [rules]="branchRules()"
+        [disabled]="branchRulesSaving()"
+        (rulesChange)="branchRules.set($event); branchRulesError.set(null)"
+      />
+      <div class="actions">
+        <button
+          type="button"
+          class="btn"
+          [disabled]="branchRulesSaving() || branchRulesUnchanged()"
+          (click)="discardBranchRules()"
+        >
+          Discard changes
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary w-full sm:w-auto"
+          [disabled]="branchRulesSaving() || branchRulesUnchanged() || !branchRulesValid()"
+          (click)="saveBranchRules()"
+        >
+          Save rules
+        </button>
+      </div>
+    } @else {
+      <app-skeleton />
+    }
+
+    @if (branchRulesError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+  </section>
+
   <section class="card flex flex-col gap-4" aria-labelledby="retention-title">
     <div class="flex flex-col gap-1">
       <h2 id="retention-title">Analysis retention</h2>

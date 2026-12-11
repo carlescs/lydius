@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace Lydius.Worker;
 
-/// <summary>Periodically removes expired historical analyses and unreferenced snapshots and content blobs.</summary>
+/// <summary>Periodically removes expired branches (ADR 0060), expired historical analyses and unreferenced snapshots and content blobs.</summary>
 internal sealed partial class RetentionWorker(
     IServiceScopeFactory scopes, IOptions<RetentionOptions> options, TimeProvider time, ILogger<RetentionWorker> logger)
     : BackgroundService
@@ -17,9 +17,9 @@ internal sealed partial class RetentionWorker(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var result = await scope.ServiceProvider.GetRequiredService<RetentionCleanupService>().CleanAsync(stoppingToken);
-                if (result.DeletedAnalyses > 0 || result.DeletedDependencySnapshots > 0 || result.DeletedContentBlobs > 0)
+                if (result.DeletedBranches > 0 || result.DeletedAnalyses > 0 || result.DeletedDependencySnapshots > 0 || result.DeletedContentBlobs > 0)
                 {
-                    LogCleaned(logger, result.DeletedAnalyses, result.DeletedDependencySnapshots, result.DeletedContentBlobs);
+                    LogCleaned(logger, result.DeletedBranches, result.DeletedAnalyses, result.DeletedDependencySnapshots, result.DeletedContentBlobs);
                 }
 
                 delay = options.Value.Interval;
@@ -34,8 +34,8 @@ internal sealed partial class RetentionWorker(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Retention cleanup removed {Analyses} expired analyses, {Snapshots} unreferenced dependency snapshots and {Blobs} content blobs")]
-    private static partial void LogCleaned(ILogger logger, int analyses, int snapshots, int blobs);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Retention cleanup removed {Branches} expired branches, {Analyses} expired analyses, {Snapshots} unreferenced dependency snapshots and {Blobs} content blobs")]
+    private static partial void LogCleaned(ILogger logger, int branches, int analyses, int snapshots, int blobs);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Retention cleanup failed; retrying in {Delay}")]
     private static partial void LogCleanupFailed(ILogger logger, Exception exception, TimeSpan delay);

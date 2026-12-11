@@ -43,5 +43,11 @@ public sealed class Project
     /// </summary>
     public QualityGatePolicy? QualityGate { get; set; }
 
+    /// <summary>
+    /// Optional per-project branch removal rules (ADR 0060); <c>null</c> inherits the server's rules, an empty list
+    /// removes no branch of this project.
+    /// </summary>
+    public List<BranchRetentionRule>? BranchRetentionRules { get; set; }
+
     public List<Branch> Branches { get; set; } = [];
 }

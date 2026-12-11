@@ -261,7 +261,9 @@ internal static class DashboardEndpoints
             effectiveQualityGate,
             defaultQualityGate,
             project.SeverityOverrides,
-            serverSettings.SeverityOverrides));
+            serverSettings.SeverityOverrides,
+            project.BranchRetentionRules,
+            serverSettings.BranchRetentionRules));
     }
 
     private static async Task<IResult> ListMergeRequestsAsync(

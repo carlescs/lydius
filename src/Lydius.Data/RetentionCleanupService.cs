@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Data;
 
-public sealed record RetentionCleanupResult(int DeletedAnalyses, int DeletedDependencySnapshots, int DeletedContentBlobs);
+public sealed record RetentionCleanupResult(int DeletedAnalyses, int DeletedDependencySnapshots, int DeletedContentBlobs, int DeletedBranches = 0);
 
 /// <summary>
-/// Removes expired historical analyses beyond <see cref="ServerSettings.AnalysisRetentionDays"/> while always keeping
+/// Removes branches that the branch retention rules expire (ADR 0060), with their analyses and issues, then expired historical analyses beyond <see cref="ServerSettings.AnalysisRetentionDays"/> while always keeping
 /// each branch's latest analysis, active baselines and the last analyses of open and dismissed issues (dismissed
 /// issues are listed from there; ADR 0045), then reclaims unreferenced dependency
 /// snapshots and content blobs.
@@ -18,6 +18,8 @@ public sealed class RetentionCleanupService(LydiusDbContext db, TimeProvider tim
 
     public async Task<RetentionCleanupResult> CleanAsync(CancellationToken ct = default)
     {
+        var deletedBranches = await RemoveExpiredBranchesAsync(ct);
+
         var retentionDays = await db.ServerSettings
             .AsNoTracking()
             .Where(s => s.Id == ServerSettings.SingletonId)
@@ -95,6 +97,74 @@ public sealed class RetentionCleanupService(LydiusDbContext db, TimeProvider tim
             """,
             ct);
 
-        return new RetentionCleanupResult(deletedAnalyses, deletedSnapshots, deletedBlobs);
+        return new RetentionCleanupResult(deletedAnalyses, deletedSnapshots, deletedBlobs, deletedBranches);
+    }
+
+    /// <summary>
+    /// Deletes every branch whose first matching retention rule (the project's rules, or else the server's) has a
+    /// number of days and whose latest analysis (or creation, without one) is older than that. A project's main branch
+    /// is never removed. Analyses, findings and issues go with the branch (cascading foreign keys).
+    /// </summary>
+    private async Task<int> RemoveExpiredBranchesAsync(CancellationToken ct)
+    {
+        var serverRules = await db.ServerSettings
+            .AsNoTracking()
+            .Where(s => s.Id == ServerSettings.SingletonId)
+            .Select(s => s.BranchRetentionRules)
+            .SingleOrDefaultAsync(ct)
+            ?? [];
+
+        var projectRules = (await db.Projects
+                .AsNoTracking()
+                .Select(p => new { p.Id, p.MainBranch, p.BranchRetentionRules })
+                .ToListAsync(ct))
+            .Select(p => (p.Id, p.MainBranch, Rules: p.BranchRetentionRules ?? serverRules))
+            .Where(p => p.Rules.Any(rule => rule.Days > 0))
+            .ToDictionary(p => p.Id);
+        if (projectRules.Count == 0)
+        {
+            return 0;
+        }
+
+        var projectIds = projectRules.Keys.ToList();
+        var branches = await db.Branches
+            .AsNoTracking()
+            .Where(b => !b.IsMain && projectIds.Contains(b.ProjectId))
+            .Select(b => new
+            {
+                b.Id,
+                b.ProjectId,
+                b.Name,
+                LastActivity = db.Analyses.Where(a => a.BranchId == b.Id).Max(a => (DateTimeOffset?)a.CreatedAt) ?? b.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        var now = time.GetUtcNow();
+        var expired = branches
+            .Select(b =>
+            {
+                var project = projectRules[b.ProjectId];
+                var rule = string.Equals(b.Name, project.MainBranch, StringComparison.Ordinal)
+                    ? null
+                    : BranchRetention.FirstMatch(project.Rules, b.Name);
+                return (b.Id, b.LastActivity, Days: rule?.Days ?? 0);
+            })
+            .Where(b => b.Days > 0 && b.LastActivity < now.AddDays(-b.Days));
+
+        var deleted = 0;
+        foreach (var group in expired.GroupBy(b => b.Days))
+        {
+            // Check the cutoff again in the delete, so a branch analyzed since it was read stays.
+            var cutoff = now.AddDays(-group.Key);
+            foreach (var chunk in group.Select(b => b.Id).Chunk(DefaultBatchSize))
+            {
+                deleted += await db.Branches
+                    .Where(b => chunk.Contains(b.Id) && !b.IsMain)
+                    .Where(b => !db.Analyses.Any(a => a.BranchId == b.Id && a.CreatedAt >= cutoff))
+                    .ExecuteDeleteAsync(ct);
+            }
+        }
+
+        return deleted;
     }
 }

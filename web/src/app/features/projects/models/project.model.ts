@@ -1,4 +1,5 @@
 import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.model';
+import { BranchRetentionRule } from '../../../models/branch-retention.model';
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { FindingKind } from '../../analyses/models/finding.model';
 import { RuleSettings, SeverityOverrides } from '../../rules/models/rule.model';
@@ -84,6 +85,10 @@ export interface ProjectDetail {
   readonly severityOverrides?: SeverityOverrides;
   /** The server-wide severity overrides, which rules the project leaves out inherit. */
   readonly defaultSeverityOverrides?: SeverityOverrides;
+  /** The project's branch removal rules (ADR 0060); null inherits the server's. */
+  readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
+  /** The server's branch removal rules. */
+  readonly defaultBranchRetentionRules?: readonly BranchRetentionRule[];
 }
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
@@ -115,6 +120,10 @@ export interface UpdateProjectRequest {
   readonly qualityGate?: QualityGatePolicy;
   readonly clearQualityGate?: boolean;
   readonly severityOverrides?: SeverityOverrides;
+  /** Replaces the project's branch removal rules; `[]` removes no branch of the project (ADR 0060). */
+  readonly branchRetentionRules?: readonly BranchRetentionRule[];
+  /** Goes back to the server's branch removal rules. */
+  readonly clearBranchRetentionRules?: boolean;
 }
 
 /** Response of `PATCH /api/admin/projects/{id}`. */
@@ -128,6 +137,7 @@ export interface ProjectSettings {
   readonly activeBranchWindowDays?: number | null;
   readonly qualityGate?: QualityGatePolicy | null;
   readonly severityOverrides?: SeverityOverrides;
+  readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
 }
 
 /** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */
