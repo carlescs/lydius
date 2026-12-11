@@ -46,23 +46,38 @@ public sealed class ESLintAnalyzer(IReadOnlyList<string> reports) : IAnalyzer
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(options);
-        var findings = new List<Finding>();
-        var read = new List<ESLintReportRead>();
-        var problems = new List<string>();
-        var parseErrors = 0;
         if (reports.Count == 0)
         {
-            return new ESLintResult(findings, read, parseErrors, problems);
+            return new ESLintResult([], [], 0, []);
         }
 
         var repositoryFiles = await Task.Run(() => workspace.EnumerateFiles(options).Select(workspace.GetRelativePath).ToList(), ct);
-        var resolver = new ReportPathResolver(workspace.RootPath, repositoryFiles);
-        var seen = new HashSet<(string Fingerprint, int? Line, int? Column)>();
-        var sources = new Dictionary<string, string[]?>(StringComparer.Ordinal);
-
+        var scan = new Scan(workspace, new ReportPathResolver(workspace.RootPath, repositoryFiles));
         foreach (var report in reports)
         {
             ct.ThrowIfCancellationRequested();
+            await scan.ReadReportAsync(report, ct);
+        }
+
+        return new ESLintResult(scan.Findings, scan.Reports, scan.ParseErrors, scan.Problems);
+    }
+
+    /// <summary>What the reports read so far add up to; a message seen in two reports counts once.</summary>
+    private sealed class Scan(Workspace workspace, ReportPathResolver resolver)
+    {
+        private readonly HashSet<(string Fingerprint, int? Line, int? Column)> seen = [];
+        private readonly Dictionary<string, string[]?> sources = new(StringComparer.Ordinal);
+
+        public List<Finding> Findings { get; } = [];
+
+        public List<ESLintReportRead> Reports { get; } = [];
+
+        public List<string> Problems { get; } = [];
+
+        public int ParseErrors { get; private set; }
+
+        public async Task ReadReportAsync(string report, CancellationToken ct)
+        {
             var shownPath = ShownPath(workspace, report);
             ESLintReport parsed;
             try
@@ -72,8 +87,8 @@ public sealed class ESLintAnalyzer(IReadOnlyList<string> reports) : IAnalyzer
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ESLintReportException)
             {
-                problems.Add($"{shownPath}: {ex.Message}");
-                continue;
+                Problems.Add($"{shownPath}: {ex.Message}");
+                return;
             }
 
             var directory = Path.GetDirectoryName(Path.GetFullPath(report)) ?? workspace.RootPath;
@@ -87,31 +102,40 @@ public sealed class ESLintAnalyzer(IReadOnlyList<string> reports) : IAnalyzer
                 }
 
                 matched++;
-                if (!sources.TryGetValue(path, out var lines))
-                {
-                    lines = sources[path] = await ReadLinesAsync(workspace, path, problems, ct);
-                }
-
-                foreach (var message in file.Messages)
-                {
-                    if (message.Fatal || string.IsNullOrWhiteSpace(message.RuleId))
-                    {
-                        parseErrors++;
-                        continue;
-                    }
-
-                    var finding = ToFinding(path, message, lines, parsed.RulesMeta);
-                    if (seen.Add((finding.Fingerprint.Value, message.Line, message.Column)))
-                    {
-                        findings.Add(finding);
-                    }
-                }
+                AddMessages(path, file.Messages, await LinesOfAsync(path, ct), parsed.RulesMeta);
             }
 
-            read.Add(new ESLintReportRead(shownPath, matched, unmatched));
+            Reports.Add(new ESLintReportRead(shownPath, matched, unmatched));
         }
 
-        return new ESLintResult(findings, read, parseErrors, problems);
+        private void AddMessages(
+            string path, IReadOnlyList<ESLintMessage> messages, string[]? lines, IReadOnlyDictionary<string, ESLintRuleMeta> rulesMeta)
+        {
+            foreach (var message in messages)
+            {
+                if (message.Fatal || string.IsNullOrWhiteSpace(message.RuleId))
+                {
+                    ParseErrors++;
+                    continue;
+                }
+
+                var finding = ToFinding(path, message, lines, rulesMeta);
+                if (seen.Add((finding.Fingerprint.Value, message.Line, message.Column)))
+                {
+                    Findings.Add(finding);
+                }
+            }
+        }
+
+        private async Task<string[]?> LinesOfAsync(string path, CancellationToken ct)
+        {
+            if (!sources.TryGetValue(path, out var lines))
+            {
+                lines = sources[path] = await ReadLinesAsync(workspace, path, Problems, ct);
+            }
+
+            return lines;
+        }
     }
 
     /// <summary>The Lydius rule id of an ESLint rule.</summary>
