@@ -46,7 +46,7 @@ public static class CoverageReader
         }
 
         var repositoryFiles = await Task.Run(() => workspace.EnumerateFiles(options).Select(workspace.GetRelativePath).ToList(), ct);
-        var resolver = new CoveragePathResolver(workspace.RootPath, repositoryFiles);
+        var resolver = new ReportPathResolver(workspace.RootPath, repositoryFiles);
 
         foreach (var report in reports)
         {

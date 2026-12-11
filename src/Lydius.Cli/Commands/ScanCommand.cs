@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.CSharp.Rules;
+using Lydius.Analyzers.ESLint;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Analyzers.TypeScript;
@@ -117,13 +118,25 @@ internal static class ScanCommand
             Description = "Don't look for coverage reports or upload coverage.",
         };
 
+        var eslintOption = new Option<string[]>("--eslint")
+        {
+            Description = "ESLint report (eslint --format json or json-with-metadata) or glob relative to --path (repeatable); its messages "
+                + "become issues. Defaults to the reports named eslint-report.json or eslint-results.json anywhere in --path.",
+            AllowMultipleArgumentsPerToken = true,
+        };
+
+        var noESLintOption = new Option<bool>("--no-eslint")
+        {
+            Description = "Don't look for ESLint reports or read them.",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
             Options =
             {
                 pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
                 mergeRequestTitleOption, mergeRequestUrlOption,
-                excludeOption, solutionOption, pluginsOption, coverageOption, noCoverageOption,
+                excludeOption, solutionOption, pluginsOption, coverageOption, noCoverageOption, eslintOption, noESLintOption,
                 noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
@@ -170,6 +183,10 @@ internal static class ScanCommand
                     new AnalyzerOptions { Exclude = excluded },
                     new PathExclusions(projectRules.CoverageExclusions));
 
+                var eslintReports = parseResult.GetValue(noESLintOption)
+                    ? []
+                    : FindESLintReports(workspace, coverageOptions.ReportSearch, parseResult.GetValue(eslintOption) ?? [], error);
+
                 var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(pluginsOption), environment));
                 ScanReport.WritePlugins(output, error, catalog);
 
@@ -180,6 +197,7 @@ internal static class ScanCommand
                     projectRules,
                     lydius,
                     parseResult.GetValue(solutionOption),
+                    eslintReports,
                     collectSnippets: !parseResult.GetValue(noSnippetsOption),
                     output,
                     error,
@@ -246,6 +264,26 @@ internal static class ScanCommand
 
         return await CoverageCollector.CollectAsync(
             workspace, options, coverageOptions, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
+    }
+
+    /// <summary>
+    /// The ESLint reports to read (ADR 0064): those <c>--eslint</c> names, or the well-known ones in the repository. Like
+    /// coverage reports, they are looked for under the project's excluded paths too; only <c>--exclude</c> skips them.
+    /// </summary>
+    internal static IReadOnlyList<string> FindESLintReports(Workspace workspace, AnalyzerOptions search, IReadOnlyList<string> patterns, TextWriter error)
+    {
+        if (patterns.Count == 0)
+        {
+            return ReportFiles.Discover(workspace, search, ESLintAnalyzer.WellKnownNames);
+        }
+
+        var reports = ReportFiles.Find(workspace, patterns, out var unmatched);
+        foreach (var pattern in unmatched)
+        {
+            error.WriteLine($"warning: --eslint {pattern} matched no file.");
+        }
+
+        return reports;
     }
 
     /// <summary>The options naming the revision scanned and its merge request.</summary>
@@ -401,6 +439,7 @@ internal static class ScanCommand
         ProjectRulesResponse projectRules,
         ILydiusServer lydius,
         string? solution,
+        IReadOnlyList<string> eslintReports,
         bool collectSnippets,
         TextWriter output,
         TextWriter error,
@@ -433,11 +472,15 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, web.Problems);
         ScanReport.WriteWebScan(output, web);
 
+        var eslint = await new ESLintAnalyzer(eslintReports).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, eslint.Problems.Select(p => $"ESLint report {p}"));
+        ScanReport.WriteESLintScan(output, eslint);
+
         var findings = WithSeverities(
             Merge(
                 Enabled(sca.Findings, disabled),
                 Enabled(secrets.Findings, disabled),
-                Enabled([.. csharp.Findings, .. typescript.Findings, .. web.Findings], disabled)),
+                Enabled([.. csharp.Findings, .. typescript.Findings, .. web.Findings, .. eslint.Findings], disabled)),
             projectRules.SeverityOverrides);
         IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
         if (collectSnippets && secretRules.Count == 0)
