@@ -1,5 +1,6 @@
 using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.CSharp.Loading;
+using Lydius.Analyzers.ESLint;
 using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.Web;
 using Lydius.Analyzers.Sca;
@@ -90,6 +91,32 @@ internal static class ScanReport
         output.WriteLine(catalog.Plugins.Count == 0
             ? "No rule plugins found: only dependencies are checked."
             : $"Rule plugins: {string.Join(", ", catalog.Plugins.Select(p => $"{p.Name} {p.Version} ({p.Rules.Count} rules)"))}");
+    }
+
+    /// <summary>What the ESLint reports held (ADR 0064); nothing when the scan read none.</summary>
+    public static void WriteESLintScan(TextWriter output, ESLintResult result)
+    {
+        if (result.Reports.Count == 0)
+        {
+            return;
+        }
+
+        var notes = new List<string>();
+        var unmatched = result.Reports.Sum(r => r.Unmatched);
+        if (unmatched > 0)
+        {
+            notes.Add($"{unmatched} file(s) not in this repository or excluded");
+        }
+
+        if (result.ParseErrors > 0)
+        {
+            notes.Add($"{result.ParseErrors} file(s) ESLint could not parse");
+        }
+
+        output.WriteLine(
+            $"Read {result.Reports.Count} ESLint report(s): {string.Join(", ", result.Reports.Select(r => r.Path))}. "
+            + $"{result.Findings.Count} message(s) in {result.Reports.Sum(r => r.Files)} file(s)"
+            + (notes.Count > 0 ? $" ({string.Join("; ", notes)})." : "."));
     }
 
     public static void WriteProblems(TextWriter error, IEnumerable<string> problems)

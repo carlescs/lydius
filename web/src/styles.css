@@ -24,24 +24,36 @@
   --color-line: #e2e5ec;
   --color-primary: #3d5afe;
   --color-on-primary: #ffffff;
-  --color-success: #1f9d55;
+  --color-success: #127a3d;
   --color-success-soft: #e3f5ea;
-  --color-danger: #d93025;
+  --color-danger: #c5221f;
   --color-danger-soft: #fde8e7;
   --color-severity-critical: #b3261e;
-  --color-severity-high: #e8590c;
+  --color-severity-high: #c2410c;
   --color-severity-medium: #f2c037;
-  --color-severity-low: #3d7bd9;
+  --color-severity-low: #2f6bc7;
   --color-severity-info: #6b7280;
 
   --animate-fade-in: fade-in 150ms ease-out;
+  /* Shows something only once a wait is long enough to notice. */
+  --animate-appear-late: appear 200ms ease-out 400ms both;
   --animate-dialog-in: dialog-in 150ms ease-out;
+
   --animate-page-next: page-next 260ms cubic-bezier(0.22, 1, 0.36, 1);
   --animate-page-previous: page-previous 260ms cubic-bezier(0.22, 1, 0.36, 1);
 
   @keyframes fade-in {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
     }
   }
 
@@ -81,6 +93,8 @@
     --color-fg-muted: #9aa1b2;
     --color-line: #262a36;
     --color-primary: #7088ff;
+    /* White on this lighter primary is under 4.5:1, so buttons and pills use dark text. */
+    --color-on-primary: #0b0d14;
     --color-success: #4ccb7f;
     --color-success-soft: #12301f;
     --color-danger: #ff6b60;
@@ -105,6 +119,20 @@
 
   a {
     @apply text-primary hover:underline;
+  }
+
+  /*
+   * Links inside running text are underlined, not told apart by colour alone (WCAG 1.4.1); the
+   * line is faint until hovered. Breadcrumbs and buttons keep their own look.
+   */
+  p:not(.breadcrumb) a:not(.btn) {
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 2px;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
   }
 
   code {
@@ -178,11 +206,31 @@
   }
 
   .tab {
-    @apply -mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors hover:text-fg hover:no-underline;
+    @apply -mb-px inline-flex min-h-10 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors hover:text-fg hover:no-underline;
   }
 
   .tab-active {
     @apply border-primary text-fg;
+  }
+
+  /*
+   * A number with its label on a detail page; as a link (`a.metric-tile`) it opens the list behind the
+   * number. Compact on phones, so a row of them does not push the page's content down.
+   */
+  .metric-tile {
+    @apply flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-line bg-surface-muted px-3 py-2 text-fg no-underline sm:gap-1 sm:px-4 sm:py-3;
+  }
+
+  a.metric-tile {
+    @apply transition-colors hover:border-primary hover:no-underline;
+  }
+
+  .metric-label {
+    @apply text-[0.8125rem] text-fg-muted;
+  }
+
+  .metric-value {
+    @apply text-xl font-semibold tabular-nums sm:text-2xl;
   }
 
   .page-header {
@@ -232,32 +280,10 @@
   }
 
   /*
-   * A stat tile (like a dashboard's stat panel): set `--stat-tone` to the colour of its state. The
-   * tone tints the background and border, and colours the big value (mixed with the text colour so
-   * light tones such as medium stay readable).
+   * A big figure coloured by its state: set `--stat-tone` on it or a parent. The tone is mixed with
+   * the text colour so light tones such as medium stay readable.
    */
-  .stat-tile {
-    @apply relative flex h-full min-w-0 flex-col gap-0.5 overflow-hidden rounded-lg border px-3 pt-3 pb-2.5 text-fg transition-[border-color,box-shadow,transform] duration-200 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:hover:-translate-y-0.5;
-    --stat-tone: var(--color-fg-muted);
-    border-color: color-mix(in srgb, var(--stat-tone) 28%, var(--color-line));
-    background: linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--stat-tone) 13%, var(--color-surface)),
-      color-mix(in srgb, var(--stat-tone) 3%, var(--color-surface))
-    );
-
-    &::before {
-      @apply absolute inset-x-0 top-0 h-[3px] content-[''];
-      background: var(--stat-tone);
-    }
-
-    &:hover {
-      border-color: color-mix(in srgb, var(--stat-tone) 55%, var(--color-line));
-      box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--stat-tone) 60%, transparent);
-    }
-  }
-
-  .stat-tile-value {
+  .stat-value {
     @apply text-3xl leading-tight font-semibold tracking-tight tabular-nums;
     color: color-mix(in srgb, var(--stat-tone) 62%, var(--color-fg));
   }

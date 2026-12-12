@@ -124,5 +124,59 @@ internal static class Disposables
         };
     }
 
+    /// <summary>A variable that a <c>using</c> disposes when <paramref name="Scope"/> ends, in <paramref name="Function"/>.</summary>
+    public sealed record UsingVariable(ISymbol Symbol, SyntaxNode Scope, SyntaxNode? Function);
+
+    /// <summary>
+    /// Variables disposed by <c>using</c>: <c>using var x = …;</c> (alive to the end of its block), <c>using (var x = …)</c> and
+    /// <c>using (x)</c> on a local or parameter (alive inside the statement), with <c>await using</c> alike.
+    /// </summary>
+    public static IEnumerable<UsingVariable> UsingVariables(SyntaxNode root, SemanticModel model, CancellationToken ct) =>
+        root.DescendantNodes().SelectMany(node => DisposedBy(node, model, ct));
+
+    /// <summary>The variables that <paramref name="node"/> disposes, if it is a <c>using</c>.</summary>
+    private static IEnumerable<UsingVariable> DisposedBy(SyntaxNode node, SemanticModel model, CancellationToken ct) => node switch
+    {
+        LocalDeclarationStatementSyntax declaration when !declaration.UsingKeyword.IsKind(SyntaxKind.None) && declaration.Parent is { } block =>
+            Declared(declaration.Declaration, block, declaration, model, ct),
+        UsingStatementSyntax { Declaration: { } declared } statement => Declared(declared, statement.Statement, statement, model, ct),
+        UsingStatementSyntax { Expression: { } expression } statement
+            when Unwrap(expression) is IdentifierNameSyntax name && model.GetSymbolInfo(name, ct).Symbol is { } symbol and (ILocalSymbol or IParameterSymbol) =>
+            [new UsingVariable(symbol, statement.Statement, AsyncCode.EnclosingFunction(statement))],
+        _ => [],
+    };
+
+    private static IEnumerable<UsingVariable> Declared(
+        VariableDeclarationSyntax declaration, SyntaxNode scope, SyntaxNode statement, SemanticModel model, CancellationToken ct) =>
+        declaration.Variables.Select(variable => model.GetDeclaredSymbol(variable, ct)).OfType<ILocalSymbol>()
+            .Select(local => new UsingVariable(local, scope, AsyncCode.EnclosingFunction(statement)));
+
+    /// <summary>Whether <paramref name="node"/> names <paramref name="symbol"/>.</summary>
+    public static bool Names(SyntaxNode? node, ISymbol symbol, SemanticModel model, CancellationToken ct) =>
+        node is IdentifierNameSyntax name && name.Identifier.ValueText == symbol.Name
+        && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name, ct).Symbol, symbol);
+
+    /// <summary>The expression without parentheses, casts and <c>!</c>.</summary>
+    public static ExpressionSyntax Unwrap(ExpressionSyntax expression)
+    {
+        while (true)
+        {
+            switch (expression)
+            {
+                case ParenthesizedExpressionSyntax parenthesized:
+                    expression = parenthesized.Expression;
+                    break;
+                case CastExpressionSyntax cast:
+                    expression = cast.Expression;
+                    break;
+                case PostfixUnaryExpressionSyntax postfix when postfix.IsKind(SyntaxKind.SuppressNullableWarningExpression):
+                    expression = postfix.Operand;
+                    break;
+                default:
+                    return expression;
+            }
+        }
+    }
+
     public static string Display(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
 }

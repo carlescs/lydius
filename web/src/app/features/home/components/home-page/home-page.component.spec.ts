@@ -85,7 +85,6 @@ describe('HomePageComponent', () => {
     if (days) fixture.componentRef.setInput('days', days);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/info').flush({ name: 'Lydius', version: '1.2.3' });
     const request = http.expectOne((r) => r.url === '/api/overview');
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
@@ -109,7 +108,8 @@ describe('HomePageComponent', () => {
     const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
     expect(tiles).toEqual([
       'Projects passing the gate 1 of 3 ✕ 1 failing · 1 not analyzed',
-      'Open issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
+      'Open code issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
+      'Dependency advisories 0 nothing open',
       'Scans, last 30 days 4 75% passed the gate · 1 failed',
       'Active branches 5 of 7 3 active merge requests',
     ]);
@@ -117,7 +117,39 @@ describe('HomePageComponent', () => {
       element.querySelector('dl app-segmented-bar [role=img]')?.getAttribute('aria-label'),
     ).toBe('Projects by quality gate: Passed: 1 (33%), Failed: 1 (33%), Not analyzed: 1 (33%)');
     expect(element.querySelector('dl a')?.getAttribute('href')).toBe('/projects?status=failed');
-    expect(text(element.querySelector('[role=status]'))).toBe('Lydius 1.2.3');
+  });
+
+  it('summarises the dependency advisories apart from the code issues', async () => {
+    const withAdvisories: Overview = {
+      ...overview,
+      projects: overview.projects.map((p) =>
+        p.id === 'p-alpha' ? { ...p, advisorySeverities: [{ severity: 'Critical', count: 2 }] } : p,
+      ),
+      advisorySeverities: [
+        { severity: 'Critical', count: 2 },
+        { severity: 'Low', count: 1 },
+      ],
+    };
+    const element = (await render(withAdvisories)).nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Issues and advisories by project');
+    expect(
+      element
+        .querySelector('[aria-label="Dependency advisories by severity"]')
+        ?.getAttribute('aria-label'),
+    ).toBeTruthy();
+    const row = [...element.querySelectorAll('app-project-health-panel li[role=row]')].find((r) =>
+      r.textContent!.includes('alpha'),
+    );
+    expect(row?.querySelector('a[href="/projects/p-alpha/dependencies"]')?.textContent).toContain(
+      '2 critical',
+    );
+  });
+
+  it('leaves the advisories summary out when nothing is vulnerable', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.textContent).not.toContain('Advisories by severity');
   });
 
   it('lists the failing projects with their gate reason', async () => {
@@ -128,7 +160,7 @@ describe('HomePageComponent', () => {
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
     expect(text(items[0])).toContain('1 new critical issue');
     expect(text(items[0])).toContain('4 open');
-    expect(items[0].querySelector('a[href="/analyses/a2"]')).toBeTruthy();
+    expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')).toBeTruthy();
   });
 
   it('says so when every project passes', async () => {
@@ -147,7 +179,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     expect(element.querySelectorAll('app-column-chart svg').length).toBe(1); // scans per day
-    expect(element.querySelectorAll('app-open-issues-panel .stat-tile').length).toBe(3);
+    expect(element.querySelectorAll('app-project-health-panel li[role=row]').length).toBe(3);
     expect(element.querySelector('app-line-chart svg')?.getAttribute('aria-label')).toContain(
       '6 open issues on Fri, Dec 4, 2026',
     );
@@ -160,15 +192,15 @@ describe('HomePageComponent', () => {
       'Medium: 1 (17%)',
       'Low: 2 (33%)',
     ]);
-    const kinds = [...element.querySelectorAll('.card ul.flex-col > li')].map((li) => parts(li));
+    const kinds = [...element.querySelectorAll('.card ul.gap-2\\.5 > li')].map((li) => parts(li));
     expect(kinds).toEqual(['Code (SAST) 0', 'Dependencies 4', 'Secrets 2']);
   });
 
   it('shows projects without open issues too, after the others', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const tiles = [...element.querySelectorAll('app-open-issues-panel .stat-tile')];
-    expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
+    const tiles = [...element.querySelectorAll('app-project-health-panel li[role=row]')];
+    expect(tiles.map((t) => t.querySelector('a')!.getAttribute('href'))).toEqual([
       '/projects/p-zeta',
       '/projects/p-alpha',
       '/projects/p-idle',
@@ -180,8 +212,8 @@ describe('HomePageComponent', () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
     const shown = () =>
-      [...element.querySelectorAll('app-open-issues-panel .stat-tile')].map((t) =>
-        t.getAttribute('href'),
+      [...element.querySelectorAll('app-project-health-panel li[role=row]')].map((t) =>
+        t.querySelector('a')!.getAttribute('href'),
       );
 
     expect(shown()).toEqual(['/projects/p-alpha', '/projects/p-idle']);
@@ -219,7 +251,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('Every project is hidden.');
-    expect(element.querySelector('app-open-issues-panel')).toBeNull();
+    expect(element.querySelector('app-project-health-panel')).toBeNull();
   });
 
   it('opens the projects with issues of a selected severity', async () => {
@@ -237,7 +269,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     const item = element.querySelector('[aria-label="Recent analyses"] li')!;
-    expect(item.querySelector('a')?.getAttribute('href')).toBe('/analyses/a2');
+    expect(item.querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta/analyses/a2');
     expect(text(item)).toContain('3 new');
   });
 

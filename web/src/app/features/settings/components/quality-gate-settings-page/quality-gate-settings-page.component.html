@@ -9,7 +9,9 @@
     </div>
 
     @if (settings.error()) {
-      <p class="message-error" role="alert">Could not load the quality gate settings.</p>
+      <app-load-error (retry)="settings.reload()"
+        >Could not load the quality gate settings.</app-load-error
+      >
     } @else if (settings.value()) {
       <app-quality-gate-editor
         [policy]="edited()"
@@ -39,14 +41,11 @@
         </button>
       </div>
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton />
     }
 
     @if (error(); as message) {
       <p class="message-error" role="alert">{{ message }}</p>
-    }
-    @if (notice(); as message) {
-      <p class="message" role="status">{{ message }}</p>
     }
   </section>
 </div>

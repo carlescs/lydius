@@ -20,6 +20,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 21 HTML and 7 CSS.
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
+- ESLint results read from the reports the build writes, tracked as code issues (see M8).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
@@ -74,6 +75,7 @@ Key rules:
 │  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
 │  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0043)
 │  ├─ Lydius.Analyzers.Web/      # tree-sitter host for HTML and CSS rules (ADR 0047)
+│  ├─ Lydius.Analyzers.ESLint/   # ESLint report reader (ADR 0064)
 │  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
 │  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
@@ -104,7 +106,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings, SeverityOverrides, ActiveBranchWindowDays, QualityGate | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040); rule severities that win over the server-wide ones (`jsonb`, rule id → severity; ADR 0048); optional active branch window and quality gate override (ADR 0043) |
+| Project | Id, Name, RepoUrl, MainBranch, TokenHash, DisabledRules, RuleSettings, SeverityOverrides, AnalysisExclusions, CoverageExclusions, ActiveBranchWindowDays, QualityGate, BranchRetentionRules | One per repository; CI token stored as SHA-256 only; rules turned off for it (ADR 0020); globs of paths left out of the analysis and of coverage (`text[]`; ADR 0061); rule parameter values (`jsonb`, rule id → parameter → value, defaults not stored; ADR 0040); rule severities that win over the server-wide ones (`jsonb`, rule id → severity; ADR 0048); optional active branch window and quality gate override (ADR 0043); optional branch removal rules (ADR 0061) |
 | Branch | Id, ProjectId, Name, IsMain | |
 | Analysis | Id, BranchId, CommitSha, CreatedAt, BaselineAnalysisId, DependencySnapshotId, MergeRequestId, TargetBranch, GateStatus, GateReason, New/Existing/Fixed/DismissedIssues, Coverable/CoveredLines, Coverable/CoveredBranches, their New* counterparts, CoverageHash | One per scan; coverage totals are null when the scan sent no coverage, per-line coverage lives in `ContentBlob` (ADR 0051); a merge request scan is compared with its target branch (ADR 0025); dismissed issues count for neither new nor existing nor the gate, and counts and gate follow later dismissals (ADR 0033); links to deduplicated dependency snapshot (ADR 0037) |
 | Finding | Id, AnalysisId, Fingerprint, RuleId, Kind, Severity, FilePath, Line, EndLine, Message, HelpUri, IsNew, SnippetStartLine, SnippetHash, DependencyPathsHash, ComplexityHash | Snapshot of one scan; large snippet, dependency paths and complexity payloads live in `ContentBlob` by SHA-256 (ADR 0018, 0019, 0036, 0037); default rule URLs are omitted and resolved on read |
@@ -115,7 +117,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 | Advisory | Id (OSV id), Summary, Severity, Aliases, Modified, Withdrawn | Synced from OSV |
 | AdvisoryPackage | AdvisoryId, Ecosystem, Name (normalized), AffectedJson | One per OSV "affected" entry of active (non-withdrawn) advisories; compact `ranges`/`versions` `jsonb` evaluated in code (ADR 0004) |
 | AdvisorySyncState | Ecosystem, LastModified, LastSyncedAt | Incremental sync cursor |
-| ServerSettings | Id (always 1), McpEnabled, PasskeysEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), passkey switch (on by default; ADR 0054), active branch window, historical analysis retention days (ADR 0037), default quality gate policy, coverage conditions included (ADR 0043, 0051), and rule severity overrides (ADR 0048) |
+| ServerSettings | Id (always 1), McpEnabled, PasskeysEnabled, ActiveBranchWindowDays, AnalysisRetentionDays, BranchRetentionRules, QualityGate, SeverityOverrides | Server-wide settings changed in Settings: MCP switch (ADR 0031), passkey switch (on by default; ADR 0054), active branch window, historical analysis retention days (ADR 0037), branch removal rules by name pattern (ADR 0061), default quality gate policy, coverage conditions included (ADR 0043, 0051), and rule severity overrides (ADR 0048) |
 | User | Id, UserName (unique ignoring case), DisplayName, PasswordHash, SecurityStamp, IsAdmin, CreatedAt, LastSignInAt, Theme, NotifyMainGateFailed, NotifyMergeRequestGateFailed, HiddenOverviewProjectIds | Dashboard sign-in; the first admin comes from the setup assistant (ADR 0012); projects hidden from the overview's chart (ADR 0042); an empty PasswordHash for users created by an OpenID Connect sign-in until they set one (ADR 0053) |
 | UserPasskey | CredentialId, UserId, Name, PublicKey, SignCount, Transports, IsUserVerified/IsBackupEligible/IsBackedUp, AttestationObject, ClientDataJson, CreatedAt, LastUsedAt | WebAuthn passkeys for passwordless sign-in; deleted with their user (ADR 0017) |
 | OidcProvider | Id, Name, Authority, ClientId, ProtectedClientSecret, Scopes, Enabled, AutoCreateUsers, CreatedAt | OpenID Connect providers set up in Settings → Sign-in; the client secret is encrypted with Data Protection (ADR 0053) |
@@ -175,6 +177,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rules: blocking on tasks, unobserved tasks, and undisposed locals and fields (ADR 0039)
 - [x] Rules as self-describing plugins (built-in C# and secrets rules included), loaded from a plugins folder by CLI and server, with per-project settings built from each rule's parameters (ADR 0040)
 - [x] Separate cyclomatic (`csharp/cyclomatic-complexity`) and cognitive (`csharp/cognitive-complexity`) complexity rules, each with its own per-project maximum (ADR 0046)
+- [x] Rules for correct use of `IDisposable`: disposed objects returned, tasks that outlive their `using`, use after dispose, `Dispose` overrides that skip the base class, and `Dispose` methods that leave a finalizer on (ADR 0062)
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)
@@ -208,12 +211,14 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] The overview's "open issues by project" chart shows projects without open issues too, and each user picks the projects it shows (saved on the server; ADR 0042)
 - [x] Sign-in with OpenID Connect providers set up in Settings → Sign-in (several, code flow with PKCE): the first sign-in creates a user unless turned off per provider; existing users connect a provider from their account page, never by name or email; admin rights stay in Users (ADR 0053)
 - [x] Admins turn passkeys off for the whole server in Settings → Sign-in (on by default): the API refuses passkey sign-in and registration, and the sign-in and account pages stop offering them; stored passkeys are kept (ADR 0054)
+- [x] Analysis and coverage exclusions per project: globs set in a project's settings (Exclusions), read by the CLI with the rules and enforced again on upload; excluded findings are neither new nor fixed (ADR 0060)
 
 ### M8 — TypeScript and JavaScript
 - [x] tree-sitter host for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, skipping declaration, minified, bundled and generated files; sinks resolved through imports and `require`; only the three grammars Lydius uses ship with the CLI (ADR 0043)
 - [x] Rules: code injection (`eval`, `new Function`, string timers, `vm`), command injection (`child_process` through a shell, shelljs, execa), XSS (`innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`) and hard-coded credentials (ADR 0043)
 - [x] More rules: SQL built by concatenation, path traversal from request data, weak hashing, `Math.random()` for secrets, prototype pollution in recursive merges, regex DoS and disabled TLS validation (ADR 0043)
 - [x] Rules for OWASP Top 10 gaps: open redirects, SSRF, NoSQL injection, insecure cookies, JWT validation, weak ciphers and empty catches (ADR 0049; C# open redirects, cookies, Json.NET `TypeNameHandling` and empty catches too), and C# endpoints without authorization, which honor fallback policies and global filters (ADR 0050)
+- [x] ESLint reports (`--format json` or `json-with-metadata`), named with `--eslint` or found as `eslint-report.json`, read as `eslint/<rule>` code issues; errors Medium, warnings Low (ADR 0064)
 - [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
 
 ### M9 — HTML and CSS
@@ -228,6 +233,15 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] `lydius scan --coverage <path-or-glob>`, or reports found by well-known names; coverage of lines changed since the baseline's merge base (`GET /api/project/baseline`, `git diff -U0`) (ADR 0051)
 - [x] Gate conditions on overall and new-code line and branch coverage, global and per project; coverage in the merge request summary, the CLI output and the dashboard's Coverage tab (ADR 0051)
 - [ ] JaCoCo and Clover reports; coverage trend on the project page
+
+### Dashboard polish: lists
+- [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)
+- [x] Projects and rule settings on the shared toolbar (ADR 0058)
+- [x] Grouping over the whole result on the server: group summaries, and a group's findings when opened (ADR 0058)
+- [ ] Dependencies page on the shared toolbar
+
+### Branch cleanup
+- [x] Branch removal rules by name pattern (`claude/*` after 7 days, `feature/*` after 14, `qa` after 90; first match wins, `0` keeps), server-wide and per project, applied by the retention worker; main branches are never removed (ADR 0061)
 
 ## Working agreements
 

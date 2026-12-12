@@ -9,7 +9,7 @@
     </div>
 
     @if (settings.error()) {
-      <p class="message-error" role="alert">Could not load the settings.</p>
+      <app-load-error (retry)="settings.reload()">Could not load the settings.</app-load-error>
     } @else if (settings.value(); as current) {
       <label class="checkbox">
         <input
@@ -23,14 +23,11 @@
         Allow passkeys
       </label>
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton />
     }
 
     @if (passkeysError(); as message) {
       <p class="message-error" role="alert">{{ message }}</p>
-    }
-    @if (passkeysNotice(); as message) {
-      <p class="message" role="status">{{ message }}</p>
     }
   </section>
 
@@ -67,14 +64,11 @@
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>
   }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
-  }
 
   @if (providers.error()) {
-    <p class="message-error" role="alert">Could not load the providers.</p>
+    <app-load-error (retry)="providers.reload()">Could not load the providers.</app-load-error>
   } @else if (!providers.value()) {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   } @else if (providers.value()!.providers.length === 0) {
     <p class="message">
       No providers yet. People sign in with passwords{{

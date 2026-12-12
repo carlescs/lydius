@@ -248,6 +248,52 @@ public sealed class RuleTests
         { "csharp/undisposed-field", """class C : System.IDisposable { private readonly System.Threading.Timer timer; private readonly System.IO.Stream log; C(string p) { timer = new System.Threading.Timer(_ => { }); log = System.IO.File.OpenWrite(p); } public void Dispose() => timer.Dispose(); }""" },
         { "csharp/undisposed-field", """class C { System.Threading.ReaderWriterLockSlim Lock { get; } = new(); }""" },
         { "csharp/undisposed-field", """class C : System.IAsyncDisposable { private System.IO.FileStream? s; void Open(string p) { this.s = new System.IO.FileStream(p, System.IO.FileMode.Open); } public System.Threading.Tasks.ValueTask DisposeAsync() => default; }""" },
+
+        // Disposed objects returned
+        { "csharp/disposed-object-returned", """class C { System.IO.Stream M(string p) { using var s = System.IO.File.OpenRead(p); return s; } }""" },
+        { "csharp/disposed-object-returned", """class C { System.IO.StreamReader M(string p) { using (var s = System.IO.File.OpenRead(p)) { return new System.IO.StreamReader(s); } } }""" },
+        { "csharp/disposed-object-returned", """class C { System.Net.Http.HttpClient M() { using var h = new System.Net.Http.HttpClientHandler(); return new System.Net.Http.HttpClient(h); } }""" },
+        { "csharp/disposed-object-returned", """class C { System.IO.Stream? M(System.IO.Stream s, bool ok) { using (s) { return ok ? s : null; } } }""" },
+        { "csharp/disposed-object-returned", """class C { System.IO.Stream M(string p) { using System.IO.Stream? s = System.IO.File.OpenRead(p); return (System.IO.Stream)s!; } }""" },
+
+        // Tasks that outlive their using
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(string u) { using var client = new System.Net.Http.HttpClient(); return client.GetStringAsync(u); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(System.IO.Stream to, string p) { using (var from = System.IO.File.OpenRead(p)) { return from.CopyToAsync(to); } } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(System.Net.Http.HttpClient c, string u) { using var cts = new System.Threading.CancellationTokenSource(5000); return c.GetStringAsync(u, cts.Token); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(string p) { using var r = new System.IO.StreamReader(p); return Task.Run(() => r.ReadToEnd()); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(object o, string u) { using var client = new System.Net.Http.HttpClient(); return ((System.Net.Http.HttpClient)client).GetStringAsync(u); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(System.IO.Stream? s) { using (s) { return s?.FlushAsync()!; } } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(string p) { using var s = System.IO.File.OpenRead(p); return Copy(new System.IO.BufferedStream(s)); } static Task Copy(System.IO.Stream s) => Task.CompletedTask; } """ },
+
+        // Use after dispose
+        { "csharp/use-after-dispose", """class C { string M(string p) { var r = new System.IO.StreamReader(p); r.Dispose(); return r.ReadToEnd(); } }""" },
+        { "csharp/use-after-dispose", """class C { void M(System.IO.Stream s) { using (s) { s.WriteByte(1); } s.Flush(); } }""" },
+        { "csharp/use-after-dispose", """using System.Threading.Tasks; class C { async Task M(System.IO.Stream s) { await s.DisposeAsync().ConfigureAwait(false); await s.FlushAsync(); } }""" },
+        { "csharp/use-after-dispose", """class C { void M(System.Threading.CancellationTokenSource? cts) { cts?.Dispose(); cts?.Cancel(); } }""" },
+        { "csharp/use-after-dispose", """class C { void M(System.IO.Stream s, int k) { switch (k) { case 1: s.Dispose(); s.Flush(); break; } } }""" },
+
+        // Dispose overrides that skip the base class
+        { "csharp/missing-base-dispose", """class B : System.IDisposable { protected virtual void Dispose(bool d) { System.Console.WriteLine(d); } public void Dispose() => Dispose(true); } class D : B { protected override void Dispose(bool d) { System.Console.WriteLine("D"); } }""" },
+        { "csharp/missing-base-dispose", """class S : System.IO.MemoryStream { protected override void Dispose(bool disposing) { } }""" },
+        { "csharp/missing-base-dispose", """class S : System.IO.MemoryStream { public override System.Threading.Tasks.ValueTask DisposeAsync() => default; }""" },
+
+        // Dispose methods that leave the finalizer on
+        { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() { Release(); } void Release() { } public void Dispose() { Release(); } }""" },
+        { "csharp/missing-suppress-finalize", """class B { ~B() { } } class C : B, System.IDisposable { public void Dispose() { } }""" },
+        { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() => Dispose(false); protected virtual void Dispose(bool d) { } public void Dispose() => Dispose(true); }""" },
+
+        // Unfinished-work comments (CWE-546); "@@" keeps the repository's own scan from reporting these lines
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // TO@@DO: handle retries\n}" },
+        { "csharp/todo-comment", "namespace N; class C {\n    // FIX@@ME\n    void M() { }\n}" },
+        { "csharp/todo-comment", """namespace N; class C { /* HA@@CK(ana) until the API is fixed */ int M() => 1; }""" },
+        { "csharp/todo-comment", "namespace N; class C {\n    /*\n     * Retries.\n     * TO@@DO: back off\n     */\n    void M() { }\n}" },
+
+        // Types outside a namespace
+        { "csharp/missing-namespace", """class C { }""" },
+        { "csharp/missing-namespace", """public record Point(int X, int Y);""" },
+        { "csharp/missing-namespace", """enum Color { Red }""" },
+        { "csharp/missing-namespace", """delegate void Handler(); namespace N { class C { } }""" },
+        { "csharp/missing-namespace", """class Program { static void Main() { } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -496,15 +542,57 @@ public sealed class RuleTests
         { "csharp/undisposed-field", """class C { private readonly System.Net.Http.HttpClientHandler handler = new(); System.Net.Http.HttpClient Create() => new(handler); }""" },
         { "csharp/undisposed-field", """class C { private readonly System.IO.MemoryStream buffer = new(); }""" },
         { "csharp/undisposed-field", """class C { private readonly System.Threading.SemaphoreSlim gate = new(1, 1); }""" },
+
+        // Not disposed by a using, a value read from it, a buffer copied out, a lambda that runs later.
+        { "csharp/disposed-object-returned", """class C { System.IO.Stream M(string p) { var s = System.IO.File.OpenRead(p); return s; } }""" },
+        { "csharp/disposed-object-returned", """class C { long M(string p) { using var s = System.IO.File.OpenRead(p); return s.Length; } }""" },
+        { "csharp/disposed-object-returned", """class C { System.IO.TextReader M(string p) { using var r = new System.IO.StreamReader(p); return new System.IO.StringReader(r.ReadToEnd()); } }""" },
+        { "csharp/disposed-object-returned", """class C { byte[] M() { using var m = new System.IO.MemoryStream(); return m.ToArray(); } }""" },
+        { "csharp/disposed-object-returned", """class C { void M(string p) { using var s = System.IO.File.OpenRead(p); System.Func<System.IO.Stream> f = () => { return s; }; f(); } }""" },
+
+        // Awaited, read synchronously first, no using, a task that does not use the object.
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { async Task<string> M(string u) { using var client = new System.Net.Http.HttpClient(); return await client.GetStringAsync(u); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(string p) { using var r = new System.IO.StreamReader(p); return Task.FromResult(r.ReadToEnd()); } }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task<string> M(System.Net.Http.HttpClient c, string u) => c.GetStringAsync(u); }""" },
+        { "csharp/task-outlives-using", """using System.Threading.Tasks; class C { Task M(string p) { using var r = new System.IO.StreamReader(p); var n = r.ReadToEnd().Length; return Task.Delay(n); } }""" },
+
+        // Reassigned, safe after dispose, disposed only in a branch, disposed twice, property reads, Close.
+        { "csharp/use-after-dispose", """class C { void M(string p) { var r = new System.IO.StreamReader(p); r.Dispose(); r = new System.IO.StreamReader(p); r.ReadToEnd(); r.Dispose(); } }""" },
+        { "csharp/use-after-dispose", """class C { byte[] M() { var m = new System.IO.MemoryStream(); m.WriteByte(1); m.Dispose(); return m.ToArray(); } }""" },
+        { "csharp/use-after-dispose", """class C { void M(System.IO.Stream s, bool done) { if (done) { s.Dispose(); } s.Flush(); } }""" },
+        { "csharp/use-after-dispose", """class C { bool M(System.IO.Stream s) { s.Dispose(); s.Dispose(); return s.CanRead; } }""" },
+        { "csharp/use-after-dispose", """class C { void M(System.Data.Common.DbConnection c) { c.Close(); c.Open(); } }""" },
+
+        // Calls the base (also in finally), empty or abstract base methods, other overrides.
+        { "csharp/missing-base-dispose", """class S : System.IO.MemoryStream { protected override void Dispose(bool disposing) { try { } finally { base.Dispose(disposing); } } }""" },
+        { "csharp/missing-base-dispose", """class B : System.IDisposable { protected virtual void Dispose(bool d) { } public void Dispose() => Dispose(true); } class D : B { protected override void Dispose(bool d) { System.Console.WriteLine(d); } }""" },
+        { "csharp/missing-base-dispose", """abstract class B { protected abstract void Dispose(bool d); } class D : B { protected override void Dispose(bool d) { } }""" },
+        { "csharp/missing-base-dispose", """class S : System.IO.MemoryStream { public override void Flush() { } }""" },
+
+        // Suppressed (also through Dispose(bool)), no finalizer, overrides.
+        { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() => Dispose(false); void Dispose(bool d) { } public void Dispose() { Dispose(true); System.GC.SuppressFinalize(this); } }""" },
+        { "csharp/missing-suppress-finalize", """class C : System.IDisposable { ~C() => Dispose(false); void Dispose(bool d) { if (d) System.GC.SuppressFinalize(this); } public void Dispose() => Dispose(true); }""" },
+        { "csharp/missing-suppress-finalize", """class C : System.IDisposable { public void Dispose() { } }""" },
+        { "csharp/missing-suppress-finalize", """class B : System.IDisposable { ~B() { } public virtual void Dispose() => System.GC.SuppressFinalize(this); } class C : B { public override void Dispose() { base.Dispose(); } }""" },
+
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // Keeps the TO@@DO list in order.\n}" },
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // to@@do: lower case is prose\n}" },
+        { "csharp/todo-comment", "namespace N; class C { void M() { } // TO@@DOS are counted elsewhere\n}" },
+        { "csharp/todo-comment", "namespace N; class C {\n    /// <summary>TO@@DO items, as the dashboard lists them.</summary>\n    void M() { }\n}" },
+        { "csharp/todo-comment", """namespace N; class C { string M() => "TO@@DO: not a comment"; }""" },
+
+        { "csharp/missing-namespace", """namespace N; class C { }""" },
+        { "csharp/missing-namespace", """namespace N { record R; enum E { A } delegate void D(); }""" },
+        { "csharp/missing-namespace", """System.Console.WriteLine("hi"); public partial class Program;""" },
     };
 
     [Theory]
     [MemberData(nameof(Positives))]
-    public void Finds(string ruleId, string code) => Assert.Contains(ruleId, Analyze(code).Select(f => f.RuleId));
+    public void Finds(string ruleId, string code) => Assert.Contains(ruleId, AnalyzeWithEveryRule(code).Select(f => f.RuleId));
 
     [Theory]
     [MemberData(nameof(NearMisses))]
-    public void Ignores(string ruleId, string code) => Assert.DoesNotContain(ruleId, Analyze(code).Select(f => f.RuleId));
+    public void Ignores(string ruleId, string code) => Assert.DoesNotContain(ruleId, AnalyzeWithEveryRule(code).Select(f => f.RuleId));
 
     [Fact]
     public void Every_rule_has_positive_and_negative_cases()
@@ -552,7 +640,8 @@ public sealed class RuleTests
             .WithNullableContextOptions(Microsoft.CodeAnalysis.NullableContextOptions.Disable));
         var tree = unit.Trees.Single();
 
-        var findings = new CSharpAnalyzer(TestRules.All).Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken).ToList();
+        var findings = new CSharpAnalyzer(TestRules.All).Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken)
+            .Where(f => f.RuleId != MissingNamespace).ToList();
 
         var finding = Assert.Single(findings);
         Assert.Equal(("csharp/null-dereference", Severity.Low), (finding.RuleId, finding.Severity));
@@ -647,7 +736,12 @@ public sealed class RuleTests
         return [.. unit.Trees.SelectMany(t => analyzer.Analyze(t.FilePath, t.GetRoot(), unit.Compilation.GetSemanticModel(t), TestContext.Current.CancellationToken))];
     }
 
-    internal static List<Finding> Analyze(string code)
+    private const string MissingNamespace = "csharp/missing-namespace";
+
+    /// <summary>Every rule's findings but <c>csharp/missing-namespace</c>: most snippets declare their types globally to stay short.</summary>
+    internal static List<Finding> Analyze(string code) => [.. AnalyzeWithEveryRule(code).Where(f => f.RuleId != MissingNamespace)];
+
+    private static List<Finding> AnalyzeWithEveryRule(string code)
     {
         code = code.Replace("@@", string.Empty, StringComparison.Ordinal);
         var unit = SourceOnlyCompilation.Create([("Code.cs", code)]);

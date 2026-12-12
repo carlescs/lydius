@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -16,11 +15,25 @@ import { severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { FindingsFiltersComponent } from '../../../analyses/components/findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../../../analyses/components/findings-table/findings-table.component';
-import { DismissedFilter, FindingFilter } from '../../../analyses/models/finding.model';
+import {
+  DismissedFilter,
+  FindingCategory,
+  FindingFilter,
+  kindsOf,
+  listQueryParams,
+  toFindingGroupBy,
+  toFindingSort,
+} from '../../../analyses/models/finding.model';
 import { AnalysesService } from '../../../analyses/services/analyses.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
+const toCategory = (value: unknown): FindingCategory =>
+  value === 'advisories' ? 'advisories' : 'code';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
@@ -34,7 +47,9 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
 @Component({
   selector: 'app-issues-page',
   imports: [
-    DatePipe,
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
     RouterLink,
     PagerComponent,
     SegmentedBarComponent,
@@ -57,19 +72,27 @@ export class IssuesPageComponent {
   readonly branch = input<string | undefined>();
   readonly allBranches = input(false, { transform: booleanAttribute });
   readonly severity = input(undefined, { transform: toSeverity });
+  /** `code` (the default) or `advisories`: code issues and dependency advisories are listed apart (ADR 0057). */
+  readonly category = input('code', { transform: toCategory });
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /** Text search, order (`?order=location` or `rule`) and group by (ADR 0058); `auto` groups long lists by rule group. */
+  readonly q = input<string | undefined>();
+  readonly order = input(undefined, { transform: toFindingSort });
+  readonly groupBy = input('auto', { transform: toFindingGroupBy });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
 
   protected readonly project = this.projects.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,
   });
+  private readonly tabTitle = pageTitle(this.project, (p) => ['Issues', p.name]);
 
   protected readonly selectedBranch = computed(() => {
-    const branches = this.project.value()?.branches ?? [];
+    // value() throws while the project is in an error state.
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
@@ -77,16 +100,21 @@ export class IssuesPageComponent {
   protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
 
   protected readonly filter = computed<FindingFilter>(() => ({
+    kinds: kindsOf(this.category()),
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
     dismissed: this.dismissed(),
+    q: this.q() || undefined,
+    sort: this.order(),
+    // Dismissed findings are a list of their own, left flat.
+    groupBy: this.dismissed() === 'only' ? 'none' : this.groupBy(),
     page: this.page(),
   }));
 
   protected readonly isFiltered = computed(() => {
     const f = this.filter();
-    return !!(f.severity || f.ruleId || f.newOnly || f.dismissed);
+    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed);
   });
 
   /** Open issues of the latest analysis, and every dismissed issue of the branch (ADR 0045). */
@@ -109,6 +137,7 @@ export class IssuesPageComponent {
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
+        ...listQueryParams({ ...next, groupBy: change.groupBy ?? this.groupBy() }),
         page: null,
       },
       queryParamsHandling: 'merge',
@@ -117,6 +146,7 @@ export class IssuesPageComponent {
 
   protected clearFilter(): void {
     this.applyFilter({
+      q: undefined,
       severity: undefined,
       ruleId: undefined,
       newOnly: false,

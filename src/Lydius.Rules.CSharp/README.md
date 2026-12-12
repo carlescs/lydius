@@ -38,8 +38,15 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/unobserved-task` | Low | Calls returning a `Task`/`ValueTask` that are neither awaited nor kept (`_ = …` marks fire-and-forget on purpose) |
 | `csharp/undisposed-local` | Low | Disposable objects created without `using` and never disposed, returned or passed on, and objects used once and dropped |
 | `csharp/undisposed-field` | Low | Disposable fields a class creates itself, when the class is not `IDisposable` or its `Dispose` leaves them out |
+| `csharp/disposed-object-returned` | Medium | Objects returned, alone or wrapped in a new disposable, from inside the `using` that disposes them |
+| `csharp/task-outlives-using` | Medium | Tasks returned without `await` from inside a `using` whose object (or its `CancellationToken`) they still use |
+| `csharp/use-after-dispose` | Medium | Methods called on a local or parameter after `Dispose`, `DisposeAsync` or a `using (x)` statement disposed it in the same block |
+| `csharp/missing-base-dispose` | Low | Overrides of `Dispose(bool)`, `Dispose`, `DisposeAsync` or `DisposeAsyncCore` that never call the base class's version |
+| `csharp/missing-suppress-finalize` | Low | `Dispose` and `DisposeAsync` methods of classes with a finalizer that do not call `GC.SuppressFinalize(this)` |
 | `csharp/open-redirect` | Medium | `Redirect*`, `Results.Redirect`, `Response.Redirect` and `RedirectResult` targets taken from request input, without `IsLocalUrl` or a host check |
 | `csharp/insecure-cookie` | Medium | `HttpOnly = false` or `Secure = false` on cookie options, `CookieSecurePolicy.None`, `HttpOnlyPolicy.None`, and session or token cookies appended without both flags |
 | `csharp/type-name-handling` | High | Json.NET `TypeNameHandling` other than `None` without a `SerializationBinder`, and `JavaScriptSerializer` with a `SimpleTypeResolver` |
 | `csharp/empty-catch` | Low | `catch` blocks with no statements and no comment (cancellation exceptions left out) |
 | `csharp/missing-authorization` | Medium | Controller actions, Razor pages and Minimal API endpoints with neither `[Authorize]`/`RequireAuthorization()` nor `[AllowAnonymous]`/`AllowAnonymous()`, in apps that use authorization and set no fallback policy, global `AuthorizeFilter` or `RequireAuthorization()` on `MapControllers`/`MapRazorPages` |
+| `csharp/todo-comment` | Info | Comments whose line starts with `TODO`, `FIXME` or `HACK` (not XML documentation comments) |
+| `csharp/missing-namespace` | Low | Classes, records, structs, interfaces, enums and delegates declared in the global namespace (`partial class Program` left out) |

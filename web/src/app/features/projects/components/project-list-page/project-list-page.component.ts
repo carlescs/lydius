@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,12 +12,20 @@ import { SegmentedBarComponent } from '../../../../components/charts/segmented-b
 import { SparklineComponent } from '../../../../components/charts/sparkline/sparkline.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { ListToolbarComponent } from '../../../../components/list-toolbar/list-toolbar.component';
+import {
+  ActiveFilter,
+  ToolbarOption,
+} from '../../../../components/list-toolbar/list-toolbar.model';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { BarPart, severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
 import { ProjectSummary, ProjectTrendPoint } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 export type ProjectStatusFilter = 'all' | 'failed' | 'passed' | 'unanalyzed';
 export type ProjectSort = 'status' | 'issues' | 'severe' | 'recent' | 'name';
@@ -60,10 +68,13 @@ function statusRank(status: ProjectRow['status']): number {
 @Component({
   selector: 'app-project-list-page',
   imports: [
-    DatePipe,
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
     RouterLink,
     GateBadgeComponent,
     IconComponent,
+    ListToolbarComponent,
     SegmentedBarComponent,
     ShortShaPipe,
     SparklineComponent,
@@ -78,6 +89,13 @@ export class ProjectListPageComponent {
   protected readonly projects = inject(ProjectsService).projects();
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly severities = SEVERITIES;
+  protected readonly sorts: readonly ToolbarOption[] = [
+    { value: 'status', label: 'Gate status' },
+    { value: 'issues', label: 'Most open issues' },
+    { value: 'severe', label: 'Critical & high' },
+    { value: 'recent', label: 'Recently analyzed' },
+    { value: 'name', label: 'Name (A–Z)' },
+  ];
 
   /** Query parameters bound from the router (ADR 0006). */
   readonly status = input<ProjectStatusFilter, unknown>('all', {
@@ -103,7 +121,7 @@ export class ProjectListPageComponent {
         : latest.gate === 'Failed'
           ? 'failed'
           : 'passed';
-      const open = latest ? latest.newIssues + latest.existingIssues : 0;
+      const open = latest ? latest.codeNewIssues + latest.codeExistingIssues : 0;
       const severities = project.severities ?? [];
       const critical = countOf(severities, 'Critical');
       const high = countOf(severities, 'High');
@@ -187,11 +205,39 @@ export class ProjectListPageComponent {
     };
   });
 
+  protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => {
+    const labels = { failed: 'Failing', passed: 'Passing', unanalyzed: 'Not analyzed' } as const;
+    const status = this.status();
+    return [
+      ...(this.q().trim() ? [{ key: 'q', label: `“${this.q().trim()}”` }] : []),
+      ...(status !== 'all' ? [{ key: 'status', label: labels[status] }] : []),
+      ...(this.severity()
+        ? [{ key: 'severity', label: `Has ${this.severity()!.toLowerCase()}` }]
+        : []),
+    ];
+  });
+
+  protected readonly summary = computed(() => {
+    const v = this.view();
+    const noun = v.total === 1 ? 'project' : 'projects';
+    return v.hasFilters ? `${v.filtered.length} of ${v.total} ${noun}` : `${v.total} ${noun}`;
+  });
+
+  protected removeFilter(key: string): void {
+    void this.router.navigate([], {
+      queryParams: { [key]: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
   protected reload(): void {
     this.projects.reload();
   }
 
-  protected setStatus(status: ProjectStatusFilter): void {
+  protected setStatus(value: string): void {
+    const status = VALID_STATUSES.includes(value as ProjectStatusFilter)
+      ? (value as ProjectStatusFilter)
+      : 'all';
     void this.router.navigate([], {
       queryParams: { status: status === 'all' ? null : status },
       queryParamsHandling: 'merge',

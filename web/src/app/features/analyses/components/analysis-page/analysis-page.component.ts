@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -8,21 +7,37 @@ import {
   input,
   numberAttribute,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { COVERAGE_SORTS, CoverageFilter, CoverageSort } from '../../models/coverage.model';
-import { DismissedFilter, FindingFilter } from '../../models/finding.model';
+import {
+  CODE_KINDS,
+  ADVISORY_KINDS,
+  DismissedFilter,
+  FindingFilter,
+  listQueryParams,
+  toFindingGroupBy,
+  toFindingSort,
+} from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { CopyButtonComponent } from '../../../../components/copy-button/copy-button.component';
+import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
+import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
+import { nameProjectMenu } from '../../../projects/project-menus';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
@@ -30,21 +45,27 @@ const toCoverageSort = (value: unknown): CoverageSort =>
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
-type AnalysisTab = 'findings' | 'fixed' | 'coverage';
+type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
 
 /**
- * `/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
- * findings. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
+ * `/projects/:projectId/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
+ * findings. Code issues and dependency advisories are listed apart: `?tab=advisories` shows the advisories
+ * (ADR 0057), and is where the page opens when the analysis has advisories but no code issues. Dismissed ones are hidden by default, and only those dismissed from this analysis's own
  * findings are listed. The filter lives in the query string so filtered views can be linked and reloaded. `?tab=fixed&page=2` shows instead the baseline's findings that this analysis fixed,
  * and `?tab=coverage&file=…&newOnly=true&sort=Coverage&page=2` its code coverage (ADR 0051).
  */
 @Component({
   selector: 'app-analysis-page',
   imports: [
-    DatePipe,
+    CopyButtonComponent,
+    CodeHostPipe,
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
     RouterLink,
     GateBadgeComponent,
     IconComponent,
+    PageHeaderComponent,
     PagerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
@@ -61,6 +82,7 @@ export class AnalysisPageComponent {
   private readonly service = inject(AnalysesService);
 
   /** Route parameter. */
+  readonly projectId = input.required<string>();
   readonly analysisId = input.required<string>();
   /** Query parameters. */
   readonly severity = input(undefined, { transform: toSeverity });
@@ -68,6 +90,10 @@ export class AnalysisPageComponent {
   readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /** Text search, order (`?order=location` or `rule`) and group by (ADR 0058); `auto` groups long lists by rule group. */
+  readonly q = input<string | undefined>();
+  readonly order = input(undefined, { transform: toFindingSort });
+  readonly groupBy = input('auto', { transform: toFindingGroupBy });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
   /** Query parameter; the findings when missing or unknown. */
   readonly tab = input<string | undefined>();
@@ -77,12 +103,24 @@ export class AnalysisPageComponent {
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'findings', label: 'Findings' },
+    { id: 'advisories', label: 'Advisories' },
     { id: 'fixed', label: 'Fixed' },
     { id: 'coverage', label: 'Coverage' },
   ];
+  /** The tab without `?tab=`: the advisories when there are no code issues but advisories. */
+  private readonly defaultTab = computed<AnalysisTab>(() => {
+    const a = this.detail.hasValue() ? this.detail.value().analysis : null;
+    return a &&
+      a.codeNewIssues + a.codeExistingIssues === 0 &&
+      a.advisoryNewIssues + a.advisoryExistingIssues > 0
+      ? 'advisories'
+      : 'findings';
+  });
   protected readonly currentTab = computed<AnalysisTab>(() => {
     const tab = this.tab();
-    return tab === 'fixed' || tab === 'coverage' ? tab : 'findings';
+    return tab === 'findings' || tab === 'fixed' || tab === 'coverage' || tab === 'advisories'
+      ? tab
+      : this.defaultTab();
   });
 
   protected readonly coverageFilter = computed<CoverageFilter>(() => ({
@@ -93,17 +131,36 @@ export class AnalysisPageComponent {
   }));
 
   protected readonly filter = computed<FindingFilter>(() => ({
+    kinds: this.currentTab() === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
     dismissed: this.dismissed(),
+    q: this.q() || undefined,
+    sort: this.order(),
+    // Dismissed findings are a list of their own, left flat.
+    groupBy: this.dismissed() === 'only' ? 'none' : this.groupBy(),
     page: this.page(),
   }));
 
   protected readonly detail = this.service.analysis(this.analysisId);
+  private readonly projectMenuName = nameProjectMenu(() => {
+    const d = this.detail.hasValue() ? this.detail.value() : undefined;
+    return d && { id: d.projectId, name: d.projectName };
+  });
+  private readonly tabTitle = pageTitle(this.detail, (d) => [
+    `Analysis ${d.analysis.commitSha.slice(0, 7)}`,
+    d.projectName,
+  ]);
   // Each tab loads only while it is shown.
   protected readonly findings = this.service.findings(
-    computed(() => (this.currentTab() === 'findings' ? this.analysisId() : undefined)),
+    computed(() =>
+      // Without a tab in the query, the analysis decides the tab: wait for it.
+      (this.tab() || this.detail.hasValue()) &&
+      (this.currentTab() === 'findings' || this.currentTab() === 'advisories')
+        ? this.analysisId()
+        : undefined,
+    ),
     this.filter,
   );
   protected readonly fixed = this.service.fixed(
@@ -118,19 +175,45 @@ export class AnalysisPageComponent {
     this.page,
   );
 
+  protected readonly isFiltered = computed(() => {
+    const f = this.filter();
+    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed);
+  });
+
   /** The analysis's findings by severity, whatever the filter (from the facets). */
   protected readonly severityParts = computed(() =>
     this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
   );
 
+  /** The query string of `tab`, with nothing else but `extra`: the default tab has none. */
+  protected tabParams(tab: AnalysisTab, extra: Params = {}): Params {
+    return { tab: tab === this.defaultTab() ? null : tab, ...extra };
+  }
+
+  /** The findings list's filter as query parameters, for the finding pages it links to. */
+  protected readonly listParams = computed<Params>(() => {
+    const filter = this.filter();
+    return {
+      tab: this.currentTab() === 'advisories' ? 'advisories' : null,
+      severity: filter.severity ?? null,
+      ruleId: filter.ruleId ?? null,
+      newOnly: filter.newOnly ? true : null,
+      dismissed: filter.dismissed ?? null,
+      ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
+      page: filter.page > 1 ? filter.page : null,
+    };
+  });
+
   protected applyFilter(change: Partial<FindingFilter>): void {
     const next = { ...this.filter(), ...change, page: 1 };
     void this.router.navigate([], {
       queryParams: {
+        tab: this.currentTab() === this.defaultTab() ? null : this.currentTab(),
         severity: next.severity ?? null,
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
+        ...listQueryParams({ ...next, groupBy: change.groupBy ?? this.groupBy() }),
         page: null,
       },
     });

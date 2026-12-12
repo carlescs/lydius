@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectRulesComponent } from './project-rules.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('ProjectRulesComponent', () => {
   let http: HttpTestingController;
@@ -98,7 +99,7 @@ describe('ProjectRulesComponent', () => {
     await settle();
 
     expect(saved).toHaveBeenCalled();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
+    expect(toastMessages()).toContain('Rules saved');
   });
 
   it('builds a field for each rule parameter and saves a new value', async () => {
@@ -133,7 +134,7 @@ describe('ProjectRulesComponent', () => {
     });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Rules saved');
+    expect(toastMessages()).toContain('Rules saved');
   });
 
   it('does not save a value the parameter does not accept', async () => {

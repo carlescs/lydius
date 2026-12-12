@@ -50,6 +50,7 @@ describe('ProjectPageComponent', () => {
   async function render(
     branch?: string,
     trend: TrendPoint[] = [],
+    project: ProjectDetail = detail,
   ): Promise<ComponentFixture<ProjectPageComponent>> {
     const fixture = TestBed.createComponent(ProjectPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
@@ -58,7 +59,7 @@ describe('ProjectPageComponent', () => {
     TestBed.tick();
     const projectRequest = http.expectOne((r) => r.url === '/api/projects/p1');
     expect(projectRequest.request.params.get('branch')).toBe(branch ?? null);
-    projectRequest.flush(detail);
+    projectRequest.flush(project);
     // The history request follows the project response; let it go out, but leave it to the
     // test to answer (whenStable() would wait for it).
     await new Promise((resolve) => setTimeout(resolve));
@@ -69,6 +70,20 @@ describe('ProjectPageComponent', () => {
     }
     return fixture;
   }
+
+  it('explains how to run a first scan while the project has none', async () => {
+    const fixture = await render(undefined, [], { ...detail, branches: [] });
+    await fixture.whenStable();
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="first-scan"]',
+    )!;
+
+    expect(card.querySelector('h2')?.textContent).toContain('No analyses yet');
+    expect(card.textContent).toContain('LYDIUS_TOKEN');
+    expect(card.querySelector('pre')?.textContent).toContain(
+      `lydius scan --path . --server ${location.origin}`,
+    );
+  });
 
   it('shows the main branch history by default', async () => {
     const fixture = await render();
@@ -88,7 +103,7 @@ describe('ProjectPageComponent', () => {
     const links = Array.from(element.querySelectorAll('tbody a')).map((a) =>
       a.getAttribute('href'),
     );
-    expect(links).toEqual(['/analyses/a2', '/analyses/a1']);
+    expect(links).toEqual(['/projects/p1/analyses/a2', '/projects/p1/analyses/a1']);
     expect(element.textContent).toContain('fedcba9');
   });
 
@@ -231,11 +246,11 @@ describe('ProjectPageComponent', () => {
         ?.getAttribute('href');
     expect(href('New issues')).toBe('/projects/p1/issues?branch=feature%2Fx&newOnly=true');
     expect(href('Existing issues')).toBe('/projects/p1/issues?branch=feature%2Fx');
-    expect(href('Fixed issues')).toBe('/analyses/a3?tab=fixed');
+    expect(href('Fixed issues')).toBe('/projects/p1/analyses/a3?tab=fixed');
     const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find((a) =>
       a.textContent?.includes('Open analysis'),
     );
-    expect(open?.getAttribute('href')).toBe('/analyses/a3');
+    expect(open?.getAttribute('href')).toBe('/projects/p1/analyses/a3');
   });
 
   it('splits the latest analysis by severity, each part opening the issues tab', async () => {
@@ -261,6 +276,44 @@ describe('ProjectPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'issues'], {
       queryParams: { branch: null, severity: 'High' },
+    });
+  });
+
+  it('shows the dependency advisories apart, each severity opening the advisories list', async () => {
+    const withAdvisories = analysisSummary({
+      id: 'a2',
+      newIssues: 1,
+      existingIssues: 2,
+      advisoryNewIssues: 1,
+      advisoryExistingIssues: 2,
+    });
+    const project: ProjectDetail = {
+      ...detail,
+      branches: [{ ...detail.branches[0], latestAnalysis: withAdvisories }, detail.branches[1]],
+    };
+    const trend: TrendPoint[] = [
+      {
+        analysis: withAdvisories,
+        severities: [{ severity: 'Low', count: 1 }],
+        advisorySeverities: [
+          { severity: 'Critical', count: 1 },
+          { severity: 'High', count: 2 },
+        ],
+      },
+    ];
+    const fixture = await render(undefined, trend, project);
+    flushHistory();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    expect(element.textContent).toContain('Dependency advisories 3· 1 new· 2 existing');
+    expect(element.textContent).toContain('All 3 advisories');
+    element.querySelector<HTMLButtonElement>('button[aria-label^="Critical: 1"]')?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'issues'], {
+      queryParams: { branch: null, category: 'advisories', severity: 'Critical' },
     });
   });
 
@@ -382,7 +435,7 @@ describe('ProjectPageComponent', () => {
     const svg = chart.querySelector('svg')!;
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(navigate).toHaveBeenCalledWith(['/analyses', 'a2']);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 'p1', 'analyses', 'a2']);
   });
 
   it('leaves the coverage chart out until two analyses uploaded coverage', async () => {
@@ -399,5 +452,24 @@ describe('ProjectPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-column-chart')).not.toBeNull();
     expect(element.querySelector('app-line-chart')).toBeNull();
+  });
+
+  it('says when the project cannot be loaded and loads it again on request', async () => {
+    const fixture = TestBed.createComponent(ProjectPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.url === '/api/projects/p1')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this project.',
+    );
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    TestBed.tick();
+    expect(http.match((r) => r.url === '/api/projects/p1').length).toBe(1);
   });
 });

@@ -103,7 +103,7 @@ describe('DependenciesPageComponent', () => {
     expect(gridNames(fixture)).toEqual(['lodash', 'minimist', 'mkdirp', 'Newtonsoft.Json']);
     expect(element(fixture).textContent).toContain('With advisories');
     const advisory = element(fixture).querySelector('tbody a');
-    expect(advisory?.getAttribute('href')).toBe('/analyses/a-main/findings/10');
+    expect(advisory?.getAttribute('href')).toBe('/projects/p1/analyses/a-main/findings/10');
   });
 
   it('groups the grid by ecosystem and filters by one', async () => {
@@ -497,5 +497,40 @@ describe('DependenciesPageComponent', () => {
         delete (document as unknown as Record<string, unknown>)['exitFullscreen'];
       }
     }
+  });
+
+  it('offers to load the dependencies again when they fail', async () => {
+    const fixture = TestBed.createComponent(DependenciesPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne((r) => r.url === '/api/projects/p1').flush(detail);
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http
+      .expectOne('/api/analyses/a-main/dependencies')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    const alert = element(fixture).querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('Could not load the dependencies.');
+    alert.querySelector('button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a-main/dependencies').flush(list);
+    await fixture.whenStable();
+    expect(gridNames(fixture).length).toBeGreaterThan(0);
+  });
+
+  it('says when the project cannot be loaded', async () => {
+    const fixture = TestBed.createComponent(DependenciesPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.url === '/api/projects/p1')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(element(fixture).textContent).toContain('Could not load this project.');
   });
 });

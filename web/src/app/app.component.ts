@@ -5,17 +5,27 @@ import { HeaderComponent } from './components/header/header.component';
 import { IconComponent } from './components/icon/icon.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { AppUpdateService } from './services/app-update.service';
+import { DialogService } from './services/dialog.service';
+import { isShortcutKey } from './services/keyboard';
 import { AuthService } from './services/auth.service';
 import { LiveUpdatesService } from './services/live-updates.service';
 import { SidebarService } from './services/sidebar.service';
 import { ThemeService } from './services/theme.service';
+import { ToastOutletComponent } from './components/toast-outlet/toast-outlet.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, BrandComponent, HeaderComponent, IconComponent, SidebarComponent],
+  imports: [
+    ToastOutletComponent,
+    RouterOutlet,
+    BrandComponent,
+    HeaderComponent,
+    IconComponent,
+    SidebarComponent,
+  ],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block min-h-dvh' },
+  host: { class: 'block min-h-dvh', '(document:keydown)': 'onKeydown($event)' },
 })
 export class AppComponent {
   /** Navigation is only for signed-in users (ADR 0015); setup and sign-in get the brand panel. */
@@ -29,6 +39,24 @@ export class AppComponent {
   private readonly live = inject(LiveUpdatesService);
   /** Applies the user's theme from the start, on every page. */
   private readonly theme = inject(ThemeService);
+  /**
+   * The skip link moves focus to the page itself, past the sidebar and header; a plain `#main` link
+   * would make the router leave the page.
+   */
+  private readonly dialogs = inject(DialogService);
+
+  /** `?` lists the keyboard shortcuts, once signed in. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== '?' || !this.user() || !isShortcutKey(event)) return;
+    event.preventDefault();
+    this.dialogs.showShortcuts();
+  }
+
+  protected skipToMain(event: Event, main: HTMLElement): void {
+    event.preventDefault();
+    main.focus();
+  }
+
   protected readonly highlights = [
     'Static analysis for C#',
     'Vulnerable npm and NuGet dependencies',

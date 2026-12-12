@@ -1,18 +1,55 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ListToolbarComponent } from '../../../../components/list-toolbar/list-toolbar.component';
+import {
+  ActiveFilter,
+  ToolbarOption,
+} from '../../../../components/list-toolbar/list-toolbar.model';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
-import { DismissedFilter, FindingFacets, FindingFilter } from '../../models/finding.model';
+import {
+  DismissedFilter,
+  FindingFacets,
+  FindingFilter,
+  FindingGroupBy,
+  FindingSort,
+} from '../../models/finding.model';
 
-/** Severity, rule, dismissed and "new only" controls. Options and counts come from the facets. */
+const SORTS: readonly ToolbarOption[] = [
+  { value: '', label: 'Severity' },
+  { value: 'location', label: 'Location' },
+  { value: 'rule', label: 'Rule' },
+];
+
+const GROUPS: readonly ToolbarOption[] = [
+  { value: 'none', label: 'None' },
+  { value: 'ruleGroup', label: 'Rule group' },
+  { value: 'rule', label: 'Rule' },
+  { value: 'file', label: 'File' },
+  { value: 'severity', label: 'Severity' },
+];
+
+/**
+ * The findings toolbar (ADR 0058): search, severity, rule, dismissed and "new only" filters, sort and group by,
+ * with a result count and chips for what is set. Options and counts come from the facets, and options without
+ * findings are left out.
+ */
 @Component({
   selector: 'app-findings-filters',
+  imports: [ListToolbarComponent],
   templateUrl: './findings-filters.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FindingsFiltersComponent {
   readonly facets = input.required<FindingFacets>();
   readonly filter = input.required<FindingFilter>();
+  /** Findings matching the filter, for the summary. */
+  readonly total = input<number>();
+  /** The grouping in effect (the page resolves `auto`). Omit to leave out the group control. */
+  readonly groupBy = input<FindingGroupBy | null>(null);
   /** Emits the changed part of the filter; the page resets to 1. */
   readonly filterChange = output<Partial<FindingFilter>>();
+
+  protected readonly sorts = SORTS;
+  protected readonly groups = GROUPS;
 
   protected readonly severities = computed(() => {
     const counts = new Map(this.facets().severities.map((s) => [s.severity, s.count]));
@@ -21,9 +58,45 @@ export class FindingsFiltersComponent {
     );
   });
 
-  protected readonly hasFilter = computed(() => {
+  /** Rules with findings, in sections by rule group when there is more than one group. */
+  protected readonly ruleSections = computed(() => {
+    const selected = this.filter().ruleId;
+    const rules = this.facets().rules.filter((r) => r.count > 0 || r.ruleId === selected);
+    const sections = new Map<string, typeof rules>();
+    for (const rule of rules) {
+      const key = rule.group || 'Other';
+      sections.set(key, [...(sections.get(key) ?? []), rule]);
+    }
+    return [...sections.entries()]
+      .map(([label, items]) => ({ label, rules: items }))
+      .sort((a, b) =>
+        a.label === 'Other' ? 1 : b.label === 'Other' ? -1 : a.label.localeCompare(b.label),
+      );
+  });
+
+  protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => {
     const f = this.filter();
-    return !!f.severity || !!f.ruleId || f.newOnly || !!f.dismissed;
+    const chips: ActiveFilter[] = [];
+    if (f.q) chips.push({ key: 'q', label: `“${f.q}”` });
+    if (f.severity) chips.push({ key: 'severity', label: f.severity });
+    if (f.ruleId) chips.push({ key: 'ruleId', label: f.ruleId });
+    if (f.newOnly) chips.push({ key: 'newOnly', label: 'New only' });
+    if (f.dismissed) {
+      chips.push({
+        key: 'dismissed',
+        label: f.dismissed === 'only' ? 'Only dismissed' : 'Including dismissed',
+      });
+    }
+    return chips;
+  });
+
+  protected readonly summary = computed(() => {
+    const total = this.total();
+    if (total === undefined) return '';
+    const open = this.facets().severities.reduce((sum, s) => sum + s.count, 0);
+    const filtered = this.activeFilters().length > 0 && !this.filter().dismissed;
+    const noun = (filtered ? open : total) === 1 ? 'finding' : 'findings';
+    return filtered ? `${total} of ${open} ${noun}` : `${total} ${noun}`;
   });
 
   protected setSeverity(value: string): void {
@@ -42,8 +115,32 @@ export class FindingsFiltersComponent {
     this.filterChange.emit({ newOnly: value });
   }
 
+  protected setSort(value: string): void {
+    this.filterChange.emit({ sort: (value || undefined) as FindingSort | undefined });
+  }
+
+  protected setGroupBy(value: string): void {
+    this.filterChange.emit({ groupBy: value as FindingGroupBy });
+  }
+
+  protected remove(key: string): void {
+    switch (key) {
+      case 'q':
+        return this.filterChange.emit({ q: undefined });
+      case 'severity':
+        return this.setSeverity('');
+      case 'ruleId':
+        return this.setRule('');
+      case 'newOnly':
+        return this.setNewOnly(false);
+      default:
+        return this.setDismissed('');
+    }
+  }
+
   protected clear(): void {
     this.filterChange.emit({
+      q: undefined,
       severity: undefined,
       ruleId: undefined,
       newOnly: false,

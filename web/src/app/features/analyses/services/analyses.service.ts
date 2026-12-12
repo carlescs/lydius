@@ -51,12 +51,29 @@ export class AnalysesService {
           return undefined;
         }
 
-        const { severity, ruleId, newOnly, dismissed, page } = filter();
-        const params: Record<string, string | number | boolean> = {
+        const {
+          severity,
+          ruleId,
+          newOnly,
+          dismissed,
           page,
-          pageSize: AnalysesService.findingsPageSize,
+          kinds,
+          q,
+          sort,
+          groupBy,
+          group,
+          pageSize,
+        } = filter();
+        const params: Record<string, string | number | boolean | readonly string[]> = {
+          page,
+          pageSize: pageSize ?? AnalysesService.findingsPageSize,
         };
+        if (groupBy && groupBy !== 'none') params['groupBy'] = groupBy;
+        if (group !== undefined) params['group'] = group;
+        if (q) params['q'] = q;
+        if (sort) params['sort'] = sort;
         if (severity) params['severity'] = severity;
+        if (kinds?.length) params['kind'] = kinds;
         if (ruleId) params['ruleId'] = ruleId;
         if (newOnly) params['newOnly'] = true;
         if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';

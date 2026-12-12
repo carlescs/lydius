@@ -25,12 +25,28 @@ public enum QualityGateSeverityMatch
     Exact = 1,
 }
 
+/// <summary>Which issues a quality gate condition counts: code issues, dependency advisories or both.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<QualityGateCategory>))]
+public enum QualityGateCategory
+{
+    /// <summary>Code issues and dependency advisories together (how conditions worked before the split).</summary>
+    All = 0,
+
+    /// <summary>Code issues: findings of the analyzer rules and secrets.</summary>
+    Code = 1,
+
+    /// <summary>Dependency advisories: vulnerable packages found by SCA.</summary>
+    Advisories = 2,
+}
+
 /// <summary>One threshold in a <see cref="QualityGatePolicy"/>.</summary>
+/// <param name="Category">Which issues it counts; <see cref="QualityGateCategory.All"/> when omitted.</param>
 public sealed record QualityGateCondition(
     QualityGateScope Scope,
     Severity Severity,
     QualityGateSeverityMatch Match,
-    int MaxIssues);
+    int MaxIssues,
+    QualityGateCategory Category = QualityGateCategory.All);
 
 /// <summary>Which code a coverage condition measures (ADR 0051).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CoverageScope>))]
@@ -102,7 +118,7 @@ public static class QualityGatePolicyValidator
             errors[$"{prefix}.conditions"] = [$"At most {QualityGatePolicy.MaxConditions} conditions are allowed."];
         }
 
-        var seen = new HashSet<(QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)>();
+        var seen = new HashSet<(QualityGateCategory Category, QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)>();
         for (var i = 0; i < policy.Conditions.Count; i++)
         {
             ValidateCondition(policy.Conditions[i], $"{prefix}.conditions[{i}]", errors, seen);
@@ -158,7 +174,7 @@ public static class QualityGatePolicyValidator
         QualityGateCondition? condition,
         string key,
         Dictionary<string, string[]> errors,
-        HashSet<(QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)> seen)
+        HashSet<(QualityGateCategory Category, QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)> seen)
     {
         if (condition is null)
         {
@@ -176,7 +192,7 @@ public static class QualityGatePolicyValidator
 
         if (enumsValid && !seen.Add(GetDeduplicationKey(condition)))
         {
-            errors[key] = ["Duplicate condition for the same scope and severity."];
+            errors[key] = ["Duplicate condition for the same category, scope and severity."];
         }
     }
 
@@ -190,6 +206,12 @@ public static class QualityGatePolicyValidator
         if (!Enum.IsDefined(condition.Scope))
         {
             errors[$"{key}.scope"] = ["Invalid scope."];
+            valid = false;
+        }
+
+        if (!Enum.IsDefined(condition.Category))
+        {
+            errors[$"{key}.category"] = ["Invalid category."];
             valid = false;
         }
 
@@ -208,13 +230,13 @@ public static class QualityGatePolicyValidator
         return valid;
     }
 
-    private static (QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)
+    private static (QualityGateCategory Category, QualityGateScope Scope, Severity Severity, QualityGateSeverityMatch EffectiveMatch)
         GetDeduplicationKey(QualityGateCondition condition)
     {
         var effectiveMatch = condition.Severity == Severity.Critical
             ? QualityGateSeverityMatch.AtOrAbove
             : condition.Match;
-        return (condition.Scope, condition.Severity, effectiveMatch);
+        return (condition.Category, condition.Scope, condition.Severity, effectiveMatch);
     }
 
     public static QualityGatePolicy Normalize(QualityGatePolicy policy)

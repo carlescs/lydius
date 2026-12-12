@@ -6,6 +6,10 @@ import { passkeyErrorMessage } from '../../../../services/webauthn.service';
 import { DialogService } from '../../../../services/dialog.service';
 import { MAX_PASSKEY_NAME_LENGTH, Passkey } from '../../models/passkey.model';
 import { PasskeysService } from '../../services/passkeys.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * The signed-in user's passkeys on the account page: list, add, remove (ADR 0017). While an admin
@@ -13,11 +17,19 @@ import { PasskeysService } from '../../services/passkeys.service';
  */
 @Component({
   selector: 'app-passkeys-card',
-  imports: [DatePipe, ReactiveFormsModule, IconComponent],
+  imports: [
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
+    DatePipe,
+    ReactiveFormsModule,
+    IconComponent,
+  ],
   templateUrl: './passkeys-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PasskeysCardComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(PasskeysService);
   private readonly dialogs = inject(DialogService);
 
@@ -29,7 +41,6 @@ export class PasskeysCardComponent {
   protected readonly maxNameLength = MAX_PASSKEY_NAME_LENGTH;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: ['', Validators.maxLength(MAX_PASSKEY_NAME_LENGTH)],
   });
@@ -44,7 +55,7 @@ export class PasskeysCardComponent {
       const added = await this.service.add(this.form.getRawValue().name.trim());
       if (added) {
         this.form.reset();
-        this.notice.set(`Passkey “${added.name}” added. Use it the next time you sign in.`);
+        this.toasts.show(`Passkey “${added.name}” added. Use it the next time you sign in.`);
         this.passkeys.reload();
       }
     } catch (error) {
@@ -67,7 +78,7 @@ export class PasskeysCardComponent {
     this.start();
     try {
       await this.service.remove(passkey.id);
-      this.notice.set(`Passkey “${passkey.name}” removed.`);
+      this.toasts.show(`Passkey “${passkey.name}” removed.`);
       this.passkeys.reload();
     } catch (error) {
       this.error.set(passkeyErrorMessage(error, 'Could not remove the passkey.'));
@@ -79,6 +90,5 @@ export class PasskeysCardComponent {
   private start(): void {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
   }
 }

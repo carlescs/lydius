@@ -5,6 +5,7 @@ import { clickDialogButton, openDialog } from '../../../../testing/dialogs';
 import { OidcProvider, OidcProviders } from '../../models/oidc-provider.model';
 import { ServerSettings } from '../../models/server-settings.model';
 import { SignInSettingsPageComponent } from './sign-in-settings-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('SignInSettingsPageComponent', () => {
   let http: HttpTestingController;
@@ -85,7 +86,7 @@ describe('SignInSettingsPageComponent', () => {
     expect(off.request.body).toEqual({ passkeysEnabled: false });
     off.flush(settings(false));
     await settle();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Passkeys are off');
+    expect(toastMessages()).toContain('Passkeys are off');
     expect(element.textContent).toContain('sign in with passwords.');
 
     passkeysCheckbox().click();
@@ -95,7 +96,7 @@ describe('SignInSettingsPageComponent', () => {
     on.flush(settings(true));
     await settle();
     expect(passkeysCheckbox().checked).toBe(true);
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Passkeys are on');
+    expect(toastMessages()).toContain('Passkeys are on');
   });
 
   it('shows the redirect URI and the providers', async () => {
@@ -132,7 +133,7 @@ describe('SignInSettingsPageComponent', () => {
     request.flush(corp);
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Added Corp SSO');
+    expect(toastMessages()).toContain('Added Corp SSO');
     http.expectOne('/api/admin/oidc-providers').flush({ redirectUri, providers: [corp] });
   });
 
@@ -182,7 +183,7 @@ describe('SignInSettingsPageComponent', () => {
     http.expectOne({ method: 'DELETE', url: '/api/admin/oidc-providers/p1' }).flush(null);
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Deleted Corp SSO');
+    expect(toastMessages()).toContain('Deleted Corp SSO');
     http.expectOne('/api/admin/oidc-providers').flush({ redirectUri, providers: [] });
   });
 });

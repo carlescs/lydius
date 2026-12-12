@@ -180,6 +180,46 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
     }
 
     [Fact]
+    public async Task Sets_validates_and_clears_branch_retention_rules()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (id, _) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var (_, user) = await server.CreateSignedInUserAsync(isAdmin: false);
+        BranchRetentionRule[] serverRules = [new("claude/*", 7), new("feature/*", 14), new("qa", 90)];
+
+        var savedServer = await (await admin.PatchAsJsonAsync("/api/admin/settings", new { branchRetentionRules = serverRules }, ct))
+            .Content.ReadFromJsonAsync<ServerRetention>(ct);
+        var invalidServer = await admin.PatchAsJsonAsync(
+            "/api/admin/settings", new { branchRetentionRules = new[] { new BranchRetentionRule("", 7) } }, ct);
+        var forbidden = await user.PatchAsJsonAsync("/api/admin/settings", new { branchRetentionRules = serverRules }, ct);
+        Assert.Equal(serverRules, savedServer!.BranchRetentionRules);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidServer.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var inherited = await user.GetFromJsonAsync<ProjectRetentionDetail>($"/api/projects/{id}", ct);
+        Assert.Null(inherited!.BranchRetentionRules);
+        Assert.Equal(serverRules, inherited.DefaultBranchRetentionRules);
+
+        var set = await (await admin.PatchAsJsonAsync(
+                $"/api/admin/projects/{id}", new { branchRetentionRules = new[] { new BranchRetentionRule(" release/* ", 0), new BranchRetentionRule("*", 30) } }, ct))
+            .Content.ReadFromJsonAsync<ProjectRetention>(ct);
+        var invalid = await admin.PatchAsJsonAsync(
+            $"/api/admin/projects/{id}", new { branchRetentionRules = new[] { new BranchRetentionRule("x", 3651) } }, ct);
+        var overridden = await user.GetFromJsonAsync<ProjectRetentionDetail>($"/api/projects/{id}", ct);
+        var cleared = await (await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { clearBranchRetentionRules = true }, ct))
+            .Content.ReadFromJsonAsync<ProjectRetention>(ct);
+
+        Assert.Equal([new BranchRetentionRule("release/*", 0), new BranchRetentionRule("*", 30)], set!.BranchRetentionRules);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(set.BranchRetentionRules, overridden!.BranchRetentionRules);
+        Assert.Null(cleared!.BranchRetentionRules);
+
+        await admin.PatchAsJsonAsync("/api/admin/settings", new { branchRetentionRules = Array.Empty<BranchRetentionRule>() }, ct);
+        user.Dispose();
+    }
+
+    [Fact]
     public async Task Changing_the_main_branch_moves_the_main_flag()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -279,4 +319,13 @@ public sealed class AdminEndpointTests(LydiusTestServer server) : IClassFixture<
         QualityGatePolicy? QualityGate,
         QualityGatePolicy? EffectiveQualityGate,
         QualityGatePolicy? DefaultQualityGate);
+
+    private sealed record ServerRetention(IReadOnlyList<BranchRetentionRule> BranchRetentionRules);
+
+    private sealed record ProjectRetention(Guid Id, IReadOnlyList<BranchRetentionRule>? BranchRetentionRules);
+
+    private sealed record ProjectRetentionDetail(
+        Guid Id,
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules,
+        IReadOnlyList<BranchRetentionRule>? DefaultBranchRetentionRules);
 }

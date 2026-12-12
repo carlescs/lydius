@@ -80,11 +80,7 @@
                       : 'does not expire'
                   }}
                   ·
-                  {{
-                    token.lastUsedAt
-                      ? 'last used ' + (token.lastUsedAt | date: 'medium')
-                      : 'never used'
-                  }}
+                  {{ token.lastUsedAt ? 'last used ' + (token.lastUsedAt | when) : 'never used' }}
                 </div>
               </div>
               <button
@@ -103,9 +99,6 @@
 
       @if (error(); as message) {
         <p class="message-error" role="alert">{{ message }}</p>
-      }
-      @if (notice(); as message) {
-        <p class="message" role="status">{{ message }}</p>
       }
 
       @if (data.mcpEnabled) {

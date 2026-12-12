@@ -90,7 +90,9 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
             var id = rule.Id;
             foreach (var match in rule.Analyze(root, model, ct))
             {
-                var span = match.Node.GetLocation().GetLineSpan();
+                var location = match.Span is { } exact ? Location.Create(match.Node.SyntaxTree, exact) : match.Node.GetLocation();
+                var span = location.GetLineSpan();
+                var text = match.Span is { } t ? match.Node.SyntaxTree.GetText(ct).ToString(t) : match.Node.ToString();
                 var snippetSpan = match.SnippetNode?.GetLocation().GetLineSpan();
                 yield return new Finding
                 {
@@ -99,7 +101,7 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
                     Severity = match.Severity ?? rule.Severity,
                     Message = match.Message,
                     Location = new SourceLocation(path, span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1),
-                    Fingerprint = Fingerprint.Compute(id, path, EnclosingSymbol(match.Node, model, ct), match.Node.ToString()),
+                    Fingerprint = Fingerprint.Compute(id, path, EnclosingSymbol(match.Node, model, ct), text),
                     HelpUri = rule.HelpUri,
                     SnippetLines = snippetSpan is { } s ? new LineRange(s.StartLinePosition.Line + 1, s.EndLinePosition.Line + 1) : null,
                     Complexity = match.Complexity,

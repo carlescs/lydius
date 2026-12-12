@@ -12,9 +12,11 @@ import {
   MAX_QUALITY_GATE_ISSUES,
   nextAvailableCoverageCondition,
   nextAvailableQualityGateCondition,
+  QUALITY_GATE_CATEGORIES,
   QUALITY_GATE_MATCHES,
   QUALITY_GATE_SCOPES,
   QUALITY_GATE_SEVERITIES,
+  QualityGateCategory,
   QualityGateCondition,
   QualityGatePolicy,
   QualityGateScope,
@@ -39,6 +41,7 @@ export class QualityGateEditorComponent {
   readonly disabled = input(false);
   readonly policyChange = output<QualityGatePolicy>();
 
+  protected readonly categories = QUALITY_GATE_CATEGORIES;
   protected readonly scopes = QUALITY_GATE_SCOPES;
   protected readonly severities = QUALITY_GATE_SEVERITIES;
   protected readonly matches = QUALITY_GATE_MATCHES;
@@ -89,6 +92,10 @@ export class QualityGateEditorComponent {
 
   protected removeCondition(index: number): void {
     this.emit(this.policy().conditions.filter((_, i) => i !== index));
+  }
+
+  protected setCategory(index: number, category: string): void {
+    this.updateCondition(index, { category: category as QualityGateCategory });
   }
 
   protected setScope(index: number, scope: string): void {

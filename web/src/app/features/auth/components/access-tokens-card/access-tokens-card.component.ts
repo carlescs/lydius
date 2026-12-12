@@ -13,6 +13,8 @@ import {
   MAX_ACCESS_TOKEN_NAME_LENGTH,
 } from '../../models/access-token.model';
 import { AccessTokensService } from '../../services/access-tokens.service';
+import { ToastService } from '../../../../services/toast.service';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * The signed-in user's personal access tokens on the account page: they connect an assistant such as Claude to the
@@ -20,11 +22,12 @@ import { AccessTokensService } from '../../services/access-tokens.service';
  */
 @Component({
   selector: 'app-access-tokens-card',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, IconComponent],
+  imports: [WhenPipe, DatePipe, ReactiveFormsModule, RouterLink, IconComponent],
   templateUrl: './access-tokens-card.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccessTokensCardComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(AccessTokensService);
   private readonly dialogs = inject(DialogService);
 
@@ -34,7 +37,6 @@ export class AccessTokensCardComponent {
   protected readonly maxNameLength = MAX_ACCESS_TOKEN_NAME_LENGTH;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly copied = signal(false);
   /** The token just made, shown until the user is done with it: the server does not keep it. */
   protected readonly created = signal<CreatedAccessToken | null>(null);
@@ -104,7 +106,7 @@ export class AccessTokensCardComponent {
       if (this.created()?.token.id === token.id) {
         this.done();
       }
-      this.notice.set(`Token “${token.name}” revoked.`);
+      this.toasts.show(`Token “${token.name}” revoked.`);
       this.tokens.reload();
     } catch (error) {
       this.error.set(apiErrorMessage(error, 'Could not revoke the token.'));
@@ -116,6 +118,5 @@ export class AccessTokensCardComponent {
   private start(): void {
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
   }
 }

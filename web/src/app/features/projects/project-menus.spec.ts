@@ -52,6 +52,7 @@ describe('project menus', () => {
       ['General', ['/settings/projects', 'p1']],
       ['Rules', ['/settings/projects', 'p1', 'rules']],
       ['Quality gate', ['/settings/projects', 'p1', 'quality-gate']],
+      ['Exclusions', ['/settings/projects', 'p1', 'exclusions']],
     ]);
   });
 });

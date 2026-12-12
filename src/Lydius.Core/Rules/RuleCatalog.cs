@@ -11,6 +11,12 @@ public static class RuleCatalog
     /// <summary>Stands for every dependency advisory: SCA findings carry the advisory id as their rule id.</summary>
     public const string VulnerableDependencyId = "sca/vulnerable-dependency";
 
+    /// <summary>Starts the rule id of every finding read from an ESLint report: <c>eslint/</c> and ESLint's rule id (ADR 0064).</summary>
+    public const string ESLintRulePrefix = "eslint/";
+
+    /// <summary>Whether a rule id is an ESLint rule's, read from a report rather than run by a plugin.</summary>
+    public static bool IsESLintRule(string ruleId) => ruleId.StartsWith(ESLintRulePrefix, StringComparison.Ordinal);
+
     /// <summary>The catalog id that turns a finding on or off: its rule id, or <see cref="VulnerableDependencyId"/> for advisories.</summary>
     public static string CatalogIdFor(FindingKind kind, string ruleId) => kind == FindingKind.Sca ? VulnerableDependencyId : ruleId;
 
