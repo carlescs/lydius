@@ -1,6 +1,7 @@
 using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.CSharp.Loading;
 using Lydius.Analyzers.ESLint;
+using Lydius.Analyzers.Trivy;
 using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.Web;
 using Lydius.Analyzers.Sca;
@@ -117,6 +118,20 @@ internal static class ScanReport
             $"Read {result.Reports.Count} ESLint report(s): {string.Join(", ", result.Reports.Select(r => r.Path))}. "
             + $"{result.Findings.Count} message(s) in {result.Reports.Sum(r => r.Files)} file(s)"
             + (notes.Count > 0 ? $" ({string.Join("; ", notes)})." : "."));
+    }
+
+    /// <summary>What the Trivy reports held (ADR 0065); nothing when the scan read none.</summary>
+    public static void WriteTrivyScan(TextWriter output, TrivyResult result)
+    {
+        if (result.Reports.Count == 0)
+        {
+            return;
+        }
+
+        output.WriteLine(
+            $"Read {result.Reports.Count} Trivy report(s): {string.Join(", ", result.Reports.Select(r => r.Path))}. "
+            + $"{result.Reports.Sum(r => r.Vulnerabilities)} vulnerabilities in {result.Reports.Select(r => r.Artifact).Distinct(StringComparer.Ordinal).Count()} image(s), "
+            + $"{result.Findings.Count} advisory finding(s).");
     }
 
     public static void WriteProblems(TextWriter error, IEnumerable<string> problems)

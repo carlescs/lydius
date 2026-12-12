@@ -4,6 +4,7 @@ using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Analyzers.ESLint;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
+using Lydius.Analyzers.Trivy;
 using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.TypeScript.Rules;
 using Lydius.Analyzers.Web;
@@ -130,6 +131,18 @@ internal static class ScanCommand
             Description = "Don't look for ESLint reports or read them.",
         };
 
+        var trivyOption = new Option<string[]>("--trivy")
+        {
+            Description = "Trivy report (trivy image --format json) or glob relative to --path (repeatable); its vulnerabilities become dependency advisories. "
+                + "Defaults to the reports named trivy-report.json or trivy-results.json anywhere in --path.",
+            AllowMultipleArgumentsPerToken = true,
+        };
+
+        var noTrivyOption = new Option<bool>("--no-trivy")
+        {
+            Description = "Don't look for Trivy reports or read them.",
+        };
+
         var command = new Command("scan", "Scan the repository, upload the results and apply the quality gate.")
         {
             Options =
@@ -137,6 +150,7 @@ internal static class ScanCommand
                 pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
                 mergeRequestTitleOption, mergeRequestUrlOption,
                 excludeOption, solutionOption, pluginsOption, coverageOption, noCoverageOption, eslintOption, noESLintOption,
+                trivyOption, noTrivyOption,
                 noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
@@ -187,6 +201,10 @@ internal static class ScanCommand
                     ? []
                     : FindESLintReports(workspace, coverageOptions.ReportSearch, parseResult.GetValue(eslintOption) ?? [], error);
 
+                var trivyReports = parseResult.GetValue(noTrivyOption)
+                    ? []
+                    : FindReports("--trivy", workspace, coverageOptions.ReportSearch, parseResult.GetValue(trivyOption) ?? [], TrivyAnalyzer.WellKnownNames, error);
+
                 var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(pluginsOption), environment));
                 ScanReport.WritePlugins(output, error, catalog);
 
@@ -198,6 +216,7 @@ internal static class ScanCommand
                     lydius,
                     parseResult.GetValue(solutionOption),
                     eslintReports,
+                    trivyReports,
                     collectSnippets: !parseResult.GetValue(noSnippetsOption),
                     output,
                     error,
@@ -270,17 +289,22 @@ internal static class ScanCommand
     /// The ESLint reports to read (ADR 0064): those <c>--eslint</c> names, or the well-known ones in the repository. Like
     /// coverage reports, they are looked for under the project's excluded paths too; only <c>--exclude</c> skips them.
     /// </summary>
-    internal static IReadOnlyList<string> FindESLintReports(Workspace workspace, AnalyzerOptions search, IReadOnlyList<string> patterns, TextWriter error)
+    internal static IReadOnlyList<string> FindESLintReports(Workspace workspace, AnalyzerOptions search, IReadOnlyList<string> patterns, TextWriter error) =>
+        FindReports("--eslint", workspace, search, patterns, ESLintAnalyzer.WellKnownNames, error);
+
+    /// <summary>The reports an option names (files or globs), or, without any, those with the tool's usual names in the repository.</summary>
+    internal static IReadOnlyList<string> FindReports(
+        string option, Workspace workspace, AnalyzerOptions search, IReadOnlyList<string> patterns, IReadOnlySet<string> wellKnownNames, TextWriter error)
     {
         if (patterns.Count == 0)
         {
-            return ReportFiles.Discover(workspace, search, ESLintAnalyzer.WellKnownNames);
+            return ReportFiles.Discover(workspace, search, wellKnownNames);
         }
 
         var reports = ReportFiles.Find(workspace, patterns, out var unmatched);
         foreach (var pattern in unmatched)
         {
-            error.WriteLine($"warning: --eslint {pattern} matched no file.");
+            error.WriteLine($"warning: {option} {pattern} matched no file.");
         }
 
         return reports;
@@ -440,6 +464,7 @@ internal static class ScanCommand
         ILydiusServer lydius,
         string? solution,
         IReadOnlyList<string> eslintReports,
+        IReadOnlyList<string> trivyReports,
         bool collectSnippets,
         TextWriter output,
         TextWriter error,
@@ -476,9 +501,13 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, eslint.Problems.Select(p => $"ESLint report {p}"));
         ScanReport.WriteESLintScan(output, eslint);
 
+        var trivy = await new TrivyAnalyzer(trivyReports).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, trivy.Problems.Select(p => $"Trivy report {p}"));
+        ScanReport.WriteTrivyScan(output, trivy);
+
         var findings = WithSeverities(
             Merge(
-                Enabled(sca.Findings, disabled),
+                Enabled([.. sca.Findings, .. trivy.Findings], disabled),
                 Enabled(secrets.Findings, disabled),
                 Enabled([.. csharp.Findings, .. typescript.Findings, .. web.Findings, .. eslint.Findings], disabled)),
             projectRules.SeverityOverrides);

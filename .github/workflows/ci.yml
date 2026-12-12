@@ -147,11 +147,12 @@ jobs:
   # Lydius scans its own repository with the latest released CLI. Needs the LYDIUS_TOKEN secret (the project's CI
   # token); without it (fork and Dependabot PRs get no secrets) the job does nothing. On pull requests the quality gate
   # is blocking; on main (the Release workflow) a failed gate is reported but does not stop the release.
-  # Runs after the test jobs, so the scan uploads their coverage reports (ADR 0051).
+  # Runs after the test jobs, so the scan uploads their coverage reports (ADR 0051), and after the image job, so it also
+  # uploads the vulnerabilities Trivy found in the images (ADR 0065). A failed image job only means no Trivy report.
   lydius:
     name: Lydius scan
-    needs: [backend, frontend]
-    if: ${{ !github.event.pull_request.head.repo.fork }}
+    needs: [backend, frontend, docker-build]
+    if: ${{ !cancelled() && needs.backend.result == 'success' && needs.frontend.result == 'success' && !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -182,6 +183,13 @@ jobs:
         with:
           pattern: '*-coverage'
           path: TestResults
+      # The Trivy reports of the images (the image job's amd64 build). Missing when that job failed: the scan then has none.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.token.outputs.present == 'true'
+        continue-on-error: true
+        with:
+          name: trivy-reports
+          path: TestResults/trivy-reports
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.token.outputs.present == 'true'
         with:
@@ -205,7 +213,7 @@ jobs:
           gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Lydius.Cli.*.nupkg' --dir "$RUNNER_TEMP/lydius-cli"
           dotnet tool install --global Lydius.Cli --add-source "$RUNNER_TEMP/lydius-cli"
       # Test fixtures are deliberately vulnerable (lockfiles, a C# project), so they stay out of the scan.
-      # --coverage warns if the test jobs' reports are missing.
+      # --coverage warns if the test jobs' reports are missing. --trivy turns the images' vulnerabilities into advisories.
       - name: Scan
         if: steps.token.outputs.present == 'true'
         continue-on-error: ${{ github.event_name != 'pull_request' }}
@@ -213,7 +221,16 @@ jobs:
           LYDIUS_TOKEN: ${{ secrets.LYDIUS_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          lydius scan --path . --solution Lydius.slnx --exclude 'tests/fixtures/**' \
+          # The installed CLI is the latest release, which may predate --trivy (the release that adds it is built after this scan).
+          trivy=()
+          if ! lydius scan --help | grep -q -- '--trivy'; then
+            echo "::notice title=Trivy reports skipped::The released Lydius CLI predates --trivy."
+          elif compgen -G 'TestResults/trivy-reports/*.json' > /dev/null; then
+            trivy=(--trivy 'TestResults/trivy-reports/*.json')
+          else
+            echo "::notice title=No Trivy reports::The image job produced none, so image vulnerabilities are not uploaded."
+          fi
+          lydius scan --path . --solution Lydius.slnx --exclude 'tests/fixtures/**' "${trivy[@]}" \
             --coverage 'TestResults/backend-coverage/**/coverage.cobertura.xml' 'TestResults/frontend-coverage/**/cobertura-coverage.xml'
 
   frontend:
@@ -251,10 +268,10 @@ jobs:
 
   # Builds and smoke-tests both images (API + dashboard, worker) for both published architectures, each on a native
   # runner (no emulation), so arm64 problems show up before main. Builds from source, so it doesn't wait for the
-  # backend/frontend jobs.
+  # backend/frontend jobs. Also runs for main (the Release workflow), so the Lydius scan there records the images'
+  # vulnerabilities as the baseline pull requests are compared with.
   docker-build:
     name: Docker images (${{ matrix.arch }})
-    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -266,7 +283,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
+      VERSION: ${{ github.event_name == 'pull_request' && format('0.0.0-pr.{0}', github.event.pull_request.number) || '0.0.0-ci' }}
+      TRIVY_REPORT_DIR: ${{ runner.temp }}/trivy-reports
       # v0.76.2, pinned by digest.
       TRIVY: ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
     steps:
@@ -353,34 +371,18 @@ jobs:
             echo "::group::$c"; docker logs "$c" 2>&1 | tail -n 200 || true; echo "::endgroup::"
           done
       # Known vulnerabilities with a fix available, in the OS packages and the .NET dependencies. Report only: a CVE
-      # published in a base image shouldn't block unrelated PRs. Critical ones are flagged as warnings on the run.
+      # published in a base image shouldn't block unrelated PRs. Critical ones are flagged as warnings on the run, and the
+      # full reports go to the Lydius scan job (ADR 0065).
       - name: Vulnerability scan
         if: matrix.arch == 'amd64'
-        run: |
-          trivy() {
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
-              image --cache-dir /cache --scanners vuln --ignore-unfixed --no-progress "$@"
-          }
-          echo "### Vulnerability scan (fixable, high and critical)" >> "$GITHUB_STEP_SUMMARY"
-          for image in lydius:ci lydius-worker:ci; do
-            name=${image%%:*}
-            trivy --severity HIGH,CRITICAL --format table --output "/cache/$name.txt" "$image"
-            trivy --severity HIGH,CRITICAL --format json --output "/cache/$name.json" --skip-db-update "$image"
-            sudo chmod -R a+r "$RUNNER_TEMP/trivy"
-            cat "$RUNNER_TEMP/trivy/$name.txt"
-            counts=$(jq -r '[.Results[]?.Vulnerabilities[]?] | "\(map(select(.Severity == "CRITICAL")) | length) \(map(select(.Severity == "HIGH")) | length)"' "$RUNNER_TEMP/trivy/$name.json")
-            read -r critical high <<< "$counts"
-            if [ "$critical" -gt 0 ]; then
-              echo "::warning title=Vulnerability scan ($name)::$critical critical vulnerabilities with a fix available (see the job summary)"
-            fi
-            {
-              echo "**$name**: **$critical** critical, **$high** high"
-              if [ $((critical + high)) -gt 0 ]; then
-                echo; echo '<details><summary>Report</summary>'; echo; echo '```'; cat "$RUNNER_TEMP/trivy/$name.txt"; echo '```'; echo '</details>'
-              fi
-              echo
-            } >> "$GITHUB_STEP_SUMMARY"
-          done
+        run: bash scripts/ci/trivy-scan.sh lydius:ci lydius-worker:ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && matrix.arch == 'amd64' }}
+        with:
+          name: trivy-reports
+          path: ${{ runner.temp }}/trivy-reports/*.json
+          if-no-files-found: warn
+          retention-days: 1
 
   # The single check branch protection should require: passes only when every architecture built and passed the
   # smoke test.
