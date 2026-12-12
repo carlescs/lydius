@@ -242,6 +242,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Grouping over the whole result on the server: group summaries, and a group's findings when opened (ADR 0058)
 - [ ] Dependencies page on the shared toolbar
 
+### Worker tasks
+- [x] Tasks page (`/tasks`) for the worker's scheduled jobs (advisory sync, retention cleanup): status, last run and result, next run, errors, and an overdue hint; the worker records each run in `scheduled_tasks` and tells the API with PostgreSQL `NOTIFY`, which pushes a `tasks` live update to open dashboards (ADR 0066)
+
 ### Branch cleanup
 - [x] Branch removal rules by name pattern (`claude/*` after 7 days, `feature/*` after 14, `qa` after 90; first match wins, `0` keeps), server-wide and per project, applied by the retention worker; main branches are never removed (ADR 0061)
 
