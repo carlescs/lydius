@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 
 /** The part of Monaco's API the dashboard uses (the editor API, without language services). */
+/** The editors' theme in dark mode: vs-dark with more legible comments. */
+export const DARK_THEME = 'lydius-dark';
+
 export type Monaco = typeof import('monaco-editor/editor/editor.api');
 
 declare global {
@@ -36,6 +39,13 @@ export class MonacoLoaderService {
       import('monaco-editor/editor/editor.api'),
       import('monaco-editor/basic-languages/monaco.contribution'),
     ]);
+    // vs-dark's comment green is under 4.5:1 on highlighted lines; this one keeps AA contrast.
+    monaco.editor.defineTheme(DARK_THEME, {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [{ token: 'comment', foreground: '8fbc7a' }],
+      colors: {},
+    });
     return monaco;
   }
 

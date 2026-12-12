@@ -1,4 +1,36 @@
 <section class="flex max-w-4xl flex-col gap-4">
+  <section class="card flex flex-col gap-4" aria-labelledby="passkeys-title">
+    <div class="flex flex-col gap-1">
+      <h2 id="passkeys-title">Passkeys</h2>
+      <p class="message text-sm">
+        People can sign in with a passkey (their fingerprint, face or device PIN) and add passkeys
+        on their account page. Turn this off to allow only passwords and providers.
+      </p>
+    </div>
+
+    @if (settings.error()) {
+      <app-load-error (retry)="settings.reload()">Could not load the settings.</app-load-error>
+    } @else if (settings.value(); as current) {
+      <label class="checkbox">
+        <input
+          #passkeys
+          type="checkbox"
+          class="size-4 accent-primary"
+          [checked]="current.passkeysEnabled"
+          [disabled]="passkeysSaving()"
+          (change)="setPasskeys(passkeys)"
+        />
+        Allow passkeys
+      </label>
+    } @else {
+      <app-skeleton />
+    }
+
+    @if (passkeysError(); as message) {
+      <p class="message-error" role="alert">{{ message }}</p>
+    }
+  </section>
+
   <header class="page-header">
     <h2>Sign-in providers</h2>
     <button
@@ -32,16 +64,17 @@
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>
   }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
-  }
 
   @if (providers.error()) {
-    <p class="message-error" role="alert">Could not load the providers.</p>
+    <app-load-error (retry)="providers.reload()">Could not load the providers.</app-load-error>
   } @else if (!providers.value()) {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   } @else if (providers.value()!.providers.length === 0) {
-    <p class="message">No providers yet. People sign in with passwords and passkeys.</p>
+    <p class="message">
+      No providers yet. People sign in with passwords{{
+        settings.value()?.passkeysEnabled === false ? '' : ' and passkeys'
+      }}.
+    </p>
   } @else {
     <div class="table-scroll">
       <table class="table">

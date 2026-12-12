@@ -28,6 +28,7 @@ describe('DependencyGraphComponent', () => {
     const fixture = TestBed.createComponent(DependencyGraphComponent);
     fixture.componentRef.setInput('items', items);
     fixture.componentRef.setInput('filter', filter);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
     return fixture;
@@ -158,7 +159,7 @@ describe('DependencyGraphComponent', () => {
     expect(updatedAside.textContent).toContain('minimist');
     expect(updatedAside.textContent).toContain('Required by (1)');
     const findingLink = updatedAside.querySelector('a');
-    expect(findingLink?.getAttribute('href')).toBe('/analyses/a1/findings/10');
+    expect(findingLink?.getAttribute('href')).toBe('/projects/p1/analyses/a1/findings/10');
 
     updatedAside.querySelector<HTMLButtonElement>('button[aria-label="Close details"]')!.click();
     fixture.detectChanges();
@@ -196,6 +197,7 @@ describe('DependencyGraphComponent', () => {
       dependency({ id: 2, name: 'internal-pkg', version: '1.0.0', description: null }),
     ]);
     fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
 
@@ -226,12 +228,16 @@ describe('DependencyGraphComponent', () => {
     const fixture = TestBed.createComponent(DependencyGraphComponent);
     fixture.componentRef.setInput('items', manyItems);
     fixture.componentRef.setInput('filter', { vulnerableOnly: false });
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
     fixture.detectChanges();
 
     const svg = element(fixture).querySelector<SVGSVGElement>('svg[role="img"]')!;
     const transitiveLabel = () =>
       findNode(fixture, 'pkg-2')!.querySelector<SVGTextElement>('text.node-label')!;
+    // Labels inherit their size from the nodes layer, so zooming writes one element.
+    const labelFontPx = () =>
+      Number.parseFloat(element(fixture).querySelector<SVGGElement>('g.nodes')!.style.fontSize);
 
     // At 50% zoom on a >60-node graph, transitive labels stay hidden while zoomed-out font size boosts gently.
     svg.dispatchEvent(new WheelEvent('wheel', { deltaY: 0 })); // ensure listener active
@@ -241,7 +247,7 @@ describe('DependencyGraphComponent', () => {
     comp.zoomScale.set(0.5);
     fixture.detectChanges();
     expect(transitiveLabel().style.display).toBe('none');
-    const zoomedOutFont = Number.parseFloat(transitiveLabel().style.fontSize);
+    const zoomedOutFont = labelFontPx();
     expect(zoomedOutFont).toBeGreaterThan(11.5);
 
     // At 95% zoom (>= 90%), transitive labels become visible.
@@ -252,7 +258,7 @@ describe('DependencyGraphComponent', () => {
     // At 250% zoom, SVG font-size shrinks inversely (~5.32px SVG -> ~13.3px on screen) and label stays high-contrast.
     comp.zoomScale.set(2.5);
     fixture.detectChanges();
-    const zoomedInFont = Number.parseFloat(transitiveLabel().style.fontSize);
+    const zoomedInFont = labelFontPx();
     expect(zoomedInFont).toBeLessThan(6);
     expect(zoomedInFont * 2.5).toBeGreaterThan(12);
     expect(zoomedInFont * 2.5).toBeLessThanOrEqual(14);

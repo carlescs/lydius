@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ServerSettings } from '../../../settings/models/server-settings.model';
 import { PluginList } from '../../models/plugin.model';
 import { RulesPageComponent } from './rules-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('RulesPageComponent', () => {
   let http: HttpTestingController;
@@ -36,10 +38,12 @@ describe('RulesPageComponent', () => {
   function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings {
     return {
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 0,
       qualityGate: { conditions: [] },
       severityOverrides: {},
+      branchRetentionRules: [],
       ...overrides,
     };
   }
@@ -58,8 +62,12 @@ describe('RulesPageComponent', () => {
     response: object | null,
     status = 200,
     settings: ServerSettings = serverSettings(),
+    inputs: Record<string, unknown> = {},
   ): Promise<HTMLElement> {
     fixture = TestBed.createComponent(RulesPageComponent);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
     fixture.detectChanges();
     TestBed.tick();
     http
@@ -179,7 +187,7 @@ describe('RulesPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Severities saved');
+    expect(toastMessages()).toContain('Severities saved');
     expect(element.textContent).toContain('1 rule(s) have a severity changed');
     expect(button(element, 'Save severities').disabled).toBe(true);
   });
@@ -208,4 +216,71 @@ describe('RulesPageComponent', () => {
     target.click();
     await fixture.whenStable();
   }
+
+  describe('toolbar', () => {
+    const ruleIds = (element: HTMLElement) =>
+      [...element.querySelectorAll('tbody code')].map((c) => c.textContent);
+
+    it('searches rule name, id, description and group', async () => {
+      const byName = await render(ruleDefinitions(), 200, serverSettings(), { q: 'WEAK' });
+      expect(ruleIds(byName)).toEqual(['csharp/weak-hash']);
+      expect(byName.textContent).toContain('1 of ');
+
+      const byGroup = await render(ruleDefinitions(), 200, serverSettings(), { q: 'injection' });
+      expect(ruleIds(byGroup)).toContain('csharp/sql-injection');
+    });
+
+    it('shows the rules of one severity, and says when none match', async () => {
+      const high = await render(ruleDefinitions(), 200, serverSettings(), { severity: 'High' });
+      expect(ruleIds(high)).toContain('csharp/sql-injection');
+      expect(ruleIds(high)).not.toContain('csharp/weak-hash');
+
+      const none = await render(ruleDefinitions(), 200, serverSettings(), { q: 'zzzz' });
+      expect(none.textContent).toContain('No rules match these filters.');
+    });
+
+    it('shows only the rules with a changed severity', async () => {
+      const element = await render(
+        ruleDefinitions(),
+        200,
+        serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Low' } }),
+        { changed: 'true' },
+      );
+
+      expect(ruleIds(element)).toEqual(['csharp/weak-hash']);
+    });
+
+    it('puts the search, severity, changed filter and clear action in the query string', async () => {
+      const element = await render(
+        ruleDefinitions(),
+        200,
+        serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Low' } }),
+        { q: 'a', severity: 'Low', changed: 'true' },
+      );
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      const select = [...element.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
+        s.closest('label')?.textContent?.includes('Severity'),
+      )!;
+      select.value = 'High';
+      select.dispatchEvent(new Event('change'));
+      const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new Event('change'));
+      button(element, 'Clear all').click();
+
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { severity: 'High' },
+        queryParamsHandling: 'merge',
+      });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { changed: null },
+        queryParamsHandling: 'merge',
+      });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { q: null, severity: null, changed: null },
+        queryParamsHandling: 'merge',
+      });
+    });
+  });
 });

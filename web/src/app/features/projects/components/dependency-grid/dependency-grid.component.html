@@ -42,8 +42,9 @@
           }
           @for (d of group.items; track d.id) {
             <tr>
-              <td class="max-w-md min-w-40 [overflow-wrap:anywhere]">
-                <span class="font-medium">{{ d.name }}</span>
+              <td class="max-w-md min-w-40 break-words">
+                <!-- prettier-ignore -->
+                <span class="font-medium">@for (part of d.name | nameParts; track $index) {<wbr />{{ part }}}</span>
                 @if (d.description) {
                   <p class="sub mt-0.5 line-clamp-2" [attr.title]="d.description">
                     {{ d.description }}
@@ -72,9 +73,16 @@
                     <app-severity-badge [severity]="d.advisories[0].severity" />
                     <span class="text-[0.8125rem] [overflow-wrap:anywhere]">
                       @for (a of d.advisories; track a.id; let last = $last) {
-                        <a [routerLink]="['/analyses', analysisId(), 'findings', a.findingId]">{{
-                          a.id
-                        }}</a>{{ last ? '' : ', ' }}
+                        <a
+                          [routerLink]="[
+                            '/projects',
+                            projectId(),
+                            'analyses',
+                            analysisId(),
+                            'findings',
+                            a.findingId,
+                          ]"
+                          >{{ a.id }}</a>{{ last ? '' : ', ' }}
                       }
                     </span>
                   </div>

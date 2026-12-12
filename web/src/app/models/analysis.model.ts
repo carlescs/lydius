@@ -19,6 +19,14 @@ export interface AnalysisSummary {
   readonly newIssues: number;
   /** Issues also in the baseline, not counting dismissed ones. */
   readonly existingIssues: number;
+  /** Of `newIssues`, the dependency advisories (ADR 0057); the rest are code issues. */
+  readonly advisoryNewIssues: number;
+  /** Of `existingIssues`, the dependency advisories. */
+  readonly advisoryExistingIssues: number;
+  /** New code issues: `newIssues` without the advisories. */
+  readonly codeNewIssues: number;
+  /** Code issues also in the baseline. */
+  readonly codeExistingIssues: number;
   readonly fixedIssues: number;
   /** Issues the analysis reports that are dismissed as false positive or won't fix: they do not count. */
   readonly dismissedIssues: number;

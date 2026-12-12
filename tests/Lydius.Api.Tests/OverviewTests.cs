@@ -20,11 +20,11 @@ public sealed class OverviewTests(LydiusTestServer server) : IClassFixture<Lydiu
         var (idleId, _) = await server.CreateProjectAsync("idle");
 
         // alpha: one finding ten days ago, three now. beta: two today, plus a failing feature branch.
-        var old = await server.UploadAsync(alpha, "main", "a1a1a1a", Finding("A", Severity.Low));
+        var old = await server.UploadAsync(alpha, "main", "a1a1a1a", Finding("A", Severity.Low, FindingKind.Sast));
         await server.BackdateAsync(old.AnalysisId, days: 10);
-        await server.UploadAsync(alpha, "main", "a2a2a2a", Finding("A", Severity.Low), Finding("B", Severity.Medium), Finding("S", Severity.High, FindingKind.Secret));
-        await server.UploadAsync(beta, "main", "b1b1b1b", Finding("C", Severity.Critical), Finding("D", Severity.Low));
-        var feature = await server.UploadAsync(beta, "feature/x", "b2b2b2b", Finding("C", Severity.Critical), Finding("D", Severity.Low), Finding("E", Severity.High));
+        await server.UploadAsync(alpha, "main", "a2a2a2a", Finding("A", Severity.Low, FindingKind.Sast), Finding("B", Severity.Medium, FindingKind.Sast), Finding("S", Severity.High, FindingKind.Secret));
+        await server.UploadAsync(beta, "main", "b1b1b1b", Finding("C", Severity.Critical, FindingKind.Sast), Finding("D", Severity.Low, FindingKind.Sast));
+        var feature = await server.UploadAsync(beta, "feature/x", "b2b2b2b", Finding("C", Severity.Critical, FindingKind.Sast), Finding("D", Severity.Low, FindingKind.Sast), Finding("E", Severity.High, FindingKind.Sast));
 
         using var client = await server.ReaderAsync();
         var overview = (await client.GetFromJsonAsync<Overview>("/api/overview?days=14", Ct))!;
@@ -43,7 +43,7 @@ public sealed class OverviewTests(LydiusTestServer server) : IClassFixture<Lydiu
         Assert.Equal(
             [(Severity.Critical, 1), (Severity.High, 1), (Severity.Medium, 1), (Severity.Low, 2)],
             overview.Severities.Select(s => (s.Severity, s.Count)));
-        Assert.Equal([(FindingKind.Sca, 4), (FindingKind.Secret, 1)], overview.Kinds.Select(k => (k.Kind, k.Count)));
+        Assert.Equal([(FindingKind.Sast, 4), (FindingKind.Secret, 1)], overview.Kinds.Select(k => (k.Kind, k.Count)));
 
         Assert.Equal(14, overview.Trend.Count);
         Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow), overview.Trend[^1].Date);
@@ -71,7 +71,7 @@ public sealed class TrendTests(LydiusTestServer server) : IClassFixture<LydiusTe
     public async Task Overview_starts_from_analyses_before_the_window()
     {
         var (_, token) = await server.CreateProjectAsync($"early-{Guid.NewGuid():N}");
-        var early = await server.UploadAsync(token, "main", "e1e1e1e", Finding("X", Severity.Info), Finding("Y", Severity.Info));
+        var early = await server.UploadAsync(token, "main", "e1e1e1e", Finding("X", Severity.Info, FindingKind.Sast), Finding("Y", Severity.Info, FindingKind.Sast));
         await server.BackdateAsync(early.AnalysisId, days: 200);
 
         using var client = await server.ReaderAsync();
@@ -86,8 +86,8 @@ public sealed class TrendTests(LydiusTestServer server) : IClassFixture<LydiusTe
     public async Task Trend_lists_a_branch_oldest_first_with_severities()
     {
         var (id, token) = await server.CreateProjectAsync($"trend-{Guid.NewGuid():N}");
-        await server.UploadAsync(token, "main", "c1c1c1c", Finding("A", Severity.High));
-        await server.UploadAsync(token, "main", "c2c2c2c", Finding("A", Severity.High), Finding("B", Severity.High), Finding("C", Severity.Info));
+        await server.UploadAsync(token, "main", "c1c1c1c", Finding("A", Severity.High, FindingKind.Sast));
+        await server.UploadAsync(token, "main", "c2c2c2c", Finding("A", Severity.High, FindingKind.Sast), Finding("B", Severity.High, FindingKind.Sast), Finding("C", Severity.Info, FindingKind.Sast));
         await server.UploadAsync(token, "main", "c3c3c3c");
 
         using var client = await server.ReaderAsync();

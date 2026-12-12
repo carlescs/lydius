@@ -1,13 +1,13 @@
-namespace Lydius.Coverage;
+namespace Lydius.Core.Analysis;
 
 /// <summary>
-/// Matches the paths a report names to files of the repository. Reports name files absolutely (where the tests ran,
+/// Matches the paths a report (coverage, ESLint) names to files of the repository. Reports name files absolutely (where the tests ran,
 /// which may be another machine or container), relative to the report, to the folder the tests ran in, or to
 /// Cobertura's <c>&lt;sources&gt;</c>. What does not land on a repository file directly is matched by its trailing
 /// path segments: the longest repository path the report's path ends with, or the one repository file whose path ends
 /// with the report's, never a guess between several.
 /// </summary>
-internal sealed class CoveragePathResolver
+public sealed class ReportPathResolver
 {
     private readonly string root;
     private readonly HashSet<string> files;
@@ -15,7 +15,7 @@ internal sealed class CoveragePathResolver
 
     /// <param name="rootPath">The repository root.</param>
     /// <param name="repositoryFiles">The repository's files, relative to the root, with forward slashes.</param>
-    public CoveragePathResolver(string rootPath, IEnumerable<string> repositoryFiles)
+    public ReportPathResolver(string rootPath, IEnumerable<string> repositoryFiles)
     {
         root = Path.GetFullPath(rootPath);
         files = new HashSet<string>(repositoryFiles, StringComparer.Ordinal);

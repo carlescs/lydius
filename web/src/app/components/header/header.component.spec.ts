@@ -1,10 +1,11 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { LiveUpdatesService } from '../../services/live-updates.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { currentUser } from '../../testing/fixtures';
 import { loadSession } from '../../testing/session';
@@ -17,6 +18,7 @@ describe('HeaderComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<HeaderComponent>;
   let element: HTMLElement;
+  const live = { settled: signal(false), connected: signal(false), reconnect: vi.fn() };
 
   async function render(desktop: boolean, displayName: string | null = 'Ada'): Promise<void> {
     TestBed.configureTestingModule({
@@ -25,6 +27,7 @@ describe('HeaderComponent', () => {
         provideRouter([{ path: '**', component: BlankPage }]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: LiveUpdatesService, useValue: live },
         {
           provide: BreakpointObserver,
           useValue: {
@@ -48,18 +51,24 @@ describe('HeaderComponent', () => {
     element.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
   const userMenu = () => document.querySelector<HTMLElement>('[role="menu"]');
 
+  beforeEach(() => {
+    live.settled.set(false);
+    live.connected.set(false);
+    live.reconnect.mockClear();
+  });
+
   afterEach(() => {
     fixture?.destroy();
     http.verify();
   });
 
-  it('shows the signed-in user as a badge with initials, and a sign-out button', async () => {
+  it('shows the signed-in user as a badge with initials', async () => {
     await render(true);
     expect(userMenuTrigger().textContent?.trim()).toBe('A');
     expect(userMenuTrigger().getAttribute('aria-label')).toBe('User menu for Ada');
     expect(userMenuTrigger().title).toBe('Ada');
     expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('false');
-    expect(button('Sign out')).toBeTruthy();
+    expect(button('Sign out')).toBeUndefined();
     expect(userMenu()).toBeNull();
   });
 
@@ -116,11 +125,16 @@ describe('HeaderComponent', () => {
     expect(initialsOf('  ')).toBe('?');
   });
 
-  it('ends on the sign-in page after signing out', async () => {
+  it('signs out from the user menu and ends on the sign-in page', async () => {
     await render(true);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-    button('Sign out').click();
+    userMenuTrigger().click();
+    await fixture.whenStable();
+    const signOut = [
+      ...userMenu()!.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'),
+    ].find((b) => b.textContent?.includes('Sign out'))!;
+    signOut.click();
     http.expectOne('/api/auth/sign-out').flush(null);
     await new Promise((resolve) => setTimeout(resolve));
 
@@ -137,5 +151,20 @@ describe('HeaderComponent', () => {
 
     expect(sidebar.drawerOpen()).toBe(true);
     expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('warns when live updates are lost, and a click reconnects', async () => {
+    await render(true);
+    expect(button('Reconnecting')).toBeUndefined();
+
+    live.settled.set(true);
+    fixture.detectChanges();
+    expect(button('Reconnecting')).toBeTruthy();
+    button('Reconnecting').click();
+    expect(live.reconnect).toHaveBeenCalledOnce();
+
+    live.connected.set(true);
+    fixture.detectChanges();
+    expect(button('Reconnecting')).toBeUndefined();
   });
 });

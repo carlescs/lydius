@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
@@ -11,9 +11,26 @@
     />
 
     @if (detail.branches.length === 0) {
-      <p class="message">
-        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
-      </p>
+      <section class="card flex flex-col gap-3" data-testid="first-scan">
+        <h2>No analyses yet</h2>
+        <p>Run a scan in this repository's CI to see its issues, advisories and coverage here.</p>
+        <ol class="flex list-decimal flex-col gap-2 pl-5">
+          <li>
+            Give the CI the project's token as <code>LYDIUS_TOKEN</code>.
+            @if (isAdmin()) {
+              <a [routerLink]="['/settings/projects', detail.id]">Issue a token in the settings</a>.
+            } @else {
+              An admin issues it in the project's settings.
+            }
+          </li>
+          <li>
+            Add a step that runs:
+            <pre
+              class="mt-1 overflow-x-auto rounded-md border border-line bg-surface-muted px-3 py-2 text-[0.8125rem]"
+            ><code>lydius scan --path . --server {{ serverUrl }}</code></pre>
+          </li>
+        </ol>
+      </section>
     } @else {
       @let current = selectedBranch();
       @if (current?.latestAnalysis; as latest) {
@@ -46,12 +63,10 @@
               >
                 <code>{{ latest.commitSha | shortSha }}</code>
                 <span aria-hidden="true">·</span>
-                <time [attr.datetime]="latest.createdAt">{{
-                  latest.createdAt | date: 'MMM d, HH:mm'
-                }}</time>
+                <time [attr.datetime]="latest.createdAt">{{ latest.createdAt | when }}</time>
                 <a
                   class="ml-auto inline-flex items-center gap-0.5 font-medium"
-                  [routerLink]="['/analyses', latest.id]"
+                  [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
                   >Open analysis <app-icon name="chevron-right" class="size-4"
                 /></a>
               </p>
@@ -68,14 +83,14 @@
                       <a
                         class="text-3xl font-semibold tabular-nums no-underline hover:underline"
                         [class]="
-                          panel.count === 'newIssues' && latest.newIssues > 0
+                          panel.count === 'codeNewIssues' && latest.codeNewIssues > 0
                             ? 'text-danger'
                             : 'text-fg'
                         "
                         [routerLink]="
                           panel.target === 'issues'
                             ? ['/projects', detail.id, 'issues']
-                            : ['/analyses', latest.id]
+                            : ['/projects', projectId(), 'analyses', latest.id]
                         "
                         [queryParams]="
                           panel.target === 'issues'
@@ -104,7 +119,7 @@
                       class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
                       [routerLink]="['/projects', detail.id, 'issues']"
                       [queryParams]="{ branch: branchParam() }"
-                      >All {{ latest.newIssues + latest.existingIssues }} open issues
+                      >All {{ latest.codeNewIssues + latest.codeExistingIssues }} open issues
                       <app-icon name="chevron-right" class="size-4"
                     /></a>
                   </div>
@@ -116,26 +131,95 @@
                   />
                 </div>
               }
+              @let advisories = latest.advisoryNewIssues + latest.advisoryExistingIssues;
+              <div class="border-t border-line pt-4">
+                <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h3
+                    class="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] font-normal text-fg-muted"
+                  >
+                    Dependency advisories
+                    <span class="font-semibold text-fg tabular-nums">{{ advisories }}</span>
+                    @if (latest.advisoryNewIssues > 0) {
+                      <span class="font-medium text-danger tabular-nums"
+                        >· {{ latest.advisoryNewIssues }} new</span
+                      >
+                    }
+                    @if (latest.advisoryExistingIssues > 0) {
+                      <span class="tabular-nums"
+                        >· {{ latest.advisoryExistingIssues }} existing</span
+                      >
+                    }
+                  </h3>
+                  @if (advisories > 0) {
+                    <a
+                      class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+                      [routerLink]="['/projects', detail.id, 'issues']"
+                      [queryParams]="{ branch: branchParam(), category: 'advisories' }"
+                      >All {{ advisories }} advisories
+                      <app-icon name="chevron-right" class="size-4"
+                    /></a>
+                  }
+                </div>
+                @if (latestAdvisorySeverities(); as advisoryParts) {
+                  <app-segmented-bar
+                    [parts]="advisoryParts"
+                    label="Dependency advisories of the latest analysis by severity"
+                    [selectable]="true"
+                    (partSelect)="openAdvisorySeverity($event)"
+                  />
+                } @else if (advisories === 0) {
+                  <p class="text-[0.8125rem] text-fg-muted">No vulnerable dependencies.</p>
+                }
+              </div>
             </div>
           </div>
         </section>
       }
 
       @if (trend.value(); as points) {
-        @if (points.length > 1) {
-          <div class="card min-w-0" [class.opacity-60]="trend.isLoading()">
-            <h2>Issues over the latest analyses</h2>
-            <p class="mb-3 text-[0.8125rem] text-fg-muted">
-              Findings of each of the last {{ points.length }} analyses of {{ current?.name }}, by
-              severity. Select a column to open its analysis.
-            </p>
-            <app-column-chart
-              [series]="severitySeries"
-              [data]="trendColumns()"
-              [label]="'Issues of ' + current?.name + ' by severity over its latest analyses'"
-              categoryLabel="Analysis"
-              [height]="180"
-            />
+        @let coverage = coveragePoints();
+        @if (points.length > 1 || coverage.length > 1) {
+          <div
+            class="grid gap-4"
+            [class]="points.length > 1 && coverage.length > 1 ? 'lg:grid-cols-2' : ''"
+            [class.opacity-60]="trend.isLoading()"
+          >
+            @if (points.length > 1) {
+              <div class="card min-w-0">
+                <h2>Issues over the latest analyses</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  Findings of each of the last {{ points.length }} analyses of {{ current?.name }},
+                  by severity. Select a column to open its analysis.
+                </p>
+                <app-column-chart
+                  [series]="severitySeries"
+                  [data]="trendColumns()"
+                  [label]="'Issues of ' + current?.name + ' by severity over its latest analyses'"
+                  categoryLabel="Analysis"
+                  [height]="180"
+                />
+              </div>
+            }
+            @if (coverage.length > 1) {
+              <div class="card min-w-0">
+                <h2>Coverage over time</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  Line coverage of the last {{ coverage.length }} analyses of
+                  {{ current?.name }} that uploaded a coverage report. Select a point to open its
+                  analysis, or the axis to switch between the values' range and 0–100%.
+                </p>
+                <app-line-chart
+                  [data]="coverage"
+                  [label]="'Line coverage of ' + current?.name + ' over its latest analyses'"
+                  valueLabel="line coverage"
+                  categoryLabel="Analysis"
+                  [max]="100"
+                  [zoomable]="true"
+                  [format]="formatPercent"
+                  [height]="180"
+                />
+              </div>
+            }
           </div>
         }
       }
@@ -152,7 +236,9 @@
           }
         </div>
         @if (history.error()) {
-          <p class="message-error" role="alert">Could not load the analysis history.</p>
+          <app-load-error (retry)="history.reload()"
+            >Could not load the analysis history.</app-load-error
+          >
         } @else if (history.value(); as result) {
           <div>
             <div class="overflow-x-auto">
@@ -174,8 +260,8 @@
                   @for (a of result.items; track a.id) {
                     <tr>
                       <td>
-                        <a [routerLink]="['/analyses', a.id]">{{
-                          a.createdAt | date: 'MMM d, y, HH:mm'
+                        <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
+                          a.createdAt | when
                         }}</a>
                       </td>
                       <td class="hidden sm:table-cell">
@@ -201,8 +287,8 @@
                         }
                       </td>
                       <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                      <td class="numeric">{{ a.newIssues }}</td>
-                      <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                      <td class="numeric">{{ a.codeNewIssues }}</td>
+                      <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
                       <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
                       <td class="numeric hidden md:table-cell">
                         {{ a.coverage?.linePercent | coveragePercent }}
@@ -221,11 +307,11 @@
             />
           </div>
         } @else {
-          <p class="message px-4 pb-4 sm:px-6">Loading…</p>
+          <app-skeleton class="px-4 pb-4 sm:px-6" />
         }
       </section>
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="page" />
   }
 </section>

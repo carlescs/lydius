@@ -1,4 +1,4 @@
-import { DatePipe, formatDate, PercentPipe } from '@angular/common';
+import { formatDate, PercentPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,31 +14,26 @@ import { compactNumber } from '../../../../components/charts/chart-scale';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
-import { SEVERITIES } from '../../../../models/analysis.model';
 import {
   BarPart,
   ChartSeries,
   ColumnDatum,
   LineDatum,
-  SEVERITY_SERIES,
   severityParts,
 } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
-import { ServerInfoService } from '../../../../services/server-info.service';
 import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
+import { ProjectHealthPanelComponent } from '../project-health-panel/project-health-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const DEFAULT_DAYS = 30;
-
-/**
- * Projects in the "open issues by project" chart; the rest are left out, fewest issues first.
- * Projects without open issues (or not analyzed yet) are charted too, after the others.
- */
-const MAX_CHART_PROJECTS = 20;
 
 const KIND_LABELS: Readonly<Record<FindingKind, string>> = {
   Sast: 'Code (SAST)',
@@ -68,19 +63,22 @@ function openOf(project: ProjectHealth): number {
 
 /**
  * `/?days=30`: the status of every project at a glance. Top to bottom: headline numbers (gates,
- * open issues, scans, active branches), where the open issues are (by project, severity and kind),
+ * open issues, scans, active branches), where the open issues and advisories are (by project, severity and kind),
  * how they and the scans evolve over the chosen range, then what needs attention now: the failing
  * gates and the latest analyses (ADR 0028). The full, filterable list is `/projects`.
  */
 @Component({
   selector: 'app-home-page',
   imports: [
-    DatePipe,
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
     PercentPipe,
     RouterLink,
     ColumnChartComponent,
     GateBadgeComponent,
     LineChartComponent,
+    ProjectHealthPanelComponent,
     ProjectPickerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
@@ -91,7 +89,6 @@ function openOf(project: ProjectHealth): number {
 export class HomePageComponent {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
-  private readonly serverInfo = inject(ServerInfoService).info;
   private readonly auth = inject(AuthService);
   protected readonly isAdmin = this.auth.isAdmin;
 
@@ -102,27 +99,16 @@ export class HomePageComponent {
 
   protected readonly ranges = OVERVIEW_RANGES;
   protected readonly gateSeries = GATE_SERIES;
-  protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
   protected readonly format = compactNumber;
   protected readonly overview = inject(OverviewService).overview(this.days);
   /** Only for the branches and merge requests in use, which the overview leaves out. */
   private readonly projects = inject(ProjectsService).projects();
 
-  protected readonly status = computed(() => {
-    if (this.serverInfo.isLoading()) {
-      return { kind: 'loading', text: 'Connecting to server…' } as const;
-    }
-    const info = this.serverInfo.hasValue() ? this.serverInfo.value() : undefined;
-    return info
-      ? ({ kind: 'online', text: `${info.name} ${info.version}` } as const)
-      : ({ kind: 'offline', text: 'Server unreachable' } as const);
-  });
-
   /** The user's pick while it is being saved; then their saved list. */
   private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);
   private pendingSaves = 0;
   private saving: Promise<unknown> = Promise.resolve();
-  /** Projects the user hid from the "open issues by project" chart, saved for them on the server. */
+  /** Projects the user hid from the issues and advisories panel, saved for them on the server. */
   protected readonly hiddenProjects = computed(
     () => this.hiddenDraft() ?? this.auth.user()?.overview.hiddenProjects ?? [],
   );
@@ -175,7 +161,17 @@ export class HomePageComponent {
 
     const open = total(overview.severities);
     const severeCount = severe(overview.severities);
-    const newIssues = projects.reduce((sum, p) => sum + (p.latestMainAnalysis?.newIssues ?? 0), 0);
+    const newIssues = projects.reduce(
+      (sum, p) => sum + (p.latestMainAnalysis?.codeNewIssues ?? 0),
+      0,
+    );
+    const advisories = overview.advisorySeverities ?? [];
+    const advisoryCount = total(advisories);
+    const advisorySevere = severe(advisories);
+    const newAdvisories = projects.reduce(
+      (sum, p) => sum + (p.latestMainAnalysis?.advisoryNewIssues ?? 0),
+      0,
+    );
     const fixedIssues = projects.reduce(
       (sum, p) => sum + (p.latestMainAnalysis?.fixedIssues ?? 0),
       0,
@@ -194,30 +190,7 @@ export class HomePageComponent {
       .map((p) => ({ id: p.id, name: p.name }))
       .sort((a, b) => a.name.localeCompare(b.name));
     const hidden = new Set(this.hiddenProjects());
-    const shownProjects = projects
-      .filter((p) => !hidden.has(p.id))
-      .sort(
-        (a, b) =>
-          openOf(b) - openOf(a) ||
-          severe(b.severities) - severe(a.severities) ||
-          Number(!!b.latestMainAnalysis) - Number(!!a.latestMainAnalysis) ||
-          a.name.localeCompare(b.name),
-      );
-    const chartProjects = shownProjects.slice(0, MAX_CHART_PROJECTS);
-    const openByProject: ColumnDatum[] = chartProjects.map((p) => {
-      const latest = p.latestMainAnalysis;
-      return {
-        key: p.id,
-        label: p.name.length > 14 ? `${p.name.slice(0, 13)}…` : p.name,
-        title: p.name,
-        note: latest
-          ? `Quality gate ${latest.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${latest.newIssues} new, ${latest.fixedIssues} fixed`
-          : 'Not analyzed yet',
-        values: Object.fromEntries(p.severities.map((s) => [s.severity, s.count])),
-        link: ['/projects', p.id],
-      };
-    });
-
+    const shownProjects = projects.filter((p) => !hidden.has(p.id));
     const day = (date: string, pattern: string) =>
       formatDate(date.includes('T') ? date : `${date}T00:00:00Z`, pattern, this.locale, 'UTC');
     const openTrend: LineDatum[] = overview.trend.map((d) => ({
@@ -245,6 +218,9 @@ export class HomePageComponent {
       open,
       severe: severeCount,
       newIssues,
+      advisoryCount,
+      advisorySevere,
+      newAdvisories,
       fixedIssues,
       scans,
       failedScans,
@@ -252,8 +228,8 @@ export class HomePageComponent {
       severityParts: severityParts(overview.severities),
       kinds,
       pickable,
-      openByProject,
-      chartTruncated: shownProjects.length > chartProjects.length,
+      shownProjects,
+      advisorySeverityParts: severityParts(advisories),
       openTrend,
       scansPerDay,
     };
@@ -268,7 +244,7 @@ export class HomePageComponent {
 
   /**
    * Shows the user's pick at once and saves it for them. Saves run one after another, so the last
-   * pick is the one kept; when one fails, the chart goes back to what is saved.
+   * pick is the one kept; when one fails, the panel goes back to what is saved.
    */
   protected setHiddenProjects(hidden: readonly string[]): void {
     this.hiddenDraft.set(hidden);

@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
 import { WebAuthnService } from '../../../services/webauthn.service';
-import { Passkey } from '../models/passkey.model';
+import { Passkey, PasskeyStatus } from '../models/passkey.model';
 
 /** The signed-in user's passkeys, under `/api/auth/passkeys` (ADR 0017). */
 @Injectable({ providedIn: 'root' })
@@ -14,6 +14,14 @@ export class PasskeysService {
   /** Why passkeys cannot be created on this page, or null when they can. */
   unavailableReason(): string | null {
     return this.webAuthn.unavailableReason();
+  }
+
+  /**
+   * Whether this server offers passkeys (ADR 0054); undefined until the answer comes. Anyone may
+   * ask, signed in or not. Call from an injection context.
+   */
+  status() {
+    return httpResource<PasskeyStatus>(() => this.api.url('/auth/passkey/status'));
   }
 
   /** The user's passkeys, oldest first. Call from an injection context. */

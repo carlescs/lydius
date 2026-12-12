@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Lydius.Api.Settings;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -130,12 +131,13 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
 
     /// <summary>
     /// True when the user can still sign in without the connection or passkey about to be removed: a password, another
-    /// passkey or another connected provider. Keeps people from locking themselves out.
+    /// passkey (while passkeys are on; ADR 0054) or another connected provider. Keeps people from locking themselves out.
     /// </summary>
     public static async Task<bool> HasOtherSignInAsync(LydiusDbContext db, User user, Guid? exceptProviderId, byte[]? exceptPasskey, CancellationToken ct) =>
         HasPassword(user)
         || await db.UserExternalLogins.AnyAsync(l => l.UserId == user.Id && l.ProviderId != exceptProviderId, ct)
-        || await db.UserPasskeys.AnyAsync(p => p.UserId == user.Id && p.CredentialId != exceptPasskey, ct);
+        || (await ServerSettingsStore.PasskeysEnabledAsync(db, ct)
+            && await db.UserPasskeys.AnyAsync(p => p.UserId == user.Id && p.CredentialId != exceptPasskey, ct));
 
     public static void SetPassword(User user, string password)
     {

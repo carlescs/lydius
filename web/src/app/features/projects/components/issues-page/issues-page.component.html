@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
@@ -12,17 +12,49 @@
 
     @if (analysis(); as a) {
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 class="mb-0 break-words">Open issues of {{ a.branchName }}</h2>
+        <h2 class="mb-0 break-words">
+          Open {{ category() === 'advisories' ? 'dependency advisories' : 'issues' }} of
+          {{ a.branchName }}
+        </h2>
         <p class="text-[0.8125rem] text-fg-muted">
           From the
-          <a [routerLink]="['/analyses', a.id]"
+          <a [routerLink]="['/projects', projectId(), 'analyses', a.id]"
             >analysis of <code>{{ a.commitSha | shortSha }}</code></a
-          >, {{ a.createdAt | date: 'MMM d, y, HH:mm' }}
+          >, {{ a.createdAt | when }}
         </p>
       </div>
 
+      <nav class="tabs-scroll" aria-label="Kind of issue">
+        <ul class="tabs">
+          <li>
+            <a
+              class="tab"
+              [class.tab-active]="category() === 'code'"
+              [routerLink]="[]"
+              [queryParams]="{ category: null, page: null, severity: null, ruleId: null }"
+              queryParamsHandling="merge"
+              [attr.aria-current]="category() === 'code' ? 'page' : null"
+              >Code issues
+              <span class="tabular-nums">{{ a.codeNewIssues + a.codeExistingIssues }}</span>
+            </a>
+          </li>
+          <li>
+            <a
+              class="tab"
+              [class.tab-active]="category() === 'advisories'"
+              [routerLink]="[]"
+              [queryParams]="{ category: 'advisories', page: null, severity: null, ruleId: null }"
+              queryParamsHandling="merge"
+              [attr.aria-current]="category() === 'advisories' ? 'page' : null"
+              >Advisories
+              <span class="tabular-nums">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
       @if (findings.error()) {
-        <p class="message-error" role="alert">Could not load the issues.</p>
+        <app-load-error (retry)="findings.reload()">Could not load the issues.</app-load-error>
       } @else if (findings.value(); as result) {
         @if (result.facets.total === 0) {
           <p class="message">No issues on {{ a.branchName }}. Nothing to fix here.</p>
@@ -42,9 +74,11 @@
             <app-findings-filters
               [facets]="result.facets"
               [filter]="filter()"
+              [total]="result.total"
+              [groupBy]="result.groupedBy ?? 'none'"
               (filterChange)="applyFilter($event)"
             />
-            @if (result.items.length === 0) {
+            @if (result.total === 0) {
               <p class="message">
                 {{
                   result.facets.total === result.facets.dismissedCount && !isFiltered()
@@ -63,26 +97,40 @@
               </p>
             } @else {
               <div>
-                <app-findings-table [analysisId]="a.id" [findings]="result.items" />
-                <app-pager
-                  [page]="result.page"
-                  [pageSize]="result.pageSize"
-                  [total]="result.total"
-                  (pageChange)="goToPage($event)"
+                <app-findings-table
+                  [projectId]="projectId()"
+                  [analysisId]="a.id"
+                  [findings]="result.items"
+                  [groups]="result.groups ?? null"
+                  [groupBy]="result.groupedBy ?? 'none'"
+                  [filter]="filter()"
+                  scope="branch"
+                  [sortable]="true"
+                  [sort]="filter().sort ?? ''"
+                  (sortChange)="applyFilter({ sort: $event })"
                 />
+                @if (!result.groups) {
+                  <app-pager
+                    [page]="result.page"
+                    [pageSize]="result.pageSize"
+                    [total]="result.total"
+                    (pageChange)="goToPage($event)"
+                  />
+                }
               </div>
             }
           </div>
         }
       } @else {
-        <p class="message">Loading…</p>
+        <app-skeleton shape="table" />
       }
     } @else {
       <p class="message">
-        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token:
+        <a [routerLink]="['/projects', detail.id]">see how</a>.
       </p>
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   }
 </section>

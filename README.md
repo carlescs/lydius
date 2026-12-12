@@ -4,6 +4,8 @@ Self-hostable code quality and security platform: static analysis (SAST), depend
 
 > Early development — see [docs/PLAN.md](docs/PLAN.md) for scope and milestones.
 
+Website: https://carlescs.github.io/lydius/ (source in `site/`, ADR 0055).
+
 ## Layout
 
 | Path | What |
@@ -18,6 +20,7 @@ Self-hostable code quality and security platform: static analysis (SAST), depend
 | `tests/` | xUnit test projects and fixture repos |
 | `deploy/` | Docker Compose and Dockerfiles |
 | `docs/` | Plan and architecture decision records |
+| `site/` | The GitHub Pages website (the rules reference is generated from the rule sources) |
 
 ## Getting started
 
@@ -51,6 +54,8 @@ docker compose -f deploy/docker-compose.yml logs api | grep "setup token"
 Set `Lydius:SetupToken` (e.g. `Lydius__SetupToken`) to choose the token yourself; it is then not logged. Restarting the API logs a generated token again. Admins add more users under **Users**. Use `POST /api/admin/users/{id}/password` with the admin key if the last admin's password is lost.
 
 Users can add **passkeys** on their account page (fingerprint, face, device PIN or a password manager) and then sign in without a password. Passkeys are tied to the dashboard's host name. Behind a reverse proxy (a Synology NAS, nginx, Traefik...), set `Lydius:PublicUrl` to the dashboard's public address, e.g. `Lydius__PublicUrl=https://lydius.example.com`. The API cannot otherwise tell its public host and scheme, and passkeys made for the wrong one are refused. When they don't match, the account page says which value to set.
+
+The dashboard updates itself through SignalR (`/api/live`, ADR 0056). It uses WebSockets and falls back to server-sent events or long polling, so it works behind any proxy, but WebSockets are smoother: forward the `Upgrade` and `Connection` headers (nginx: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`; on a Synology NAS add them as custom headers in the reverse proxy rule's WebSocket option).
 
 To let people sign in with your **identity provider** (Keycloak, Microsoft Entra ID, Google, Authentik or any other OpenID Connect provider), an admin adds it under **Settings → Sign-in**: its issuer URL, a client ID and secret, and whether the first sign-in creates a Lydius user. Register the redirect URI shown there with the provider (it follows `Lydius:PublicUrl` too). Like passkeys, this needs the dashboard on HTTPS, or on `http://localhost`. Existing users connect the provider from their account page; Lydius never connects accounts by name or email. New users are never admins until an admin makes them one.
 
@@ -149,6 +154,8 @@ or put `lydius:allow` in a comment on the line. A secret that was ever committed
 For C# it runs Roslyn rules: SQL built from strings (ADO.NET, EF Core raw SQL, Dapper), hard-coded credentials, MD5/SHA-1, `BinaryFormatter` deserialization and disabled TLS certificate validation (see `src/Lydius.Analyzers.CSharp/README.md`). It loads the solutions at the repository root (or `--solution path/to/App.slnx`, or every `.csproj`) with MSBuild, so it needs the .NET SDK; run `dotnet restore` first for full type information. Projects that cannot be loaded are analyzed file by file. To accept a finding, add a comment containing `lydius:allow` on its line or the line above, with the reason.
 
 Run it after your tests and it also reads their code coverage: Cobertura, LCOV and OpenCover reports, found by name (`coverage.cobertura.xml`, `cobertura-coverage.xml`, `coverage.opencover.xml`, `lcov.info`, …) or named with `--coverage <path-or-glob>` (repeatable). Several reports are merged, and paths written on another machine are matched to the repository's files. When the branch has a baseline, the CLI diffs against it and measures the coverage of the lines the change adds; this needs the baseline's commit in the clone (`fetch-depth: 0` in GitHub Actions). The quality gate can then require a minimum overall or new-code line or branch coverage, set in Settings or per project. The dashboard's Coverage tab lists files and the lines no test ran; `--no-coverage` skips coverage (ADR 0051).
+
+If the build lints with ESLint, have it write a report and the scan tracks its messages as issues: `npx eslint . --format json --output-file eslint-report.json` (or `--format json-with-metadata`, which adds each rule's documentation link). Reports named `eslint-report.json` or `eslint-results.json` are found anywhere in the repository; name others with `--eslint <path-or-glob>` (repeatable), or skip them with `--no-eslint`. Each message becomes an `eslint/<rule>` issue (errors Medium, warnings Low, so lint alone does not fail the default gate), grouped under "ESLint" on the dashboard; ESLint's own configuration decides which rules run (ADR 0064).
 
 Branch and commit come from `--branch`/`--commit`, `LYDIUS_BRANCH`/`LYDIUS_COMMIT`, CI variables (GitHub Actions, GitLab, Azure Pipelines) or the git checkout. The merge (pull) request comes from `--merge-request`/`--target-branch`, `LYDIUS_MERGE_REQUEST`/`LYDIUS_TARGET_BRANCH`, or the CI's pull request variables. Exit codes: `0` passed, `1` quality gate failed, `2` error (bad arguments, no server or token, server unreachable).
 

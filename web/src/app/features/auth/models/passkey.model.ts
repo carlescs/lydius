@@ -11,3 +11,8 @@ export interface Passkey {
 
 /** The API's limit for a passkey's name. */
 export const MAX_PASSKEY_NAME_LENGTH = 100;
+
+/** `GET /api/auth/passkey/status`: whether an admin left passkeys on for this server (ADR 0054). */
+export interface PasskeyStatus {
+  readonly enabled: boolean;
+}

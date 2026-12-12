@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Lydius.Api.Analyses;
 using Lydius.Api.Auth;
 using Lydius.Api.Dependencies;
+using Lydius.Api.Live;
 using Lydius.Api.Notifications;
 using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
@@ -21,6 +22,7 @@ internal static class AnalysisEndpoints
             AnalysisService service,
             PushNotificationQueue notifications,
             PackageMetadataQueue metadataQueue,
+            LiveUpdates live,
             HttpRequest http,
             IConfiguration configuration,
             CancellationToken ct) =>
@@ -34,6 +36,7 @@ internal static class AnalysisEndpoints
             var normalized = request with { Findings = request.Findings ?? [], Dependencies = request.Dependencies ?? [] };
             var dashboardUrl = DashboardUrl(http, configuration);
             var response = await service.ProcessAsync(user.GetProjectId(), normalized, dashboardUrl, ct);
+            await live.PublishAsync(LiveUpdates.AnalysisKind, user.GetProjectId());
             if (response.Gate == GateStatus.Failed)
             {
                 // Sent in the background: the CLI does not wait for push services (ADR 0028).
@@ -80,19 +83,23 @@ internal static class AnalysisEndpoints
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 
-        // The CLI asks which rules the token's project turned off, its rule parameters and the severities that replace
-        // the rules' own before it scans (ADR 0020, 0040, 0048).
+        // The CLI asks which rules the token's project turned off, its rule parameters, the severities that replace
+        // the rules' own and the paths it leaves out of the analysis and of coverage before it scans (ADR 0020, 0040, 0048, 0060).
         api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
         {
             var projectId = user.GetProjectId();
             var project = await db.Projects
                 .AsNoTracking()
                 .Where(p => p.Id == projectId)
-                .Select(p => new { p.DisabledRules, p.RuleSettings, p.SeverityOverrides })
+                .Select(p => new { p.DisabledRules, p.RuleSettings, p.SeverityOverrides, p.AnalysisExclusions, p.CoverageExclusions })
                 .SingleAsync(ct);
             var global = await ServerSettingsStore.SeverityOverridesAsync(db, ct);
             return new ProjectRulesResponse(
-                project.DisabledRules, project.RuleSettings, SeverityOverrides.Merge(global, project.SeverityOverrides));
+                project.DisabledRules,
+                project.RuleSettings,
+                SeverityOverrides.Merge(global, project.SeverityOverrides),
+                project.AnalysisExclusions,
+                project.CoverageExclusions);
         })
         .RequireAuthorization(LydiusAuthentication.ProjectPolicy);
 

@@ -17,6 +17,8 @@ import {
   lineRanges,
 } from '../../models/coverage.model';
 import { AnalysesService } from '../../services/analyses.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 /**
  * An analysis's code coverage (ADR 0051): totals, then its files, sorted and filtered as the
@@ -25,8 +27,15 @@ import { AnalysesService } from '../../services/analyses.service';
  */
 @Component({
   selector: 'app-coverage-tab',
-  imports: [IconComponent, PagerComponent, CoveragePercentPipe],
+  imports: [
+    SkeletonComponent,
+    LoadErrorComponent,
+    IconComponent,
+    PagerComponent,
+    CoveragePercentPipe,
+  ],
   templateUrl: './coverage-tab.component.html',
+  host: { class: 'flex flex-col gap-4' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoverageTabComponent {

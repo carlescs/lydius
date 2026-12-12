@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { analysisSummary } from '../../../../testing/fixtures';
+import { analysisSummary, coverageTotals } from '../../../../testing/fixtures';
 import { MergeRequestSummary, ProjectDetail, TrendPoint } from '../../models/project.model';
+import { SidebarService } from '../../../../services/sidebar.service';
 import { MergeRequestPageComponent } from './merge-request-page.component';
 
 describe('MergeRequestPageComponent', () => {
@@ -79,6 +80,13 @@ describe('MergeRequestPageComponent', () => {
     return fixture;
   }
 
+  it('names the project menu in the sidebar after the project', async () => {
+    const setTitle = vi.spyOn(TestBed.inject(SidebarService), 'setTitle');
+    await render([]);
+
+    expect(setTitle).toHaveBeenCalledWith('/projects/p1', project.name);
+  });
+
   it('shows merge request title, branches, external link, and runs', async () => {
     const fixture = await render([
       { analysis: analysisSummary({ id: 'a1' }), severities: [{ severity: 'High', count: 1 }] },
@@ -86,22 +94,100 @@ describe('MergeRequestPageComponent', () => {
     ]);
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h2')?.textContent).toContain('MR #42: Add SSO login');
+    expect(element.querySelector('h1')?.textContent).toContain('MR #42: Add SSO login');
     const hostLink = element.querySelector<HTMLAnchorElement>(
       'a[href="https://github.com/acme/alpha/pull/42"]',
     );
-    expect(hostLink?.textContent).toContain('Open PR/MR');
+    expect(hostLink?.textContent).toContain('Open on GitHub');
     expect(hostLink?.getAttribute('target')).toBe('_blank');
 
     expect(element.querySelector('app-column-chart')).toBeTruthy();
     const runLinks = [...element.querySelectorAll('tbody tr td:first-child a')].map((a) =>
       a.getAttribute('href'),
     );
-    expect(runLinks).toEqual(['/analyses/a2', '/analyses/a1']);
+    expect(runLinks).toEqual(['/projects/p1/analyses/a2', '/projects/p1/analyses/a1']);
   });
 
   it('leaves the chart out when the merge request has only one run', async () => {
     const fixture = await render([{ analysis: mr.latestAnalysis, severities: [] }]);
     expect((fixture.nativeElement as HTMLElement).querySelector('app-column-chart')).toBeNull();
+  });
+
+  it('charts the line coverage of the runs that uploaded coverage', async () => {
+    const fixture = await render([
+      {
+        analysis: analysisSummary({
+          id: 'a0',
+          createdAt: '2026-11-26T10:00:00Z',
+          coverage: coverageTotals({ linePercent: 72.5 }),
+        }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({ id: 'a1', createdAt: '2026-11-28T10:00:00Z' }),
+        severities: [],
+      },
+      {
+        analysis: analysisSummary({
+          id: 'a2',
+          createdAt: '2026-11-30T10:00:00Z',
+          coverage: coverageTotals({ linePercent: 80, branchPercent: 60 }),
+        }),
+        severities: [],
+      },
+    ]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Coverage over time');
+    expect(element.querySelector('app-line-chart')).not.toBeNull();
+    expect(element.querySelector('app-column-chart')).not.toBeNull();
+  });
+
+  it('leaves the coverage chart out until two runs uploaded coverage', async () => {
+    const fixture = await render([
+      { analysis: analysisSummary({ id: 'a1' }), severities: [] },
+      { analysis: analysisSummary({ id: 'a2', coverage: coverageTotals() }), severities: [] },
+    ]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-column-chart')).not.toBeNull();
+    expect(element.querySelector('app-line-chart')).toBeNull();
+  });
+
+  it('says when the project or the merge request cannot be loaded', async () => {
+    const fixture = TestBed.createComponent(MergeRequestPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('mrId', '42');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/p1').flush(project);
+    http
+      .expectOne('/api/projects/p1/merge-requests/42')
+      .flush('', { status: 404, statusText: 'Not Found' });
+    for (const request of http.match(() => true)) {
+      request.flush('', { status: 500, statusText: 'Error' });
+    }
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this merge request.',
+    );
+    expect(element.querySelector('a[href="/projects/p1/merge-requests"]')?.textContent).toContain(
+      'Back to merge requests',
+    );
+
+    const other = TestBed.createComponent(MergeRequestPageComponent);
+    other.componentRef.setInput('projectId', 'p1');
+    other.componentRef.setInput('mrId', '42');
+    other.detectChanges();
+    TestBed.tick();
+    for (const request of http.match(() => true)) {
+      request.flush('', { status: 500, statusText: 'Error' });
+    }
+    await other.whenStable();
+    expect((other.nativeElement as HTMLElement).textContent).toContain(
+      'Could not load this project.',
+    );
   });
 });

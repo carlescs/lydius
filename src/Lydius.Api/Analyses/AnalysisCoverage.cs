@@ -1,3 +1,4 @@
+using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Data.Entities;
 
@@ -33,6 +34,21 @@ internal static class AnalysisCoverage
     /// <summary>The coverage an upload keeps: coverage on new code needs a baseline to be new against (ADR 0051).</summary>
     public static UploadedCoverage? Against(UploadedCoverage? uploaded, bool hasBaseline) =>
         uploaded is not null && !hasBaseline ? uploaded with { ChangesSince = null } : uploaded;
+
+    /// <summary>
+    /// The coverage of the files no pattern leaves out: the project's analysis and coverage exclusions (ADR 0060), also
+    /// for an older CLI that does not apply them. Null when no file is left.
+    /// </summary>
+    public static UploadedCoverage? Without(UploadedCoverage? uploaded, PathExclusions excluded)
+    {
+        if (uploaded is null || excluded.IsEmpty)
+        {
+            return uploaded;
+        }
+
+        var files = uploaded.Files.Where(f => !excluded.IsExcluded(f.Path)).ToList();
+        return files.Count == 0 ? null : uploaded with { Files = files };
+    }
 
     public static CoverageTotals? TotalsOf(UploadedCoverage? coverage) => coverage is null ? null : CoverageTotals.Of(coverage);
 

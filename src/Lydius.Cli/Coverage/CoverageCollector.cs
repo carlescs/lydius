@@ -14,10 +14,13 @@ namespace Lydius.Cli.Coverage;
 /// </summary>
 internal static class CoverageCollector
 {
+    /// <param name="options">The analysis's options: files they leave out have no coverage.</param>
+    /// <param name="coverageOptions">What the report search skips, and the paths left out of coverage only (ADR 0060).</param>
     /// <param name="patterns">The <c>--coverage</c> values; empty to look for well-known report names.</param>
     public static async Task<UploadedCoverage?> CollectAsync(
         Workspace workspace,
         AnalyzerOptions options,
+        CoverageOptions coverageOptions,
         IReadOnlyList<string> patterns,
         ILydiusServer lydius,
         string branch,
@@ -26,13 +29,19 @@ internal static class CoverageCollector
         TextWriter error,
         CancellationToken ct)
     {
-        var reports = await FindReportsAsync(workspace, options, patterns, output, error, ct);
+        var reports = await FindReportsAsync(workspace, coverageOptions.ReportSearch, patterns, output, error, ct);
         if (reports.Count == 0)
         {
             return null;
         }
 
-        var result = await CoverageReader.ReadAsync(workspace, options, reports, ct);
+        var result = Without(await CoverageReader.ReadAsync(workspace, options, reports, ct), coverageOptions.Excluded, out var excludedFiles);
+        if (excludedFiles > 0)
+        {
+            await output.WriteLineAsync(
+                string.Create(CultureInfo.InvariantCulture, $"Left {excludedFiles} file(s) out of coverage (the project's coverage exclusions).").AsMemory(), ct);
+        }
+
         foreach (var problem in result.Problems)
         {
             await error.WriteLineAsync($"warning: coverage report {problem}".AsMemory(), ct);
@@ -46,6 +55,20 @@ internal static class CoverageCollector
         await output.WriteLineAsync(Describe(result).AsMemory(), ct);
         var changes = await ChangesAsync(workspace, lydius, branch, mergeRequest, output, error, ct);
         return new UploadedCoverage([.. result.Files.Select(f => ToUpload(f, changes))], changes?.Since);
+    }
+
+    /// <summary>The coverage of the files <paramref name="excluded"/> leaves in, with its totals counted again.</summary>
+    internal static CoverageResult Without(CoverageResult result, PathExclusions excluded, out int excludedFiles)
+    {
+        excludedFiles = 0;
+        if (excluded.IsEmpty)
+        {
+            return result;
+        }
+
+        var kept = result.Files.Where(f => !excluded.IsExcluded(f.Path)).ToList();
+        excludedFiles = result.Files.Count - kept.Count;
+        return excludedFiles == 0 ? result : new CoverageResult(kept, result.Reports, result.Problems);
     }
 
     /// <summary>The reports <c>--coverage</c> names, or the well-known ones; says so when there is none.</summary>
@@ -85,7 +108,7 @@ internal static class CoverageCollector
             if (result.Reports.Count > 0)
             {
                 await error.WriteLineAsync(
-                    "warning: no file in the coverage reports is a file of this repository, so no coverage is uploaded.".AsMemory(), ct);
+                    "warning: no file in the coverage reports is a file of this repository that is not excluded, so no coverage is uploaded.".AsMemory(), ct);
             }
 
             return true;
@@ -163,3 +186,8 @@ internal static class CoverageCollector
         _ => format.ToString(),
     };
 }
+
+/// <summary>Coverage settings of a scan beside the analysis's options (ADR 0060).</summary>
+/// <param name="ReportSearch">What the search for well-known reports skips: <c>--exclude</c>, not the project's exclusions.</param>
+/// <param name="Excluded">The project's coverage exclusions: files whose coverage is left out.</param>
+internal sealed record CoverageOptions(AnalyzerOptions ReportSearch, PathExclusions Excluded);

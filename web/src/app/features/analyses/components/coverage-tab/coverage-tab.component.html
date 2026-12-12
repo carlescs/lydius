@@ -1,5 +1,5 @@
 @if (files.error()) {
-  <p class="message-error" role="alert">Could not load the coverage.</p>
+  <app-load-error (retry)="files.reload()">Could not load the coverage.</app-load-error>
 } @else if (files.value(); as result) {
   @if (!result.coverage) {
     <p class="message">
@@ -8,34 +8,34 @@
     </p>
   } @else if (result.coverage; as c) {
     <dl
-      class="flex flex-wrap gap-8 [&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
+      class="flex flex-wrap gap-x-8 gap-y-4 [&_dd:not(.sub)]:text-2xl [&_dd:not(.sub)]:font-semibold [&_dd:not(.sub)]:tabular-nums [&_dt]:text-[0.8125rem] [&_dt]:text-fg-muted"
       aria-label="Coverage"
     >
       <div>
         <dt>Lines</dt>
         <dd>{{ c.linePercent | coveragePercent }}</dd>
-        <p class="sub">{{ c.coveredLines }} of {{ c.coverableLines }} covered</p>
+        <dd class="sub">{{ c.coveredLines }} of {{ c.coverableLines }} covered</dd>
       </div>
       @if (c.branches > 0) {
         <div>
           <dt>Branches</dt>
           <dd>{{ c.branchPercent | coveragePercent }}</dd>
-          <p class="sub">{{ c.coveredBranches }} of {{ c.branches }} covered</p>
+          <dd class="sub">{{ c.coveredBranches }} of {{ c.branches }} covered</dd>
         </div>
       }
       <div>
         <dt>New code</dt>
         @if (c.newCoverableLines === null) {
           <dd class="text-fg-muted">–</dd>
-          <p class="sub">Not measured: no baseline, or the scan could not diff with it</p>
+          <dd class="sub">Not measured: no baseline, or the scan could not diff with it</dd>
         } @else if (c.newCoverableLines === 0) {
           <dd class="text-fg-muted">–</dd>
-          <p class="sub">No coverable line changed</p>
+          <dd class="sub">No coverable line changed</dd>
         } @else {
           <dd>{{ c.newLinePercent | coveragePercent }}</dd>
-          <p class="sub">
+          <dd class="sub">
             {{ c.newCoveredLines }} of {{ c.newCoverableLines }} changed lines covered
-          </p>
+          </dd>
         }
       </div>
     </dl>
@@ -95,7 +95,7 @@
           <tbody>
             @for (f of result.items; track f.path) {
               <tr>
-                <td class="max-w-md break-all">
+                <td class="max-w-md min-w-40 [overflow-wrap:anywhere]">
                   <button
                     type="button"
                     class="inline-flex items-start gap-1 text-left font-mono text-[0.8125rem] hover:underline"
@@ -112,7 +112,7 @@
                 <td>
                   <span class="flex items-center gap-2">
                     <span
-                      class="block h-1.5 w-24 overflow-hidden rounded-full bg-danger-soft"
+                      class="block h-1.5 w-12 overflow-hidden rounded-full bg-danger-soft sm:w-24"
                       aria-hidden="true"
                     >
                       <span
@@ -142,7 +142,9 @@
                 <tr>
                   <td [attr.colspan]="result.newCodeKnown ? 5 : 4" class="bg-surface-muted/40">
                     @if (detail.error()) {
-                      <p class="message-error" role="alert">Could not load this file's lines.</p>
+                      <app-load-error (retry)="detail.reload()"
+                        >Could not load this file's lines.</app-load-error
+                      >
                     } @else if (detail.value(); as d) {
                       <dl class="flex flex-col gap-1 text-sm">
                         <div>
@@ -157,7 +159,7 @@
                         }
                       </dl>
                     } @else {
-                      <p class="message">Loading…</p>
+                      <app-skeleton shape="table" />
                     }
                   </td>
                 </tr>
@@ -175,5 +177,5 @@
     }
   }
 } @else {
-  <p class="message">Loading…</p>
+  <app-skeleton shape="table" />
 }

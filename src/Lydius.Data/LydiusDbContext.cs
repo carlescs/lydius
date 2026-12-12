@@ -14,6 +14,11 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
         overrides => SeverityOverridesJson.Serialize(overrides).GetHashCode(StringComparison.Ordinal),
         overrides => SeverityOverridesJson.Deserialize(SeverityOverridesJson.Serialize(overrides)));
 
+    private static readonly ValueComparer<List<BranchRetentionRule>?> BranchRetentionRulesComparer = new(
+        (a, b) => BranchRetentionRulesJson.SerializeNullable(a) == BranchRetentionRulesJson.SerializeNullable(b),
+        rules => rules == null ? 0 : BranchRetentionRulesJson.Serialize(rules).GetHashCode(StringComparison.Ordinal),
+        rules => rules == null ? null : BranchRetentionRulesJson.Deserialize(BranchRetentionRulesJson.Serialize(rules)));
+
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Branch> Branches => Set<Branch>();
@@ -72,6 +77,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             project.Property(p => p.TokenHash).HasMaxLength(64);
             project.HasIndex(p => p.TokenHash).IsUnique();
             project.Property(p => p.DisabledRules).HasColumnType("text[]");
+            project.Property(p => p.AnalysisExclusions).HasColumnType("text[]");
+            project.Property(p => p.CoverageExclusions).HasColumnType("text[]");
             project.Property(p => p.RuleSettings)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql("'{}'::jsonb")
@@ -98,6 +105,12 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
                         (a, b) => QualityGatePolicyJson.SerializeNullable(a) == QualityGatePolicyJson.SerializeNullable(b),
                         policy => policy == null ? 0 : QualityGatePolicyJson.Serialize(policy).GetHashCode(StringComparison.Ordinal),
                         policy => policy == null ? null : QualityGatePolicyJson.Deserialize(QualityGatePolicyJson.Serialize(policy))));
+            project.Property(p => p.BranchRetentionRules)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    rules => BranchRetentionRulesJson.SerializeNullable(rules),
+                    json => BranchRetentionRulesJson.DeserializeNullable(json),
+                    BranchRetentionRulesComparer);
             project.HasMany(p => p.Branches).WithOne(b => b.Project).HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -334,6 +347,16 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
                         (a, b) => QualityGatePolicyJson.Serialize(a) == QualityGatePolicyJson.Serialize(b),
                         policy => QualityGatePolicyJson.Serialize(policy).GetHashCode(StringComparison.Ordinal),
                         policy => QualityGatePolicyJson.Deserialize(QualityGatePolicyJson.Serialize(policy))));
+            settings.Property(s => s.BranchRetentionRules)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb")
+                .HasConversion(
+                    rules => BranchRetentionRulesJson.Serialize(rules),
+                    json => BranchRetentionRulesJson.Deserialize(json),
+                    new ValueComparer<List<BranchRetentionRule>>(
+                        (a, b) => BranchRetentionRulesJson.Serialize(a) == BranchRetentionRulesJson.Serialize(b),
+                        rules => BranchRetentionRulesJson.Serialize(rules).GetHashCode(StringComparison.Ordinal),
+                        rules => BranchRetentionRulesJson.Deserialize(BranchRetentionRulesJson.Serialize(rules))));
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys");

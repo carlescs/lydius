@@ -60,6 +60,7 @@ describe('FixedFindingPageComponent', () => {
     fixture.componentRef.setInput('findingId', '7');
     fixture.detectChanges();
     TestBed.tick();
+    http.expectOne('/api/rules').flush([]);
     const request = http.expectOne('/api/analyses/a2/fixed/7');
     if (body) {
       request.flush(body);
@@ -91,9 +92,9 @@ describe('FixedFindingPageComponent', () => {
     const element = await render();
 
     const hrefs = [...element.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain('/analyses/a1/findings/7');
-    expect(hrefs).toContain('/analyses/a2?tab=fixed');
-    expect(hrefs).toContain('/analyses/a2');
+    expect(hrefs).toContain('/projects/p1/analyses/a1/findings/7');
+    expect(hrefs).toContain('/projects/p1/analyses/a2?tab=fixed');
+    expect(hrefs).toContain('/projects/p1/analyses/a2');
   });
 
   it('says when the fix deleted the file, with the code as it was', async () => {

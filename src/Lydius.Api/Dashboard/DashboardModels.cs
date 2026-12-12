@@ -15,6 +15,8 @@ namespace Lydius.Api.Dashboard;
 /// <param name="MergeRequestTitle">The merge (pull) request's title, when sent by the CLI.</param>
 /// <param name="MergeRequestUrl">The merge (pull) request's web URL, when sent by the CLI.</param>
 /// <param name="Coverage">The scan's coverage counts; null when it uploaded no coverage (ADR 0051).</param>
+/// <param name="AdvisoryNewIssues">Of <paramref name="NewIssues"/>, the dependency advisories (ADR 0057).</param>
+/// <param name="AdvisoryExistingIssues">Of <paramref name="ExistingIssues"/>, the dependency advisories.</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -32,8 +34,16 @@ public sealed record AnalysisSummary(
     int DismissedIssues = 0,
     string? MergeRequestTitle = null,
     string? MergeRequestUrl = null,
-    CoverageTotals? Coverage = null)
+    CoverageTotals? Coverage = null,
+    int AdvisoryNewIssues = 0,
+    int AdvisoryExistingIssues = 0)
 {
+    /// <summary>Code issues (everything but dependency advisories) that are new.</summary>
+    public int CodeNewIssues => NewIssues - AdvisoryNewIssues;
+
+    /// <summary>Code issues that are also in the baseline.</summary>
+    public int CodeExistingIssues => ExistingIssues - AdvisoryExistingIssues;
+
     /// <summary>
     /// The coverage totals stored on an analysis; null when it uploaded none (ADR 0051). Called in query projections,
     /// where EF Core runs it on the selected columns.
@@ -45,15 +55,20 @@ public sealed record AnalysisSummary(
             : null;
 }
 
-/// <summary>One recent main-branch analysis of a project, for the projects list's gate strip and sparkline.</summary>
+/// <summary>
+/// One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. The issue counts are
+/// code issues only; <paramref name="AdvisoryIssues"/> counts the dependency advisories (ADR 0057).
+/// </summary>
 public sealed record ProjectTrendPoint(
     Guid AnalysisId,
     DateTimeOffset CreatedAt,
     GateStatus Gate,
     int OpenIssues,
     int NewIssues,
-    int FixedIssues);
+    int FixedIssues,
+    int AdvisoryIssues = 0);
 
+/// <summary>A project in the projects list. <c>Severities</c> are code issues only; <c>AdvisorySeverities</c> are the dependency advisories (ADR 0057).</summary>
 public sealed record ProjectSummary(
     Guid Id,
     string Name,
@@ -66,7 +81,8 @@ public sealed record ProjectSummary(
     IReadOnlyList<SeverityCount>? Severities = null,
     IReadOnlyList<KindCount>? Kinds = null,
     IReadOnlyList<ProjectTrendPoint>? MainTrend = null,
-    int ActiveMergeRequestCount = 0);
+    int ActiveMergeRequestCount = 0,
+    IReadOnlyList<SeverityCount>? AdvisorySeverities = null);
 
 public sealed record BranchSummary(Guid Id, string Name, bool IsMain, int AnalysisCount, AnalysisSummary? LatestAnalysis);
 
@@ -101,7 +117,11 @@ public sealed record ProjectDetail(
     QualityGatePolicy? EffectiveQualityGate = null,
     QualityGatePolicy? DefaultQualityGate = null,
     SeverityOverrides? SeverityOverrides = null,
-    SeverityOverrides? DefaultSeverityOverrides = null);
+    SeverityOverrides? DefaultSeverityOverrides = null,
+    IReadOnlyList<string>? AnalysisExclusions = null,
+    IReadOnlyList<string>? CoverageExclusions = null,
+    IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
+    IReadOnlyList<BranchRetentionRule>? DefaultBranchRetentionRules = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,
@@ -127,7 +147,8 @@ public sealed record FindingItem(
     string? HelpUri,
     bool IsNew,
     IssueDismissal? Dismissal = null,
-    Guid? AnalysisId = null);
+    Guid? AnalysisId = null,
+    string? RuleGroup = null);
 
 /// <summary>One finding with the code around it, for its page in the dashboard.</summary>
 /// <param name="EndLine">Last line when the finding spans several.</param>
@@ -173,7 +194,7 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page,
 
 public sealed record SeverityCount(Severity Severity, int Count);
 
-public sealed record RuleCount(string RuleId, int Count);
+public sealed record RuleCount(string RuleId, int Count, string? Group = null);
 
 /// <summary>Counts over all of an analysis's findings, regardless of the current filter, to build filter controls.</summary>
 /// <param name="Severities">Findings per severity, leaving out dismissed ones (ADR 0033); so do <paramref name="Rules"/> and <paramref name="NewCount"/>.</param>
@@ -181,7 +202,12 @@ public sealed record RuleCount(string RuleId, int Count);
 /// <param name="DismissedCount">Findings whose issue is dismissed as a false positive or won't fix (ADR 0032).</param>
 public sealed record FindingFacets(IReadOnlyList<SeverityCount> Severities, IReadOnlyList<RuleCount> Rules, int NewCount, int Total, int DismissedCount);
 
-public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets);
+/// <summary>One group of a grouped findings list: its findings are fetched with <c>group=</c> (ADR 0058).</summary>
+public sealed record FindingGroup(string Key, string Label, int Count, Severity Worst, int NewCount);
+
+/// <param name="GroupedBy">How the list is grouped (<c>ruleGroup</c>, <c>rule</c>, <c>file</c>, <c>severity</c>), or <c>none</c> when it is flat, which <c>groupBy=auto</c> decides by length.</param>
+/// <param name="Groups">Set when the list is grouped (<c>groupBy=</c>) and no group is opened: the groups over the whole filtered list, and no items.</param>
+public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets, IReadOnlyList<FindingGroup>? Groups = null, string? GroupedBy = null);
 
 /// <summary>An advisory affecting a dependency: one SCA finding of the same analysis.</summary>
 public sealed record DependencyAdvisory(string Id, Severity Severity, long FindingId);
@@ -210,7 +236,12 @@ public sealed record DependencyList(IReadOnlyList<DependencyItem> Items, bool Ha
 public sealed record KindCount(FindingKind Kind, int Count);
 
 /// <summary>A project on the home page: its latest main-branch analysis and that analysis's findings per severity.</summary>
-public sealed record ProjectHealth(Guid Id, string Name, AnalysisSummary? LatestMainAnalysis, IReadOnlyList<SeverityCount> Severities);
+public sealed record ProjectHealth(
+    Guid Id,
+    string Name,
+    AnalysisSummary? LatestMainAnalysis,
+    IReadOnlyList<SeverityCount> Severities,
+    IReadOnlyList<SeverityCount>? AdvisorySeverities = null);
 
 /// <summary>An analysis of any project and branch, for the home page's list of recent scans.</summary>
 public sealed record RecentAnalysis(AnalysisSummary Analysis, Guid ProjectId, string ProjectName);
@@ -219,7 +250,7 @@ public sealed record RecentAnalysis(AnalysisSummary Analysis, Guid ProjectId, st
 /// <param name="OpenIssues">Findings of each project's latest main-branch analysis made by the end of the day, summed.</param>
 /// <param name="PassedAnalyses">Analyses of any branch made that day whose gate passed.</param>
 /// <param name="FailedAnalyses">Those whose gate failed.</param>
-public sealed record OverviewDay(DateOnly Date, int OpenIssues, int PassedAnalyses, int FailedAnalyses);
+public sealed record OverviewDay(DateOnly Date, int OpenIssues, int PassedAnalyses, int FailedAnalyses, int OpenAdvisories = 0);
 
 /// <summary>
 /// <c>GET /api/overview?days=30</c>: every project's status, the findings open on main branches by severity and
@@ -231,10 +262,12 @@ public sealed record Overview(
     IReadOnlyList<SeverityCount> Severities,
     IReadOnlyList<KindCount> Kinds,
     IReadOnlyList<OverviewDay> Trend,
-    IReadOnlyList<RecentAnalysis> RecentAnalyses);
+    IReadOnlyList<RecentAnalysis> RecentAnalyses,
+    IReadOnlyList<SeverityCount>? AdvisorySeverities = null);
 
-/// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its findings per severity.</summary>
-public sealed record TrendPoint(AnalysisSummary Analysis, IReadOnlyList<SeverityCount> Severities);
+/// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its code issues (and, separately, its dependency advisories) per severity.</summary>
+public sealed record TrendPoint(
+    AnalysisSummary Analysis, IReadOnlyList<SeverityCount> Severities, IReadOnlyList<SeverityCount>? AdvisorySeverities = null);
 
 /// <summary>One file of an analysis's coverage (ADR 0051).</summary>
 /// <param name="NewCoverableLines">Coverable lines that changed since the baseline; 0 when none did or it is unknown.</param>

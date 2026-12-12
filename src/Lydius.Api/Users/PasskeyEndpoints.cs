@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Text.Json;
 using Lydius.Api.Auth;
+using Lydius.Api.Settings;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -17,26 +18,46 @@ internal static partial class PasskeyEndpoints
 {
     public sealed record AddPasskeyRequest(string? Name, JsonElement Credential);
 
+    /// <summary>Whether this server offers passkeys (ADR 0054), for the sign-in and account pages.</summary>
+    public sealed record PasskeyStatus(bool Enabled);
+
     public static IEndpointRouteBuilder MapPasskeyEndpoints(this IEndpointRouteBuilder api)
     {
         var auth = api.MapGroup("/auth");
 
-        // Options for a discoverable credential: the browser offers the passkeys it holds for this site, no user name needed.
-        auth.MapPost("/passkey/options", SignInOptionsAsync).AllowAnonymous(); // Not rate limited: it checks nothing, and the sign-in page asks for options on every visit (autofill).
+        auth.MapGet("/passkey/status", async (LydiusDbContext db, CancellationToken ct) =>
+            new PasskeyStatus(await ServerSettingsStore.PasskeysEnabledAsync(db, ct))).AllowAnonymous();
 
-        auth.MapPost("/passkey/sign-in", SignInWithPasskeyAsync).AllowAnonymous().RequireRateLimiting(AuthEndpoints.SignInRateLimit);
+        // Options for a discoverable credential: the browser offers the passkeys it holds for this site, no user name needed.
+        auth.MapPost("/passkey/options", SignInOptionsAsync).AllowAnonymous().AddEndpointFilter(RequirePasskeysEnabled); // Not rate limited: it checks nothing, and the sign-in page asks for options on every visit (autofill).
+
+        auth.MapPost("/passkey/sign-in", SignInWithPasskeyAsync).AllowAnonymous().RequireRateLimiting(AuthEndpoints.SignInRateLimit).AddEndpointFilter(RequirePasskeysEnabled);
 
         var passkeys = auth.MapGroup("/passkeys").RequireAuthorization(LydiusAuthentication.UserPolicy);
 
         passkeys.MapGet("/", ListPasskeysAsync);
 
-        passkeys.MapPost("/options", RegistrationOptionsAsync);
+        // Listing and removing still work while passkeys are off (ADR 0054): people can clean up the ones they have.
+        passkeys.MapPost("/options", RegistrationOptionsAsync).AddEndpointFilter(RequirePasskeysEnabled);
 
-        passkeys.MapPost("/", AddPasskeyAsync).RequireRateLimiting(AuthEndpoints.SignInRateLimit);
+        passkeys.MapPost("/", AddPasskeyAsync).RequireRateLimiting(AuthEndpoints.SignInRateLimit).AddEndpointFilter(RequirePasskeysEnabled);
 
         passkeys.MapDelete("/{passkeyId}", DeletePasskeyAsync);
 
         return api;
+    }
+
+    /// <summary>Refuses passkey sign-in and registration while an admin has turned passkeys off (ADR 0054).</summary>
+    private static async ValueTask<object?> RequirePasskeysEnabled(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var http = context.HttpContext;
+        var db = http.RequestServices.GetRequiredService<LydiusDbContext>();
+        if (!await ServerSettingsStore.PasskeysEnabledAsync(db, http.RequestAborted))
+        {
+            return Results.Problem("Passkeys are turned off on this server.", statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        return await next(context);
     }
 
     private static async Task<IResult> SignInOptionsAsync(HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, IConfiguration configuration, ILogger<PasskeyUserStore> logger)
@@ -198,7 +219,9 @@ internal static partial class PasskeyEndpoints
             return Results.NotFound();
         }
 
-        if (!await UserAccounts.HasOtherSignInAsync(db, user!, exceptProviderId: null, exceptPasskey: passkey.CredentialId, ct))
+        // While passkeys are off (ADR 0054) this one signs nobody in, so removing it cannot lock anyone out.
+        if (await ServerSettingsStore.PasskeysEnabledAsync(db, ct)
+            && !await UserAccounts.HasOtherSignInAsync(db, user!, exceptProviderId: null, exceptPasskey: passkey.CredentialId, ct))
         {
             return Results.Problem(
                 "This passkey is the only way you can sign in. Set a password or add another passkey first.", statusCode: StatusCodes.Status409Conflict);

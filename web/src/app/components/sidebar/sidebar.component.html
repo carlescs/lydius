@@ -111,16 +111,25 @@
           [class.opacity-0]="compact()"
           [attr.aria-hidden]="compact() || null"
         >
-          {{ current.title }}
+          @if (current.pending) {
+            <span
+              class="block h-3 w-24 rounded bg-white/15 motion-safe:animate-pulse"
+              aria-hidden="true"
+            ></span>
+            <span class="sr-only">{{ current.title }}</span>
+          } @else {
+            {{ current.title }}
+          }
         </p>
         <ul class="flex flex-col gap-1">
           @for (item of current.items; track item.label) {
             <li>
               <a
-                class="flex h-10 items-center gap-3 overflow-hidden rounded-md px-2.5 text-sm font-medium text-fg-inverse/75 no-underline transition-colors hover:bg-white/10 hover:text-fg-inverse hover:no-underline"
+                class="flex h-10 items-center gap-3 overflow-hidden rounded-md px-2.5 text-sm font-medium text-fg-inverse/75 no-underline transition-colors hover:bg-white/10 hover:text-fg-inverse hover:no-underline data-current:bg-white/10 data-current:!text-fg-inverse"
                 [routerLink]="item.link"
                 [queryParams]="item.queryParams"
                 routerLinkActive="bg-white/10 !text-fg-inverse"
+                [attr.data-current]="sidebar.isActiveUnder(item) ? '' : null"
                 [routerLinkActiveOptions]="item.activeOptions"
                 ariaCurrentWhenActive="page"
                 [attr.title]="compact() ? item.label : null"
@@ -178,4 +187,20 @@
       >
     </button>
   </div>
+
+  <footer
+    class="flex h-8 shrink-0 items-center justify-center border-t border-white/10 text-[0.625rem] leading-none text-fg-inverse/70"
+  >
+    @if (version(); as v) {
+      <!-- Shrinks to nothing when compact, like the indicator's label, so the dot stays centred. -->
+      <span
+        class="grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none"
+        [class]="compact() ? 'grid-cols-[0fr] opacity-0' : 'grid-cols-[1fr]'"
+        [attr.aria-hidden]="compact() || null"
+      >
+        <span class="overflow-hidden whitespace-nowrap">{{ v }}</span>
+      </span>
+    }
+    <app-live-indicator [compact]="compact()" />
+  </footer>
 </aside>

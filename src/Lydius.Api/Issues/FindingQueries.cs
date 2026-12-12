@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Lydius.Core.Findings;
 using Lydius.Data;
 using Lydius.Data.Entities;
@@ -15,7 +16,8 @@ internal static class FindingQueries
         IReadOnlyCollection<FindingKind>? kinds = null,
         string? ruleId = null,
         string? pathPrefix = null,
-        bool newOnly = false)
+        bool newOnly = false,
+        string? search = null)
     {
         if (severities is { Count: > 0 })
         {
@@ -35,6 +37,13 @@ internal static class FindingQueries
         if (!string.IsNullOrWhiteSpace(pathPrefix))
         {
             findings = findings.Where(f => f.FilePath.StartsWith(pathPrefix));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            findings = findings.Where(f =>
+                EF.Functions.ILike(f.Message, pattern) || EF.Functions.ILike(f.FilePath, pattern) || EF.Functions.ILike(f.RuleId, pattern));
         }
 
         return newOnly ? findings.Where(f => f.IsNew) : findings;
@@ -57,6 +66,18 @@ internal static class FindingQueries
             .OrderByDescending(f => f.IsNew)
             .ThenByDescending(f => f.Severity)
             .ThenBy(f => f.FilePath).ThenBy(f => f.RuleId).ThenBy(f => f.Line).ThenBy(f => f.Id);
+
+    /// <summary>
+    /// The order a list was asked for: <c>location</c> (path, then line), <c>rule</c>; anything else is the default
+    /// (<see cref="NewAndSevereFirst"/>). Each ends on the id, so paging is stable.
+    /// </summary>
+    public static IOrderedQueryable<FindingRecord> Sorted(this IQueryable<FindingRecord> findings, string? sort) =>
+        sort switch
+        {
+            "location" => findings.OrderBy(f => f.FilePath).ThenBy(f => f.Line).ThenByDescending(f => f.Severity).ThenBy(f => f.RuleId).ThenBy(f => f.Id),
+            "rule" => findings.OrderBy(f => f.RuleId).ThenByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id),
+            _ => findings.NewAndSevereFirst(),
+        };
 
     public static (int Page, int PageSize) Paging(int? page, int? pageSize, int defaultSize, int maxSize) =>
         (Math.Max(1, page ?? 1), Math.Clamp(pageSize ?? defaultSize, 1, maxSize));

@@ -17,6 +17,22 @@
         >
           <select
             class="input w-auto"
+            aria-label="Issue category"
+            [disabled]="disabled()"
+            (change)="setCategory($index, $any($event.target).value)"
+          >
+            @for (category of categories; track category.value) {
+              <option
+                [value]="category.value"
+                [selected]="(condition.category ?? 'All') === category.value"
+              >
+                {{ category.label }}
+              </option>
+            }
+          </select>
+
+          <select
+            class="input w-auto"
             aria-label="Issue scope"
             [disabled]="disabled()"
             (change)="setScope($index, $any($event.target).value)"

@@ -1,5 +1,23 @@
 @if (!loaded()) {
-  <!-- Until the session is known: an empty page, not the sign-in layout. -->
+  <!--
+    Until the session is known: not the sign-in layout, and nothing at all for a fast start; after a
+    moment, a sign that the dashboard is on its way.
+  -->
+  <div
+    class="flex min-h-dvh flex-col items-center justify-center gap-3 text-fg-muted motion-safe:animate-appear-late"
+    role="status"
+    data-testid="app-loading"
+  >
+    <span class="flex gap-1.5" aria-hidden="true">
+      @for (i of [0, 1, 2]; track i) {
+        <span
+          class="size-2 rounded-full bg-primary motion-safe:animate-pulse"
+          [style.animation-delay.ms]="i * 150"
+        ></span>
+      }
+    </span>
+    <span class="text-sm">Loading Lydius…</span>
+  </div>
 } @else if (!user()) {
   <!-- Setup and sign-in: a brand panel beside the page on wide screens, a brand bar above it on small ones. -->
   <div class="flex min-h-dvh">
@@ -44,17 +62,30 @@
     </div>
   </div>
 } @else {
+  <a
+    href="#main"
+    class="sr-only z-[60] rounded-md bg-surface px-3 py-2 text-sm font-medium shadow-lg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+    (click)="skipToMain($event, main)"
+    >Skip to main content</a
+  >
   <app-sidebar />
   <div
     class="flex min-h-dvh flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-60 lg:data-[compact]:pl-16"
     [attr.data-compact]="compact() || null"
   >
     <app-header class="sticky top-0 z-30" />
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <main
+      #main
+      id="main"
+      tabindex="-1"
+      class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8"
+    >
       <router-outlet />
     </main>
   </div>
 }
+
+<app-toast-outlet />
 
 @if (update.ready()) {
   <div

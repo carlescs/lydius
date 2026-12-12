@@ -17,6 +17,12 @@ public sealed class ServerSettings
     public bool McpEnabled { get; set; }
 
     /// <summary>
+    /// Whether people may sign in with passkeys and add new ones (ADR 0054). On by default; when off, existing passkeys
+    /// stay stored (users can still list and remove them) but no longer sign anyone in.
+    /// </summary>
+    public bool PasskeysEnabled { get; set; } = true;
+
+    /// <summary>
     /// Default number of days a branch or merge request stays visible in a project's default list
     /// (<c>0</c> means show all). Projects may override this individually.
     /// </summary>
@@ -27,6 +33,13 @@ public sealed class ServerSettings
     /// (<c>0</c> means keep forever). The latest analysis of every branch is always kept.
     /// </summary>
     public int AnalysisRetentionDays { get; set; } = RetentionLimits.DefaultDays;
+
+    /// <summary>
+    /// Rules that remove branches with no analysis for some days, by branch name pattern; the first matching rule
+    /// applies, and a project's main branch is never removed (ADR 0061). Empty by default: no branch is removed.
+    /// Projects may override them.
+    /// </summary>
+    public List<BranchRetentionRule> BranchRetentionRules { get; set; } = [];
 
     /// <summary>
     /// Default quality gate policy for all projects. Projects may override this individually.

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectSettingsComponent } from './project-settings.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('ProjectSettingsComponent', () => {
   let http: HttpTestingController;
@@ -70,7 +71,7 @@ describe('ProjectSettingsComponent', () => {
     await settle();
 
     expect(saved).toHaveBeenCalled();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Settings saved');
+    expect(toastMessages()).toContain('Settings saved');
   });
 
   it('shows API errors', async () => {

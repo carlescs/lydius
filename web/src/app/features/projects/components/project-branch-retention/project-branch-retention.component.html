@@ -1,0 +1,75 @@
+<section class="card flex flex-col gap-4" aria-labelledby="project-branch-cleanup-title">
+  <div class="flex flex-col gap-1">
+    <h2 id="project-branch-cleanup-title">Branch cleanup</h2>
+    <p class="message text-sm">
+      Remove branches that have had no analysis for a while, with their analyses and issues. The
+      main branch ({{ project().mainBranch }}) is never removed; a removed branch comes back with
+      its next scan.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="flex flex-col gap-2" role="radiogroup" aria-label="Branch cleanup mode">
+    <label class="checkbox">
+      <input
+        type="radio"
+        name="branchCleanupMode"
+        class="size-4 accent-primary"
+        [checked]="!overriding()"
+        [disabled]="busy()"
+        (change)="setMode(false)"
+      />
+      <span>Use the server's rules</span>
+    </label>
+    <label class="checkbox">
+      <input
+        type="radio"
+        name="branchCleanupMode"
+        class="size-4 accent-primary"
+        [checked]="overriding()"
+        [disabled]="busy()"
+        (change)="setMode(true)"
+      />
+      <span>Use rules of this project</span>
+    </label>
+  </div>
+
+  @if (!overriding()) {
+    <div class="rounded-md border border-line bg-surface-muted/40 p-3">
+      <p class="mb-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">Server rules</p>
+      @if (globalDescriptions().length === 0) {
+        <p class="text-sm text-fg-muted">No rules: branches are never removed.</p>
+      } @else {
+        <ol class="flex list-decimal flex-col gap-1 pl-5 font-mono text-sm">
+          @for (description of globalDescriptions(); track $index) {
+            <li>{{ description }}</li>
+          }
+        </ol>
+      }
+    </div>
+  } @else {
+    <app-branch-retention-editor
+      [rules]="edited()"
+      [disabled]="busy()"
+      [mainBranch]="project().mainBranch"
+      (rulesChange)="onRulesChange($event)"
+    />
+  }
+
+  <div class="actions">
+    <button type="button" class="btn" [disabled]="busy() || !dirty()" (click)="discard()">
+      Discard changes
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary w-full sm:w-auto"
+      [disabled]="busy() || !dirty() || !valid()"
+      (click)="save()"
+    >
+      Save branch cleanup
+    </button>
+  </div>
+</section>

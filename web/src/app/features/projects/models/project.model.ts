@@ -1,4 +1,5 @@
 import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.model';
+import { BranchRetentionRule } from '../../../models/branch-retention.model';
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { FindingKind } from '../../analyses/models/finding.model';
 import { RuleSettings, SeverityOverrides } from '../../rules/models/rule.model';
@@ -8,9 +9,11 @@ export interface ProjectTrendPoint {
   readonly analysisId: string;
   readonly createdAt: string;
   readonly gate: GateStatus;
+  /** Code issues; the dependency advisories are counted in `advisoryIssues` (ADR 0057). */
   readonly openIssues: number;
   readonly newIssues: number;
   readonly fixedIssues: number;
+  readonly advisoryIssues?: number;
 }
 
 /** A project as listed by `GET /api/projects`. One per repository. */
@@ -23,7 +26,10 @@ export interface ProjectSummary {
   readonly branchCount: number;
   readonly activeBranchCount?: number;
   readonly latestMainAnalysis: AnalysisSummary | null;
+  /** Code issues of the latest main analysis by severity, most severe first. */
   readonly severities?: readonly { readonly severity: Severity; readonly count: number }[];
+  /** Its dependency advisories by severity. */
+  readonly advisorySeverities?: readonly { readonly severity: Severity; readonly count: number }[];
   readonly kinds?: readonly { readonly kind: FindingKind; readonly count: number }[];
   readonly mainTrend?: readonly ProjectTrendPoint[];
   readonly activeMergeRequestCount?: number;
@@ -79,6 +85,14 @@ export interface ProjectDetail {
   readonly severityOverrides?: SeverityOverrides;
   /** The server-wide severity overrides, which rules the project leaves out inherit. */
   readonly defaultSeverityOverrides?: SeverityOverrides;
+  /** Globs of paths left out of the analysis: not scanned, their findings dropped (ADR 0060). */
+  readonly analysisExclusions?: readonly string[];
+  /** Globs of paths left out of code coverage only (ADR 0060). */
+  readonly coverageExclusions?: readonly string[];
+  /** The project's branch removal rules (ADR 0061); null inherits the server's. */
+  readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
+  /** The server's branch removal rules. */
+  readonly defaultBranchRetentionRules?: readonly BranchRetentionRule[];
 }
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
@@ -98,6 +112,7 @@ export interface CreateProjectRequest {
  * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `ruleSettings` replaces the
  * rule parameter values, checked against the parameters the plugins declare. `severityOverrides` replaces the
  * project's severity overrides: a rule left out inherits the server-wide one (ADR 0048).
+ * `analysisExclusions` and `coverageExclusions` replace the project's path globs (`[]` leaves nothing out; ADR 0060).
  */
 export interface UpdateProjectRequest {
   readonly name?: string;
@@ -110,6 +125,12 @@ export interface UpdateProjectRequest {
   readonly qualityGate?: QualityGatePolicy;
   readonly clearQualityGate?: boolean;
   readonly severityOverrides?: SeverityOverrides;
+  readonly analysisExclusions?: readonly string[];
+  readonly coverageExclusions?: readonly string[];
+  /** Replaces the project's branch removal rules; `[]` removes no branch of the project (ADR 0061). */
+  readonly branchRetentionRules?: readonly BranchRetentionRule[];
+  /** Goes back to the server's branch removal rules. */
+  readonly clearBranchRetentionRules?: boolean;
 }
 
 /** Response of `PATCH /api/admin/projects/{id}`. */
@@ -123,6 +144,9 @@ export interface ProjectSettings {
   readonly activeBranchWindowDays?: number | null;
   readonly qualityGate?: QualityGatePolicy | null;
   readonly severityOverrides?: SeverityOverrides;
+  readonly analysisExclusions?: readonly string[];
+  readonly coverageExclusions?: readonly string[];
+  readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
 }
 
 /** A project's CI token, returned once on creation and on rotation; the server keeps only its hash. */
@@ -138,4 +162,6 @@ export interface TrendPoint {
   readonly analysis: AnalysisSummary;
   /** Most severe first; severities without findings are left out. */
   readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
+  /** The dependency advisories by severity (`severities` are code issues only). */
+  readonly advisorySeverities?: readonly { readonly severity: Severity; readonly count: number }[];
 }

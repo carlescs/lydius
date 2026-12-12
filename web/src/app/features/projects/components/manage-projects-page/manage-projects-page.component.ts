@@ -6,11 +6,13 @@ import { IconComponent } from '../../../../components/icon/icon.component';
 import { ProjectsService } from '../../services/projects.service';
 import { NewProjectDialogComponent } from '../new-project-dialog/new-project-dialog.component';
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 
 /** `/settings/projects`: admins add projects and open each one's settings. */
 @Component({
   selector: 'app-manage-projects-page',
-  imports: [DatePipe, RouterLink, IconComponent],
+  imports: [SkeletonComponent, LoadErrorComponent, DatePipe, RouterLink, IconComponent],
   templateUrl: './manage-projects-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

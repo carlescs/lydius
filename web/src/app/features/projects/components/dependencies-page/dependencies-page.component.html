@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
@@ -13,19 +13,22 @@
     @if (analysis(); as a) {
       <p class="text-sm text-fg-muted">
         Found by the
-        <a [routerLink]="['/analyses', a.id]"
+        <a [routerLink]="['/projects', projectId(), 'analyses', a.id]"
           >analysis of <code>{{ a.commitSha | shortSha }}</code></a
         >
-        on {{ a.branchName }}, {{ a.createdAt | date: 'medium' }}
+        on {{ a.branchName }}, {{ a.createdAt | when }}
       </p>
     }
 
     @if (!analysis()) {
       <p class="message">
-        No analyses yet. Run <code>lydius scan</code> in CI with this project's token.
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token:
+        <a [routerLink]="['/projects', detail.id]">see how</a>.
       </p>
     } @else if (dependencies.error()) {
-      <p class="message-error" role="alert">Could not load the dependencies.</p>
+      <app-load-error (retry)="dependencies.reload()"
+        >Could not load the dependencies.</app-load-error
+      >
     } @else if (dependencies.hasValue()) {
       @let list = dependencies.value();
       @if (list.items.length === 0) {
@@ -335,6 +338,7 @@
                 />
                 <input
                   #search
+                  appSearchShortcut
                   type="search"
                   class="input h-8 w-56 pl-8 text-sm sm:w-64"
                   [class]="view() === 'graph' && hasSearchQuery() ? 'pr-36' : 'pr-7'"
@@ -406,7 +410,7 @@
                     [attr.aria-pressed]="!ecosystem()"
                     (click)="setEcosystem(undefined)"
                   >
-                    All <span class="tabular-nums opacity-80">{{ items().length }}</span>
+                    All <span class="tabular-nums">{{ items().length }}</span>
                   </button>
                   @for (e of ecosystems(); track e.ecosystem) {
                     <button
@@ -420,7 +424,7 @@
                       [attr.aria-pressed]="ecosystem() === e.ecosystem"
                       (click)="setEcosystem(e.ecosystem)"
                     >
-                      {{ e.label }} <span class="tabular-nums opacity-80">{{ e.count }}</span>
+                      {{ e.label }} <span class="tabular-nums">{{ e.count }}</span>
                     </button>
                   }
                 </div>
@@ -477,6 +481,7 @@
             <app-dependency-tree
               [items]="list.items"
               [filter]="filter()"
+              [projectId]="projectId()"
               [analysisId]="analysis()!.id"
               [showCollapseButton]="false"
             />
@@ -494,6 +499,7 @@
             <app-dependency-graph
               [items]="list.items"
               [filter]="graphFilter()"
+              [projectId]="projectId()"
               [analysisId]="analysis()!.id"
               [searchQuery]="searchQuery()"
               [filterToMatches]="filterToMatches()"
@@ -512,6 +518,7 @@
           } @else {
             <app-dependency-grid
               [items]="filtered()"
+              [projectId]="projectId()"
               [analysisId]="analysis()!.id"
               [sort]="sort()"
               [page]="page()"
@@ -522,9 +529,9 @@
         </div>
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton shape="table" />
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="table" />
   }
 </section>

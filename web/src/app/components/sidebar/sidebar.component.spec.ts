@@ -41,6 +41,9 @@ describe('SidebarComponent', () => {
     await loadSession(http, currentUser({ isAdmin: admin }));
     fixture = TestBed.createComponent(SidebarComponent);
     element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/info').flush({ name: 'Lydius', version: '1.2.3' });
     await fixture.whenStable();
   }
 
@@ -52,6 +55,18 @@ describe('SidebarComponent', () => {
 
   beforeEach(() => localStorage.clear());
   afterEach(() => http.verify());
+
+  it('shows the server version in the footer, hidden from the collapsed sidebar', async () => {
+    await render(true);
+    const version = () => element.querySelector('footer > span')!;
+    expect(version().textContent?.trim()).toBe('Lydius 1.2.3');
+    expect(version().getAttribute('aria-hidden')).toBeNull();
+
+    button('Collapse sidebar').click();
+    await fixture.whenStable();
+
+    expect(version().getAttribute('aria-hidden')).toBe('true');
+  });
 
   it('lists the main pages for non-admin users without settings', async () => {
     await render(true, false);
@@ -80,6 +95,7 @@ describe('SidebarComponent', () => {
       return {
         scope: `/projects/${id}`,
         title: 'Project',
+        awaitsTitle: true,
         icon: 'folder',
         items: [
           {
@@ -160,11 +176,15 @@ describe('SidebarComponent', () => {
       expect(mainNav().classList).toContain('transition-none');
     });
 
-    it('takes the title a page gives its menu', async () => {
+    it('takes the title a page gives its menu, with a placeholder until then', async () => {
       const sidebar = await open('/projects/p1');
+      const heading = () => nav(sidebar.menus()[0].title)!.querySelector('p')!;
+      expect(heading().querySelector('.animate-pulse, [class*="animate-pulse"]')).toBeTruthy();
+
       sidebar.setTitle('/projects/p1', 'alpha');
       await fixture.whenStable();
       expect(nav('alpha')).toBeTruthy();
+      expect(heading().textContent?.trim()).toBe('alpha');
     });
 
     it('goes back to the main menu and returns to the page menu', async () => {

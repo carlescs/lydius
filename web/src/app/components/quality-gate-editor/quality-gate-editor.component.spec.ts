@@ -33,6 +33,7 @@ describe('QualityGateEditorComponent', () => {
 
     expect(element.querySelectorAll('li[data-condition-index]').length).toBe(2);
     expect(fixture.componentInstance.policy().conditions[1]).toEqual({
+      category: 'Code',
       scope: 'New',
       severity: 'Critical',
       match: 'AtOrAbove',
@@ -84,7 +85,9 @@ describe('QualityGateEditorComponent', () => {
     });
     await fixture.whenStable();
 
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain('distinct scope');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'distinct category, scope',
+    );
   });
 
   it('adds, edits and removes coverage conditions without touching issue conditions', async () => {
