@@ -4,6 +4,7 @@
     <Project Path="src/Lydius.Analyzers.ESLint/Lydius.Analyzers.ESLint.csproj" />
     <Project Path="src/Lydius.Analyzers.Sca/Lydius.Analyzers.Sca.csproj" />
     <Project Path="src/Lydius.Analyzers.Secrets/Lydius.Analyzers.Secrets.csproj" />
+    <Project Path="src/Lydius.Analyzers.Trivy/Lydius.Analyzers.Trivy.csproj" />
     <Project Path="src/Lydius.Analyzers.TypeScript/Lydius.Analyzers.TypeScript.csproj" />
     <Project Path="src/Lydius.Analyzers.Web/Lydius.Analyzers.Web.csproj" />
     <Project Path="src/Lydius.Api/Lydius.Api.csproj" />
@@ -25,6 +26,7 @@
     <Project Path="tests/Lydius.Analyzers.ESLint.Tests/Lydius.Analyzers.ESLint.Tests.csproj" />
     <Project Path="tests/Lydius.Analyzers.Sca.Tests/Lydius.Analyzers.Sca.Tests.csproj" />
     <Project Path="tests/Lydius.Analyzers.Secrets.Tests/Lydius.Analyzers.Secrets.Tests.csproj" />
+    <Project Path="tests/Lydius.Analyzers.Trivy.Tests/Lydius.Analyzers.Trivy.Tests.csproj" />
     <Project Path="tests/Lydius.Api.Tests/Lydius.Api.Tests.csproj" />
     <Project Path="tests/Lydius.Cli.Tests/Lydius.Cli.Tests.csproj" />
     <Project Path="tests/Lydius.Core.Tests/Lydius.Core.Tests.csproj" />
