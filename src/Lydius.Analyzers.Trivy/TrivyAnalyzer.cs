@@ -141,9 +141,20 @@ public sealed partial class TrivyAnalyzer(IReadOnlyList<string> reports) : IAnal
     {
         var isOs = string.Equals(target.Class, "os-pkgs", StringComparison.OrdinalIgnoreCase);
         var file = target.Target?.Trim() ?? string.Empty;
-        var path = isOs || file.Length == 0
-            ? artifact
-            : artifact.Length == 0 ? file : $"{artifact}/{file.TrimStart('/')}";
+        string path;
+        if (isOs || file.Length == 0)
+        {
+            path = artifact;
+        }
+        else if (artifact.Length == 0)
+        {
+            path = file;
+        }
+        else
+        {
+            path = $"{artifact}/{file.TrimStart('/')}";
+        }
+
         path = path.Length == 0 ? "image" : path;
         return path.Length > MaxPathLength ? path[..MaxPathLength] : path;
     }

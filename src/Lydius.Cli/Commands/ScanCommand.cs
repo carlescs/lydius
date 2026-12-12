@@ -158,108 +158,169 @@ internal static class ScanCommand
         var revisionOptions = new RevisionOptions(
             branchOption, commitOption, mergeRequestOption, targetBranchOption, mergeRequestTitleOption, mergeRequestUrlOption);
 
-        command.SetAction(async (parseResult, ct) =>
-        {
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
-            var directory = parseResult.GetRequiredValue(pathOption);
-
-            if (!directory.Exists)
-            {
-                error.WriteLine($"Directory not found: {directory.FullName}");
-                return ExitCodes.Error;
-            }
-
-            if (serverOptions.Resolve(parseResult, environment, error) is not var (server, token))
-            {
-                return ExitCodes.Error;
-            }
-
-            if (await ResolveRevisionAsync(parseResult, environment, directory, revisionOptions, error, ct) is not var (branch, commit, mergeRequest))
-            {
-                return ExitCodes.Error;
-            }
-
-            var workspace = new Workspace(directory.FullName);
-            var excluded = parseResult.GetValue(excludeOption) ?? [];
-            var lydius = environment.CreateServer(server, token);
-            output.WriteLine(Headline(workspace, branch, commit, mergeRequest));
-
-            try
-            {
-                var projectRules = await lydius.GetProjectRulesAsync(ct);
-                WriteProjectRules(output, projectRules);
-
-                // The project's exclusions add to --exclude (ADR 0060). Coverage reports are still looked for under the
-                // project's excluded paths (tests/** often holds them), so the search only skips --exclude.
-                var options = new AnalyzerOptions { Exclude = [.. excluded, .. projectRules.AnalysisExclusions ?? []] };
-                var coverageOptions = new CoverageOptions(
-                    new AnalyzerOptions { Exclude = excluded },
-                    new PathExclusions(projectRules.CoverageExclusions));
-
-                var eslintReports = parseResult.GetValue(noESLintOption)
-                    ? []
-                    : FindESLintReports(workspace, coverageOptions.ReportSearch, parseResult.GetValue(eslintOption) ?? [], error);
-
-                var trivyReports = parseResult.GetValue(noTrivyOption)
-                    ? []
-                    : FindReports("--trivy", workspace, coverageOptions.ReportSearch, parseResult.GetValue(trivyOption) ?? [], TrivyAnalyzer.WellKnownNames, error);
-
-                var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(pluginsOption), environment));
-                ScanReport.WritePlugins(output, error, catalog);
-
-                var (sca, findings, snippets) = await AnalyzeAsync(
-                    workspace,
-                    options,
-                    catalog,
-                    projectRules,
-                    lydius,
-                    parseResult.GetValue(solutionOption),
-                    eslintReports,
-                    trivyReports,
-                    collectSnippets: !parseResult.GetValue(noSnippetsOption),
-                    output,
-                    error,
-                    ct);
-
-                var coverage = await CollectCoverageAsync(
-                    parseResult, coverageOption, noCoverageOption, workspace, options, coverageOptions, lydius, branch, mergeRequest, output, error, ct);
-
-                var result = await lydius.UploadAnalysisAsync(
-                    new AnalysisUploadRequest(
-                        branch,
-                        commit,
-                        [.. findings.Select(f => UploadedFinding.From(f, snippets.GetValueOrDefault(f)))],
-                        [.. sca.Dependencies.Select(UploadedDependency.From)],
-                        mergeRequest,
-                        coverage),
-                    ct);
-
-                if (!parseResult.GetValue(noSnippetsOption) && result.FixedCode is { Count: > 0 } fixedCode)
-                {
-                    await UploadFixesAsync(lydius, workspace.RootPath, catalog, projectRules, result.AnalysisId, fixedCode, findings, output, error, ct);
-                }
-
-                ScanReport.WriteFindings(output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
-                ScanReport.WriteResult(output, result);
-
-                var reportTo = new CiReporting(
-                    GitHub: !parseResult.GetValue(noGitHubOption),
-                    GitLab: !parseResult.GetValue(noGitLabOption),
-                    AzureDevOps: !parseResult.GetValue(noAzureDevOpsOption));
-                await ReportToCiAsync(reportTo, environment, workspace.RootPath, commit, findings, result, output, error, ct);
-
-                return result.Gate == GateStatus.Passed ? ExitCodes.Success : ExitCodes.GateFailed;
-            }
-            catch (LydiusServerException ex)
-            {
-                error.WriteLine($"error: {ex.Message}");
-                return ExitCodes.Error;
-            }
-        });
+        var scanOptions = new ScanOptions(
+            pathOption, serverOptions, revisionOptions, excludeOption, noESLintOption, eslintOption, noTrivyOption, trivyOption,
+            pluginsOption, solutionOption, noSnippetsOption, coverageOption, noCoverageOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption);
+        SetScanAction(environment, command, scanOptions);
 
         return command;
     }
+
+    private static void SetScanAction(CliEnvironment environment, Command command, ScanOptions options) =>
+        command.SetAction((parseResult, ct) => RunAsync(parseResult, environment, options, ct));
+
+    private static async Task<int> RunAsync(ParseResult parseResult, CliEnvironment environment, ScanOptions options, CancellationToken ct)
+    {
+        var output = parseResult.InvocationConfiguration.Output;
+        var error = parseResult.InvocationConfiguration.Error;
+        var directory = parseResult.GetRequiredValue(options.Path);
+
+        if (!directory.Exists)
+        {
+            error.WriteLine($"Directory not found: {directory.FullName}");
+            return ExitCodes.Error;
+        }
+
+        if (options.Server.Resolve(parseResult, environment, error) is not var (server, token))
+        {
+            return ExitCodes.Error;
+        }
+
+        if (await ResolveRevisionAsync(parseResult, environment, directory, options.Revision, error, ct) is not var (branch, commit, mergeRequest))
+        {
+            return ExitCodes.Error;
+        }
+
+        var workspace = new Workspace(directory.FullName);
+        var context = new ScanContext(
+            workspace,
+            parseResult.GetValue(options.Exclude) ?? [],
+            environment.CreateServer(server, token),
+            branch,
+            commit,
+            mergeRequest,
+            output,
+            error);
+        output.WriteLine(Headline(workspace, branch, commit, mergeRequest));
+
+        try
+        {
+            return await ExecuteScanAsync(parseResult, environment, options, context, ct);
+        }
+        catch (LydiusServerException ex)
+        {
+            error.WriteLine($"error: {ex.Message}");
+            return ExitCodes.Error;
+        }
+    }
+
+    private static async Task<int> ExecuteScanAsync(
+        ParseResult parseResult, CliEnvironment environment, ScanOptions options, ScanContext context, CancellationToken ct)
+    {
+        var projectRules = await context.Server.GetProjectRulesAsync(ct);
+        WriteProjectRules(context.Output, projectRules);
+
+        // The project's exclusions add to --exclude (ADR 0060). Coverage reports are still looked for under the
+        // project's excluded paths (tests/** often holds them), so the search only skips --exclude.
+        var analyzerOptions = new AnalyzerOptions { Exclude = [.. context.Excluded, .. projectRules.AnalysisExclusions ?? []] };
+        var coverageOptions = new CoverageOptions(
+            new AnalyzerOptions { Exclude = context.Excluded },
+            new PathExclusions(projectRules.CoverageExclusions));
+
+        var eslintReports = parseResult.GetValue(options.NoESLint)
+            ? []
+            : FindESLintReports(context.Workspace, coverageOptions.ReportSearch, parseResult.GetValue(options.ESLint) ?? [], context.Error);
+
+        var trivyReports = parseResult.GetValue(options.NoTrivy)
+            ? []
+            : FindReports("--trivy", context.Workspace, coverageOptions.ReportSearch, parseResult.GetValue(options.Trivy) ?? [], TrivyAnalyzer.WellKnownNames, context.Error);
+
+        var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(options.Plugins), environment));
+        ScanReport.WritePlugins(context.Output, context.Error, catalog);
+
+        var (sca, findings, snippets) = await AnalyzeAsync(
+            context.Workspace,
+            analyzerOptions,
+            catalog,
+            projectRules,
+            context.Server,
+            parseResult.GetValue(options.Solution),
+            eslintReports,
+            trivyReports,
+            collectSnippets: !parseResult.GetValue(options.NoSnippets),
+            context.Output,
+            context.Error,
+            ct);
+
+        var coverage = await CollectCoverageAsync(
+            parseResult,
+            options.Coverage,
+            options.NoCoverage,
+            context.Workspace,
+            analyzerOptions,
+            coverageOptions,
+            context.Server,
+            context.Branch,
+            context.MergeRequest,
+            context.Output,
+            context.Error,
+            ct);
+
+        var result = await context.Server.UploadAnalysisAsync(
+            new AnalysisUploadRequest(
+                context.Branch,
+                context.Commit,
+                [.. findings.Select(f => UploadedFinding.From(f, snippets.GetValueOrDefault(f)))],
+                [.. sca.Dependencies.Select(UploadedDependency.From)],
+                context.MergeRequest,
+                coverage),
+            ct);
+
+        if (!parseResult.GetValue(options.NoSnippets) && result.FixedCode is { Count: > 0 } fixedCode)
+        {
+            await UploadFixesAsync(context.Server, context.Workspace.RootPath, catalog, projectRules, result.AnalysisId, fixedCode, findings,
+                context.Output, context.Error, ct);
+        }
+
+        ScanReport.WriteFindings(context.Output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
+        ScanReport.WriteResult(context.Output, result);
+
+        var reportTo = new CiReporting(
+            GitHub: !parseResult.GetValue(options.NoGitHub),
+            GitLab: !parseResult.GetValue(options.NoGitLab),
+            AzureDevOps: !parseResult.GetValue(options.NoAzureDevOps));
+        await ReportToCiAsync(reportTo, environment, context.Workspace.RootPath, context.Commit, findings, result, context.Output, context.Error, ct);
+
+        return result.Gate == GateStatus.Passed ? ExitCodes.Success : ExitCodes.GateFailed;
+    }
+
+    private sealed record ScanOptions(
+        Option<DirectoryInfo> Path,
+        ServerOptions Server,
+        RevisionOptions Revision,
+        Option<string[]> Exclude,
+        Option<bool> NoESLint,
+        Option<string[]> ESLint,
+        Option<bool> NoTrivy,
+        Option<string[]> Trivy,
+        Option<DirectoryInfo?> Plugins,
+        Option<string?> Solution,
+        Option<bool> NoSnippets,
+        Option<string[]> Coverage,
+        Option<bool> NoCoverage,
+        Option<bool> NoGitHub,
+        Option<bool> NoGitLab,
+        Option<bool> NoAzureDevOps);
+
+    private sealed record ScanContext(
+        Workspace Workspace,
+        string[] Excluded,
+        ILydiusServer Server,
+        string Branch,
+        string Commit,
+        MergeRequestRef? MergeRequest,
+        TextWriter Output,
+        TextWriter Error);
 
     /// <summary>The coverage to upload, unless <c>--no-coverage</c> (ADR 0051).</summary>
     private static async Task<UploadedCoverage?> CollectCoverageAsync(
