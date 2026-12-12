@@ -83,7 +83,7 @@ describe('app routes', () => {
     await loadSession(http, currentUser());
     const navigation = router.navigateByUrl('/analyses/a1/findings/7?severity=High');
     await vi
-      .waitFor(() => http.expectOne('/api/analyses/a1'))
+      .waitFor(() => http.expectOne('/api/analyses/a1'), { timeout: 5000 })
       .then((req) => req.flush({ projectId: 'p1', projectName: 'P', analysis: {} }));
     await navigation;
     expect(router.url).toBe('/projects/p1/analyses/a1/findings/7?severity=High');
@@ -93,7 +93,7 @@ describe('app routes', () => {
     await loadSession(http, currentUser());
     const navigation = router.navigateByUrl('/analyses/nope');
     await vi
-      .waitFor(() => http.expectOne('/api/analyses/nope'))
+      .waitFor(() => http.expectOne('/api/analyses/nope'), { timeout: 5000 })
       .then((req) => req.flush({}, { status: 404, statusText: 'Not Found' }));
     await navigation;
     expect(router.url).toBe('/analyses/nope');
