@@ -246,6 +246,38 @@ public sealed record ProjectHealth(
 /// <summary>An analysis of any project and branch, for the home page's list of recent scans.</summary>
 public sealed record RecentAnalysis(AnalysisSummary Analysis, Guid ProjectId, string ProjectName);
 
+/// <summary>Which advisories <c>GET /api/vulnerabilities</c> lists.</summary>
+public enum FeedScope
+{
+    /// <summary>Every synced advisory (the default).</summary>
+    All,
+
+    /// <summary>Only the advisories open on a project's latest main-branch analysis.</summary>
+    Projects,
+}
+
+/// <summary>A project whose latest main-branch analysis has an advisory open.</summary>
+/// <param name="Message">The finding's message: the package and version affected, and the fixed versions.</param>
+/// <param name="IsNew">The latest scan reported it for the first time.</param>
+public sealed record AffectedProject(
+    Guid ProjectId,
+    string ProjectName,
+    Guid AnalysisId,
+    long FindingId,
+    string Message,
+    bool IsNew);
+
+/// <summary>An advisory of the home page's vulnerability feed.</summary>
+/// <param name="AdvisoryId">OSV id, e.g. GHSA-xxxx-xxxx-xxxx.</param>
+/// <param name="Published">When the advisory was published, or null when unknown.</param>
+/// <param name="Affected">The projects it is open in; empty when none of them is affected.</param>
+public sealed record VulnerabilityFeedItem(
+    string AdvisoryId,
+    string? Summary,
+    Severity Severity,
+    DateTimeOffset? Published,
+    IReadOnlyList<AffectedProject> Affected);
+
 /// <summary>One day (UTC) of the home page's charts.</summary>
 /// <param name="OpenIssues">Findings of each project's latest main-branch analysis made by the end of the day, summed.</param>
 /// <param name="PassedAnalyses">Analyses of any branch made that day whose gate passed.</param>

@@ -14,6 +14,7 @@ import { compactNumber } from '../../../../components/charts/chart-scale';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import {
   BarPart,
   ChartSeries,
@@ -25,7 +26,13 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
 import { FindingKind } from '../../../analyses/models/finding.model';
 import { ProjectsService } from '../../../projects/services/projects.service';
-import { OVERVIEW_RANGES, ProjectHealth, SeverityCount } from '../../models/overview.model';
+import {
+  DEFAULT_FEED_SCOPE,
+  FeedScope,
+  OVERVIEW_RANGES,
+  ProjectHealth,
+  SeverityCount,
+} from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
 import { ProjectHealthPanelComponent } from '../project-health-panel/project-health-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
@@ -65,7 +72,9 @@ function openOf(project: ProjectHealth): number {
  * `/?days=30`: the status of every project at a glance. Top to bottom: headline numbers (gates,
  * open issues, scans, active branches), where the open issues and advisories are (by project, severity and kind),
  * how they and the scans evolve over the chosen range, then what needs attention now: the failing
- * gates and the latest analyses (ADR 0028). The full, filterable list is `/projects`.
+ * gates and the latest analyses (ADR 0028), then a feed of the newest advisories: all of them, or only
+ * those open on the main branches (ADR 0065).
+ * The full, filterable list is `/projects`.
  */
 @Component({
   selector: 'app-home-page',
@@ -81,6 +90,7 @@ function openOf(project: ProjectHealth): number {
     ProjectHealthPanelComponent,
     ProjectPickerComponent,
     SegmentedBarComponent,
+    SeverityBadgeComponent,
     ShortShaPipe,
   ],
   templateUrl: './home-page.component.html',
@@ -100,7 +110,16 @@ export class HomePageComponent {
   protected readonly ranges = OVERVIEW_RANGES;
   protected readonly gateSeries = GATE_SERIES;
   protected readonly format = compactNumber;
-  protected readonly overview = inject(OverviewService).overview(this.days);
+  private readonly overviewService = inject(OverviewService);
+  protected readonly overview = this.overviewService.overview(this.days);
+  /** Which advisories the vulnerability feed lists: all of them, or those affecting the projects. */
+  protected readonly feedScope = signal<FeedScope>(DEFAULT_FEED_SCOPE);
+  protected readonly feedScopes: readonly { readonly scope: FeedScope; readonly label: string }[] =
+    [
+      { scope: 'all', label: 'All advisories' },
+      { scope: 'projects', label: 'Affecting my projects' },
+    ];
+  protected readonly feed = this.overviewService.vulnerabilities(this.feedScope);
   /** Only for the branches and merge requests in use, which the overview leaves out. */
   private readonly projects = inject(ProjectsService).projects();
 
@@ -234,6 +253,10 @@ export class HomePageComponent {
       scansPerDay,
     };
   });
+
+  protected selectFeedScope(scope: FeedScope): void {
+    this.feedScope.set(scope);
+  }
 
   protected selectRange(days: number): void {
     void this.router.navigate([], {

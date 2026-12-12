@@ -12,12 +12,16 @@ internal static class OverviewEndpoints
     public const int DefaultDays = 30;
     public const int MaxDays = 90;
     public const int RecentAnalysisCount = 8;
+    public const int VulnerabilityFeedCount = 10;
     public const int DefaultTrendLimit = 30;
     public const int MaxTrendLimit = 100;
 
     public static RouteGroupBuilder MapOverviewEndpoints(this RouteGroupBuilder api)
     {
         api.MapGet("/overview", GetOverviewAsync);
+
+        // The newest advisories: all synced ones, or only those open on a project's main branch.
+        api.MapGet("/vulnerabilities", GetVulnerabilityFeedAsync);
 
         // A branch's latest analyses, oldest first, with their findings per severity: the project page's chart.
         api.MapGet("/branches/{id:guid}/trend", async (Guid id, int? limit, LydiusDbContext db, CancellationToken ct) =>
@@ -91,6 +95,86 @@ internal static class OverviewEndpoints
             .GroupBy(c => c.Severity)
             .OrderByDescending(g => g.Key)
             .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+
+    /// <summary>
+    /// The feed, newest published first (unknown dates last), then most severe. Each advisory lists the projects whose
+    /// latest main-branch analysis has it open (dismissed findings do not count, ADR 0033). Withdrawn advisories never show.
+    /// </summary>
+    private static async Task<IResult> GetVulnerabilityFeedAsync(
+        string? scope,
+        LydiusDbContext db,
+        CancellationToken ct)
+    {
+        var feedScope = scope switch
+        {
+            null => FeedScope.All,
+            _ when string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase) => FeedScope.All,
+            _ when string.Equals(scope, "projects", StringComparison.OrdinalIgnoreCase) => FeedScope.Projects,
+            _ => (FeedScope?)null,
+        };
+        if (feedScope is null)
+        {
+            return Results.BadRequest();
+        }
+
+        var latestMain = await db.Projects
+            .AsNoTracking()
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                AnalysisId = db.Analyses
+                    .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain)
+                    .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                    .Select(a => (Guid?)a.Id)
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+        var projectOfAnalysis = latestMain
+            .Where(p => p.AnalysisId is not null)
+            .ToDictionary(p => p.AnalysisId!.Value, p => (p.Id, p.Name));
+        var analysisIds = projectOfAnalysis.Keys.ToList();
+        var openFindings = db.Findings
+            .AsNoTracking()
+            .Where(f => analysisIds.Contains(f.AnalysisId) && f.Kind == FindingKind.Sca)
+            .NotDismissed(db);
+
+        var advisories = db.Advisories.AsNoTracking().Where(a => a.Withdrawn == null);
+        if (feedScope == FeedScope.Projects)
+        {
+            var openIds = await openFindings.Select(f => f.RuleId).Distinct().ToListAsync(ct);
+            advisories = advisories.Where(a => openIds.Contains(a.Id));
+        }
+
+        var page = await advisories
+            .OrderBy(a => a.Published == null).ThenByDescending(a => a.Published).ThenByDescending(a => a.Severity).ThenBy(a => a.Id)
+            .Take(VulnerabilityFeedCount)
+            .Select(a => new { a.Id, a.Summary, a.Severity, a.Published })
+            .ToListAsync(ct);
+        var pageIds = page.Select(a => a.Id).ToList();
+        var affected = (await openFindings
+                .Where(f => pageIds.Contains(f.RuleId))
+                .OrderBy(f => f.Id)
+                .Select(f => new { f.Id, f.AnalysisId, f.RuleId, f.Message, f.IsNew })
+                .ToListAsync(ct))
+            .ToLookup(f => f.RuleId);
+
+        IReadOnlyList<VulnerabilityFeedItem> feed = [.. page.Select(a => new VulnerabilityFeedItem(
+            a.Id,
+            a.Summary,
+            a.Severity,
+            a.Published,
+            [.. affected[a.Id]
+                .Select(f => new AffectedProject(
+                    projectOfAnalysis[f.AnalysisId].Id,
+                    projectOfAnalysis[f.AnalysisId].Name,
+                    f.AnalysisId,
+                    f.Id,
+                    f.Message,
+                    f.IsNew))
+                .OrderBy(p => p.ProjectName, StringComparer.OrdinalIgnoreCase)]))];
+        return Results.Ok(feed);
+    }
 
     private static async Task<Overview> GetOverviewAsync(int? days, LydiusDbContext db, TimeProvider time, CancellationToken ct)
     {
@@ -203,5 +287,4 @@ internal static class OverviewEndpoints
             [.. recent.Select(r => new RecentAnalysis(r.Summary, r.ProjectId, r.ProjectName))],
             SeverityCounts(counts.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))));
     }
-
 }
