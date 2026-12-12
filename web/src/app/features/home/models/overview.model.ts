@@ -35,6 +35,35 @@ export interface RecentAnalysis {
   readonly projectName: string;
 }
 
+/** A project whose latest main-branch analysis has an advisory open. */
+export interface AffectedProject {
+  readonly projectId: string;
+  readonly projectName: string;
+  readonly analysisId: string;
+  readonly findingId: number;
+  /** The affected package and version, and the fixed versions. */
+  readonly message: string;
+  /** First reported by the project's latest scan. */
+  readonly isNew: boolean;
+}
+
+/** One advisory of the vulnerability feed. */
+export interface VulnerabilityFeedItem {
+  /** OSV id, e.g. `GHSA-xxxx-xxxx-xxxx`. */
+  readonly advisoryId: string;
+  readonly summary: string | null;
+  readonly severity: Severity;
+  /** When the advisory was published; null when unknown. */
+  readonly published: string | null;
+  /** The projects it is open in; empty when it affects none of them. */
+  readonly affected: readonly AffectedProject[];
+}
+
+/** Which advisories the feed lists: every synced one, or those open on a project's main branch. */
+export type FeedScope = 'all' | 'projects';
+
+export const DEFAULT_FEED_SCOPE: FeedScope = 'all';
+
 /** `GET /api/overview?days=30`: status across projects. */
 export interface Overview {
   readonly days: number;

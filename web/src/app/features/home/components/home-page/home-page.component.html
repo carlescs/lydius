@@ -370,6 +370,96 @@
           }
         </div>
       </div>
+
+      <!-- The newest advisories: all of them, or those open on the main branches. -->
+      <div class="min-w-0">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2>Vulnerability feed</h2>
+          <div
+            class="inline-flex rounded-md border border-line p-0.5"
+            role="group"
+            aria-label="Vulnerability feed scope"
+          >
+            @for (option of feedScopes; track option.scope) {
+              <button
+                type="button"
+                class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
+                [class]="
+                  option.scope === feedScope()
+                    ? 'bg-surface-muted text-fg'
+                    : 'text-fg-muted hover:text-fg'
+                "
+                [attr.aria-pressed]="option.scope === feedScope()"
+                (click)="selectFeedScope(option.scope)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (feed.error()) {
+          <app-load-error (retry)="feed.reload()"
+            >Could not load the vulnerability feed.</app-load-error
+          >
+        } @else if (feed.hasValue()) {
+          @if (feed.value().length === 0) {
+            <p class="message">
+              @if (feedScope() === 'all') {
+                No advisories have been synced yet.
+              } @else {
+                No dependency vulnerabilities are open on your main branches.
+              }
+            </p>
+          } @else {
+            <ul
+              class="flex flex-col divide-y divide-line border-y border-line"
+              aria-label="Vulnerability feed"
+              [class.opacity-60]="feed.isLoading()"
+            >
+              @for (item of feed.value(); track item.advisoryId) {
+                <li class="flex items-start justify-between gap-3 py-2.5">
+                  <div class="min-w-0">
+                    <span class="font-medium break-words">{{ item.advisoryId }}</span>
+                    @if (item.summary) {
+                      <p class="break-words">{{ item.summary }}</p>
+                    }
+                    @for (a of item.affected; track a.findingId) {
+                      <p class="sub break-words">
+                        <a [routerLink]="['/projects', a.projectId]">{{ a.projectName }}</a>
+                        ·
+                        <a
+                          [routerLink]="[
+                            '/projects',
+                            a.projectId,
+                            'analyses',
+                            a.analysisId,
+                            'findings',
+                            a.findingId,
+                          ]"
+                          >{{ a.message }}</a
+                        >
+                        @if (a.isNew) {
+                          · new
+                        }
+                      </p>
+                    } @empty {
+                      <p class="sub">Does not affect your projects.</p>
+                    }
+                  </div>
+                  <div class="flex shrink-0 flex-col items-end gap-0.5">
+                    <app-severity-badge [severity]="item.severity" />
+                    @if (item.published) {
+                      <span class="sub">{{ item.published | when }}</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <app-skeleton />
+        }
+      </div>
     }
   } @else {
     <app-skeleton />

@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
 import { ProjectSummary } from '../../../projects/models/project.model';
-import { Overview } from '../../models/overview.model';
+import { Overview, VulnerabilityFeedItem } from '../../models/overview.model';
 import { HomePageComponent } from './home-page.component';
 
 describe('HomePageComponent', () => {
@@ -80,6 +80,7 @@ describe('HomePageComponent', () => {
   async function render(
     response: Overview = overview,
     days?: string,
+    feed: VulnerabilityFeedItem[] = [],
   ): Promise<ComponentFixture<HomePageComponent>> {
     const fixture = TestBed.createComponent(HomePageComponent);
     if (days) fixture.componentRef.setInput('days', days);
@@ -89,8 +90,15 @@ describe('HomePageComponent', () => {
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
     http.expectOne('/api/projects').flush(projects);
+    expectFeed('all').flush(feed);
     await fixture.whenStable();
     return fixture;
+  }
+
+  function expectFeed(scope: string) {
+    const request = http.expectOne((r) => r.url === '/api/vulnerabilities');
+    expect(request.request.params.get('scope')).toBe(scope);
+    return request;
   }
 
   const text = (element: Element | null | undefined) =>
@@ -161,6 +169,95 @@ describe('HomePageComponent', () => {
     expect(text(items[0])).toContain('1 new critical issue');
     expect(text(items[0])).toContain('4 open');
     expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')).toBeTruthy();
+  });
+
+  const feed: VulnerabilityFeedItem[] = [
+    {
+      advisoryId: 'GHSA-new',
+      summary: 'Prototype pollution in qs',
+      severity: 'High',
+      published: '2026-12-10T08:00:00Z',
+      affected: [
+        {
+          projectId: 'p-zeta',
+          projectName: 'zeta',
+          analysisId: 'a2',
+          findingId: 7,
+          message: 'qs 1.0.0 is affected by GHSA-new. Fixed in 1.0.1.',
+          isNew: true,
+        },
+      ],
+    },
+    {
+      advisoryId: 'GHSA-other',
+      summary: null,
+      severity: 'Low',
+      published: null,
+      affected: [],
+    },
+  ];
+
+  const feedButtons = (element: HTMLElement) => [
+    ...element.querySelectorAll<HTMLButtonElement>(
+      '[aria-label="Vulnerability feed scope"] button',
+    ),
+  ];
+
+  it('lists every advisory by default, with the projects they affect', async () => {
+    const element = (await render(overview, undefined, feed)).nativeElement as HTMLElement;
+
+    expect(feedButtons(element).map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['All advisories', 'true'],
+      ['Affecting my projects', 'false'],
+    ]);
+    const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
+    expect(items.length).toBe(2);
+    expect(text(items[0])).toContain('GHSA-new');
+    expect(text(items[0])).toContain('Prototype pollution in qs');
+    expect(text(items[0])).toContain('High');
+    expect(items[0].querySelector('a[href="/projects/p-zeta"]')?.textContent).toContain('zeta');
+    expect(
+      items[0].querySelector('a[href="/projects/p-zeta/analyses/a2/findings/7"]')?.textContent,
+    ).toContain('qs 1.0.0 is affected by GHSA-new. Fixed in 1.0.1.');
+    expect(text(items[0])).toContain('· new');
+    expect(text(items[1])).toContain('GHSA-other');
+    expect(text(items[1])).toContain('Does not affect your projects.');
+  });
+
+  it('switches the feed to the advisories affecting the projects', async () => {
+    const fixture = await render(overview, undefined, feed);
+    const element = fixture.nativeElement as HTMLElement;
+
+    feedButtons(element)[1].click();
+    fixture.detectChanges();
+    TestBed.tick();
+    expectFeed('projects').flush([feed[0]]);
+    await fixture.whenStable();
+
+    expect(feedButtons(element).map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+    ]);
+    const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
+    expect(items.map((i) => text(i)?.includes('GHSA-new'))).toEqual([true]);
+  });
+
+  it('says so when there is no advisory', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[aria-label="Vulnerability feed"]')).toBeNull();
+    expect(element.textContent).toContain('No advisories have been synced yet.');
+
+    feedButtons(element)[1].click();
+    fixture.detectChanges();
+    TestBed.tick();
+    expectFeed('projects').flush([]);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(
+      'No dependency vulnerabilities are open on your main branches.',
+    );
   });
 
   it('says so when every project passes', async () => {
