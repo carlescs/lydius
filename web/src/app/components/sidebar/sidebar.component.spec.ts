@@ -68,7 +68,7 @@ describe('SidebarComponent', () => {
     expect(version().getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('lists the main pages for non-admin users without settings', async () => {
+  it('lists the main pages for non-admin users without tasks and settings', async () => {
     await render(true, false);
     expect(linkTexts()).toEqual(['Overview', 'Projects']);
     expect(element.querySelector('a[href="/settings"]')).toBeNull();
@@ -76,7 +76,7 @@ describe('SidebarComponent', () => {
 
   it('shows admins the main settings at the bottom of the sidebar', async () => {
     await render(true);
-    expect(linkTexts()).toEqual(['Overview', 'Projects']);
+    expect(linkTexts()).toEqual(['Overview', 'Projects', 'Tasks']);
     const settingsLink = element.querySelector<HTMLAnchorElement>('a[href="/settings"]')!;
     expect(settingsLink).toBeTruthy();
     expect(settingsLink.closest('nav[aria-label="Main"]')).toBeNull();

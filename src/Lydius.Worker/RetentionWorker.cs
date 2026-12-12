@@ -1,18 +1,22 @@
 using Lydius.Data;
+using Lydius.Worker.Tasks;
 using Microsoft.Extensions.Options;
 
 namespace Lydius.Worker;
 
 /// <summary>Periodically removes expired branches (ADR 0061), expired historical analyses and unreferenced snapshots and content blobs.</summary>
 internal sealed partial class RetentionWorker(
-    IServiceScopeFactory scopes, IOptions<RetentionOptions> options, TimeProvider time, ILogger<RetentionWorker> logger)
+    IServiceScopeFactory scopes, IOptions<RetentionOptions> options, ScheduledTaskReporter reporter, TimeProvider time, ILogger<RetentionWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        const string name = ScheduledTaskDefinition.RetentionName;
+        await reporter.RegisterAsync(ScheduledTaskDefinition.Retention(options.Value.Interval), stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
             TimeSpan delay;
+            await reporter.StartedAsync(name, stoppingToken);
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
@@ -23,11 +27,17 @@ internal sealed partial class RetentionWorker(
                 }
 
                 delay = options.Value.Interval;
+                await reporter.SucceededAsync(
+                    name,
+                    $"Removed {result.DeletedBranches} branches, {result.DeletedAnalyses} analyses, {result.DeletedDependencySnapshots} dependency snapshots and {result.DeletedContentBlobs} content blobs.",
+                    delay,
+                    stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 delay = options.Value.RetryDelay;
                 LogCleanupFailed(logger, ex, delay);
+                await reporter.FailedAsync(name, ex, delay, stoppingToken);
             }
 
             await Task.Delay(delay, time, stoppingToken);

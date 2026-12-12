@@ -24,6 +24,9 @@ internal sealed partial class LiveUpdates(IHubContext<LiveHub> hub, ILogger<Live
     /// <summary>Server-wide settings that affect results, such as the default quality gate.</summary>
     public const string SettingsKind = "settings";
 
+    /// <summary>The worker started, finished or failed a scheduled task (ADR 0066).</summary>
+    public const string TasksKind = "tasks";
+
     /// <summary>Sends the change to every connected dashboard. Never throws: a missed update must not fail the request that caused it.</summary>
     public async Task PublishAsync(string kind, Guid? projectId = null)
     {

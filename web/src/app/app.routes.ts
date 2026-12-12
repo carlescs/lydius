@@ -1,5 +1,10 @@
 import { Routes } from '@angular/router';
-import { setupCompleteGuard, setupRequiredGuard, signedInGuard } from './guards/auth.guard';
+import {
+  adminGuard,
+  setupCompleteGuard,
+  setupRequiredGuard,
+  signedInGuard,
+} from './guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -35,6 +40,11 @@ export const routes: Routes = [
             path: 'projects',
             loadChildren: () =>
               import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
+          },
+          {
+            path: 'tasks',
+            canActivate: [adminGuard],
+            loadChildren: () => import('./features/tasks/tasks.routes').then((m) => m.TASKS_ROUTES),
           },
           {
             // Analyses live under their project; these are the old links (ADR 0059).

@@ -55,6 +55,18 @@ describe('app routes', () => {
     expect(router.url).toBe('/');
   });
 
+  it('opens the tasks for admins', async () => {
+    await loadSession(http, currentUser());
+    await router.navigateByUrl('/tasks');
+    expect(router.url).toBe('/tasks');
+  });
+
+  it('keeps other users out of the tasks', async () => {
+    await loadSession(http, currentUser({ isAdmin: false }));
+    await router.navigateByUrl('/tasks');
+    expect(router.url).toBe('/');
+  });
+
   it('sends the old management pages to their place in the settings', async () => {
     await loadSession(http, currentUser());
     await router.navigateByUrl('/users');
