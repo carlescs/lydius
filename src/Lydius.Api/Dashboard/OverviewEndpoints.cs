@@ -172,7 +172,8 @@ internal static class OverviewEndpoints
                     f.Id,
                     f.Message,
                     f.IsNew))
-                .OrderBy(p => p.ProjectName, StringComparer.OrdinalIgnoreCase)]))];
+                .OrderBy(p => p.ProjectName, StringComparer.OrdinalIgnoreCase)],
+            Core.Rules.RuleCatalog.AdvisoryHelpUri(a.Id)))];
         return Results.Ok(feed);
     }
 

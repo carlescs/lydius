@@ -1,6 +1,7 @@
 using Lydius.Data;
 using Lydius.Worker;
 using Lydius.Worker.Osv;
+using Lydius.Worker.Tasks;
 using Microsoft.Extensions.Options;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -14,6 +15,7 @@ builder.Services.AddHttpClient<OsvClient>((services, http) =>
     http.BaseAddress = services.GetRequiredService<IOptions<AdvisorySyncOptions>>().Value.BaseUrl;
     http.Timeout = TimeSpan.FromMinutes(10); // all.zip for npm is a few hundred MB
 });
+builder.Services.AddSingleton<ScheduledTaskReporter>();
 builder.Services.AddScoped<AdvisoryStore>();
 builder.Services.AddScoped<AdvisorySyncService>();
 builder.Services.AddScoped<RetentionCleanupService>();

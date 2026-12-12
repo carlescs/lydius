@@ -11,6 +11,7 @@ using Lydius.Api.Mcp;
 using Lydius.Api.Notifications;
 using Lydius.Api.Oidc;
 using Lydius.Api.Rules;
+using Lydius.Api.Tasks;
 using Lydius.Api.Users;
 using Lydius.Data;
 using Lydius.Plugins;
@@ -66,6 +67,8 @@ builder.Services.AddHostedService<PushNotificationWorker>();
 // Live updates to the dashboard over SignalR (ADR 0056).
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<LiveUpdates>();
+// The worker's scheduled tasks reach the dashboard through PostgreSQL NOTIFY and the live hub (ADR 0066).
+builder.Services.AddHostedService<ScheduledTaskListener>();
 builder.Services.AddRateLimiter(options =>
 {
     // Slows password guessing: a few sign-in attempts per minute and client address.
@@ -104,6 +107,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 
 app.MapHealthEndpoints();
 app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapOidcEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
+app.MapGroup("/api").MapScheduledTaskEndpoints();
 app.MapHub<LiveHub>(LiveHub.Path);
 app.MapLydiusMcp();
 app.MapWebApp();

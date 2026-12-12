@@ -177,6 +177,7 @@ describe('HomePageComponent', () => {
       summary: 'Prototype pollution in qs',
       severity: 'High',
       published: '2026-12-10T08:00:00Z',
+      helpUri: 'https://osv.dev/vulnerability/GHSA-new',
       affected: [
         {
           projectId: 'p-zeta',
@@ -220,6 +221,9 @@ describe('HomePageComponent', () => {
       items[0].querySelector('a[href="/projects/p-zeta/analyses/a2/findings/7"]')?.textContent,
     ).toContain('qs 1.0.0 is affected by GHSA-new. Fixed in 1.0.1.');
     expect(text(items[0])).toContain('· new');
+    const link = items[0].querySelector('a[href="https://osv.dev/vulnerability/GHSA-new"]');
+    expect(link?.textContent).toContain('GHSA-new');
+    expect(link?.getAttribute('target')).toBe('_blank');
     expect(text(items[1])).toContain('GHSA-other');
     expect(text(items[1])).toContain('Does not affect your projects.');
   });

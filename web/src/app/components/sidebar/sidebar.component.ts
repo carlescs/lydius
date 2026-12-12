@@ -83,10 +83,14 @@ export class SidebarComponent {
   /** A closed drawer is off screen: keep it out of the tab order and the accessibility tree. */
   protected readonly offscreen = computed(() => !this.sidebar.isDesktop() && !this.drawerOpen());
 
-  protected readonly navItems: readonly NavItem[] = [
+  /** The main pages; the worker's tasks are for admins only. */
+  protected readonly navItems = computed<readonly NavItem[]>(() => [
     { label: 'Overview', path: '/', icon: 'home', exact: true },
     { label: 'Projects', path: '/projects', icon: 'folder', exact: false },
-  ];
+    ...(this.isAdmin()
+      ? [{ label: 'Tasks', path: '/tasks', icon: 'clock', exact: false } as const]
+      : []),
+  ]);
 
   constructor() {
     const navigations = this.router.events

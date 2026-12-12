@@ -57,6 +57,8 @@ export interface VulnerabilityFeedItem {
   readonly published: string | null;
   /** The projects it is open in; empty when it affects none of them. */
   readonly affected: readonly AffectedProject[];
+  /** The page that explains the advisory. */
+  readonly helpUri?: string | null;
 }
 
 /** Which advisories the feed lists: every synced one, or those open on a project's main branch. */

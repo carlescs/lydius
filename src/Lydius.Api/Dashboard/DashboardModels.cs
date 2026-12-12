@@ -271,12 +271,14 @@ public sealed record AffectedProject(
 /// <param name="AdvisoryId">OSV id, e.g. GHSA-xxxx-xxxx-xxxx.</param>
 /// <param name="Published">When the advisory was published, or null when unknown.</param>
 /// <param name="Affected">The projects it is open in; empty when none of them is affected.</param>
+/// <param name="HelpUri">The page that explains the advisory.</param>
 public sealed record VulnerabilityFeedItem(
     string AdvisoryId,
     string? Summary,
     Severity Severity,
     DateTimeOffset? Published,
-    IReadOnlyList<AffectedProject> Affected);
+    IReadOnlyList<AffectedProject> Affected,
+    string? HelpUri = null);
 
 /// <summary>One day (UTC) of the home page's charts.</summary>
 /// <param name="OpenIssues">Findings of each project's latest main-branch analysis made by the end of the day, summed.</param>

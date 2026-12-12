@@ -1,0 +1,86 @@
+<div class="flex flex-col gap-4">
+  <app-page-header>
+    <h1 pageTitle>Scheduled tasks</h1>
+    <span pageSubtitle>What the worker runs in the background. Updates as it happens.</span>
+  </app-page-header>
+
+  @if (tasks.error()) {
+    <app-load-error (retry)="tasks.reload()">Could not load the scheduled tasks.</app-load-error>
+  } @else if (!tasks.hasValue()) {
+    <app-skeleton />
+  } @else if (rows().length === 0) {
+    <p class="card message" data-testid="tasks-empty">
+      The worker has not reported any tasks yet. Is it running?
+    </p>
+  } @else {
+    <ul class="flex flex-col gap-3" data-testid="tasks">
+      @for (row of rows(); track row.task.name) {
+        <li class="card flex flex-col gap-3" [attr.data-task]="row.task.name">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="flex min-w-0 flex-col gap-1">
+              <h2 class="break-words">{{ row.task.title }}</h2>
+              <p class="message text-sm">
+                {{ row.task.description }}
+                @if (row.interval) {
+                  <span class="whitespace-nowrap">Runs {{ row.interval }}.</span>
+                }
+              </p>
+            </div>
+            <span
+              class="inline-block rounded-full px-2 text-[0.8125rem] font-semibold whitespace-nowrap"
+              [class]="row.badgeClass"
+              data-testid="task-state"
+              >{{ row.label }}</span
+            >
+          </div>
+
+          <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt class="sub">{{ row.state === 'running' ? 'Started' : 'Last run' }}</dt>
+              <dd>
+                @if (row.task.lastStartedAt) {
+                  {{ row.task.lastStartedAt | when }}
+                  @if (row.duration && row.state !== 'running') {
+                    <span class="sub">({{ row.duration }})</span>
+                  }
+                } @else {
+                  Never
+                }
+              </dd>
+            </div>
+            <div>
+              <dt class="sub">Next run</dt>
+              <dd>
+                @if (row.state === 'running') {
+                  When this run is done
+                } @else if (row.task.nextRunAt) {
+                  {{ row.task.nextRunAt | when }}
+                } @else {
+                  Not planned yet
+                }
+              </dd>
+            </div>
+            <div>
+              <dt class="sub">Result</dt>
+              <dd class="break-words">
+                @if (row.task.lastError) {
+                  <span class="text-danger" role="alert">{{ row.task.lastError }}</span>
+                } @else if (row.task.lastSummary) {
+                  {{ row.task.lastSummary }}
+                } @else {
+                  Nothing yet
+                }
+              </dd>
+            </div>
+          </dl>
+
+          @if (row.state === 'overdue') {
+            <p class="message-error text-sm" data-testid="task-overdue">
+              This task should have started by now. Check that the worker is running.
+            </p>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

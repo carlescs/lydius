@@ -43,6 +43,8 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
 
     public DbSet<AdvisorySyncState> AdvisorySyncStates => Set<AdvisorySyncState>();
 
+    public DbSet<ScheduledTask> ScheduledTasks => Set<ScheduledTask>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<UserPasskey> UserPasskeys => Set<UserPasskey>();
@@ -366,6 +368,19 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             state.ToTable("advisory_sync_states");
             state.HasKey(s => s.Ecosystem);
             state.Property(s => s.Ecosystem).HasConversion<short>();
+        });
+
+        modelBuilder.Entity<ScheduledTask>(task =>
+        {
+            task.ToTable("scheduled_tasks");
+            task.HasKey(t => t.Name);
+            task.Property(t => t.Name).HasMaxLength(ScheduledTask.MaxNameLength);
+            task.Property(t => t.Title).HasMaxLength(ScheduledTask.MaxTitleLength);
+            task.Property(t => t.Description).HasMaxLength(ScheduledTask.MaxDescriptionLength);
+            task.Property(t => t.Status).HasConversion<short>();
+            task.Property(t => t.LastOutcome).HasConversion<short?>();
+            task.Property(t => t.LastSummary).HasMaxLength(ScheduledTask.MaxSummaryLength);
+            task.Property(t => t.LastError).HasMaxLength(ScheduledTask.MaxErrorLength);
         });
 
         modelBuilder.Entity<Entities.PackageMetadata>(meta =>

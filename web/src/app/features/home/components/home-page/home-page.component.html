@@ -419,7 +419,17 @@
               @for (item of feed.value(); track item.advisoryId) {
                 <li class="flex items-start justify-between gap-3 py-2.5">
                   <div class="min-w-0">
-                    <span class="font-medium break-words">{{ item.advisoryId }}</span>
+                    @if (item.helpUri) {
+                      <a
+                        class="font-medium break-words"
+                        [href]="item.helpUri"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >{{ item.advisoryId }}</a
+                      >
+                    } @else {
+                      <span class="font-medium break-words">{{ item.advisoryId }}</span>
+                    }
                     @if (item.summary) {
                       <p class="break-words">{{ item.summary }}</p>
                     }

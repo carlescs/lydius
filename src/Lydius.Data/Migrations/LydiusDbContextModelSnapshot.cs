@@ -17,13 +17,13 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211115800_AddBranchRetentionRules";
+    public override string LastMigrationId => "20261212170304_AddScheduledTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -677,6 +677,56 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("push_subscriptions");
+            });
+
+        modelBuilder.Entity("Lydius.Data.Entities.ScheduledTask", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("IntervalSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTimeOffset?>("LastFinishedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<short?>("LastOutcome")
+                    .HasColumnType("smallint");
+
+                b.Property<DateTimeOffset?>("LastStartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("LastSummary")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTimeOffset?>("NextRunAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<short>("Status")
+                    .HasColumnType("smallint");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Name");
+
+                b.ToTable("scheduled_tasks");
             });
 
         modelBuilder.Entity("Lydius.Data.Entities.ServerSettings", b =>
