@@ -22,6 +22,10 @@ ARG VERSION
 LABEL org.opencontainers.image.title="Lydius" \
       org.opencontainers.image.description="Lydius API and dashboard" \
       org.opencontainers.image.version="$VERSION"
+# Pull in the patched glibc (libc-bin >= 2.43-2ubuntu2.8, OUTPUT_CHARSET privilege escalation advisory).
+RUN apt-get update \
+    && apt-get install -y --only-upgrade --no-install-recommends libc-bin libc6 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=web /web/dist/lydius-web/browser ./wwwroot

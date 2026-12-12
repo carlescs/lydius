@@ -13,6 +13,10 @@ ARG VERSION
 LABEL org.opencontainers.image.title="Lydius Worker" \
       org.opencontainers.image.description="Lydius background worker (OSV advisory sync)" \
       org.opencontainers.image.version="$VERSION"
+# Pull in the patched glibc (libc-bin >= 2.43-2ubuntu2.8, OUTPUT_CHARSET privilege escalation advisory).
+RUN apt-get update \
+    && apt-get install -y --only-upgrade --no-install-recommends libc-bin libc6 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID
