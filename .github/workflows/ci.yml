@@ -284,7 +284,6 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION: ${{ github.event_name == 'pull_request' && format('0.0.0-pr.{0}', github.event.pull_request.number) || '0.0.0-ci' }}
-      TRIVY_REPORT_DIR: ${{ runner.temp }}/trivy-reports
       # v0.76.2, pinned by digest.
       TRIVY: ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
     steps:
@@ -375,6 +374,8 @@ jobs:
       # full reports go to the Lydius scan job (ADR 0065).
       - name: Vulnerability scan
         if: matrix.arch == 'amd64'
+        env:
+          TRIVY_REPORT_DIR: ${{ runner.temp }}/trivy-reports
         run: bash scripts/ci/trivy-scan.sh lydius:ci lydius-worker:ci
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && matrix.arch == 'amd64' }}
