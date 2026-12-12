@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Analyzers.Trivy\Lydius.Analyzers.Trivy.csproj" />
+  </ItemGroup>
+</Project>

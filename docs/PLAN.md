@@ -76,6 +76,7 @@ Key rules:
 │  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0043)
 │  ├─ Lydius.Analyzers.Web/      # tree-sitter host for HTML and CSS rules (ADR 0047)
 │  ├─ Lydius.Analyzers.ESLint/   # ESLint report reader (ADR 0064)
+│  ├─ Lydius.Analyzers.Trivy/    # Trivy report reader: image vulnerabilities as advisories (ADR 0065)
 │  ├─ Lydius.Plugins/            # rule plugin contract, metadata reader and loader (ADR 0040)
 │  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
@@ -219,6 +220,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] More rules: SQL built by concatenation, path traversal from request data, weak hashing, `Math.random()` for secrets, prototype pollution in recursive merges, regex DoS and disabled TLS validation (ADR 0043)
 - [x] Rules for OWASP Top 10 gaps: open redirects, SSRF, NoSQL injection, insecure cookies, JWT validation, weak ciphers and empty catches (ADR 0049; C# open redirects, cookies, Json.NET `TypeNameHandling` and empty catches too), and C# endpoints without authorization, which honor fallback policies and global filters (ADR 0050)
 - [x] ESLint reports (`--format json` or `json-with-metadata`), named with `--eslint` or found as `eslint-report.json`, read as `eslint/<rule>` code issues; errors Medium, warnings Low (ADR 0064)
+- [x] Trivy reports (`trivy image --format json`), named with `--trivy` or found as `trivy-report.json`, read as dependency advisories (the image is their file); CI uploads the images' reports (ADR 0065)
 - [ ] SCA for `yarn.lock` (v1 and berry) and `pnpm-lock.yaml`
 
 ### M9 — HTML and CSS
