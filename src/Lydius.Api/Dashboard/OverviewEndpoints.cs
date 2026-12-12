@@ -100,11 +100,23 @@ internal static class OverviewEndpoints
     /// The feed, newest published first (unknown dates last), then most severe. Each advisory lists the projects whose
     /// latest main-branch analysis has it open (dismissed findings do not count, ADR 0033). Withdrawn advisories never show.
     /// </summary>
-    private static async Task<IReadOnlyList<VulnerabilityFeedItem>> GetVulnerabilityFeedAsync(
-        FeedScope? scope,
+    private static async Task<IResult> GetVulnerabilityFeedAsync(
+        string? scope,
         LydiusDbContext db,
         CancellationToken ct)
     {
+        var feedScope = scope switch
+        {
+            null => FeedScope.All,
+            _ when string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase) => FeedScope.All,
+            _ when string.Equals(scope, "projects", StringComparison.OrdinalIgnoreCase) => FeedScope.Projects,
+            _ => (FeedScope?)null,
+        };
+        if (feedScope is null)
+        {
+            return Results.BadRequest();
+        }
+
         var latestMain = await db.Projects
             .AsNoTracking()
             .Select(p => new
@@ -128,7 +140,7 @@ internal static class OverviewEndpoints
             .NotDismissed(db);
 
         var advisories = db.Advisories.AsNoTracking().Where(a => a.Withdrawn == null);
-        if (scope == FeedScope.Projects)
+        if (feedScope == FeedScope.Projects)
         {
             var openIds = await openFindings.Select(f => f.RuleId).Distinct().ToListAsync(ct);
             advisories = advisories.Where(a => openIds.Contains(a.Id));
@@ -147,7 +159,7 @@ internal static class OverviewEndpoints
                 .ToListAsync(ct))
             .ToLookup(f => f.RuleId);
 
-        return [.. page.Select(a => new VulnerabilityFeedItem(
+        IReadOnlyList<VulnerabilityFeedItem> feed = [.. page.Select(a => new VulnerabilityFeedItem(
             a.Id,
             a.Summary,
             a.Severity,
@@ -161,6 +173,7 @@ internal static class OverviewEndpoints
                     f.Message,
                     f.IsNew))
                 .OrderBy(p => p.ProjectName, StringComparer.OrdinalIgnoreCase)]))];
+        return Results.Ok(feed);
     }
 
     private static async Task<Overview> GetOverviewAsync(int? days, LydiusDbContext db, TimeProvider time, CancellationToken ct)
