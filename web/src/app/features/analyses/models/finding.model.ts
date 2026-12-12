@@ -42,6 +42,8 @@ export interface FindingItem {
    * that the listed analysis no longer reports, at the last analysis that did.
    */
   readonly analysisId?: string | null;
+  /** The rule's group (ADR 0051), or "Dependencies", "Secrets", "ESLint" (ADR 0064) or "Other" when it has none (ADR 0058). */
+  readonly ruleGroup?: string | null;
 }
 
 /**
@@ -50,7 +52,11 @@ export interface FindingItem {
  */
 export interface FindingFacets {
   readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
-  readonly rules: readonly { readonly ruleId: string; readonly count: number }[];
+  readonly rules: readonly {
+    readonly ruleId: string;
+    readonly count: number;
+    readonly group?: string | null;
+  }[];
   readonly newCount: number;
   readonly total: number;
   readonly dismissedCount: number;
@@ -63,16 +69,65 @@ export interface FindingsPage {
   readonly page: number;
   readonly pageSize: number;
   readonly facets: FindingFacets;
+  /** Set for a grouped list (and then `items` is empty): every group over the whole filtered list (ADR 0058). */
+  readonly groups?: readonly FindingGroupSummary[] | null;
+  /** How the list is grouped, or `none`; `groupBy=auto` is decided by the server. */
+  readonly groupedBy?: FindingGroupBy | null;
 }
+
+/** One group header of a grouped list; its findings are fetched with `group` when it is opened. */
+export interface FindingGroupSummary {
+  readonly key: string;
+  readonly label: string;
+  readonly count: number;
+  readonly worst: Severity;
+  readonly newCount: number;
+}
+
+/**
+ * Code issues and dependency advisories are listed apart (ADR 0057): advisories are the `Sca` findings, code issues
+ * the rest.
+ */
+export type FindingCategory = 'code' | 'advisories';
+
+export const CODE_KINDS: readonly FindingKind[] = ['Sast', 'Secret'];
+export const ADVISORY_KINDS: readonly FindingKind[] = ['Sca'];
+
+export const kindsOf = (category: FindingCategory): readonly FindingKind[] =>
+  category === 'advisories' ? ADVISORY_KINDS : CODE_KINDS;
 
 /** Findings filter, mirrored in the page's query string. Empty values mean "any". */
 export interface FindingFilter {
+  /** Only these kinds; any when missing. Not part of the query string: the page's tab decides it. */
+  readonly kinds?: readonly FindingKind[];
   readonly severity?: Severity;
   readonly ruleId?: string;
   readonly newOnly: boolean;
   readonly dismissed?: DismissedFilter;
+  /** Text to find in the message, path or rule id. */
+  readonly q?: string;
+  /** `location` or `rule`; the default order (new, then severity) when missing. */
+  readonly sort?: FindingSort;
+  /** One level of groups, listed over the whole result; `auto` groups long lists by rule group. */
+  readonly groupBy?: FindingGroupBy;
+  /** With `groupBy`: only this group's findings. */
+  readonly group?: string;
+  readonly pageSize?: number;
   readonly page: number;
 }
+
+export type FindingSort = 'location' | 'rule';
+export const FINDING_SORTS: readonly FindingSort[] = ['location', 'rule'];
+
+/** How a list arranges findings: one level only (ADR 0058). `auto` picks by list length. */
+export type FindingGroupBy = 'auto' | 'none' | 'ruleGroup' | 'rule' | 'file' | 'severity';
+export const FINDING_GROUP_BYS: readonly FindingGroupBy[] = [
+  'none',
+  'ruleGroup',
+  'rule',
+  'file',
+  'severity',
+];
 
 /** Lines of the file around a finding, as the CLI uploaded them (secrets masked). */
 export interface CodeSnippet {
@@ -145,3 +200,16 @@ export interface FixedFindingDetail {
   readonly projectId: string;
   readonly projectName: string;
 }
+
+/** Query parameter parsers shared by the pages that list findings. */
+export const toFindingSort = (value: unknown): FindingSort | undefined =>
+  FINDING_SORTS.find((s) => s === value);
+export const toFindingGroupBy = (value: unknown): FindingGroupBy =>
+  FINDING_GROUP_BYS.find((g) => g === value) ?? 'auto';
+
+/** The query parameters of a filter's list controls, `null` where the default applies. */
+export const listQueryParams = (f: FindingFilter) => ({
+  q: f.q || null,
+  order: f.sort ?? null,
+  groupBy: f.groupBy && f.groupBy !== 'auto' ? f.groupBy : null,
+});

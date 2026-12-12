@@ -1,6 +1,6 @@
-import { inject } from '@angular/core';
+import { effect, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, IsActiveMatchOptions, Router } from '@angular/router';
-import { SidebarMenu, SidebarMenuFactory } from '../../services/sidebar.service';
+import { SidebarMenu, SidebarMenuFactory, SidebarService } from '../../services/sidebar.service';
 
 const EXACT_ACTIVE: IsActiveMatchOptions = {
   paths: 'exact',
@@ -14,6 +14,18 @@ const SUBSET_ACTIVE: IsActiveMatchOptions = { ...EXACT_ACTIVE, paths: 'subset' }
 /** The scope of a project's menu; `ProjectHeaderComponent` names it with the project's name. */
 export function projectMenuScope(router: Router, projectId: string): string {
   return router.createUrlTree(['/projects', projectId]).toString();
+}
+
+/**
+ * Names the project's menu in the sidebar once a page has loaded the project (an analysis page
+ * knows it from its own data); until then the menu shows a placeholder.
+ */
+export function nameProjectMenu(project: () => { id: string; name: string } | undefined): void {
+  const [router, sidebar] = [inject(Router), inject(SidebarService)];
+  effect(() => {
+    const p = project();
+    if (p) sidebar.setTitle(projectMenuScope(router, p.id), p.name);
+  });
 }
 
 /** The scope of a project's settings menu, named by `ProjectSettingsPageComponent`. */
@@ -32,6 +44,7 @@ export const projectMenu: SidebarMenuFactory = (route: ActivatedRouteSnapshot): 
   return {
     scope: projectMenuScope(inject(Router), id),
     title: 'Project',
+    awaitsTitle: true,
     icon: 'folder',
     items: [
       {
@@ -40,6 +53,7 @@ export const projectMenu: SidebarMenuFactory = (route: ActivatedRouteSnapshot): 
         link: ['/projects', id],
         queryParams: branchParams,
         activeOptions: EXACT_ACTIVE,
+        alsoActiveUnder: `/projects/${encodeURIComponent(id)}/analyses`,
       },
       {
         label: 'Issues',
@@ -75,6 +89,7 @@ export const projectSettingsMenu: SidebarMenuFactory = (
   return {
     scope: projectSettingsMenuScope(inject(Router), id),
     title: 'Project',
+    awaitsTitle: true,
     icon: 'folder',
     items: [
       { label: 'General', icon: 'settings', link: base, activeOptions: EXACT_ACTIVE },
@@ -83,6 +98,12 @@ export const projectSettingsMenu: SidebarMenuFactory = (
         label: 'Quality gate',
         icon: 'check-circle',
         link: [...base, 'quality-gate'],
+        activeOptions: EXACT_ACTIVE,
+      },
+      {
+        label: 'Exclusions',
+        icon: 'eye-off',
+        link: [...base, 'exclusions'],
         activeOptions: EXACT_ACTIVE,
       },
     ],

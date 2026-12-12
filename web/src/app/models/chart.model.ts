@@ -31,6 +31,10 @@ export interface LineDatum {
   readonly label: string;
   readonly title: string;
   readonly value: number;
+  /** Extra line in the tooltip, e.g. the commit. */
+  readonly note?: string;
+  /** Router link the point opens when clicked (or Enter while it is active). */
+  readonly link?: readonly unknown[];
 }
 
 /** One part of a segmented bar (a whole split into parts). */

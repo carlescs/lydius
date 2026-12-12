@@ -7,12 +7,21 @@
     </p>
   </div>
 
+  @if (turnedOff()) {
+    <p class="message text-sm" role="note">
+      An admin turned passkeys off on this server: they no longer sign you in, and you cannot add
+      new ones. You can still remove the ones you have.
+    </p>
+  }
+
   @if (passkeys.error()) {
-    <p class="message-error" role="alert">Could not load your passkeys.</p>
+    <app-load-error (retry)="passkeys.reload()">Could not load your passkeys.</app-load-error>
   } @else if (passkeys.isLoading() && passkeys.value().length === 0) {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   } @else if (passkeys.value().length === 0) {
-    <p class="message text-sm">You have no passkeys yet.</p>
+    @if (!turnedOff()) {
+      <p class="message text-sm">You have no passkeys yet.</p>
+    }
   } @else {
     <ul class="divide-y divide-line rounded-md border border-line">
       @for (passkey of passkeys.value(); track passkey.id) {
@@ -26,11 +35,7 @@
             <div class="font-medium break-words">{{ passkey.name }}</div>
             <div class="sub">
               Added {{ passkey.createdAt | date: 'mediumDate' }} ·
-              {{
-                passkey.lastUsedAt
-                  ? 'last used ' + (passkey.lastUsedAt | date: 'medium')
-                  : 'never used'
-              }}
+              {{ passkey.lastUsedAt ? 'last used ' + (passkey.lastUsedAt | when) : 'never used' }}
               @if (passkey.isBackedUp) {
                 · synced
               }
@@ -53,11 +58,10 @@
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>
   }
-  @if (notice(); as message) {
-    <p class="message" role="status">{{ message }}</p>
-  }
 
-  @if (!unavailableReason) {
+  @if (turnedOff()) {
+    <!-- Nothing to add: the note above says why. -->
+  } @else if (!unavailableReason) {
     <form
       class="flex flex-col gap-2 sm:flex-row sm:items-end"
       [formGroup]="form"

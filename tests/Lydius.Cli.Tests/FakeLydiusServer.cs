@@ -51,6 +51,11 @@ internal sealed class FakeLydiusServer : ILydiusServer
     /// <summary>What <see cref="GetProjectRulesAsync"/> answers.</summary>
     public List<string> DisabledRules { get; } = [];
 
+    /// <summary>The project's paths left out of the analysis and of coverage (ADR 0060).</summary>
+    public List<string> AnalysisExclusions { get; } = [];
+
+    public List<string> CoverageExclusions { get; } = [];
+
     /// <summary>The severities the server gives rules (ADR 0048); empty sends none.</summary>
     public Lydius.Core.Rules.SeverityOverrides SeverityOverrides { get; } = [];
 
@@ -72,7 +77,8 @@ internal sealed class FakeLydiusServer : ILydiusServer
             }
         }
 
-        return Task.FromResult(new ProjectRulesResponse([.. DisabledRules], settings, SeverityOverrides.Count > 0 ? SeverityOverrides : null));
+        return Task.FromResult(new ProjectRulesResponse(
+            [.. DisabledRules], settings, SeverityOverrides.Count > 0 ? SeverityOverrides : null, [.. AnalysisExclusions], [.. CoverageExclusions]));
     }
 
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>

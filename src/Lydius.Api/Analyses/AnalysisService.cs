@@ -1,4 +1,5 @@
 using Lydius.Api.Settings;
+using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Lydius.Core.Rules;
@@ -33,20 +34,20 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         // Serialize uploads per branch: the diff and the issue updates assume nothing else changes them meanwhile.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({branch.Id.ToString()}, 0))", ct);
 
-        // Rules the project turned off count neither way: their findings are dropped (an older CLI may still
-        // send them), and their findings in the baseline are not "fixed" (ADR 0020).
-        var disabled = project.DisabledRules.ToHashSet(StringComparer.Ordinal);
+        // Rules the project turned off and paths it excluded count neither way: their findings are dropped (an older
+        // CLI may still send them), and their findings in the baseline are not "fixed" (ADR 0020, 0060).
+        var scope = new AnalysisScope(project.DisabledRules, project.AnalysisExclusions);
 
         // Severities the server or the project gave rules replace the ones reported (ADR 0048), also from older CLIs.
         var severities = SeverityOverrides.Merge(await ServerSettingsStore.SeverityOverridesAsync(db, ct), project.SeverityOverrides);
         var findings = request.Findings
-            .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+            .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
             .Select(f => f with { Severity = severities.Apply(f.Kind, f.RuleId, f.Severity) })
             .ToList();
 
         var targetBranch = request.MergeRequest?.TargetBranch.Trim();
         var baseline = await FindBaselineAsync(project, branch, targetBranch, ct);
-        var baselineFingerprints = await BaselineFingerprintsAsync(baseline, disabled, ct);
+        var baselineFingerprints = await BaselineFingerprintsAsync(baseline, scope, ct);
 
         // One representative per fingerprint (the most severe) for counting, issues and the gate.
         var current = findings
@@ -100,7 +101,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
         }).ToList();
 
-        var coverage = AnalysisCoverage.Against(request.Coverage, hasBaseline: baseline is not null);
+        var coverageExclusions = new PathExclusions([.. project.AnalysisExclusions, .. project.CoverageExclusions]);
+        var coverage = AnalysisCoverage.Against(AnalysisCoverage.Without(request.Coverage, coverageExclusions), hasBaseline: baseline is not null);
         var coverageTotals = AnalysisCoverage.TotalsOf(coverage);
         var coverageHash = coverage is null ? null : InternBlob(CoverageJson.Serialize(coverage));
 
@@ -128,10 +130,12 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         db.Analyses.Add(analysis);
 
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
-        var dismissed = await UpdateIssuesAsync(project.Id, branch.Id, analysis.Id, current, disabled, ct);
-        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key))));
+        var dismissed = await UpdateIssuesAsync(project.Id, branch.Id, analysis.Id, current, scope, ct);
+        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.Kind == FindingKind.Sca)));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
+        analysis.AdvisoryNewIssues = counts.AdvisoryNew;
+        analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
         (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
@@ -185,7 +189,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             summary,
             analysis.DismissedIssues,
             fixedCode,
-            coverageTotals);
+            coverageTotals,
+            analysis.AdvisoryNewIssues,
+            analysis.AdvisoryExistingIssues);
     }
 
     /// <summary>
@@ -202,16 +208,16 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         return baseline is null ? null : new ProjectBaselineResponse(baseline.Id, baseline.BranchName, baseline.CommitSha);
     }
 
-    /// <summary>The fingerprints of the baseline's findings, leaving out rules the project turned off.</summary>
-    private async Task<HashSet<string>> BaselineFingerprintsAsync(Baseline? baseline, HashSet<string> disabled, CancellationToken ct)
+    /// <summary>The fingerprints of the baseline's findings, leaving out rules the project turned off and paths it excluded.</summary>
+    private async Task<HashSet<string>> BaselineFingerprintsAsync(Baseline? baseline, AnalysisScope scope, CancellationToken ct)
     {
         if (baseline is null)
         {
             return new HashSet<string>(StringComparer.Ordinal);
         }
 
-        return (await db.Findings.Where(f => f.AnalysisId == baseline.Id).Select(f => new { f.Fingerprint, f.Kind, f.RuleId }).Distinct().ToListAsync(ct))
-            .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+        return (await db.Findings.Where(f => f.AnalysisId == baseline.Id).Select(f => new { f.Fingerprint, f.Kind, f.RuleId, f.FilePath }).Distinct().ToListAsync(ct))
+            .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
             .Select(f => f.Fingerprint)
             .ToHashSet(StringComparer.Ordinal);
     }
@@ -292,12 +298,12 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
     }
 
     /// <summary>
-    /// Opens, reopens and fixes the branch's issues; issues of rules turned off stay as they are.
+    /// Opens, reopens and fixes the branch's issues; issues of rules turned off or in excluded paths stay as they are.
     /// Returns the fingerprints dismissed as false positive or won't fix. A dismissal covers its fingerprint on every
     /// branch of the project (ADR 0033), so a new issue takes the dismissal its fingerprint has elsewhere.
     /// </summary>
     private async Task<HashSet<string>> UpdateIssuesAsync(
-        Guid projectId, Guid branchId, Guid analysisId, Dictionary<string, UploadedFinding> current, HashSet<string> disabled, CancellationToken ct)
+        Guid projectId, Guid branchId, Guid analysisId, Dictionary<string, UploadedFinding> current, AnalysisScope scope, CancellationToken ct)
     {
         var issues = await db.Issues.Where(i => i.BranchId == branchId).ToDictionaryAsync(i => i.Fingerprint, StringComparer.Ordinal, ct);
         var triaged = new HashSet<string>(StringComparer.Ordinal);
@@ -334,7 +340,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         }
 
         var gone = issues.Values.Where(i => i.Status == IssueStatus.Open && !current.ContainsKey(i.Fingerprint)).ToList();
-        var suspended = await SuspendedAsync(gone, disabled, ct);
+        var suspended = await SuspendedAsync(gone, scope, ct);
         foreach (var issue in gone.Where(i => !suspended.Contains(i.Fingerprint)))
         {
             issue.Status = IssueStatus.Fixed;
@@ -424,12 +430,12 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
     }
 
     /// <summary>
-    /// Fingerprints among <paramref name="issues"/> whose rule is turned off. Issues do not store their kind
-    /// (advisory findings carry the advisory id), so it comes from the finding they were last seen as.
+    /// Fingerprints among <paramref name="issues"/> whose rule is turned off or whose path is excluded. Issues do not
+    /// store their kind (advisory findings carry the advisory id) or path, so they come from the finding they were last seen as.
     /// </summary>
-    private async Task<HashSet<string>> SuspendedAsync(List<Issue> issues, HashSet<string> disabled, CancellationToken ct)
+    private async Task<HashSet<string>> SuspendedAsync(List<Issue> issues, AnalysisScope scope, CancellationToken ct)
     {
-        if (disabled.Count == 0 || issues.Count == 0)
+        if (scope.IsEverything || issues.Count == 0)
         {
             return [];
         }
@@ -438,11 +444,11 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         var fingerprints = issues.Select(i => i.Fingerprint).ToArray();
         var seen = await db.Findings
             .Where(f => analyses.Contains(f.AnalysisId) && fingerprints.Contains(f.Fingerprint))
-            .Select(f => new { f.Fingerprint, f.Kind, f.RuleId })
+            .Select(f => new { f.Fingerprint, f.Kind, f.RuleId, f.FilePath })
             .Distinct()
             .ToListAsync(ct);
         return seen
-            .Where(f => !RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+            .Where(f => !scope.Includes(f.Kind, f.RuleId, f.FilePath))
             .Select(f => f.Fingerprint)
             .ToHashSet(StringComparer.Ordinal);
     }

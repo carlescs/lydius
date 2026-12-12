@@ -28,7 +28,8 @@ internal static class DashboardEndpoints
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
         a.MergeRequestTitle, a.MergeRequestUrl,
-        AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches));
+        AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+        a.AdvisoryNewIssues, a.AdvisoryExistingIssues);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -103,9 +104,10 @@ internal static class DashboardEndpoints
                         a.Id,
                         a.CreatedAt,
                         a.GateStatus,
-                        a.NewIssues + a.ExistingIssues,
-                        a.NewIssues,
-                        a.FixedIssues))
+                        a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues,
+                        a.NewIssues - a.AdvisoryNewIssues,
+                        a.FixedIssues,
+                        a.AdvisoryNewIssues + a.AdvisoryExistingIssues))
                     .ToList(),
                 BranchActivity = p.Branches.Select(b => new
                 {
@@ -149,6 +151,14 @@ internal static class DashboardEndpoints
             IReadOnlyList<SeverityCount> severities = p.LatestMain is null
                 ? []
                 : [.. findingsByAnalysis[p.LatestMain.Id]
+                    .Where(c => c.Kind != FindingKind.Sca)
+                    .GroupBy(c => c.Severity)
+                    .OrderByDescending(g => g.Key)
+                    .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+            IReadOnlyList<SeverityCount> advisorySeverities = p.LatestMain is null
+                ? []
+                : [.. findingsByAnalysis[p.LatestMain.Id]
+                    .Where(c => c.Kind == FindingKind.Sca)
                     .GroupBy(c => c.Severity)
                     .OrderByDescending(g => g.Key)
                     .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
@@ -171,7 +181,8 @@ internal static class DashboardEndpoints
                 severities,
                 kinds,
                 mainTrend,
-                activeMrCount);
+                activeMrCount,
+                advisorySeverities);
         }).ToList();
     }
 
@@ -250,7 +261,11 @@ internal static class DashboardEndpoints
             effectiveQualityGate,
             defaultQualityGate,
             project.SeverityOverrides,
-            serverSettings.SeverityOverrides));
+            serverSettings.SeverityOverrides,
+            project.AnalysisExclusions,
+            project.CoverageExclusions,
+            project.BranchRetentionRules,
+            serverSettings.BranchRetentionRules));
     }
 
     private static async Task<IResult> ListMergeRequestsAsync(
@@ -390,7 +405,8 @@ internal static class DashboardEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
                 Baseline = db.Analyses
@@ -423,6 +439,14 @@ internal static class DashboardEndpoints
         var counted = db.Findings.AsNoTracking()
             .Where(f => f.AnalysisId == id && !dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint));
         var dismissed = DismissedFindings(db, id, dismissedIssues, filter.Scope ?? FindingScope.Analysis);
+
+        // Code issues and dependency advisories are listed apart (ADR 0057): the counts follow the kinds asked for.
+        if (filter.Kind is { Length: > 0 } kinds)
+        {
+            counted = counted.Where(f => kinds.Contains(f.Kind));
+            dismissed = dismissed.Where(f => kinds.Contains(f.Kind));
+        }
+
         var listed = filter.Dismissed switch
         {
             true => dismissed,
@@ -432,11 +456,34 @@ internal static class DashboardEndpoints
 
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed
-            .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true)
+            .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true, search: filter.Q)
             .Where(f => filter.NewOnly != true || f.AnalysisId == id);
         var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
+
+        // Grouped lists (ADR 0058): the groups over the whole result, then the findings of the group that is opened.
+        // `auto` leaves short lists flat and groups long ones by rule group.
+        var groupedBy = await FindingGrouping.ChooseAsync(query, filter.GroupBy, filter.Group is not null, ct);
+        if (groupedBy is null)
+        {
+            return Results.BadRequest($"groupBy must be auto or one of {string.Join(", ", FindingGrouping.Kinds)}.");
+        }
+
+        if (groupedBy != FindingGrouping.None)
+        {
+            if (filter.Group is { } group)
+            {
+                query = await FindingGrouping.InGroupAsync(query, groupedBy, group, rules, ct);
+            }
+            else
+            {
+                var groups = await FindingGrouping.SummariesAsync(query, id, groupedBy, rules, ct);
+                return Results.Ok(new FindingsPage(
+                    [], groups.Sum(g => g.Count), 1, size, await FacetsAsync(counted, dismissed, rules, ct), groups, groupedBy));
+            }
+        }
+
         var rows = await query
-            .NewAndSevereFirst()
+            .Sorted(filter.Sort)
             .Skip((pageNumber - 1) * size).Take(size)
             .Select(f => new
             {
@@ -453,10 +500,11 @@ internal static class DashboardEndpoints
         {
             HelpUri = r.Item.HelpUri ?? rules.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
             Dismissal = r.Dismissal?.ToContract(),
+            RuleGroup = RuleGroups.Of(rules, r.Item.Kind, r.Item.RuleId),
         }).ToList();
 
-        var facets = await FacetsAsync(counted, dismissed, ct);
-        return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets));
+        var facets = await FacetsAsync(counted, dismissed, rules, ct);
+        return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets, null, groupedBy));
     }
 
     /// <summary>
@@ -478,10 +526,12 @@ internal static class DashboardEndpoints
     /// dismissed count include the dismissed findings the list shows.
     /// </summary>
     private static async Task<FindingFacets> FacetsAsync(
-        IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, CancellationToken ct)
+        IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, IRuleRegistry rules, CancellationToken ct)
     {
         var severityCounts = await counted.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
-        var ruleCounts = await counted.GroupBy(f => f.RuleId).Select(g => new RuleCount(g.Key, g.Count())).ToListAsync(ct);
+        var ruleCounts = (await counted.GroupBy(f => f.RuleId).Select(g => new { g.Key, Kind = g.Min(f => f.Kind), Count = g.Count() }).ToListAsync(ct))
+            .Select(g => new RuleCount(g.Key, g.Count, RuleGroups.Of(rules, g.Kind, g.Key)))
+            .ToList();
         var dismissedCount = await dismissed.CountAsync(ct);
         return new FindingFacets(
             [.. severityCounts.OrderByDescending(s => s.Key).Select(s => new SeverityCount(s.Key, s.Count))],
@@ -496,7 +546,7 @@ internal static class DashboardEndpoints
         var analysis = await db.Analyses
             .AsNoTracking()
             .Where(a => a.Id == id)
-            .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules })
+            .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules, a.Branch.Project.AnalysisExclusions })
             .SingleOrDefaultAsync(ct);
         if (analysis is null)
         {
@@ -509,13 +559,13 @@ internal static class DashboardEndpoints
             return Results.Ok(new PagedResult<FindingItem>([], 0, pageNumber, size));
         }
 
-        var disabled = analysis.DisabledRules.ToHashSet(StringComparer.Ordinal);
+        var scope = new AnalysisScope(analysis.DisabledRules, analysis.AnalysisExclusions);
         var fixedFindings = (await db.Findings
                 .AsNoTracking()
                 .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))
                 .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                 .ToListAsync(ct))
-            .Where(f => RuleCatalog.IsEnabled(f.Kind, f.RuleId, disabled))
+            .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
             .Select(f => f with { HelpUri = f.HelpUri ?? rules.DefaultHelpUri(f.Kind, f.RuleId) })
             .OrderByDescending(f => f.Severity)
             .ThenBy(f => f.FilePath, StringComparer.Ordinal)
@@ -543,7 +593,8 @@ internal static class DashboardEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                 BaselineId = a.BaselineAnalysisId!.Value,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
@@ -600,7 +651,8 @@ internal static class DashboardEndpoints
                             a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                             a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                             a.MergeRequestTitle, a.MergeRequestUrl,
-                            AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches)),
+                            AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                         a.Branch.ProjectId,
                         ProjectName = a.Branch.Project!.Name,
                     })
@@ -732,10 +784,11 @@ internal static class DashboardEndpoints
         FindingQueries.Paging(page, pageSize, DefaultPageSize, MaxPageSize);
 }
 
-/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
+/// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?q=sql&amp;sort=location&amp;severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
 /// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize);
+/// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues (ADR 0057).</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

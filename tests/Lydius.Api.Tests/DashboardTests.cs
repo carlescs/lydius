@@ -18,8 +18,8 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     {
         var name = $"dash-{Guid.NewGuid():N}";
         var (id, token) = await server.CreateProjectAsync(name);
-        await UploadAsync(token, "main", "a1a1a1a", Finding("A", Severity.High));
-        var latest = await UploadAsync(token, "main", "b2b2b2b", Finding("A", Severity.High), Finding("B", Severity.Critical));
+        await UploadAsync(token, "main", "a1a1a1a", Finding("A", Severity.High, FindingKind.Sast));
+        var latest = await UploadAsync(token, "main", "b2b2b2b", Finding("A", Severity.High, FindingKind.Sast), Finding("B", Severity.Critical, FindingKind.Sast));
         await UploadAsync(token, "feature/x", "c3c3c3c");
 
         using var client = await ReaderAsync();
@@ -257,6 +257,116 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Findings_search_text_and_sort_by_rule_or_location()
+    {
+        var analysisId = await AnalysisWithFindingsAsync();
+
+        var search = await GetFindingsAsync(analysisId, "?q=old-hi");
+        var byRule = await GetFindingsAsync(analysisId, "?sort=rule");
+        var byLocation = await GetFindingsAsync(analysisId, "?sort=location");
+        var nothing = await GetFindingsAsync(analysisId, "?q=%25");
+
+        Assert.Equal(["OLD-HIGH"], search.Items.Select(f => f.RuleId));
+        Assert.Equal(byRule.Items.Select(f => f.RuleId).Order(StringComparer.Ordinal), byRule.Items.Select(f => f.RuleId));
+        Assert.Empty(nothing.Items);
+        Assert.Equal(
+            byLocation.Items.Select(f => f.FilePath).Order(StringComparer.Ordinal),
+            byLocation.Items.Select(f => f.FilePath));
+    }
+
+    [Fact]
+    public async Task Findings_carry_their_rule_group_with_a_fallback_for_dependency_advisories()
+    {
+        var analysisId = await AnalysisWithFindingsAsync();
+
+        var page = await GetFindingsAsync(analysisId, "");
+
+        Assert.All(page.Items, f => Assert.Equal("Dependencies", f.RuleGroup));
+        Assert.All(page.Facets.Rules, r => Assert.Equal("Dependencies", r.Group));
+    }
+
+    [Fact]
+    public async Task Findings_read_from_eslint_reports_are_kept_and_grouped_as_eslint()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var analysisId = (await UploadAsync(token, "main", "e5e5e5e",
+            Finding("eslint/@typescript-eslint/no-explicit-any", Severity.Low, FindingKind.Sast),
+            Finding("csharp/x", Severity.Low, FindingKind.Sast))).AnalysisId;
+
+        var page = await GetFindingsAsync(analysisId, "");
+        var byGroup = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup&group=ESLint");
+
+        Assert.Equal("ESLint", page.Items.Single(f => f.RuleId.StartsWith("eslint/", StringComparison.Ordinal)).RuleGroup);
+        Assert.Equal("ESLint", page.Facets.Rules.Single(r => r.RuleId == "eslint/@typescript-eslint/no-explicit-any").Group);
+        Assert.Equal(["eslint/@typescript-eslint/no-explicit-any"], byGroup.Items.Select(f => f.RuleId));
+    }
+
+    [Fact]
+    public async Task Grouped_findings_list_every_group_over_the_whole_result_and_open_one_group_at_a_time()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var analysisId = (await UploadAsync(token, "main", "a1a1a1a",
+            Finding("csharp/x", Severity.Low, FindingKind.Sast), Finding("csharp/x", Severity.High, FindingKind.Sast),
+            Finding("secrets/y", Severity.Critical, FindingKind.Secret), Finding("OSV-1", Severity.Medium))).AnalysisId;
+
+        var byRule = await GetFindingsAsync(analysisId, "?groupBy=rule&pageSize=1");
+        var byGroup = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup");
+        var bySeverity = await GetFindingsAsync(analysisId, "?groupBy=severity&q=x");
+        var open = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup&group=Other");
+        var secrets = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup&group=Secrets");
+        var oneRule = await GetFindingsAsync(analysisId, "?groupBy=rule&group=csharp/x&sort=location");
+        var oneSeverity = await GetFindingsAsync(analysisId, "?groupBy=severity&group=High");
+        var byFile = await GetFindingsAsync(analysisId, "?groupBy=file");
+        var oneFile = await GetFindingsAsync(analysisId, "?groupBy=file&group=" + byFile.Groups![0].Key);
+        var unknownSeverity = await GetFindingsAsync(analysisId, "?groupBy=severity&group=Bogus");
+
+        // Every group is listed whatever the page size; the list itself holds no findings until a group is opened.
+        Assert.Empty(byRule.Items);
+        Assert.Equal(4, byRule.Total);
+        Assert.Equal(
+            [("secrets/y", 1, Severity.Critical), ("csharp/x", 2, Severity.High), ("OSV-1", 1, Severity.Medium)],
+            byRule.Groups!.Select(g => (g.Key, g.Count, g.Worst)));
+        Assert.Equal(["Secrets", "Dependencies", "Other"], byGroup.Groups!.Select(g => g.Key));
+        Assert.Equal(["High", "Low"], bySeverity.Groups!.Select(g => g.Key));
+        Assert.Equal(2, open.Items.Count);
+        Assert.Null(open.Groups);
+        Assert.Equal(["secrets/y"], secrets.Items.Select(f => f.RuleId));
+        Assert.Equal(2, oneRule.Total);
+        Assert.Equal(["csharp/x"], oneSeverity.Items.Select(f => f.RuleId));
+        Assert.Equal(4, byFile.Groups!.Sum(g => g.Count));
+        Assert.Equal(byFile.Groups![0].Count, oneFile.Total);
+        Assert.Empty(unknownSeverity.Items);
+    }
+
+    [Fact]
+    public async Task Auto_grouping_leaves_short_lists_flat_and_groups_long_ones_by_rule_group()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var shortList = (await UploadAsync(token, "main", "a1a1a1a", Finding("csharp/x", Severity.Low, FindingKind.Sast))).AnalysisId;
+        UploadedFinding[] many = [.. Enumerable.Range(0, 16).Select(i => Finding($"csharp/r{i}", Severity.Low, FindingKind.Sast))];
+        var longList = (await UploadAsync(token, "main", "b2b2b2b", many)).AnalysisId;
+
+        var flat = await GetFindingsAsync(shortList, "?groupBy=auto");
+        var grouped = await GetFindingsAsync(longList, "?groupBy=auto");
+        var opened = await GetFindingsAsync(longList, "?groupBy=auto&group=Other&pageSize=5");
+
+        Assert.Equal(("none", null, 1), (flat.GroupedBy, flat.Groups, flat.Items.Count));
+        Assert.Equal(("ruleGroup", 16, 0), (grouped.GroupedBy, grouped.Groups!.Single().Count, grouped.Items.Count));
+        Assert.Equal((16, 5), (opened.Total, opened.Items.Count));
+    }
+
+    [Fact]
+    public async Task Grouping_rejects_an_unknown_kind_of_group()
+    {
+        var analysisId = await AnalysisWithFindingsAsync();
+        using var client = await ReaderAsync();
+
+        var response = await client.GetAsync(new Uri($"/api/analyses/{analysisId}/findings?groupBy=bogus", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Findings_reject_unknown_severities()
     {
         var analysisId = await AnalysisWithFindingsAsync();
@@ -484,5 +594,5 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     private Task<AnalysisUploadResponse> UploadAsync(string token, string branch, string commit, params UploadedFinding[] findings) =>
         server.UploadAsync(token, branch, commit, findings);
 
-    private static UploadedFinding Finding(string ruleId, Severity severity) => DashboardData.Finding(ruleId, severity);
+    private static UploadedFinding Finding(string ruleId, Severity severity, FindingKind kind = FindingKind.Sca) => DashboardData.Finding(ruleId, severity, kind);
 }

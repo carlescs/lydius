@@ -42,6 +42,12 @@ export const PROJECTS_ROUTES: Routes = [
     data: { [SIDEBAR_MENU]: projectMenu },
     title: 'Dependencies · Lydius',
   },
+  {
+    // An analysis and its findings stay inside the project, with its menu (ADR 0059).
+    path: ':projectId/analyses',
+    data: { [SIDEBAR_MENU]: projectMenu },
+    loadChildren: () => import('../analyses/analyses.routes').then((m) => m.ANALYSES_ROUTES),
+  },
   // A project's settings moved under the settings.
   { path: ':projectId/settings', redirectTo: '/settings/projects/:projectId' },
 ];
@@ -66,5 +72,11 @@ export const PROJECT_SETTINGS_ROUTES: Routes = [
     component: ProjectSettingsPageComponent,
     data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'quality-gate' },
     title: 'Project quality gate · Lydius',
+  },
+  {
+    path: ':projectId/exclusions',
+    component: ProjectSettingsPageComponent,
+    data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'exclusions' },
+    title: 'Project exclusions · Lydius',
   },
 ];

@@ -5,7 +5,7 @@ import { CurrentUser } from '../models/session.model';
 
 /** Builds an analysis summary for specs; override what the test cares about. */
 export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): AnalysisSummary {
-  return {
+  const summary: Omit<AnalysisSummary, 'codeNewIssues' | 'codeExistingIssues'> = {
     id: 'a1',
     branchId: 'b1',
     branchName: 'main',
@@ -15,6 +15,8 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
     gateReason: 'No new critical or high issues.',
     newIssues: 0,
     existingIssues: 3,
+    advisoryNewIssues: 0,
+    advisoryExistingIssues: 0,
     fixedIssues: 0,
     dismissedIssues: 0,
     baselineAnalysisId: null,
@@ -23,6 +25,13 @@ export function analysisSummary(overrides: Partial<AnalysisSummary> = {}): Analy
     mergeRequestTitle: null,
     mergeRequestUrl: null,
     ...overrides,
+  };
+  // Code issues are what is left of the totals once the advisories are taken out.
+  return {
+    ...summary,
+    codeNewIssues: overrides.codeNewIssues ?? summary.newIssues - summary.advisoryNewIssues,
+    codeExistingIssues:
+      overrides.codeExistingIssues ?? summary.existingIssues - summary.advisoryExistingIssues,
   };
 }
 

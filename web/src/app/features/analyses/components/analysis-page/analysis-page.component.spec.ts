@@ -74,11 +74,18 @@ describe('AnalysisPageComponent', () => {
 
   afterEach(() => http.verify());
 
+  /** Lets the page see the analysis: without a tab in the query, it decides the tab before the findings load. */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
   async function render(
     query: Record<string, string> = {},
     findings: FindingsPage = page,
   ): Promise<ComponentFixture<AnalysisPageComponent>> {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     for (const [name, value] of Object.entries(query)) {
       fixture.componentRef.setInput(name, value);
@@ -86,6 +93,7 @@ describe('AnalysisPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(findings);
     await fixture.whenStable();
     return fixture;
@@ -97,18 +105,23 @@ describe('AnalysisPageComponent', () => {
     expect(element.querySelector('h1')?.textContent).toContain('0123456');
     expect(element.textContent).toContain('1 new critical or high issue(s).');
     expect(element.textContent).toContain('compared with');
-    expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe('/analyses/a1');
-    expect(element.querySelector('dl')?.textContent).not.toContain('Dismissed');
+    expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a1',
+    );
+    expect(element.textContent).not.toContain('Dismissed');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('New');
     expect(rows[0].textContent).toContain('Critical');
     expect(rows[1].textContent).toContain('package-lock.json:12');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/findings/1');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/1',
+    );
   });
 
   it('counts dismissed issues on their own', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.detectChanges();
     TestBed.tick();
@@ -116,6 +129,7 @@ describe('AnalysisPageComponent', () => {
       ...detail,
       analysis: { ...detail.analysis, newIssues: 0, dismissedIssues: 2 },
     });
+    await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
@@ -126,6 +140,7 @@ describe('AnalysisPageComponent', () => {
 
   it('names and links the merge request a scan was for', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.detectChanges();
     TestBed.tick();
@@ -140,6 +155,7 @@ describe('AnalysisPageComponent', () => {
       },
       baselineBranch: 'develop',
     });
+    await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
@@ -156,10 +172,12 @@ describe('AnalysisPageComponent', () => {
 
   it('hides dismissed findings by default and sends the filter from the query string', async () => {
     const defaultFixture = TestBed.createComponent(AnalysisPageComponent);
+    defaultFixture.componentRef.setInput('projectId', 'p1');
     defaultFixture.componentRef.setInput('analysisId', 'a2');
     defaultFixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const defaultParams = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request
       .params;
     expect(defaultParams.get('dismissed')).toBe('false');
@@ -167,6 +185,7 @@ describe('AnalysisPageComponent', () => {
     expect(defaultParams.has('scope')).toBe(false);
 
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('severity', 'High');
     fixture.componentRef.setInput('ruleId', 'GHSA-1');
@@ -177,6 +196,7 @@ describe('AnalysisPageComponent', () => {
     TestBed.tick();
 
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const params = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request.params;
 
     expect(params.get('severity')).toBe('High');
@@ -184,6 +204,43 @@ describe('AnalysisPageComponent', () => {
     expect(params.get('newOnly')).toBe('true');
     expect(params.has('dismissed')).toBe(false);
     expect(params.get('page')).toBe('3');
+  });
+
+  it('lists code issues and dependency advisories apart', async () => {
+    const codeFixture = TestBed.createComponent(AnalysisPageComponent);
+    codeFixture.componentRef.setInput('projectId', 'p1');
+    codeFixture.componentRef.setInput('analysisId', 'a2');
+    codeFixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+    const codeRequest = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(codeRequest.request.params.getAll('kind')).toEqual(['Sast', 'Secret']);
+    codeRequest.flush(page);
+
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('tab', 'advisories');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.match('/api/analyses/a2').forEach((r) =>
+      r.flush({
+        ...detail,
+        analysis: { ...detail.analysis, advisoryNewIssues: 1, advisoryExistingIssues: 2 },
+      }),
+    );
+    const request = http
+      .match((r) => r.url === '/api/analyses/a2/findings')
+      .find((r) => r.request.params.getAll('kind')?.includes('Sca'))!;
+    expect(request.request.params.getAll('kind')).toEqual(['Sca']);
+    request.flush(page);
+
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
+    expect(tabs[1].textContent?.replace(/\s+/g, ' ').trim()).toBe('Advisories 3');
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
   });
 
   it('sends the dismissed filter and marks dismissed findings', async () => {
@@ -203,11 +260,13 @@ describe('AnalysisPageComponent', () => {
       facets: { ...page.facets, dismissedCount: 1 },
     };
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('dismissed', 'only');
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
     expect(request.request.params.get('dismissed')).toBe('true');
     request.flush(dismissed);
@@ -224,12 +283,32 @@ describe('AnalysisPageComponent', () => {
     select.value = 'show';
     select.dispatchEvent(new Event('change'));
     expect(navigate).toHaveBeenCalledWith([], {
-      queryParams: { severity: null, ruleId: null, newOnly: null, dismissed: 'show', page: null },
+      queryParams: {
+        tab: null,
+        severity: null,
+        ruleId: null,
+        newOnly: null,
+        q: null,
+        order: null,
+        groupBy: null,
+        dismissed: 'show',
+        page: null,
+      },
     });
     select.value = '';
     select.dispatchEvent(new Event('change'));
     expect(navigate).toHaveBeenCalledWith([], {
-      queryParams: { severity: null, ruleId: null, newOnly: null, dismissed: null, page: null },
+      queryParams: {
+        tab: null,
+        severity: null,
+        ruleId: null,
+        newOnly: null,
+        q: null,
+        order: null,
+        groupBy: null,
+        dismissed: null,
+        page: null,
+      },
     });
   });
 
@@ -266,12 +345,14 @@ describe('AnalysisPageComponent', () => {
 
   it('ignores unknown severities in the query string', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('severity', 'Bogus');
     fixture.detectChanges();
     TestBed.tick();
 
     http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
     const params = http.expectOne((r) => r.url === '/api/analyses/a2/findings').request.params;
 
     expect(params.has('severity')).toBe(false);
@@ -289,15 +370,29 @@ describe('AnalysisPageComponent', () => {
 
     expect(navigate).toHaveBeenNthCalledWith(1, [], {
       queryParams: {
+        tab: null,
         severity: 'Critical',
         ruleId: null,
         newOnly: null,
+        q: null,
+        order: null,
+        groupBy: null,
         dismissed: null,
         page: null,
       },
     });
     expect(navigate).toHaveBeenNthCalledWith(2, [], {
-      queryParams: { severity: null, ruleId: null, newOnly: true, dismissed: null, page: null },
+      queryParams: {
+        tab: null,
+        severity: null,
+        ruleId: null,
+        newOnly: true,
+        q: null,
+        order: null,
+        groupBy: null,
+        dismissed: null,
+        page: null,
+      },
     });
   });
 
@@ -314,12 +409,23 @@ describe('AnalysisPageComponent', () => {
     parts[1].click();
 
     expect(navigate).toHaveBeenCalledWith([], {
-      queryParams: { severity: 'Low', ruleId: null, newOnly: null, dismissed: null, page: null },
+      queryParams: {
+        tab: null,
+        severity: 'Low',
+        ruleId: null,
+        newOnly: null,
+        q: null,
+        order: null,
+        groupBy: null,
+        dismissed: null,
+        page: null,
+      },
     });
   });
 
   it('shows the fixed issues in their own tab, linked to their fixes', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'fixed');
     fixture.componentRef.setInput('page', '2');
@@ -345,19 +451,23 @@ describe('AnalysisPageComponent', () => {
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Findings 4',
+      'Advisories 0',
       'Fixed 1',
     ]);
     expect(tabs[0].getAttribute('href')).toBe('/');
-    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    expect(tabs[2].getAttribute('aria-current')).toBe('page');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(1);
     expect(rows[0].textContent).not.toContain('New');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/analyses/a2/fixed/7');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/fixed/7',
+    );
     expect(element.querySelector('app-findings-filters')).toBeNull();
   });
 
   it('asks for no fixed issues on a first analysis', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'fixed');
     fixture.detectChanges();
@@ -382,6 +492,7 @@ describe('AnalysisPageComponent', () => {
 
   it('shows coverage in the stats and in its own tab', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('tab', 'coverage');
     fixture.componentRef.setInput('file', 'calc');
@@ -414,10 +525,11 @@ describe('AnalysisPageComponent', () => {
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Findings 4',
+      'Advisories 0',
       'Fixed 0',
       'Coverage 80%',
     ]);
-    expect(tabs[2].getAttribute('aria-current')).toBe('page');
+    expect(tabs[3].getAttribute('aria-current')).toBe('page');
     expect(element.querySelector('app-coverage-tab')).not.toBeNull();
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -434,6 +546,85 @@ describe('AnalysisPageComponent', () => {
 
     const tabs = [...element.querySelectorAll('nav a.tab')].map((t) => t.textContent);
     expect(tabs.some((t) => t?.includes('Coverage'))).toBe(false);
-    expect(element.querySelector('dl')?.textContent).not.toContain('Coverage');
+    expect(element.querySelector('dl')).toBeNull();
+  });
+  it('opens on the advisories when the analysis has advisories but no code issues', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush({
+      ...detail,
+      analysis: {
+        ...detail.analysis,
+        codeNewIssues: 0,
+        codeExistingIssues: 0,
+        advisoryNewIssues: 1,
+        advisoryExistingIssues: 3,
+      },
+    });
+    await settle();
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(request.request.params.getAll('kind')).toEqual(['Sca']);
+    request.flush(page);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    // The default tab has no query string, so the code issues' tab names itself.
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/?tab=findings', '/', '/?tab=fixed']);
+  });
+
+  it('links each count to the list behind it, and each finding to its page with the filter', async () => {
+    const element = (await render({ severity: 'Critical' })).nativeElement as HTMLElement;
+
+    const tiles = [...element.querySelectorAll('[data-testid="analysis-stats"] a.metric-tile')];
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
+      '/?newOnly=true',
+      '/',
+      '/?tab=advisories',
+      '/?tab=fixed',
+    ]);
+    const finding = element.querySelector('app-findings-table tbody a');
+    expect(finding?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/1?severity=Critical',
+    );
+  });
+
+  it('shows the groups the server made, without a pager, and asks for the grouping in the URL', async () => {
+    const grouped: FindingsPage = {
+      ...page,
+      items: [],
+      total: 300,
+      groupedBy: 'ruleGroup',
+      groups: [
+        { key: 'Injection', label: 'Injection', count: 200, worst: 'Critical', newCount: 2 },
+        { key: 'Other', label: 'Other', count: 100, worst: 'Low', newCount: 0 },
+      ],
+    };
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('groupBy', 'file');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(request.request.params.get('groupBy')).toBe('file');
+    request.flush(grouped);
+    await settle();
+    fixture.detectChanges();
+    TestBed.tick();
+    http.match((r) => r.params.has('group')).forEach((r) => r.flush({ ...page, items: [] }));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const headers = element.querySelectorAll('app-findings-table button[aria-expanded]');
+    expect(headers).toHaveLength(2);
+    expect(headers[0].textContent).toContain('200');
+    expect(element.querySelector('app-pager')).toBeNull();
   });
 });

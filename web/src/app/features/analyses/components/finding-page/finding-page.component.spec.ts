@@ -1,12 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { analysisSummary } from '../../../../testing/fixtures';
 import { FakeEditor, provideFakeMonaco } from '../../../../testing/monaco';
-import { FindingDetail } from '../../models/finding.model';
+import { RuleDefinition } from '../../../rules/models/rule.model';
+import { FindingDetail, FindingItem, FindingsPage } from '../../models/finding.model';
 import { FindingPageComponent } from './finding-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('FindingPageComponent', () => {
   let http: HttpTestingController;
@@ -50,15 +52,57 @@ describe('FindingPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  async function render(body: FindingDetail | null = detail) {
-    const fixture = TestBed.createComponent(FindingPageComponent);
+  function listPage(items: readonly FindingItem[], page = 1, total = items.length): FindingsPage {
+    return {
+      items,
+      total,
+      page,
+      pageSize: 50,
+      facets: { severities: [], rules: [], newCount: 0, total, dismissedCount: 0 },
+    };
+  }
+
+  /** Renders the page: the finding, the rules (none known by default) and the list it is on (only it). */
+  let fixture: ComponentFixture<FindingPageComponent>;
+
+  async function render(
+    body: FindingDetail | null = detail,
+    options: {
+      readonly rules?: readonly RuleDefinition[];
+      readonly list?: FindingsPage;
+      readonly query?: Record<string, string>;
+      /** Neighbouring list pages the page asks for when the finding is at an edge of its own. */
+      readonly neighbours?: readonly FindingsPage[];
+    } = {},
+  ) {
+    fixture = TestBed.createComponent(FindingPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('findingId', '7');
+    for (const [name, value] of Object.entries(options.query ?? {})) {
+      fixture.componentRef.setInput(name, value);
+    }
     fixture.detectChanges();
     TestBed.tick();
+    http.expectOne('/api/rules').flush(options.rules ?? []);
     const request = http.expectOne('/api/analyses/a2/findings/7');
     if (body) {
       request.flush(body);
+      await settle();
+      http
+        .expectOne((r) => r.url === '/api/analyses/a2/findings')
+        .flush(options.list ?? listPage([body.finding]));
+      if (options.neighbours?.length) {
+        await settle();
+        for (const neighbour of options.neighbours) {
+          http
+            .expectOne(
+              (r) =>
+                r.url === '/api/analyses/a2/findings' &&
+                r.params.get('page') === String(neighbour.page),
+            )
+            .flush(neighbour);
+        }
+      }
     } else {
       request.flush('', { status: 404, statusText: 'Not Found' });
     }
@@ -88,8 +132,103 @@ describe('FindingPageComponent', () => {
       '/projects',
       '/projects/p1',
       '/projects/p1?branch=feature%2Fx',
-      '/analyses/a2',
+      '/projects/p1/analyses/a2',
     ]);
+  });
+
+  const sqlRule: RuleDefinition = {
+    id: 'csharp/sql-injection',
+    kind: 'Sast',
+    name: 'SQL injection',
+    description: 'Queries built by concatenating strings let input change the query.',
+    severity: 'High',
+    helpUri: null,
+    pluginId: 'csharp',
+    pluginName: 'C#',
+    group: 'Security',
+    parameters: [],
+  };
+
+  it('names the rule and explains it, with the technical details folded away', async () => {
+    const element = await render(detail, { rules: [sqlRule] });
+
+    expect(element.querySelector('h1')?.textContent).toContain('SQL injection');
+    const subtitle = element.querySelector('h1 + p')?.textContent?.replace(/\s+/g, ' ');
+    expect(subtitle).toContain('Code issue · csharp/sql-injection');
+    const help = element.querySelector('[data-testid="rule-help"]')!;
+    expect(help.textContent).toContain('let input change the query');
+    expect(help.querySelector('a')?.getAttribute('href')).toBe(detail.finding.helpUri);
+    expect(element.querySelector('details')?.textContent).toContain(detail.finding.fingerprint);
+  });
+
+  it('links to the list it was opened from and to the findings around it', async () => {
+    const item = (id: number): FindingItem => ({ ...detail.finding, id });
+    const element = await render(detail, {
+      query: { severity: 'High', page: '2' },
+      list: listPage([item(6), item(7), item(8)], 2, 103),
+    });
+
+    const nav = element.querySelector('[data-testid="finding-nav"]')!;
+    const hrefs = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '/projects/p1/analyses/a2?severity=High&page=2',
+      '/projects/p1/analyses/a2/findings/6?severity=High&page=2',
+      '/projects/p1/analyses/a2/findings/8?severity=High&page=2',
+    ]);
+    expect(nav.textContent).toContain('52 of 103');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    expect(navigate).toHaveBeenLastCalledWith(
+      ['/projects', 'p1', 'analyses', 'a2', 'findings', 8],
+      {
+        queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
+      },
+    );
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    expect(navigate).toHaveBeenLastCalledWith(
+      ['/projects', 'p1', 'analyses', 'a2', 'findings', 6],
+      {
+        queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
+      },
+    );
+  });
+
+  it('moves focus to the heading of the finding that j opens', async () => {
+    const item = (id: number): FindingItem => ({ ...detail.finding, id });
+    const element = await render(detail, { list: listPage([item(7), item(8)]) });
+    document.body.appendChild(element);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    fixture.componentRef.setInput('findingId', '8');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne('/api/analyses/a2/findings/8')
+      .flush({ ...detail, finding: { ...detail.finding, id: 8 } });
+    await settle();
+    http
+      .expectOne((r) => r.url === '/api/analyses/a2/findings')
+      .flush(listPage([item(7), item(8)]));
+    await settle();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(element.querySelector('h1'));
+    element.remove();
+  });
+
+  it('finds the next finding on the next page of the list', async () => {
+    const item = (id: number): FindingItem => ({ ...detail.finding, id });
+    const items = [...Array.from({ length: 49 }, (_, i) => item(100 + i)), item(7)];
+    const element = await render(detail, {
+      list: listPage(items, 1, 51),
+      neighbours: [listPage([item(9)], 2, 51)],
+    });
+
+    const next = element.querySelector<HTMLAnchorElement>('a[aria-label="Next finding"]');
+    expect(next?.getAttribute('href')).toBe('/projects/p1/analyses/a2/findings/9?page=2');
+    expect(element.textContent).toContain('50 of 51');
   });
 
   it('shows the affected code with the finding lines highlighted', async () => {
@@ -297,8 +436,17 @@ describe('FindingPageComponent', () => {
     expect(element.querySelector('[data-testid="dependency-paths"]')).toBeNull();
   });
 
-  it('reports a finding that cannot be loaded', async () => {
-    expect((await render(null)).textContent).toContain('Could not load this finding.');
+  it('reports a finding that cannot be loaded, and loads it again on request', async () => {
+    const element = await render(null);
+    expect(element.textContent).toContain('Could not load this finding.');
+
+    button(element, 'Try again')!.click();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2/findings/7').flush(detail);
+    await settle();
+    http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(listPage([detail.finding]));
+    await settle();
+    expect(element.querySelector('h1')?.textContent).toContain('csharp/sql-injection');
   });
 
   it('dismisses the finding with a reason and a comment', async () => {
@@ -330,6 +478,7 @@ describe('FindingPageComponent', () => {
     expect(banner?.textContent).toContain('by ana');
     expect(banner?.textContent).toContain('Only used in tests.');
     expect(button(element, 'Dismiss')).toBeUndefined();
+    expect(toastMessages()).toContain('Finding dismissed.');
   });
 
   it('keeps the dismiss dialog open with the API error', async () => {

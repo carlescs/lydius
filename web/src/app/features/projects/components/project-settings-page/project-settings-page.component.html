@@ -1,20 +1,21 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
-    <div>
-      <p class="breadcrumb"><a routerLink="/settings/projects">Projects</a> /</p>
-      <header class="page-header">
-        <h2 class="break-words">{{ detail.name }}</h2>
-        <a class="btn" [routerLink]="['/projects', detail.id]">View project</a>
-      </header>
-    </div>
+    <app-page-header>
+      <ng-container pageBreadcrumb><a routerLink="/settings/projects">Projects</a> /</ng-container>
+      <h2 pageTitle class="break-words">{{ detail.name }}</h2>
+      <a pageActions class="btn" [routerLink]="['/projects', detail.id]">View project</a>
+    </app-page-header>
     @switch (section()) {
       @case ('rules') {
         <app-project-rules [project]="detail" (saved)="project.reload()" />
       }
       @case ('quality-gate') {
         <app-project-quality-gate [project]="detail" (saved)="project.reload()" />
+      }
+      @case ('exclusions') {
+        <app-project-exclusions [project]="detail" (saved)="project.reload()" />
       }
       @default {
         <app-project-settings
@@ -25,6 +26,6 @@
       }
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton />
   }
 </section>

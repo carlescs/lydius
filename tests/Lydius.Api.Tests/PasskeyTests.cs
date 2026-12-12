@@ -160,7 +160,7 @@ public sealed class PasskeyTests(LydiusTestServer server) : IClassFixture<Lydius
         Assert.Equal("lydius.example", (await options.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("rpId").GetString());
     }
 
-    private static async Task<HttpResponseMessage> RegisterAsync(HttpClient client, SoftwareAuthenticator authenticator, string? name = null)
+    internal static async Task<HttpResponseMessage> RegisterAsync(HttpClient client, SoftwareAuthenticator authenticator, string? name = null)
     {
         var options = await client.PostAsync(new Uri("/api/auth/passkeys/options", UriKind.Relative), null);
         options.EnsureSuccessStatusCode();
@@ -168,16 +168,16 @@ public sealed class PasskeyTests(LydiusTestServer server) : IClassFixture<Lydius
         return await client.PostAsJsonAsync("/api/auth/passkeys", new JsonObject { ["name"] = name, ["credential"] = credential });
     }
 
-    private static async Task<HttpResponseMessage> SignInAsync(HttpClient client, SoftwareAuthenticator authenticator)
+    internal static async Task<HttpResponseMessage> SignInAsync(HttpClient client, SoftwareAuthenticator authenticator)
     {
         var options = await client.PostAsync(new Uri("/api/auth/passkey/options", UriKind.Relative), null);
         options.EnsureSuccessStatusCode();
         return await client.PostAsJsonAsync("/api/auth/passkey/sign-in", authenticator.Get(await options.Content.ReadAsStringAsync()));
     }
 
-    private sealed record Passkey(string Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, bool IsBackedUp);
+    internal sealed record Passkey(string Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, bool IsBackedUp);
 
-    private sealed record Session(SessionUser? User, bool SetupRequired);
+    internal sealed record Session(SessionUser? User, bool SetupRequired);
 
-    private sealed record SessionUser(Guid Id, string UserName);
+    internal sealed record SessionUser(Guid Id, string UserName);
 }

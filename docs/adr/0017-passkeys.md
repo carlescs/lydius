@@ -1,6 +1,6 @@
 # 0017 — Passkeys for dashboard sign-in
 
-Status: accepted (amends ADR 0012)
+Status: accepted (amends ADR 0012; amended by ADR 0054, which lets admins turn passkeys off)
 
 ## Context
 

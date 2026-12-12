@@ -94,7 +94,9 @@
                       <a
                         class="no-underline"
                         [routerLink]="[
-                          '/analyses',
+                          '/projects',
+                          projectId(),
+                          'analyses',
                           analysisId(),
                           'findings',
                           row.item!.advisories[0].findingId,

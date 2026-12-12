@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DEFAULT_QUALITY_GATE_POLICY } from '../../../../models/quality-gate.model';
 import { QualityGateSettingsPageComponent } from './quality-gate-settings-page.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('QualityGateSettingsPageComponent', () => {
   let http: HttpTestingController;
@@ -16,6 +17,7 @@ describe('QualityGateSettingsPageComponent', () => {
     TestBed.tick();
     http.expectOne('/api/admin/settings').flush({
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 90,
       qualityGate,
@@ -59,20 +61,27 @@ describe('QualityGateSettingsPageComponent', () => {
       qualityGate: {
         conditions: [
           { scope: 'New', severity: 'High', match: 'AtOrAbove', maxIssues: 0 },
-          { scope: 'New', severity: 'Critical', match: 'AtOrAbove', maxIssues: 0 },
+          {
+            scope: 'New',
+            severity: 'Critical',
+            match: 'AtOrAbove',
+            maxIssues: 0,
+            category: 'Code',
+          },
         ],
         coverage: null,
       },
     });
     patch.flush({
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 90,
       qualityGate: patch.request.body.qualityGate,
     });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Quality gate saved');
+    expect(toastMessages()).toContain('Quality gate saved');
     expect(button('Save quality gate').disabled).toBe(true);
   });
 
@@ -100,6 +109,7 @@ describe('QualityGateSettingsPageComponent', () => {
     expect(patch.request.body).toEqual({ qualityGate: DEFAULT_QUALITY_GATE_POLICY });
     patch.flush({
       mcpEnabled: false,
+      passkeysEnabled: true,
       activeBranchWindowDays: 30,
       analysisRetentionDays: 90,
       qualityGate: DEFAULT_QUALITY_GATE_POLICY,

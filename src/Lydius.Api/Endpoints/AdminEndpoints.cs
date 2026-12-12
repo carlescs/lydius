@@ -1,8 +1,10 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Live;
 using Lydius.Api.Oidc;
 using Lydius.Api.Rules;
 using Lydius.Api.Settings;
 using Lydius.Api.Users;
+using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
 using Lydius.Data;
@@ -26,6 +28,10 @@ internal static class AdminEndpoints
     /// <c>QualityGate</c> overrides the global quality gate policy; <c>ClearQualityGate</c> resets to the global default.
     /// <c>SeverityOverrides</c> replaces the project's severity overrides (rule id → severity; ADR 0048): a rule left out
     /// inherits the server-wide override, or else its own severity.
+    /// <c>AnalysisExclusions</c> and <c>CoverageExclusions</c> replace the project's glob patterns of paths left out of the
+    /// analysis and of coverage (ADR 0060); <c>[]</c> leaves nothing out.
+    /// <c>BranchRetentionRules</c> overrides the server's branch removal rules (an empty list removes no branch);
+    /// <c>ClearBranchRetentionRules</c> goes back to the server's (ADR 0061).
     /// </summary>
     public sealed record UpdateProjectRequest(
         string? Name,
@@ -37,7 +43,11 @@ internal static class AdminEndpoints
         bool ClearActiveBranchWindowDays = false,
         QualityGatePolicy? QualityGate = null,
         bool ClearQualityGate = false,
-        SeverityOverrides? SeverityOverrides = null);
+        SeverityOverrides? SeverityOverrides = null,
+        IReadOnlyList<string>? AnalysisExclusions = null,
+        IReadOnlyList<string>? CoverageExclusions = null,
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
+        bool ClearBranchRetentionRules = false);
 
     /// <summary>The token is returned only here and on rotation; the server keeps just its hash.</summary>
     public sealed record ProjectTokenResponse(Guid Id, string Name, string MainBranch, string Token);
@@ -51,7 +61,10 @@ internal static class AdminEndpoints
         RuleSettings RuleSettings,
         int? ActiveBranchWindowDays,
         QualityGatePolicy? QualityGate = null,
-        SeverityOverrides? SeverityOverrides = null);
+        SeverityOverrides? SeverityOverrides = null,
+        IReadOnlyList<string>? AnalysisExclusions = null,
+        IReadOnlyList<string>? CoverageExclusions = null,
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null);
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder api)
     {
@@ -72,7 +85,7 @@ internal static class AdminEndpoints
         return api;
     }
 
-    private static async Task<IResult> CreateProjectAsync(CreateProjectRequest request, LydiusDbContext db, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> CreateProjectAsync(CreateProjectRequest request, LydiusDbContext db, TimeProvider time, LiveUpdates live, CancellationToken ct)
     {
         var name = request.Name?.Trim() ?? "";
         var mainBranch = string.IsNullOrWhiteSpace(request.MainBranch) ? "main" : request.MainBranch.Trim();
@@ -99,11 +112,12 @@ internal static class AdminEndpoints
         };
         db.Projects.Add(project);
         await db.SaveChangesAsync(ct);
+        await live.PublishAsync(LiveUpdates.ProjectKind, project.Id);
 
         return Results.Created($"/api/projects/{project.Id}", new ProjectTokenResponse(project.Id, project.Name, project.MainBranch, token));
     }
 
-    private static async Task<IResult> UpdateProjectAsync(Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
+    private static async Task<IResult> UpdateProjectAsync(Guid id, UpdateProjectRequest request, LydiusDbContext db, IRuleRegistry rules, LiveUpdates live, CancellationToken ct)
     {
         var project = await db.Projects.FindAsync([id], ct);
         if (project is null)
@@ -161,6 +175,7 @@ internal static class AdminEndpoints
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        await live.PublishAsync(LiveUpdates.ProjectKind, id);
 
         return Results.Ok(new ProjectSettings(
             project.Id,
@@ -171,14 +186,23 @@ internal static class AdminEndpoints
             project.RuleSettings,
             project.ActiveBranchWindowDays,
             project.QualityGate,
-            project.SeverityOverrides));
+            project.SeverityOverrides,
+            project.AnalysisExclusions,
+            project.CoverageExclusions,
+            project.BranchRetentionRules));
     }
 
-    private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, CancellationToken ct)
+    private static async Task<IResult> DeleteProjectAsync(Guid id, LydiusDbContext db, LiveUpdates live, CancellationToken ct)
     {
         // Branches, analyses, findings and issues go with it (cascading foreign keys).
         var deleted = await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
-        return deleted == 0 ? Results.NotFound() : Results.NoContent();
+        if (deleted == 0)
+        {
+            return Results.NotFound();
+        }
+
+        await live.PublishAsync(LiveUpdates.ProjectKind, id);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> RegenerateTokenAsync(Guid id, LydiusDbContext db, CancellationToken ct)
@@ -218,6 +242,11 @@ internal static class AdminEndpoints
             }
         }
 
+        if (ValidateExclusions(request) is { } exclusionErrors)
+        {
+            return (null, exclusionErrors);
+        }
+
         if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
         {
             return (null, new Dictionary<string, string[]>
@@ -232,7 +261,29 @@ internal static class AdminEndpoints
             return (null, gateErrors);
         }
 
+        if (!request.ClearBranchRetentionRules && request.BranchRetentionRules is not null
+            && BranchRetention.Validate(request.BranchRetentionRules, "branchRetentionRules") is { } retentionErrors)
+        {
+            return (null, retentionErrors);
+        }
+
         return (ruleSettings, null);
+    }
+
+    private static Dictionary<string, string[]>? ValidateExclusions(UpdateProjectRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.AnalysisExclusions is not null && PathExclusions.Validate(request.AnalysisExclusions!) is { } analysisError)
+        {
+            errors["analysisExclusions"] = [analysisError];
+        }
+
+        if (request.CoverageExclusions is not null && PathExclusions.Validate(request.CoverageExclusions!) is { } coverageError)
+        {
+            errors["coverageExclusions"] = [coverageError];
+        }
+
+        return errors.Count > 0 ? errors : null;
     }
 
     /// <summary>Applies the validated rule and quality gate changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
@@ -246,6 +297,16 @@ internal static class AdminEndpoints
         if (ruleSettings is not null)
         {
             project.RuleSettings = ruleSettings;
+        }
+
+        if (request.AnalysisExclusions is not null)
+        {
+            project.AnalysisExclusions = [.. PathExclusions.Normalize(request.AnalysisExclusions)];
+        }
+
+        if (request.CoverageExclusions is not null)
+        {
+            project.CoverageExclusions = [.. PathExclusions.Normalize(request.CoverageExclusions)];
         }
 
         if (request.ClearActiveBranchWindowDays)
@@ -264,6 +325,15 @@ internal static class AdminEndpoints
         else if (request.QualityGate is { } qualityGate)
         {
             project.QualityGate = QualityGatePolicyValidator.Normalize(qualityGate);
+        }
+
+        if (request.ClearBranchRetentionRules)
+        {
+            project.BranchRetentionRules = null;
+        }
+        else if (request.BranchRetentionRules is { } branchRetentionRules)
+        {
+            project.BranchRetentionRules = BranchRetention.Normalize(branchRetentionRules);
         }
     }
 

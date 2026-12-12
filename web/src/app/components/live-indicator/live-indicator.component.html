@@ -1,0 +1,29 @@
+@if (live.settled()) {
+  <button
+    type="button"
+    class="inline-flex h-6 cursor-pointer items-center rounded-full px-2 text-[0.625rem] leading-none transition-colors enabled:hover:bg-white/10 disabled:cursor-default"
+    [class]="
+      live.connected() ? 'text-fg-inverse/40' : 'text-severity-medium/80 hover:text-severity-medium'
+    "
+    [disabled]="live.connected()"
+    [attr.title]="
+      live.connected() ? 'Live updates connected' : 'Live connection lost. Click to reconnect'
+    "
+    (click)="live.reconnect()"
+  >
+    <span
+      class="size-1.5 shrink-0 rounded-full"
+      [class]="live.connected() ? 'bg-success/70' : 'bg-severity-medium'"
+      aria-hidden="true"
+    ></span>
+    <!-- The label's column shrinks to nothing when compact, so the dot stays centred while the sidebar's width animates. -->
+    <span
+      class="grid transition-[grid-template-columns,margin,opacity] duration-200 ease-out motion-reduce:transition-none"
+      [class]="compact() ? 'ml-0 grid-cols-[0fr] opacity-0' : 'ml-1.5 grid-cols-[1fr]'"
+    >
+      <span class="overflow-hidden whitespace-nowrap" role="status">{{
+        live.connected() ? 'Live' : 'Reconnecting…'
+      }}</span>
+    </span>
+  </button>
+}

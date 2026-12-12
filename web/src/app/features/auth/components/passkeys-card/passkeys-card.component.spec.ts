@@ -5,6 +5,7 @@ import { clickDialogButton } from '../../../../testing/dialogs';
 import { FakeWebAuthn, provideFakeWebAuthn } from '../../../../testing/webauthn';
 import { Passkey } from '../../models/passkey.model';
 import { PasskeysCardComponent } from './passkeys-card.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('PasskeysCardComponent', () => {
   let http: HttpTestingController;
@@ -20,12 +21,13 @@ describe('PasskeysCardComponent', () => {
     isBackedUp: true,
   };
 
-  async function render(passkeys: Passkey[]): Promise<void> {
+  async function render(passkeys: Passkey[], enabled = true): Promise<void> {
     fixture = TestBed.createComponent(PasskeysCardComponent);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/auth/passkeys').flush(passkeys);
+    http.expectOne('/api/auth/passkey/status').flush({ enabled });
     await fixture.whenStable();
   }
 
@@ -75,7 +77,7 @@ describe('PasskeysCardComponent', () => {
     await settle();
 
     expect(webAuthn.requests[0].options).toEqual({ challenge: 'abc' });
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Phone');
+    expect(toastMessages()).toContain('Phone');
     http.expectOne('/api/auth/passkeys').flush([{ ...laptop, name: 'Phone' }]);
   });
 
@@ -104,8 +106,16 @@ describe('PasskeysCardComponent', () => {
     http.expectOne({ method: 'DELETE', url: '/api/auth/passkeys/cred-1' }).flush(null);
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('removed');
+    expect(toastMessages()).toContain('removed');
     http.expectOne('/api/auth/passkeys').flush([]);
+  });
+
+  it('offers only removing while an admin has turned passkeys off', async () => {
+    await render([laptop], false);
+
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('[role="note"]')?.textContent).toContain('turned passkeys off');
+    expect(button('Remove')).toBeDefined();
   });
 
   it('says so when the browser cannot create passkeys', async () => {

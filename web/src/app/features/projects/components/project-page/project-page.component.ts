@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { formatDate, DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -13,30 +13,42 @@ import { Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
+import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { PagerComponent } from '../../../../components/pager/pager.component';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import {
   BarPart,
   ColumnDatum,
+  LineDatum,
   SEVERITY_SERIES,
   severityParts,
 } from '../../../../models/chart.model';
+import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { AuthService } from '../../../../services/auth.service';
+import { pageTitle } from '../../../../services/page-title';
+import { WhenPipe } from '../../../../pipes/when.pipe';
 
 /**
  * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
- * with the latest analysis of a branch, its issues over the latest analyses and the branch's history.
+ * with the latest analysis of a branch, its issues and coverage over the latest analyses and the
+ * branch's history.
  */
 @Component({
   selector: 'app-project-page',
   imports: [
-    DatePipe,
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
     RouterLink,
     ColumnChartComponent,
+    LineChartComponent,
     IconComponent,
     SegmentedBarComponent,
     GateBadgeComponent,
@@ -52,6 +64,10 @@ export class ProjectPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
   private readonly locale = inject(LOCALE_ID);
+  protected readonly isAdmin = inject(AuthService).isAdmin;
+  /** This dashboard's address, which the CLI's `--server` takes. */
+  protected readonly serverUrl = inject(DOCUMENT).location.origin;
+  private readonly percent = new CoveragePercentPipe();
 
   /** Route parameter. */
   readonly projectId = input.required<string>();
@@ -69,21 +85,24 @@ export class ProjectPageComponent {
   protected readonly issuePanels: readonly {
     readonly label: string;
     readonly short: string;
-    readonly count: keyof Pick<AnalysisSummary, 'newIssues' | 'existingIssues' | 'fixedIssues'>;
+    readonly count: keyof Pick<
+      AnalysisSummary,
+      'codeNewIssues' | 'codeExistingIssues' | 'fixedIssues'
+    >;
     readonly target: 'issues' | 'analysis';
     readonly queryParams: Record<string, string | boolean>;
   }[] = [
     {
       label: 'New issues',
       short: 'New',
-      count: 'newIssues',
+      count: 'codeNewIssues',
       target: 'issues',
       queryParams: { newOnly: true },
     },
     {
       label: 'Existing issues',
       short: 'Existing',
-      count: 'existingIssues',
+      count: 'codeExistingIssues',
       target: 'issues',
       queryParams: {},
     },
@@ -100,9 +119,11 @@ export class ProjectPageComponent {
     branch: this.branch,
     includeAllBranches: this.allBranches,
   });
+  private readonly tabTitle = pageTitle(this.project, (p) => [p.name]);
 
   protected readonly selectedBranch = computed(() => {
-    const branches = this.project.value()?.branches ?? [];
+    // value() throws while the project is in an error state.
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
@@ -123,19 +144,28 @@ export class ProjectPageComponent {
     return parts.some((p) => p.value > 0) ? parts : undefined;
   });
 
+  /** The latest analysis's dependency advisories by severity; undefined when there are none. */
+  protected readonly latestAdvisorySeverities = computed((): BarPart[] | undefined => {
+    const latest = this.selectedBranch()?.latestAnalysis;
+    const newest = this.trend.value()?.at(-1);
+    if (!latest || newest?.analysis.id !== latest.id) return undefined;
+    const parts = severityParts(newest.advisorySeverities ?? []);
+    return parts.some((p) => p.value > 0) ? parts : undefined;
+  });
+
   /** Most severe at the bottom of each column. */
   protected readonly severitySeries = SEVERITIES.map((s) => SEVERITY_SERIES[s]);
 
-  protected readonly trendColumns = computed((): ColumnDatum[] =>
-    (this.trend.value() ?? []).map(({ analysis, severities }) => ({
-      key: analysis.id,
-      label: formatDate(analysis.createdAt, 'MMM d', this.locale),
-      title: `${formatDate(analysis.createdAt, 'medium', this.locale)} · ${analysis.commitSha.slice(0, 7)}`,
-      note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.newIssues} new, ${analysis.fixedIssues} fixed`,
-      values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
-      link: ['/analyses', analysis.id],
-    })),
+  protected readonly trendColumns = computed(() =>
+    trendColumns(this.projectId(), this.trend.value() ?? [], this.locale),
   );
+
+  /** Line coverage of the trend's analyses that uploaded coverage, oldest first. */
+  protected readonly coveragePoints = computed(() =>
+    coverageLinePoints(this.projectId(), this.trend.value() ?? [], this.locale, this.percent),
+  );
+
+  protected readonly formatPercent = (value: number) => this.percent.transform(value);
 
   /** The main branch is the default, so it stays out of the URL. */
   protected readonly branchParam = computed(() => {
@@ -146,6 +176,12 @@ export class ProjectPageComponent {
   protected openSeverity(severity: string): void {
     void this.router.navigate(['/projects', this.projectId(), 'issues'], {
       queryParams: { branch: this.branchParam(), severity },
+    });
+  }
+
+  protected openAdvisorySeverity(severity: string): void {
+    void this.router.navigate(['/projects', this.projectId(), 'issues'], {
+      queryParams: { branch: this.branchParam(), category: 'advisories', severity },
     });
   }
 

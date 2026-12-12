@@ -1,57 +1,86 @@
-<form
-  class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
-  aria-label="Filter findings"
-  (submit)="$event.preventDefault()"
+<app-list-toolbar
+  searchLabel="Search findings"
+  [search]="filter().q ?? ''"
+  [sortOptions]="sorts"
+  [sort]="filter().sort ?? ''"
+  [groupOptions]="groupBy() ? groups : []"
+  [groupBy]="groupBy() ?? 'none'"
+  [activeFilters]="activeFilters()"
+  [summary]="summary()"
+  (searchChange)="filterChange.emit({ q: $event || undefined })"
+  (sortChange)="setSort($event)"
+  (groupByChange)="setGroupBy($event)"
+  (removeFilter)="remove($event)"
+  (clearAll)="clear()"
 >
-  <label class="flex items-center gap-2 text-sm text-fg-muted">
-    <span class="w-16 shrink-0 sm:w-auto">Severity</span>
-    <select class="input sm:w-auto" #severity (change)="setSeverity(severity.value)">
-      <option value="" [selected]="!filter().severity">All</option>
-      @for (s of severities(); track s.severity) {
-        <option [value]="s.severity" [selected]="s.severity === filter().severity">
-          {{ s.severity }} ({{ s.count }})
-        </option>
-      }
-    </select>
-  </label>
-
-  <label class="flex items-center gap-2 text-sm text-fg-muted">
-    <span class="w-16 shrink-0 sm:w-auto">Rule</span>
-    <select class="input sm:w-auto sm:max-w-88" #rule (change)="setRule(rule.value)">
-      <option value="" [selected]="!filter().ruleId">All rules</option>
-      @for (r of facets().rules; track r.ruleId) {
-        <option [value]="r.ruleId" [selected]="r.ruleId === filter().ruleId">
-          {{ r.ruleId }} ({{ r.count }})
-        </option>
-      }
-    </select>
-  </label>
-
-  @if (facets().dismissedCount || filter().dismissed) {
-    <label class="flex items-center gap-2 text-sm text-fg-muted">
-      <span class="w-16 shrink-0 sm:w-auto">Dismissed</span>
-      <select class="input sm:w-auto" #dismissed (change)="setDismissed(dismissed.value)">
-        <option value="" [selected]="!filter().dismissed">Hide</option>
-        <option value="show" [selected]="filter().dismissed === 'show'">
-          Show ({{ facets().dismissedCount }})
-        </option>
-        <option value="only" [selected]="filter().dismissed === 'only'">Only dismissed</option>
+  <ng-container filters>
+    <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+      <span>Severity</span>
+      <select class="input w-auto" #severity (change)="setSeverity(severity.value)">
+        <option value="" [selected]="!filter().severity">All</option>
+        @for (s of severities(); track s.severity) {
+          <option [value]="s.severity" [selected]="s.severity === filter().severity">
+            {{ s.severity }} ({{ s.count }})
+          </option>
+        }
       </select>
     </label>
-  }
 
-  <label class="checkbox text-fg-muted">
-    <input
-      #newOnly
-      type="checkbox"
-      class="size-4 accent-primary"
-      [checked]="filter().newOnly"
-      (change)="setNewOnly(newOnly.checked)"
-    />
-    New only ({{ facets().newCount }})
-  </label>
+    @if (facets().rules.length > 1 || filter().ruleId) {
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+        <span>Rule</span>
+        <select class="input w-auto sm:max-w-56" #rule (change)="setRule(rule.value)">
+          <option value="" [selected]="!filter().ruleId">All rules</option>
+          @if (ruleSections().length > 1) {
+            @for (section of ruleSections(); track section.label) {
+              <optgroup [label]="section.label">
+                @for (r of section.rules; track r.ruleId) {
+                  <option [value]="r.ruleId" [selected]="r.ruleId === filter().ruleId">
+                    {{ r.ruleId }} ({{ r.count }})
+                  </option>
+                }
+              </optgroup>
+            }
+          } @else {
+            @for (r of facets().rules; track r.ruleId) {
+              <option [value]="r.ruleId" [selected]="r.ruleId === filter().ruleId">
+                {{ r.ruleId }} ({{ r.count }})
+              </option>
+            }
+          }
+        </select>
+      </label>
+    }
 
-  @if (hasFilter()) {
-    <button type="button" class="btn self-start" (click)="clear()">Clear filters</button>
-  }
-</form>
+    @if (facets().dismissedCount || filter().dismissed) {
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+        <span>Dismissed</span>
+        <select class="input w-auto" #dismissed (change)="setDismissed(dismissed.value)">
+          <option value="" [selected]="!filter().dismissed">Hide</option>
+          <option value="show" [selected]="filter().dismissed === 'show'">
+            Show ({{ facets().dismissedCount }})
+          </option>
+          <option value="only" [selected]="filter().dismissed === 'only'">Only dismissed</option>
+        </select>
+      </label>
+    }
+
+    <label
+      class="checkbox text-fg-muted"
+      [class.opacity-60]="facets().newCount === 0 && !filter().newOnly"
+      [title]="
+        facets().newCount === 0 && !filter().newOnly ? 'Nothing is new in this analysis' : ''
+      "
+    >
+      <input
+        #newOnly
+        type="checkbox"
+        class="size-4 accent-primary"
+        [checked]="filter().newOnly"
+        [disabled]="facets().newCount === 0 && !filter().newOnly"
+        (change)="setNewOnly(newOnly.checked)"
+      />
+      New only ({{ facets().newCount }})
+    </label>
+  </ng-container>
+</app-list-toolbar>

@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
+import { LiveUpdatesService } from '../../../services/live-updates.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
 import { CoverageFileDetail, CoverageFilesPage, CoverageFilter } from '../models/coverage.model';
 import { PagedResult } from '../../../models/analysis.model';
@@ -24,15 +25,18 @@ import {
 @Injectable({ providedIn: 'root' })
 export class AnalysesService {
   private readonly api = inject(ApiService);
+  private readonly live = inject(LiveUpdatesService);
 
   static readonly findingsPageSize = 50;
   static readonly coveragePageSize = 50;
 
   analysis(id: Signal<string | undefined>) {
-    return httpResource<AnalysisDetail>(() => {
-      const analysisId = id();
-      return analysisId ? this.api.url(`/analyses/${encodeURIComponent(analysisId)}`) : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<AnalysisDetail>(() => {
+        const analysisId = id();
+        return analysisId ? this.api.url(`/analyses/${encodeURIComponent(analysisId)}`) : undefined;
+      }),
+    );
   }
 
   findings(
@@ -40,96 +44,131 @@ export class AnalysesService {
     filter: Signal<FindingFilter>,
     scope: FindingScope = 'analysis',
   ) {
-    return httpResource<FindingsPage>(() => {
-      const analysisId = id();
-      if (!analysisId) {
-        return undefined;
-      }
+    return this.live.keepFresh(
+      httpResource<FindingsPage>(() => {
+        const analysisId = id();
+        if (!analysisId) {
+          return undefined;
+        }
 
-      const { severity, ruleId, newOnly, dismissed, page } = filter();
-      const params: Record<string, string | number | boolean> = {
-        page,
-        pageSize: AnalysesService.findingsPageSize,
-      };
-      if (severity) params['severity'] = severity;
-      if (ruleId) params['ruleId'] = ruleId;
-      if (newOnly) params['newOnly'] = true;
-      if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
-      if (scope === 'branch') params['scope'] = 'Branch';
-      return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`), params };
-    });
+        const {
+          severity,
+          ruleId,
+          newOnly,
+          dismissed,
+          page,
+          kinds,
+          q,
+          sort,
+          groupBy,
+          group,
+          pageSize,
+        } = filter();
+        const params: Record<string, string | number | boolean | readonly string[]> = {
+          page,
+          pageSize: pageSize ?? AnalysesService.findingsPageSize,
+        };
+        if (groupBy && groupBy !== 'none') params['groupBy'] = groupBy;
+        if (group !== undefined) params['group'] = group;
+        if (q) params['q'] = q;
+        if (sort) params['sort'] = sort;
+        if (severity) params['severity'] = severity;
+        if (kinds?.length) params['kind'] = kinds;
+        if (ruleId) params['ruleId'] = ruleId;
+        if (newOnly) params['newOnly'] = true;
+        if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
+        if (scope === 'branch') params['scope'] = 'Branch';
+        return {
+          url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`),
+          params,
+        };
+      }),
+    );
   }
 
   /** Findings of the baseline that the analysis no longer reports; they belong to the baseline analysis. */
   fixed(id: Signal<string | undefined>, page: Signal<number>) {
-    return httpResource<PagedResult<FindingItem>>(() => {
-      const analysisId = id();
-      return analysisId
-        ? {
-            url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/fixed`),
-            params: { page: page(), pageSize: AnalysesService.findingsPageSize },
-          }
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<PagedResult<FindingItem>>(() => {
+        const analysisId = id();
+        return analysisId
+          ? {
+              url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/fixed`),
+              params: { page: page(), pageSize: AnalysesService.findingsPageSize },
+            }
+          : undefined;
+      }),
+    );
   }
 
   finding(analysisId: Signal<string | undefined>, findingId: Signal<string | undefined>) {
-    return httpResource<FindingDetail>(() => {
-      const analysis = analysisId();
-      const finding = findingId();
-      return analysis && finding
-        ? this.api.url(
-            `/analyses/${encodeURIComponent(analysis)}/findings/${encodeURIComponent(finding)}`,
-          )
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<FindingDetail>(() => {
+        const analysis = analysisId();
+        const finding = findingId();
+        return analysis && finding
+          ? this.api.url(
+              `/analyses/${encodeURIComponent(analysis)}/findings/${encodeURIComponent(finding)}`,
+            )
+          : undefined;
+      }),
+    );
   }
 
   /** A finding of the baseline that the analysis fixed, with the code before and after the fix. */
   fixedFinding(analysisId: Signal<string | undefined>, findingId: Signal<string | undefined>) {
-    return httpResource<FixedFindingDetail>(() => {
-      const analysis = analysisId();
-      const finding = findingId();
-      return analysis && finding
-        ? this.api.url(
-            `/analyses/${encodeURIComponent(analysis)}/fixed/${encodeURIComponent(finding)}`,
-          )
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<FixedFindingDetail>(() => {
+        const analysis = analysisId();
+        const finding = findingId();
+        return analysis && finding
+          ? this.api.url(
+              `/analyses/${encodeURIComponent(analysis)}/fixed/${encodeURIComponent(finding)}`,
+            )
+          : undefined;
+      }),
+    );
   }
 
   /** The analysis's coverage totals and a page of its files (ADR 0051). */
   coverage(id: Signal<string | undefined>, filter: Signal<CoverageFilter>) {
-    return httpResource<CoverageFilesPage>(() => {
-      const analysisId = id();
-      if (!analysisId) {
-        return undefined;
-      }
+    return this.live.keepFresh(
+      httpResource<CoverageFilesPage>(() => {
+        const analysisId = id();
+        if (!analysisId) {
+          return undefined;
+        }
 
-      const { file, newOnly, sort, page } = filter();
-      const params: Record<string, string | number | boolean> = {
-        sort,
-        page,
-        pageSize: AnalysesService.coveragePageSize,
-      };
-      if (file) params['path'] = file;
-      if (newOnly) params['newOnly'] = true;
-      return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage`), params };
-    });
+        const { file, newOnly, sort, page } = filter();
+        const params: Record<string, string | number | boolean> = {
+          sort,
+          page,
+          pageSize: AnalysesService.coveragePageSize,
+        };
+        if (file) params['path'] = file;
+        if (newOnly) params['newOnly'] = true;
+        return {
+          url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage`),
+          params,
+        };
+      }),
+    );
   }
 
   /** One file's coverable lines in the analysis; undefined path loads nothing. */
   coverageFile(id: Signal<string | undefined>, path: Signal<string | undefined>) {
-    return httpResource<CoverageFileDetail>(() => {
-      const analysisId = id();
-      const file = path();
-      return analysisId && file
-        ? {
-            url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage/file`),
-            params: { path: file },
-          }
-        : undefined;
-    });
+    return this.live.keepFresh(
+      httpResource<CoverageFileDetail>(() => {
+        const analysisId = id();
+        const file = path();
+        return analysisId && file
+          ? {
+              url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage/file`),
+              params: { path: file },
+            }
+          : undefined;
+      }),
+    );
   }
 
   /** Dismisses the finding's issue on its branch; resolves to the dismissal. */

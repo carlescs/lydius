@@ -1,59 +1,150 @@
+<ng-template #row let-f>
+  <tr>
+    <td><app-severity-badge [severity]="f.severity" /></td>
+    <td class="min-w-48">
+      <div class="break-words">
+        @if (f.isNew) {
+          <span
+            class="mr-1 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
+            >New</span
+          >
+        }
+        @if (f.dismissal; as dismissal) {
+          <span
+            class="mr-1 inline-block rounded-full border border-line px-2 text-xs font-semibold text-fg-muted uppercase"
+            [title]="dismissal.comment ?? ''"
+            >{{ dismissal.reason | dismissalReason }}</span
+          >
+        }
+        <a
+          [routerLink]="
+            fixedIn()
+              ? ['/projects', projectId(), 'analyses', fixedIn(), 'fixed', f.id]
+              : [
+                  '/projects',
+                  projectId(),
+                  'analyses',
+                  f.analysisId ?? analysisId(),
+                  'findings',
+                  f.id,
+                ]
+          "
+          [queryParams]="fixedIn() ? null : listParams()"
+          [class.text-fg-muted]="f.dismissal"
+          >{{ f.message }}</a
+        >
+      </div>
+      @if (groupBy() !== 'rule') {
+        <div class="mt-1 text-[0.8125rem] text-fg-muted">
+          @if (f.kind === 'Secret') {
+            <span class="mr-2 tracking-wider uppercase">{{ f.kind | findingKind }}</span>
+          }
+          @if (f.helpUri) {
+            <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
+          } @else {
+            {{ f.ruleId }}
+          }
+        </div>
+      }
+      <code class="mt-1 block text-[0.8125rem] [overflow-wrap:anywhere] md:hidden"
+        >{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code
+      >
+    </td>
+    <td class="hidden [overflow-wrap:anywhere] md:table-cell">
+      <code>{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code>
+    </td>
+  </tr>
+</ng-template>
+
+@if (groups()) {
+  <div class="mb-2 flex justify-end gap-3 text-[0.8125rem]">
+    <button
+      type="button"
+      class="cursor-pointer text-primary hover:underline"
+      (click)="setAll(true)"
+    >
+      Expand all
+    </button>
+    <button
+      type="button"
+      class="cursor-pointer text-primary hover:underline"
+      (click)="setAll(false)"
+    >
+      Collapse all
+    </button>
+  </div>
+}
+
 <!-- Below `md` the location moves under the message, so the table fits a phone. -->
 <div class="table-scroll">
   <table class="table">
     <thead>
       <tr>
-        <th scope="col" class="w-px">Severity</th>
-        <th scope="col">Finding</th>
-        <th scope="col" class="hidden min-w-64 md:table-cell">Location</th>
+        <th scope="col" class="w-px" [attr.aria-sort]="sortable() ? ariaSort('severity') : null">
+          @if (sortable()) {
+            <button
+              type="button"
+              class="cursor-pointer font-semibold hover:underline"
+              (click)="sortChange.emit(undefined)"
+            >
+              Severity{{ ariaSort('severity') === 'ascending' ? ' ↓' : '' }}
+            </button>
+          } @else {
+            Severity
+          }
+        </th>
+        <th scope="col" [attr.aria-sort]="sortable() ? ariaSort('rule') : null">
+          @if (sortable()) {
+            <button
+              type="button"
+              class="cursor-pointer font-semibold hover:underline"
+              (click)="sortChange.emit('rule')"
+            >
+              Finding{{ ariaSort('rule') === 'ascending' ? ' ↑' : '' }}
+            </button>
+          } @else {
+            Finding
+          }
+        </th>
+        <th
+          scope="col"
+          class="hidden min-w-64 md:table-cell"
+          [attr.aria-sort]="sortable() ? ariaSort('location') : null"
+        >
+          @if (sortable()) {
+            <button
+              type="button"
+              class="cursor-pointer font-semibold hover:underline"
+              (click)="sortChange.emit('location')"
+            >
+              Location{{ ariaSort('location') === 'ascending' ? ' ↑' : '' }}
+            </button>
+          } @else {
+            Location
+          }
+        </th>
       </tr>
     </thead>
-    <tbody>
-      @for (f of findings(); track f.id) {
-        <tr>
-          <td><app-severity-badge [severity]="f.severity" /></td>
-          <td class="min-w-48">
-            <div class="break-words">
-              @if (f.isNew) {
-                <span
-                  class="mr-1 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
-                  >New</span
-                >
-              }
-              @if (f.dismissal; as dismissal) {
-                <span
-                  class="mr-1 inline-block rounded-full border border-line px-2 text-xs font-semibold text-fg-muted uppercase"
-                  [title]="dismissal.comment ?? ''"
-                  >{{ dismissal.reason | dismissalReason }}</span
-                >
-              }
-              <a
-                [routerLink]="
-                  fixedIn()
-                    ? ['/analyses', fixedIn(), 'fixed', f.id]
-                    : ['/analyses', f.analysisId ?? analysisId(), 'findings', f.id]
-                "
-                [class.text-fg-muted]="f.dismissal"
-                >{{ f.message }}</a
-              >
-            </div>
-            <div class="mt-1 text-[0.8125rem] text-fg-muted">
-              <span class="mr-2 tracking-wider uppercase">{{ f.kind }}</span>
-              @if (f.helpUri) {
-                <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
-              } @else {
-                {{ f.ruleId }}
-              }
-            </div>
-            <code class="mt-1 block text-[0.8125rem] [overflow-wrap:anywhere] md:hidden"
-              >{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code
-            >
-          </td>
-          <td class="hidden [overflow-wrap:anywhere] md:table-cell">
-            <code>{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code>
-          </td>
-        </tr>
+    @if (groups(); as groups) {
+      @for (g of groups; track g.key) {
+        <tbody
+          appFindingGroupRows
+          [analysisId]="analysisId()"
+          [group]="g"
+          [groupBy]="groupBy()"
+          [filter]="filter()!"
+          [scope]="scope()"
+          [open]="isOpen(g.key)"
+          [rowTemplate]="row"
+          (toggled)="toggle(g.key)"
+        ></tbody>
       }
-    </tbody>
+    } @else {
+      <tbody>
+        @for (f of findings(); track f.id) {
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: f }" />
+        }
+      </tbody>
+    }
   </table>
 </div>

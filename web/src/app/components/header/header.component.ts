@@ -13,6 +13,7 @@ import {
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { LiveUpdatesService } from '../../services/live-updates.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { BrandComponent } from '../brand/brand.component';
 import { IconComponent } from '../icon/icon.component';
@@ -38,8 +39,8 @@ export function initialsOf(name: string): string {
 
 /**
  * The app's top bar for signed-in users: on smaller screens it holds the navigation drawer toggle
- * and brand; on every screen size it right-aligns the user badge (opening a menu with account
- * settings) and sign-out button.
+ * and brand; on every screen size it right-aligns the user badge, which opens a menu with account
+ * settings and sign-out.
  */
 @Component({
   selector: 'app-header',
@@ -51,6 +52,7 @@ export class HeaderComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly sidebar = inject(SidebarService);
+  protected readonly live = inject(LiveUpdatesService);
 
   private readonly menuButton = viewChild.required<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly menuTrigger = viewChild<ElementRef<HTMLButtonElement>>('menuTrigger');

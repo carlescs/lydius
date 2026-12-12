@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: 22
       - name: Test release and CI scripts
-        run: node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs
+        run: node --test scripts/release/*.test.mjs scripts/ci/*.test.mjs scripts/site/*.test.mjs
       - name: Lint commit messages
         shell: bash
         # Event values reach the script through the environment, never interpolated into it.

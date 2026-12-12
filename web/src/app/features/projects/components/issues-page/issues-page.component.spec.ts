@@ -100,7 +100,7 @@ describe('IssuesPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h2')?.textContent).toContain('Open issues of main');
     expect(element.textContent).toContain('SQL built from strings.');
-    expect(element.querySelector('a[href="/analyses/a2"]')).toBeTruthy();
+    expect(element.querySelector('a[href="/projects/p1/analyses/a2"]')).toBeTruthy();
   });
 
   it('shows the selected branch, filtered by the query string', async () => {
@@ -138,7 +138,10 @@ describe('IssuesPageComponent', () => {
     const links = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('tbody a'),
     ].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/analyses/a2/findings/7', '/analyses/a1/findings/9']);
+    expect(links).toEqual([
+      '/projects/p1/analyses/a2/findings/7',
+      '/projects/p1/analyses/a1/findings/9',
+    ]);
   });
 
   it('filters by severity from the bar, keeping the branch', async () => {
@@ -169,5 +172,24 @@ describe('IssuesPageComponent', () => {
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No analyses yet');
+  });
+
+  it('says when the project cannot be loaded and loads it again on request', async () => {
+    const fixture = TestBed.createComponent(IssuesPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.url === '/api/projects/p1')
+      .flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load this project.',
+    );
+
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    TestBed.tick();
+    expect(http.match((r) => r.url === '/api/projects/p1').length).toBe(1);
   });
 });

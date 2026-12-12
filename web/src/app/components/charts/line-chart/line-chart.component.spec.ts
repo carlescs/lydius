@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { LineDatum } from '../../../models/chart.model';
 import { LineChartComponent } from './line-chart.component';
 
@@ -53,5 +54,61 @@ describe('LineChartComponent', () => {
       ['Tuesday', '9'],
       ['Wednesday', '6'],
     ]);
+  });
+
+  it('formats values and reaches the given maximum', async () => {
+    fixture.componentRef.setInput('format', (v: number) => `${v}%`);
+    fixture.componentRef.setInput('max', 100);
+    await fixture.whenStable();
+
+    const ticks = [...element.querySelectorAll('svg > text[text-anchor="end"]')].map((t) =>
+      t.textContent?.trim(),
+    );
+    expect(ticks).toEqual(['0%', '25%', '50%', '75%', '100%']);
+    expect(element.querySelector('text.font-semibold')?.textContent?.trim()).toBe('6%');
+    expect([...element.querySelectorAll('tbody td')].map((c) => c.textContent?.trim())).toEqual([
+      '4%',
+      '9%',
+      '6%',
+    ]);
+  });
+
+  it('shows a note and opens the link of the active point', async () => {
+    fixture.componentRef.setInput(
+      'data',
+      data.map((d) => ({ ...d, note: `note ${d.key}`, link: ['/analyses', d.key] })),
+    );
+    await fixture.whenStable();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const svg = element.querySelector('svg')!;
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    await fixture.whenStable();
+    expect(element.querySelector('.shadow-lg')?.textContent).toContain('note d1');
+
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(navigate).toHaveBeenCalledWith(['/analyses', 'd1']);
+  });
+
+  it('zooms the axis to the values, and switches to the full axis on a click', async () => {
+    fixture.componentRef.setInput('format', (v: number) => `${v}%`);
+    fixture.componentRef.setInput('max', 100);
+    fixture.componentRef.setInput('zoomable', true);
+    await fixture.whenStable();
+    const ticks = () =>
+      [...element.querySelectorAll('svg > text[text-anchor="end"]')].map((t) =>
+        t.textContent?.trim(),
+      );
+
+    expect(ticks()).toEqual(['4%', '6%', '8%', '10%']);
+    const button = element.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(element.querySelector('path.fill-primary\\/10')).toBeNull();
+
+    button.click();
+    await fixture.whenStable();
+    expect(ticks()).toEqual(['0%', '25%', '50%', '75%', '100%']);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(element.querySelector('path.fill-primary\\/10')).not.toBeNull();
   });
 });

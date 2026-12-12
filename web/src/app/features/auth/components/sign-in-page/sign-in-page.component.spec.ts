@@ -13,15 +13,17 @@ import { SignInPageComponent } from './sign-in-page.component';
 @Component({ template: '' })
 class BlankComponent {}
 
-/** The page, with its list of OpenID Connect providers answered. */
+/** The page, with its list of OpenID Connect providers and whether passkeys are on answered. */
 function createPage(
   http: HttpTestingController,
   providers: OidcProviderButton[] = [],
+  passkeysEnabled = true,
 ): ComponentFixture<SignInPageComponent> {
   const fixture = TestBed.createComponent(SignInPageComponent);
   fixture.detectChanges();
   TestBed.tick();
   http.expectOne('/api/auth/oidc/providers').flush(providers);
+  http.expectOne('/api/auth/passkey/status').flush({ enabled: passkeysEnabled });
   return fixture;
 }
 
@@ -155,8 +157,11 @@ describe('SignInPageComponent with passkeys', () => {
 
   const requestOptions = { challenge: 'abc', rpId: 'localhost' };
 
-  async function render(returnUrl?: string): Promise<ComponentFixture<SignInPageComponent>> {
-    const fixture = createPage(http);
+  async function render(
+    returnUrl?: string,
+    passkeysEnabled = true,
+  ): Promise<ComponentFixture<SignInPageComponent>> {
+    const fixture = createPage(http, [], passkeysEnabled);
     fixture.componentRef.setInput('returnUrl', returnUrl);
     await fixture.whenStable();
     return fixture;
@@ -172,6 +177,21 @@ describe('SignInPageComponent with passkeys', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
   }
+
+  it('offers no passkeys when an admin turned them off', async () => {
+    webAuthn.hasAutofill = true;
+    const fixture = await render(undefined, false);
+    await settle(fixture);
+
+    expect(passkeyButton(fixture)).toBeUndefined();
+    expect(webAuthn.requests).toEqual([]);
+    http.expectNone('/api/auth/passkey/options');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('input[formcontrolname="userName"]')
+        ?.getAttribute('autocomplete'),
+    ).toBe('username');
+  });
 
   it('signs in with a passkey and returns to the page that asked for it', async () => {
     const fixture = await render('/projects');

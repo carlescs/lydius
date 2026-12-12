@@ -1,0 +1,19 @@
+<h2 id="shortcuts-dialog-title">Keyboard shortcuts</h2>
+<dl class="flex flex-col gap-2 text-sm">
+  @for (shortcut of shortcuts; track shortcut.action) {
+    <div class="flex items-center justify-between gap-6">
+      <dt class="text-fg-muted">{{ shortcut.action }}</dt>
+      <dd class="flex gap-1">
+        @for (key of shortcut.keys; track key) {
+          <kbd
+            class="min-w-7 rounded border border-line bg-surface-muted px-1.5 py-0.5 text-center font-mono text-xs"
+            >{{ key }}</kbd
+          >
+        }
+      </dd>
+    </div>
+  }
+</dl>
+<div class="flex justify-end">
+  <button type="button" class="btn" data-autofocus (click)="ref.close()">Close</button>
+</div>

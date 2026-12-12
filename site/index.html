@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lydius: self-hosted code quality and security</title>
+  <meta name="description" content="Lydius is a self-hostable code quality and security platform: static analysis, dependency scanning, secrets detection and coverage, with quality gates and pull request reporting.">
+  <meta property="og:title" content="Lydius: self-hosted code quality and security">
+  <meta property="og:description" content="Static analysis, dependency scanning, secrets detection and coverage in your CI, tracked on your own server.">
+  <meta property="og:image" content="img/overview-dark.webp">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Lydius home"><img src="img/favicon.svg" alt="" width="28" height="28">Lydius</a>
+    <nav class="main" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#quick-start">Quick start</a>
+      <a class="opt" href="rules.html">Rules</a>
+      <a class="opt" href="#docs">Docs</a>
+      <a href="https://github.com/carlescs/lydius">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <h1>Put your code to the <em>touchstone</em>.</h1>
+    <p class="lead">Lydius is a self-hostable code quality and security platform. Your CI runs static analysis, dependency scanning, secrets detection and coverage. Your server tracks the issues across commits, applies quality gates and reports back to every pull request.</p>
+    <div class="cta">
+      <a class="btn primary" href="#quick-start">Get started</a>
+      <a class="btn" href="https://github.com/carlescs/lydius">View on GitHub</a>
+    </div>
+    <div class="badges"><span>Self-hosted</span><span>PostgreSQL</span><span>Docker</span><span>C# · TypeScript · JavaScript · HTML · CSS</span><span>{{ruleCount}} built-in rules</span></div>
+    <div class="shot">
+      <picture>
+        <source srcset="img/overview-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/overview-light.webp" alt="The Lydius dashboard overview: projects passing the gate, code issues and dependency advisories by project and severity, and trends over time" width="1600" height="1660" fetchpriority="high">
+      </picture>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>One scan, everything that can go wrong</h2>
+    <p class="sub">Analysis runs where your code already is, in CI. Only findings (and a few masked lines of code) go to your server, never the repository.</p>
+    <div class="grid">
+      <div class="card"><span class="tag">SAST</span><h3>Code analysis</h3><p>{{count:csharp}} C# rules on Roslyn, {{count:typescript}} for TypeScript and JavaScript, and {{count:html}} HTML plus {{count:css}} CSS rules, including accessibility. ESLint reports are tracked too.</p></div>
+      <div class="card"><span class="tag">SCA</span><h3>Dependency scanning</h3><p>Reads lockfiles and .NET restore output, checks them against OSV advisories and shows the dependency path that pulls each vulnerable package in.</p></div>
+      <div class="card"><span class="tag">Secrets</span><h3>Secrets detection</h3><p>{{count:secret}} rules for cloud keys, tokens, private keys and passwords in URLs. The secret itself is never printed or uploaded.</p></div>
+      <div class="card"><span class="tag">Coverage</span><h3>Coverage tracking</h3><p>Reads Cobertura, LCOV and OpenCover reports, measures the coverage of the lines a change adds and charts it over time.</p></div>
+      <div class="card"><span class="tag">Gates</span><h3>Quality gates</h3><p>No new critical or high issues by default, plus optional minimum overall and new-code coverage. The first analysis is the baseline.</p></div>
+      <div class="card"><span class="tag">Reviews</span><h3>Pull request reporting</h3><p>A check run or commit status, one summary comment that updates, and a review comment on each new issue, for GitHub, GitLab and Azure DevOps.</p></div>
+      <div class="card"><span class="tag">Triage</span><h3>Dismiss with a reason</h3><p>Mark false positives or accepted risks. A dismissal follows the issue to the branches it reaches later, and can be reopened.</p></div>
+      <div class="card"><span class="tag">Assistants</span><h3>MCP server</h3><p>Let Claude or another assistant list issues, read the code around them and fix them, with personal access tokens you can revoke.</p></div>
+      <div class="card"><span class="tag">Sign-in</span><h3>Passkeys and SSO</h3><p>Local accounts, passkeys, and OpenID Connect providers such as Keycloak, Entra ID, Google or Authentik, set up by an admin.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">The name comes from <em>lapis Lydius</em>, the touchstone: gold is rubbed against it and judged by the streak it leaves. Lydius does the same to every commit.</p>
+    <ol class="steps">
+      <li><strong>Scan in CI</strong><span>The <code>lydius</code> CLI analyzes the checkout and uploads findings, coverage and masked snippets.</span></li>
+      <li><strong>Compare with the baseline</strong><span>The server diffs against the branch's previous analysis, or the target branch for a pull request.</span></li>
+      <li><strong>Gate and report</strong><span>The gate decides the exit code and the result lands on the pull request, the dashboard and your assistant.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <h2>See how a branch is trending</h2>
+      <p class="sub">Each project shows the gate result, new, existing and fixed issues, code issues and dependency advisories by severity, and the coverage of the main branch over time. Pages update live as scans arrive, dark mode follows your device, and the dashboard installs as an app with push notifications.</p>
+      <a class="btn" href="rules.html">Browse the {{ruleCount}} rules</a>
+    </div>
+    <div class="shot">
+      <picture>
+        <source srcset="img/project-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/project-light.webp" alt="A Lydius project page with the quality gate result, open issues and dependency advisories by severity, issues over the latest analyses and coverage over time" width="1600" height="1110" loading="lazy">
+      </picture>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="quick-start">
+  <div class="wrap">
+    <h2>Quick start</h2>
+    <p class="sub">You need Docker for the server. The CLI is a .NET tool, so scanning needs the .NET 11 SDK.</p>
+    <div class="tabs">
+      <div>
+        <h3>1. Run the server</h3>
+<pre><code>git clone https://github.com/carlescs/lydius
+cd lydius
+docker compose -f deploy/docker-compose.yml up --build
+# dashboard and API: http://localhost:5080
+docker compose -f deploy/docker-compose.yml logs api | grep "setup token"</code></pre>
+        <p class="sub" style="margin-top:.75rem">Open the dashboard and enter the setup token to create the first admin. Prebuilt images are published to <code>ghcr.io/carlescs/lydius</code> and <code>ghcr.io/carlescs/lydius-worker</code>.</p>
+      </div>
+      <div>
+        <h3>2. Create a project and scan</h3>
+<pre><code># create the project under Projects in the dashboard
+# and keep the CI token it shows once
+export LYDIUS_SERVER_URL=https://lydius.example.com
+export LYDIUS_TOKEN=lyd_...
+lydius scan --path .</code></pre>
+        <p class="sub" style="margin-top:.75rem">Exit code <code>0</code> passed, <code>1</code> gate failed, <code>2</code> error.</p>
+      </div>
+      <div>
+        <h3>3. Add it to GitHub Actions</h3>
+<pre><code>permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+steps:
+  - uses: actions/checkout@v4
+    with: { fetch-depth: 0 }
+  - uses: actions/setup-dotnet@v4
+    with: { dotnet-version: 11.0.x }
+  - run: dotnet tool install --global Lydius.Cli --add-source https://your.feed/v3/index.json
+  - run: lydius scan --path .
+    env:
+      LYDIUS_SERVER_URL: https://lydius.example.com
+      LYDIUS_TOKEN: ${{ secrets.LYDIUS_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}</code></pre>
+        <p class="sub" style="margin-top:.75rem">GitLab CI and Azure Pipelines work the same way, see the README.</p>
+      </div>
+      <div>
+        <h3>4. Connect an assistant (optional)</h3>
+<pre><code># an admin turns MCP on in Settings → Server
+claude mcp add --transport http lydius \
+  https://lydius.example.com/mcp \
+  --header "Authorization: Bearer lydp_..."</code></pre>
+        <p class="sub" style="margin-top:.75rem">Or read issues yourself with <code>lydius issues --severity High</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="docs">
+  <div class="wrap">
+    <h2>Read more</h2>
+    <p class="sub">Everything lives in the repository, including an architecture decision record for each design choice.</p>
+    <ul class="links">
+      <li><a href="https://github.com/carlescs/lydius#readme"><strong>README</strong><span>Setup, scanning, CI integrations and configuration.</span></a></li>
+      <li><a href="rules.html"><strong>Rules reference</strong><span>All {{ruleCount}} built-in rules, generated from the source.</span></a></li>
+      <li><a href="https://github.com/carlescs/lydius/blob/main/docs/PLAN.md"><strong>Plan and milestones</strong><span>Scope, roadmap and open questions.</span></a></li>
+      <li><a href="https://github.com/carlescs/lydius/tree/main/docs/adr"><strong>Decision records</strong><span>Why Lydius works the way it does.</span></a></li>
+      <li><a href="https://github.com/carlescs/lydius/releases"><strong>Releases</strong><span>Changelog, CLI package and container images.</span></a></li>
+      <li><a href="https://github.com/carlescs/lydius/issues"><strong>Issues</strong><span>Report a bug or ask for a feature.</span></a></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Lydius, self-hosted code quality and security.</span>
+    <span><a href="https://github.com/carlescs/lydius">Source on GitHub</a></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -8,10 +8,12 @@
   role="img"
   tabindex="0"
   [attr.aria-label]="summary()"
+  [class.cursor-pointer]="tooltip()?.point?.datum?.link"
   (pointermove)="onPointerMove($event, svg)"
   (pointerleave)="active.set(undefined)"
   (blur)="active.set(undefined)"
   (keydown)="onKeydown($event)"
+  (click)="open(active())"
 >
   @for (t of l.ticks; track t.value) {
     <line
@@ -30,7 +32,7 @@
       dominant-baseline="middle"
       class="fill-fg-muted text-[11px] tabular-nums"
     >
-      {{ format(t.value) }}
+      {{ t.text }}
     </text>
   }
   @for (p of l.labels; track p.datum.key) {
@@ -44,7 +46,10 @@
     </text>
   }
 
-  <path [attr.d]="l.area" class="fill-primary/10" />
+  @if (!l.zoomed) {
+    <!-- The wash reads as an amount from 0, so it goes with the full axis only. -->
+    <path [attr.d]="l.area" class="fill-primary/10" />
+  }
   <path
     [attr.d]="l.line"
     class="fill-none stroke-primary"
@@ -90,6 +95,20 @@
   }
 </svg>
 
+@if (zoomable()) {
+  <button
+    type="button"
+    class="absolute top-0 left-0 rounded-md hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
+    [class]="l.zoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'"
+    [style.width.px]="l.left - 2"
+    [style.height.px]="l.bottom + 6"
+    [attr.aria-pressed]="l.zoomed"
+    [attr.aria-label]="'Zoom the axis to the values'"
+    [title]="l.zoomed ? 'Show the full axis' : 'Zoom the axis to the values'"
+    (click)="toggleZoom()"
+  ></button>
+}
+
 @if (tooltip(); as tip) {
   <div
     class="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"
@@ -98,9 +117,12 @@
   >
     <p class="text-fg-muted">{{ tip.point.datum.title }}</p>
     <p>
-      <span class="font-semibold tabular-nums">{{ tip.point.datum.value }}</span>
+      <span class="font-semibold tabular-nums">{{ formatValue()(tip.point.datum.value) }}</span>
       <span class="text-fg-muted"> {{ valueLabel() }}</span>
     </p>
+    @if (tip.point.datum.note) {
+      <p class="text-fg-muted">{{ tip.point.datum.note }}</p>
+    }
   </div>
 }
 
@@ -127,7 +149,7 @@
             <th scope="row" class="text-sm font-normal tracking-normal text-fg normal-case">
               {{ p.datum.title }}
             </th>
-            <td class="numeric">{{ p.datum.value }}</td>
+            <td class="numeric">{{ formatValue()(p.datum.value) }}</td>
           </tr>
         }
       </tbody>

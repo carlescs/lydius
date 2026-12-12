@@ -15,22 +15,25 @@ import {
 } from '../../../../models/quality-gate.model';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { ServerSettingsService } from '../../services/server-settings.service';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { ToastService } from '../../../../services/toast.service';
 
 /** `/settings/quality-gate`: global default quality gate conditions. Admins only. */
 @Component({
   selector: 'app-quality-gate-settings-page',
-  imports: [QualityGateEditorComponent],
+  imports: [SkeletonComponent, LoadErrorComponent, QualityGateEditorComponent],
   templateUrl: './quality-gate-settings-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QualityGateSettingsPageComponent {
+  private readonly toasts = inject(ToastService);
   private readonly service = inject(ServerSettingsService);
 
   protected readonly settings = this.service.settings();
   protected readonly edited = signal<QualityGatePolicy>(DEFAULT_QUALITY_GATE_POLICY);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
 
   protected readonly valid = computed(() => validateQualityGatePolicy(this.edited()) === null);
   protected readonly dirty = computed(() => {
@@ -52,7 +55,6 @@ export class QualityGateSettingsPageComponent {
 
   protected onPolicyChange(policy: QualityGatePolicy): void {
     this.edited.set(policy);
-    this.notice.set(null);
     this.error.set(null);
   }
 
@@ -61,13 +63,11 @@ export class QualityGateSettingsPageComponent {
     if (current) {
       this.edited.set(current.qualityGate);
     }
-    this.notice.set(null);
     this.error.set(null);
   }
 
   protected restoreDefault(): void {
     this.edited.set(DEFAULT_QUALITY_GATE_POLICY);
-    this.notice.set(null);
     this.error.set(null);
   }
 
@@ -78,12 +78,11 @@ export class QualityGateSettingsPageComponent {
 
     this.saving.set(true);
     this.error.set(null);
-    this.notice.set(null);
     try {
       const saved = await this.service.update({ qualityGate: this.edited() });
       this.settings.set(saved);
       this.edited.set(saved.qualityGate);
-      this.notice.set(
+      this.toasts.show(
         'Quality gate saved. Changes apply to new scans and when issues are dismissed or reopened.',
       );
     } catch (error) {

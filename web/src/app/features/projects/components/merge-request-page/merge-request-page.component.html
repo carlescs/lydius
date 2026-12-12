@@ -1,88 +1,116 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <p class="message-error" role="alert">Could not load this project.</p>
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
   } @else if (project.value(); as detail) {
-    <app-project-header [project]="detail" [showBranchPicker]="false" />
-
     @if (mergeRequest.error()) {
-      <p class="message-error" role="alert">Could not load this merge request.</p>
+      <app-load-error (retry)="mergeRequest.reload()"
+        >Could not load this merge request.</app-load-error
+      >
       <p>
         <a [routerLink]="['/projects', detail.id, 'merge-requests']">Back to merge requests</a>
       </p>
     } @else if (mergeRequest.value(); as mr) {
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="breadcrumb">
-            <a [routerLink]="['/projects', detail.id, 'merge-requests']">Merge requests</a>
-          </p>
-          <h2 class="break-words">MR #{{ mr.id }}{{ mr.title ? ': ' + mr.title : '' }}</h2>
-          <p class="mt-1 text-sm text-fg-muted">
-            <a
-              [routerLink]="['/projects', detail.id]"
-              [queryParams]="{ branch: mr.sourceBranch }"
-              >{{ mr.sourceBranch }}</a
-            >
-            →
-            <a
-              [routerLink]="['/projects', detail.id]"
-              [queryParams]="{ branch: mr.targetBranch }"
-              >{{ mr.targetBranch }}</a
-            >
-            · {{ mr.analysisCount }} {{ mr.analysisCount === 1 ? 'run' : 'runs' }}
-          </p>
-        </div>
+      <app-page-header>
+        <ng-container pageBreadcrumb>
+          <a routerLink="/projects">Projects</a> /
+          <a [routerLink]="['/projects', detail.id]">{{ detail.name }}</a> /
+          <a [routerLink]="['/projects', detail.id, 'merge-requests']">Merge requests</a>
+        </ng-container>
+        <h1 pageTitle class="break-words">MR #{{ mr.id }}{{ mr.title ? ': ' + mr.title : '' }}</h1>
+        <p pageSubtitle class="text-sm text-fg-muted">
+          <a [routerLink]="['/projects', detail.id]" [queryParams]="{ branch: mr.sourceBranch }">{{
+            mr.sourceBranch
+          }}</a>
+          →
+          <a [routerLink]="['/projects', detail.id]" [queryParams]="{ branch: mr.targetBranch }">{{
+            mr.targetBranch
+          }}</a>
+          · {{ mr.analysisCount }} {{ mr.analysisCount === 1 ? 'run' : 'runs' }}
+        </p>
         @if (mr.url) {
-          <a class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
-            Open PR/MR
+          <a pageActions class="btn" [href]="mr.url" rel="noopener noreferrer" target="_blank">
+            Open on {{ mr.url | codeHost }}
             <app-icon name="external-link" class="size-4" />
           </a>
         }
-      </div>
+      </app-page-header>
 
       @let latest = mr.latestAnalysis;
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div
-          class="col-span-2 flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 lg:col-span-1"
-        >
-          <span class="text-[0.8125rem] text-fg-muted">Quality gate</span>
-          <app-gate-badge [status]="latest.gate" />
-          <span class="text-[0.8125rem] text-fg-muted">{{ latest.gateReason }}</span>
+        <div class="metric-tile col-span-2 lg:col-span-1">
+          <span class="metric-label">Quality gate</span>
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <app-gate-badge [status]="latest.gate" />
+            <span class="metric-label">{{ latest.gateReason }}</span>
+          </span>
         </div>
         @for (panel of issuePanels; track panel.label) {
           <a
-            class="flex flex-col items-start gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3 text-fg no-underline transition-colors hover:border-primary hover:no-underline"
-            [routerLink]="['/analyses', latest.id]"
+            class="metric-tile"
+            [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
             [queryParams]="panel.queryParams"
-            [attr.aria-label]="'Show the ' + panel.label.toLowerCase() + ' of the latest run'"
           >
-            <span class="text-[0.8125rem] text-fg-muted">{{ panel.label }}</span>
-            <span class="text-2xl font-semibold tabular-nums">{{ latest[panel.count] }}</span>
+            <span class="metric-label">{{ panel.label }}</span>
+            <span class="metric-value">{{ latest[panel.count] }}</span>
           </a>
         }
       </div>
 
       @if (trend.value(); as points) {
-        @if (points.length > 1) {
-          <div class="card min-w-0" [class.opacity-60]="trend.isLoading()">
-            <h3>Issues over the latest runs</h3>
-            <p class="mb-3 text-[0.8125rem] text-fg-muted">
-              Findings of each of the last {{ points.length }} runs of MR #{{ mr.id }}, by severity.
-              Select a column to open its analysis.
-            </p>
-            <app-column-chart
-              [series]="severitySeries"
-              [data]="trendColumns()"
-              [label]="'Issues of merge request #' + mr.id + ' by severity over its latest runs'"
-              categoryLabel="Run"
-              [height]="180"
-            />
+        @let coverage = coveragePoints();
+        @if (points.length > 1 || coverage.length > 1) {
+          <div
+            class="grid gap-4"
+            [class]="points.length > 1 && coverage.length > 1 ? 'lg:grid-cols-2' : ''"
+            [class.opacity-60]="trend.isLoading()"
+          >
+            @if (points.length > 1) {
+              <div class="card min-w-0">
+                <h2>Issues over the latest runs</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  Findings of each of the last {{ points.length }} runs of MR #{{ mr.id }}, by
+                  severity. Select a column to open its analysis.
+                </p>
+                <app-column-chart
+                  [series]="severitySeries"
+                  [data]="trendColumns()"
+                  [label]="
+                    'Issues of merge request #' + mr.id + ' by severity over its latest runs'
+                  "
+                  categoryLabel="Run"
+                  [height]="180"
+                />
+              </div>
+            }
+            @if (coverage.length > 1) {
+              <div class="card min-w-0">
+                <h2>Coverage over time</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  Line coverage of the last {{ coverage.length }} runs of MR #{{ mr.id }} that
+                  uploaded a coverage report. Select a point to open its analysis, or the axis to
+                  switch between the values' range and 0–100%.
+                </p>
+                <app-line-chart
+                  [data]="coverage"
+                  [label]="'Line coverage of merge request #' + mr.id + ' over its latest runs'"
+                  valueLabel="line coverage"
+                  categoryLabel="Run"
+                  [max]="100"
+                  [zoomable]="true"
+                  [format]="formatPercent"
+                  [height]="180"
+                />
+              </div>
+            }
           </div>
         }
       }
 
-      <h3 class="mt-2">Runs of MR #{{ mr.id }}</h3>
+      <h2 class="mt-2">Runs of MR #{{ mr.id }}</h2>
       @if (history.error()) {
-        <p class="message-error" role="alert">Could not load the runs of this merge request.</p>
+        <app-load-error (retry)="history.reload()"
+          >Could not load the runs of this merge request.</app-load-error
+        >
       } @else if (history.value(); as result) {
         <div>
           <div class="table-scroll">
@@ -102,7 +130,9 @@
                 @for (a of result.items; track a.id) {
                   <tr>
                     <td>
-                      <a [routerLink]="['/analyses', a.id]">{{ a.createdAt | date: 'medium' }}</a>
+                      <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
+                        a.createdAt | when
+                      }}</a>
                     </td>
                     <td class="hidden sm:table-cell">
                       <code>{{ a.commitSha | shortSha }}</code>
@@ -115,8 +145,8 @@
                       >
                     </td>
                     <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                    <td class="numeric">{{ a.newIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.existingIssues }}</td>
+                    <td class="numeric">{{ a.codeNewIssues }}</td>
+                    <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
                     <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
                   </tr>
                 }
@@ -131,12 +161,12 @@
           />
         </div>
       } @else {
-        <p class="message">Loading…</p>
+        <app-skeleton shape="table" />
       }
     } @else {
-      <p class="message">Loading…</p>
+      <app-skeleton shape="table" />
     }
   } @else {
-    <p class="message">Loading…</p>
+    <app-skeleton shape="page" />
   }
 </section>

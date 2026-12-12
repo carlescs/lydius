@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DEFAULT_QUALITY_GATE_POLICY } from '../../../../models/quality-gate.model';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectQualityGateComponent } from './project-quality-gate.component';
+import { toastMessages } from '../../../../testing/toasts';
 
 describe('ProjectQualityGateComponent', () => {
   let http: HttpTestingController;
@@ -79,7 +80,13 @@ describe('ProjectQualityGateComponent', () => {
       qualityGate: {
         conditions: [
           { scope: 'New', severity: 'High', match: 'AtOrAbove', maxIssues: 0 },
-          { scope: 'New', severity: 'Critical', match: 'AtOrAbove', maxIssues: 0 },
+          {
+            scope: 'New',
+            severity: 'Critical',
+            match: 'AtOrAbove',
+            maxIssues: 0,
+            category: 'Code',
+          },
         ],
         coverage: null,
       },
@@ -88,9 +95,7 @@ describe('ProjectQualityGateComponent', () => {
     await settle();
 
     expect(saved).toHaveBeenCalled();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain(
-      'Project quality gate saved',
-    );
+    expect(toastMessages()).toContain('Project quality gate saved');
   });
 
   it('clears a project override back to the global default', async () => {
@@ -116,6 +121,6 @@ describe('ProjectQualityGateComponent', () => {
     patch.flush({ id: 'p1', qualityGate: null });
     await settle();
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('reset to global');
+    expect(toastMessages()).toContain('reset to global');
   });
 });
