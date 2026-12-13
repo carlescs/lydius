@@ -22,7 +22,10 @@
 </tr>
 @if (open()) {
   @for (f of items(); track f.id) {
-    <ng-container [ngTemplateOutlet]="rowTemplate()" [ngTemplateOutletContext]="{ $implicit: f }" />
+    <ng-container
+      [ngTemplateOutlet]="rowTemplate()"
+      [ngTemplateOutletContext]="{ $implicit: f, index: $index }"
+    />
   }
   @if (rows.error()) {
     <tr>
@@ -35,7 +38,7 @@
       <td colspan="3" class="text-fg-muted">Loading…</td>
     </tr>
   } @else if (canShowMore()) {
-    <tr>
+    <tr #moreRow>
       <td colspan="3">
         <button
           type="button"

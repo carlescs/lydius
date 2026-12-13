@@ -3,12 +3,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
-  signal,
   TemplateRef,
+  viewChild,
 } from '@angular/core';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
@@ -36,6 +39,7 @@ import { AnalysesService } from '../../services/analyses.service';
 })
 export class FindingGroupRowsComponent {
   private readonly service = inject(AnalysesService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly analysisId = input.required<string>();
   readonly group = input.required<FindingGroupSummary>();
@@ -44,12 +48,38 @@ export class FindingGroupRowsComponent {
   readonly filter = input.required<FindingFilter>();
   readonly scope = input<FindingScope>('analysis');
   readonly open = input(false);
-  /** The table's row template, given the finding as `$implicit`. */
+  readonly limit = input(GROUP_ROWS_STEP);
+  /** The table's row template, given the finding as `$implicit` and its index as `index`. */
   readonly rowTemplate = input.required<TemplateRef<unknown>>();
   readonly toggled = output<void>();
+  readonly limitChange = output<number>();
 
-  protected readonly limit = signal(GROUP_ROWS_STEP);
   protected readonly maximum = GROUP_ROWS_MAX;
+  private readonly moreRow = viewChild<ElementRef<HTMLElement>>('moreRow');
+
+  constructor() {
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (
+            entries.some((e) => e.isIntersecting) &&
+            this.canShowMore() &&
+            !this.rows.isLoading()
+          ) {
+            this.showMore();
+          }
+        },
+        { rootMargin: '200px' },
+      );
+      effect((onCleanup) => {
+        const el = this.moreRow()?.nativeElement;
+        if (!el) return;
+        observer.observe(el);
+        onCleanup(() => observer.unobserve(el));
+      });
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    }
+  }
 
   private readonly groupFilter = computed<FindingFilter>(() => ({
     ...this.filter(),
@@ -77,6 +107,6 @@ export class FindingGroupRowsComponent {
   );
 
   protected showMore(): void {
-    this.limit.update((n) => Math.min(n + GROUP_ROWS_STEP, GROUP_ROWS_MAX));
+    this.limitChange.emit(Math.min(this.limit() + GROUP_ROWS_STEP, GROUP_ROWS_MAX));
   }
 }

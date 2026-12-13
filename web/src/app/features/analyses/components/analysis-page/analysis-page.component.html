@@ -153,14 +153,13 @@
         [analysisId]="analysisId()"
         [filter]="coverageFilter()"
         (filterChange)="applyCoverageFilter($event)"
-        (pageChange)="goToPage($event)"
       />
     } @else if (currentTab() === 'fixed') {
       @if (!a.baselineAnalysisId) {
         <p class="message">This is the first analysis: there is nothing it could have fixed.</p>
-      } @else if (fixed.error()) {
-        <app-load-error (retry)="fixed.reload()">Could not load the fixed issues.</app-load-error>
-      } @else if (fixed.value(); as result) {
+      } @else if (fixed.initialError()) {
+        <app-load-error (retry)="fixed.retry()">Could not load the fixed issues.</app-load-error>
+      } @else if (fixed.latest(); as result) {
         @if (result.total === 0) {
           <p class="message">This analysis fixed no issues.</p>
         } @else {
@@ -173,22 +172,23 @@
               [projectId]="projectId()"
               [analysisId]="a.baselineAnalysisId"
               [fixedIn]="a.id"
-              [findings]="result.items"
-            />
-            <app-pager
-              [page]="result.page"
+              [findings]="fixed.items()"
+              [total]="fixed.total()"
               [pageSize]="result.pageSize"
-              [total]="result.total"
-              (pageChange)="goToPage($event)"
+              [hasMore]="fixed.hasMore()"
+              [loadingMore]="fixed.isLoadingMore()"
+              [loadMoreError]="fixed.loadMoreError()"
+              (loadMore)="fixed.loadMore()"
+              (retryLoadMore)="fixed.retry()"
             />
           </div>
         }
       } @else {
         <app-skeleton shape="table" />
       }
-    } @else if (findings.error()) {
-      <app-load-error (retry)="findings.reload()">Could not load the findings.</app-load-error>
-    } @else if (findings.value(); as result) {
+    } @else if (findings.initialError()) {
+      <app-load-error (retry)="findings.retry()">Could not load the findings.</app-load-error>
+    } @else if (findings.latest(); as result) {
       @if (result.facets.total === 0) {
         <p class="message">
           {{
@@ -229,7 +229,7 @@
             <app-findings-table
               [projectId]="projectId()"
               [analysisId]="analysisId()"
-              [findings]="result.items"
+              [findings]="findings.items()"
               [groups]="result.groups ?? null"
               [groupBy]="result.groupedBy ?? 'none'"
               [filter]="filter()"
@@ -237,15 +237,14 @@
               [sort]="filter().sort ?? ''"
               (sortChange)="applyFilter({ sort: $event })"
               [listParams]="listParams()"
+              [total]="findings.total()"
+              [pageSize]="result.pageSize"
+              [hasMore]="findings.hasMore()"
+              [loadingMore]="findings.isLoadingMore()"
+              [loadMoreError]="findings.loadMoreError()"
+              (loadMore)="findings.loadMore()"
+              (retryLoadMore)="findings.retry()"
             />
-            @if (!result.groups) {
-              <app-pager
-                [page]="result.page"
-                [pageSize]="result.pageSize"
-                [total]="result.total"
-                (pageChange)="goToPage($event)"
-              />
-            }
           </div>
         }
       }

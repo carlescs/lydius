@@ -46,7 +46,10 @@ describe('FindingsTableComponent grouping', () => {
   // Open groups ask for their findings; the tests that do not look at them leave those requests open.
   afterEach(() => http.match(() => true));
 
-  function render(groups: FindingGroupSummary[] | null, findings: FindingItem[] = []): void {
+  async function render(
+    groups: FindingGroupSummary[] | null,
+    findings: FindingItem[] = [],
+  ): Promise<void> {
     fixture = TestBed.createComponent(FindingsTableComponent);
     fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a1');
@@ -54,6 +57,9 @@ describe('FindingsTableComponent grouping', () => {
     fixture.componentRef.setInput('groups', groups);
     fixture.componentRef.setInput('groupBy', groups ? 'ruleGroup' : 'none');
     fixture.componentRef.setInput('filter', filter);
+    fixture.detectChanges();
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 30));
     fixture.detectChanges();
     TestBed.tick();
   }
@@ -68,15 +74,18 @@ describe('FindingsTableComponent grouping', () => {
     facets: { severities: [], rules: [], newCount: 0, total, dismissedCount: 0 },
   });
 
-  it('lists findings flat without group headers', () => {
-    render(null, [finding(1), finding(2)]);
+  it('lists findings flat without group headers', async () => {
+    await render(null, [finding(1), finding(2)]);
 
     expect(headers()).toHaveLength(0);
     expect(el().querySelectorAll('tbody tr')).toHaveLength(2);
   });
 
-  it('shows a header per group with count, worst severity and new findings', () => {
-    render([group('Injection', { count: 13, worst: 'Critical', newCount: 1 }), group('Crypto')]);
+  it('shows a header per group with count, worst severity and new findings', async () => {
+    await render([
+      group('Injection', { count: 13, worst: 'Critical', newCount: 1 }),
+      group('Crypto'),
+    ]);
 
     const [first, second] = headers();
     expect(first.textContent).toContain('Injection');
@@ -87,7 +96,7 @@ describe('FindingsTableComponent grouping', () => {
   });
 
   it('loads the findings of a group when it is opened, with the filter and the group key', async () => {
-    render([group('Injection')]);
+    await render([group('Injection')]);
     // Few groups start open: the first request asks for this group's findings.
     const request = http.expectOne(
       (r) => r.url === '/api/analyses/a1/findings' && r.params.get('group') === 'Injection',
@@ -101,8 +110,8 @@ describe('FindingsTableComponent grouping', () => {
     expect(el().querySelectorAll('tbody tr')).toHaveLength(3);
   });
 
-  it('folds a group and does not load it while it is closed', () => {
-    render([group('Injection')]);
+  it('folds a group and does not load it while it is closed', async () => {
+    await render([group('Injection')]);
     http.expectOne((r) => r.params.get('group') === 'Injection').flush(page([finding(1)]));
     headers()[0].click();
     fixture.detectChanges();
@@ -110,8 +119,8 @@ describe('FindingsTableComponent grouping', () => {
     expect(headers()[0].getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('starts collapsed from six groups on, and expands all on request', () => {
-    render(Array.from({ length: 6 }, (_, i) => group(`Group ${i}`)));
+  it('starts collapsed from six groups on, and expands all on request', async () => {
+    await render(Array.from({ length: 6 }, (_, i) => group(`Group ${i}`)));
     expect(headers().every((h) => h.getAttribute('aria-expanded') === 'false')).toBe(true);
     http.expectNone((r) => r.params.has('group'));
 
@@ -127,7 +136,7 @@ describe('FindingsTableComponent grouping', () => {
   });
 
   it('shows more of a big group, 50 at a time', async () => {
-    render([group('Injection', { count: 120 })]);
+    await render([group('Injection', { count: 120 })]);
     http
       .expectOne((r) => r.params.get('group') === 'Injection')
       .flush(

@@ -1,3 +1,4 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,10 +9,13 @@ import {
   signal,
 } from '@angular/core';
 import { IconComponent } from '../../../../components/icon/icon.component';
-import { PagerComponent } from '../../../../components/pager/pager.component';
+import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
+import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
+import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import {
   COVERAGE_SORTS,
+  CoverageFileItem,
   CoverageFilter,
   CoverageSort,
   lineRanges,
@@ -28,10 +32,12 @@ import { SkeletonComponent } from '../../../../components/skeleton/skeleton.comp
 @Component({
   selector: 'app-coverage-tab',
   imports: [
+    ScrollingModule,
     SkeletonComponent,
     LoadErrorComponent,
     IconComponent,
-    PagerComponent,
+    InfiniteScrollFooterComponent,
+    InfiniteVirtualScrollDirective,
     CoveragePercentPipe,
   ],
   templateUrl: './coverage-tab.component.html',
@@ -44,10 +50,26 @@ export class CoverageTabComponent {
   readonly analysisId = input.required<string>();
   readonly filter = input.required<CoverageFilter>();
   readonly filterChange = output<Partial<CoverageFilter>>();
-  readonly pageChange = output<number>();
 
   protected readonly sorts = COVERAGE_SORTS;
-  protected readonly files = this.service.coverage(this.analysisId, this.filter);
+  protected readonly trackByPath = (_: number, f: CoverageFileItem) => f.path;
+  protected readonly files = createInfiniteList(
+    (page) =>
+      this.service.coverage(
+        this.analysisId,
+        computed(() => ({ ...this.filter(), page: page() })),
+      ),
+    {
+      resetKey: computed(() =>
+        JSON.stringify({
+          id: this.analysisId(),
+          file: this.filter().file,
+          newOnly: this.filter().newOnly,
+          sort: this.filter().sort,
+        }),
+      ),
+    },
+  );
 
   /** The file whose lines are shown. */
   protected readonly openFile = signal<string | undefined>(undefined);
