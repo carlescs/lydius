@@ -1,6 +1,8 @@
+using Lydius.Analyzers.TypeScript.Metrics;
 using Lydius.Analyzers.TypeScript.Rules;
 using Lydius.Analyzers.TypeScript.Syntax;
 using Lydius.Core.Analysis;
+using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
 namespace Lydius.Analyzers.TypeScript;
@@ -10,7 +12,13 @@ namespace Lydius.Analyzers.TypeScript;
 /// <param name="Skipped">Files left out: declaration files, minified or bundled code, generated files and files over the size limit.</param>
 /// <param name="Allowed">Findings dropped by a <c>lydius:allow</c> comment.</param>
 /// <param name="Problems">Files that could not be read, for warnings.</param>
-public sealed record TypeScriptResult(IReadOnlyList<Finding> Findings, int FileCount, int Skipped, int Allowed, IReadOnlyList<string> Problems);
+public sealed record TypeScriptResult(
+    IReadOnlyList<Finding> Findings,
+    int FileCount,
+    int Skipped,
+    int Allowed,
+    IReadOnlyList<string> Problems,
+    UploadedArchitectureMetrics? ArchitectureMetrics = null);
 
 /// <summary>
 /// Runs TypeScript/JavaScript rules (<see cref="ITypeScriptRule"/>, shipped in plugins) on every <c>.ts</c>, <c>.tsx</c>,
@@ -47,6 +55,7 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
         var findings = new List<Finding>();
         var fingerprints = new HashSet<string>(StringComparer.Ordinal);
         var problems = new List<string>();
+        var collector = new TsArchitectureCollector();
         int files = 0, skipped = 0, allowed = 0;
 
         foreach (var file in workspace.EnumerateFiles(options))
@@ -77,12 +86,14 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
             }
 
             files++;
+            using var tree = TsSyntaxTree.Parse(text, dialect);
+            collector.AddFile(path, tree, ct);
             if (rules.Count == 0)
             {
                 continue;
             }
 
-            allowed += SourceFiles.Keep(Analyze(path, text, dialect, ct), text.Split('\n'), fingerprints, findings, "//", "/*");
+            allowed += SourceFiles.Keep(AnalyzeTree(path, tree, ct), text.Split('\n'), fingerprints, findings, "//", "/*");
         }
 
         return new TypeScriptResult(
@@ -90,7 +101,8 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
             files,
             skipped,
             allowed,
-            problems);
+            problems,
+            collector.Build());
     }
 
     /// <summary>Runs the rules on one file. <paramref name="path"/> is relative to the workspace root.</summary>
@@ -98,6 +110,11 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
     {
         // The tree is disposed here, so findings are built before this returns.
         using var tree = TsSyntaxTree.Parse(text, dialect);
+        return AnalyzeTree(path, tree, ct);
+    }
+
+    private List<Finding> AnalyzeTree(string path, TsSyntaxTree tree, CancellationToken ct)
+    {
         var findings = new List<Finding>();
         foreach (var rule in rules)
         {

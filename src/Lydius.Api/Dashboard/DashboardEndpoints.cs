@@ -28,8 +28,9 @@ internal static class DashboardEndpoints
         a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
         a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
         a.MergeRequestTitle, a.MergeRequestUrl,
-        AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
-        a.AdvisoryNewIssues, a.AdvisoryExistingIssues);
+        AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
+        a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
+        AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }));
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -68,6 +69,9 @@ internal static class DashboardEndpoints
 
         // The analysis's code coverage: totals, files and lines (ADR 0051).
         api.MapCoverageEndpoints();
+
+        // The analysis's coupling and cohesion architecture metrics.
+        api.MapArchitectureEndpoints();
 
         api.MapOverviewEndpoints();
 
@@ -405,8 +409,9 @@ internal static class DashboardEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
+                    AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
+                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes })),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
                 Baseline = db.Analyses
@@ -593,8 +598,9 @@ internal static class DashboardEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
+                    AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
+                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes })),
                 BaselineId = a.BaselineAnalysisId!.Value,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
@@ -651,8 +657,9 @@ internal static class DashboardEndpoints
                             a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                             a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                             a.MergeRequestTitle, a.MergeRequestUrl,
-                            AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
+                            AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
+                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
+                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes })),
                         a.Branch.ProjectId,
                         ProjectName = a.Branch.Project!.Name,
                     })

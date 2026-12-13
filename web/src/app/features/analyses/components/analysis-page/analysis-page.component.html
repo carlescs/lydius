@@ -119,7 +119,10 @@
     <nav class="tabs-scroll mt-2" aria-label="Analysis">
       <ul class="tabs">
         @for (link of tabs; track link.id) {
-          @if (link.id !== 'coverage' || a.coverage || currentTab() === 'coverage') {
+          @if (
+            (link.id !== 'coverage' || a.coverage || currentTab() === 'coverage') &&
+            (link.id !== 'architecture' || a.architectureMetrics || currentTab() === 'architecture')
+          ) {
             <li>
               <a
                 class="tab"
@@ -132,6 +135,10 @@
                 @if (link.id === 'coverage') {
                   <span class="tabular-nums">{{
                     a.coverage ? (a.coverage.linePercent | coveragePercent) : '–'
+                  }}</span>
+                } @else if (link.id === 'architecture') {
+                  <span class="tabular-nums">{{
+                    a.architectureMetrics ? a.architectureMetrics.typeCount : '–'
                   }}</span>
                 } @else {
                   <span class="tabular-nums">{{
@@ -153,6 +160,12 @@
         [analysisId]="analysisId()"
         [filter]="coverageFilter()"
         (filterChange)="applyCoverageFilter($event)"
+      />
+    } @else if (currentTab() === 'architecture') {
+      <app-architecture-tab
+        [analysisId]="analysisId()"
+        [filter]="architectureFilter()"
+        (filterChange)="applyArchitectureFilter($event)"
       />
     } @else if (currentTab() === 'fixed') {
       @if (!a.baselineAnalysisId) {

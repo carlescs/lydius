@@ -1,0 +1,190 @@
+@if (data.error()) {
+  <app-load-error (retry)="data.reload()">Could not load architecture metrics.</app-load-error>
+} @else if (data.isLoading() && !data.hasValue()) {
+  <app-skeleton [rows]="6" />
+} @else if (data.value(); as d) {
+  @if (!d.summary && d.modules.length === 0 && d.types.length === 0) {
+    <p class="message">This analysis has no architecture metrics.</p>
+  } @else {
+    @if (d.summary; as s) {
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div class="metric-tile">
+          <span class="metric-label">Modules</span>
+          <span class="metric-value">{{ s.moduleCount }}</span>
+        </div>
+        <div class="metric-tile">
+          <span class="metric-label">Types</span>
+          <span class="metric-value">{{ s.typeCount }}</span>
+        </div>
+        <div class="metric-tile" title="Average Instability I = Ce / (Ca + Ce)">
+          <span class="metric-label">Avg instability</span>
+          <span class="metric-value">{{ s.averageInstability.toFixed(2) }}</span>
+        </div>
+        <div class="metric-tile" title="Average Distance from Main Sequence |A + I - 1|">
+          <span class="metric-label">Avg distance</span>
+          <span class="metric-value">{{ s.averageDistance.toFixed(2) }}</span>
+        </div>
+        <div class="metric-tile" title="Highest Efferent Coupling (Ce) among types">
+          <span class="metric-label">Max coupling (Ce)</span>
+          <span class="metric-value">{{ s.maxCoupling }}</span>
+        </div>
+        <div class="metric-tile" title="Types with LCOM4 > 1 (multiple disconnected method groups)">
+          <span class="metric-label">Low cohesion types</span>
+          <span class="metric-value">{{ s.lowCohesionTypes }}</span>
+        </div>
+      </div>
+    }
+
+    <app-architecture-diagrams [analysisId]="analysisId()" [language]="filter().language" />
+
+    <div class="flex flex-wrap items-center gap-3">
+      <input
+        type="search"
+        class="input w-full sm:w-64"
+        placeholder="Filter modules or types…"
+        aria-label="Filter modules or types"
+        [value]="filter().q ?? ''"
+        (input)="setSearch($any($event.target).value)"
+      />
+      <select
+        class="input w-auto"
+        aria-label="Language"
+        [value]="filter().language ?? ''"
+        (change)="setLanguage($any($event.target).value)"
+      >
+        <option value="">All languages</option>
+        <option value="csharp">C#</option>
+        <option value="typescript">TypeScript / JS</option>
+      </select>
+      <select
+        class="input w-auto"
+        aria-label="Sort types by"
+        [value]="filter().sort"
+        (change)="setSort($any($event.target).value)"
+      >
+        @for (s of sorts; track s.value) {
+          <option [value]="s.value">{{ s.label }}</option>
+        }
+      </select>
+    </div>
+
+    @if (d.modules.length > 0) {
+      <section class="flex flex-col gap-2">
+        <h2 class="text-sm font-semibold text-fg-muted">Modules ({{ d.modules.length }})</h2>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Module</th>
+                <th>Language</th>
+                <th class="text-right">Types</th>
+                <th class="text-right">Abstract</th>
+                <th class="text-right" title="Afferent coupling (incoming)">Ca</th>
+                <th class="text-right" title="Efferent coupling (outgoing)">Ce</th>
+                <th class="text-right" title="Instability I = Ce / (Ca + Ce)">I</th>
+                <th class="text-right" title="Abstractness A = Abstract / Types">A</th>
+                <th class="text-right" title="Distance from Main Sequence |A + I - 1|">D</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of d.modules; track m.language + ':' + m.name) {
+                <tr>
+                  <td class="font-mono text-xs">{{ m.name }}</td>
+                  <td class="text-xs text-fg-muted">{{ m.language }}</td>
+                  <td class="text-right tabular-nums">{{ m.typeCount }}</td>
+                  <td class="text-right tabular-nums">{{ m.abstractTypeCount }}</td>
+                  <td class="text-right tabular-nums">{{ m.afferentCoupling }}</td>
+                  <td class="text-right tabular-nums">{{ m.efferentCoupling }}</td>
+                  <td class="text-right tabular-nums">{{ m.instability.toFixed(2) }}</td>
+                  <td class="text-right tabular-nums">{{ m.abstractness.toFixed(2) }}</td>
+                  <td
+                    class="text-right font-medium tabular-nums"
+                    [class.text-amber-600]="m.distance >= 0.5"
+                  >
+                    {{ m.distance.toFixed(2) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <section class="flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-fg-muted">Types ({{ d.totalTypes }})</h2>
+        @if (totalPages() > 1) {
+          <div class="flex items-center gap-2 text-sm">
+            <button
+              type="button"
+              class="btn btn-sm"
+              [disabled]="d.page <= 1"
+              (click)="goToPage(d.page - 1)"
+            >
+              Previous
+            </button>
+            <span class="text-fg-muted tabular-nums">Page {{ d.page }} of {{ totalPages() }}</span>
+            <button
+              type="button"
+              class="btn btn-sm"
+              [disabled]="d.page >= totalPages()"
+              (click)="goToPage(d.page + 1)"
+            >
+              Next
+            </button>
+          </div>
+        }
+      </div>
+      @if (d.types.length === 0) {
+        <p class="message">No types match the current filter.</p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Module</th>
+                <th>Kind</th>
+                <th class="text-right">Methods</th>
+                <th class="text-right">Fields</th>
+                <th class="text-right" title="Afferent coupling (incoming)">Ca</th>
+                <th class="text-right" title="Efferent coupling (outgoing)">Ce</th>
+                <th class="text-right" title="Instability I = Ce / (Ca + Ce)">I</th>
+                <th
+                  class="text-right"
+                  title="Lack of Cohesion of Methods (1 is cohesive, >1 indicates multiple responsibilities)"
+                >
+                  LCOM4
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of d.types; track t.filePath + ':' + t.line + ':' + t.name) {
+                <tr>
+                  <td>
+                    <div class="font-mono text-xs font-medium">{{ t.name }}</div>
+                    <div class="text-xs text-fg-muted">{{ t.filePath }}:{{ t.line }}</div>
+                  </td>
+                  <td class="font-mono text-xs text-fg-muted">{{ t.namespace }}</td>
+                  <td class="text-xs text-fg-muted">{{ t.kind }}</td>
+                  <td class="text-right tabular-nums">{{ t.methodCount }}</td>
+                  <td class="text-right tabular-nums">{{ t.fieldCount }}</td>
+                  <td class="text-right tabular-nums">{{ t.afferentCoupling }}</td>
+                  <td class="text-right font-medium tabular-nums">{{ t.efferentCoupling }}</td>
+                  <td class="text-right tabular-nums">{{ t.instability.toFixed(2) }}</td>
+                  <td
+                    class="text-right font-medium tabular-nums"
+                    [class.text-amber-600]="t.lcom4 > 1"
+                  >
+                    {{ t.lcom4 }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}

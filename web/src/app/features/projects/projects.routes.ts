@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { SIDEBAR_MENU } from '../../services/sidebar.service';
+import { ArchitecturePageComponent } from './components/architecture-page/architecture-page.component';
 import { DependenciesPageComponent } from './components/dependencies-page/dependencies-page.component';
 import { IssuesPageComponent } from './components/issues-page/issues-page.component';
 import { ManageProjectsPageComponent } from './components/manage-projects-page/manage-projects-page.component';
@@ -41,6 +42,12 @@ export const PROJECTS_ROUTES: Routes = [
     component: DependenciesPageComponent,
     data: { [SIDEBAR_MENU]: projectMenu },
     title: 'Dependencies · Lydius',
+  },
+  {
+    path: ':projectId/architecture',
+    component: ArchitecturePageComponent,
+    data: { [SIDEBAR_MENU]: projectMenu },
+    title: 'Architecture · Lydius',
   },
   {
     // An analysis and its findings stay inside the project, with its menu (ADR 0059).

@@ -301,6 +301,10 @@ public sealed class RuleTests
         { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task<string> M(StreamReader r) { await Task.Yield(); return r.ReadToEnd(); } }""" },
         { "csharp/prefer-async", """using System.Threading; using System.Threading.Tasks; class C { async Task M(SemaphoreSlim gate) { await Task.Yield(); gate.Wait(); } }""" },
         { "csharp/prefer-async", """using System; using System.IO; using System.Threading.Tasks; class C { Task M(string p) { Func<Task<string>> f = async () => { await Task.Yield(); return File.ReadAllText(p); }; return f(); } }""" },
+
+        // Architecture: high efferent coupling and low cohesion (LCOM4)
+        { "csharp/high-coupling", """namespace N { class T1{} class T2{} class T3{} class T4{} class T5{} class T6{} class T7{} class T8{} class T9{} class T10{} class T11{} class T12{} class T13{} class T14{} class T15{} class T16{} class T17{} class T18{} class T19{} class T20{} class T21{} class T22{} class T23{} class T24{} class T25{} class T26{} class C { T1? a; T2? b; T3? c; T4? d; T5? e; T6? f; T7? g; T8? h; T9? i; T10? j; T11? k; T12? l; T13? m; T14? n; T15? o; T16? p; T17? q; T18? r; T19? s; T20? t; T21? u; T22? v; T23? w; T24? x; T25? y; T26? z; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C { int _a; int _b; int GetA() => _a; int GetB() => _b; } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -602,6 +606,11 @@ public sealed class RuleTests
         { "csharp/prefer-async", """using System.Threading; using System.Threading.Tasks; class C { async Task M(CancellationTokenSource cts) { cts.Cancel(); await Task.Yield(); } }""" },
         { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task M(Stream s) { s.Dispose(); await Task.Yield(); } }""" },
         { "csharp/prefer-async", """using System; using System.IO; using System.Threading.Tasks; class C { async Task<int> M(Stream s) { await Task.Yield(); return s.Read(new byte[4].AsSpan()); } }""" },
+
+        // Architecture: low coupling, cohesive methods sharing a field or calling each other
+        { "csharp/high-coupling", """namespace N { class A {} class B {} class C { A? _a; B? _b; string _s = ""; int _n; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C { int _a; int GetA() => _a; int DoubleA() => GetA() * 2; } }""" },
+        { "csharp/low-cohesion", """namespace N { record Dto(int X, int Y); }""" },
     };
 
     [Theory]

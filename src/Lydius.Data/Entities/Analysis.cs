@@ -78,5 +78,27 @@ public sealed class Analysis
 
     public ContentBlob? CoverageBlob { get; set; }
 
+    /// <summary>Summary architecture metrics for quick display; null when the scan uploaded none.</summary>
+    public int? ArchitectureModuleCount { get; set; }
+
+    public int? ArchitectureTypeCount { get; set; }
+
+    public double? ArchitectureAvgInstability { get; set; }
+
+    public double? ArchitectureAvgDistance { get; set; }
+
+    public double? ArchitectureMaxDistance { get; set; }
+
+    public int? ArchitectureMaxCoupling { get; set; }
+
+    public int? ArchitectureMaxLcom4 { get; set; }
+
+    public int? ArchitectureLowCohesionTypes { get; set; }
+
+    /// <summary>The per-module and per-type architecture metrics, a <see cref="ContentBlob"/> (JSON).</summary>
+    public string? ArchitectureMetricsHash { get; set; }
+
+    public ContentBlob? ArchitectureMetricsBlob { get; set; }
+
     public List<FindingRecord> Findings { get; set; } = [];
 }

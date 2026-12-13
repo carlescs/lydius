@@ -41,6 +41,7 @@ describe('project menus', () => {
       ['Issues', ['/projects', 'p1', 'issues'], { branch: 'feature/x' }],
       ['Merge requests', ['/projects', 'p1', 'merge-requests'], null],
       ['Dependencies', ['/projects', 'p1', 'dependencies'], { branch: 'feature/x' }],
+      ['Architecture', ['/projects', 'p1', 'architecture'], { branch: 'feature/x' }],
     ]);
   });
 

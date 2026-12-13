@@ -106,6 +106,10 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         var coverageTotals = AnalysisCoverage.TotalsOf(coverage);
         var coverageHash = coverage is null ? null : InternBlob(CoverageJson.Serialize(coverage));
 
+        var architecture = AnalysisArchitecture.Without(request.ArchitectureMetrics, scope.ExcludedPaths);
+        var architectureSummary = AnalysisArchitecture.SummaryOf(architecture);
+        var architectureHash = architecture is null ? null : InternBlob(ArchitectureJson.Serialize(architecture));
+
         await ContentBlobs.EnsureAsync(db, blobsByHash, ct);
         var dependencySnapshotId = await EnsureDependencySnapshotAsync(request.Dependencies, ct);
 
@@ -125,8 +129,10 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             DependencySnapshotId = dependencySnapshotId,
             Findings = findingRecords,
             CoverageHash = coverageHash,
+            ArchitectureMetricsHash = architectureHash,
         };
         AnalysisCoverage.Store(analysis, coverageTotals);
+        AnalysisArchitecture.Store(analysis, architectureSummary);
         db.Analyses.Add(analysis);
 
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
@@ -191,7 +197,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             fixedCode,
             coverageTotals,
             analysis.AdvisoryNewIssues,
-            analysis.AdvisoryExistingIssues);
+            analysis.AdvisoryExistingIssues,
+            architectureSummary);
     }
 
     /// <summary>

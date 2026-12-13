@@ -1,0 +1,189 @@
+@if (graphData.error()) {
+  <app-load-error (retry)="graphData.reload()"
+    >Could not load architecture diagrams.</app-load-error
+  >
+} @else if (graphData.isLoading() && !graphData.hasValue()) {
+  <app-skeleton [rows]="5" />
+} @else if (graphData.value(); as d) {
+  @if (!hasData()) {
+    <p class="message">This analysis has no architecture metrics.</p>
+  } @else {
+    <div
+      [class]="
+        isFullscreen()
+          ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface'
+          : 'flex flex-col overflow-hidden rounded-lg border border-line bg-surface'
+      "
+    >
+      <div
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-muted/50 px-3 py-2"
+        role="toolbar"
+        aria-label="Architecture diagram toolbar"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Diagram kind switcher -->
+          <div
+            class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
+            role="group"
+            aria-label="Diagram type"
+          >
+            <button
+              type="button"
+              class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+              [class]="
+                diagram() === 'graph' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
+              "
+              (click)="diagram.set('graph')"
+            >
+              Dependency graph
+            </button>
+            <button
+              type="button"
+              class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+              [class]="
+                diagram() === 'main-sequence'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-fg-muted hover:text-fg'
+              "
+              (click)="diagram.set('main-sequence')"
+            >
+              Main sequence
+            </button>
+            <button
+              type="button"
+              class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
+              [class]="
+                diagram() === 'treemap'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-fg-muted hover:text-fg'
+              "
+              (click)="diagram.set('treemap')"
+            >
+              Treemap
+            </button>
+          </div>
+
+          <input
+            type="search"
+            class="input h-8 w-48 text-xs sm:w-56"
+            placeholder="Search modules or types…"
+            aria-label="Search modules or types"
+            [value]="searchQuery()"
+            (input)="searchQuery.set($any($event.target).value)"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          @if (diagram() === 'graph') {
+            <div
+              class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
+              role="group"
+              aria-label="Graph granularity"
+            >
+              <button
+                type="button"
+                class="h-full cursor-pointer rounded px-2 text-xs font-medium transition-colors"
+                [class]="
+                  granularity() === 'modules'
+                    ? 'bg-primary text-on-primary'
+                    : 'text-fg-muted hover:text-fg'
+                "
+                (click)="granularity.set('modules')"
+              >
+                Modules ({{ d.modules.length }})
+              </button>
+              <button
+                type="button"
+                class="h-full cursor-pointer rounded px-2 text-xs font-medium transition-colors"
+                [class]="
+                  granularity() === 'types'
+                    ? 'bg-primary text-on-primary'
+                    : 'text-fg-muted hover:text-fg'
+                "
+                (click)="granularity.set('types')"
+              >
+                Types ({{ d.types.length }})
+              </button>
+            </div>
+
+            @if (searchQuery().trim()) {
+              <label class="checkbox text-xs text-fg-muted">
+                <input
+                  type="checkbox"
+                  class="size-3.5 accent-primary"
+                  [checked]="filterToMatches()"
+                  (change)="filterToMatches.set($any($event.target).checked)"
+                />
+                Filter matches
+              </label>
+            }
+
+            <label class="checkbox text-xs text-fg-muted">
+              <input
+                type="checkbox"
+                class="size-3.5 accent-primary"
+                [checked]="showAllLabels()"
+                (change)="showAllLabels.set($any($event.target).checked)"
+              />
+              Labels
+            </label>
+          } @else if (diagram() === 'treemap') {
+            <label class="flex items-center gap-1.5 text-xs text-fg-muted">
+              Size
+              <select
+                class="input h-8 w-auto text-xs"
+                aria-label="Treemap size metric"
+                [value]="treemapSizeBy()"
+                (change)="treemapSizeBy.set($any($event.target).value)"
+              >
+                <option value="ce">Coupling (Ce)</option>
+                <option value="ca">Afferent (Ca)</option>
+                <option value="methods">Methods</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-fg-muted">
+              Color
+              <select
+                class="input h-8 w-auto text-xs"
+                aria-label="Treemap color metric"
+                [value]="treemapColorBy()"
+                (change)="treemapColorBy.set($any($event.target).value)"
+              >
+                <option value="lcom4">Cohesion (LCOM4)</option>
+                <option value="instability">Instability (I)</option>
+              </select>
+            </label>
+          }
+        </div>
+      </div>
+
+      @switch (diagram()) {
+        @case ('graph') {
+          <app-architecture-graph-canvas
+            [modules]="d.modules"
+            [types]="d.types"
+            [moduleEdges]="d.moduleEdges"
+            [typeEdges]="d.typeEdges"
+            [granularity]="granularity()"
+            [searchQuery]="searchQuery()"
+            [filterToMatches]="filterToMatches()"
+            [showAllLabels]="showAllLabels()"
+            [isFullscreen]="isFullscreen()"
+            (toggleFullscreen)="toggleFullscreen()"
+          />
+        }
+        @case ('main-sequence') {
+          <app-architecture-main-sequence [modules]="d.modules" [searchQuery]="searchQuery()" />
+        }
+        @case ('treemap') {
+          <app-architecture-treemap
+            [types]="d.types"
+            [searchQuery]="searchQuery()"
+            [sizeBy]="treemapSizeBy()"
+            [colorBy]="treemapColorBy()"
+          />
+        }
+      }
+    </div>
+  }
+}

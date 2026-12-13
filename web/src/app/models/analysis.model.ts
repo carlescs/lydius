@@ -41,6 +41,20 @@ export interface AnalysisSummary {
   readonly mergeRequestUrl: string | null;
   /** The scan's code coverage; null or missing when it uploaded none (ADR 0051). */
   readonly coverage?: CoverageTotals | null;
+  /** Aggregate architecture metrics (coupling & cohesion); null when none were collected. */
+  readonly architectureMetrics?: ArchitectureMetricsSummary | null;
+}
+
+/** Aggregate coupling and cohesion metrics of an analysis. */
+export interface ArchitectureMetricsSummary {
+  readonly moduleCount: number;
+  readonly typeCount: number;
+  readonly averageInstability: number;
+  readonly averageDistance: number;
+  readonly maxDistance: number;
+  readonly maxCoupling: number;
+  readonly maxLcom4: number;
+  readonly lowCohesionTypes: number;
 }
 
 /** Coverage counts of an analysis, overall and on the lines changed since its baseline. */

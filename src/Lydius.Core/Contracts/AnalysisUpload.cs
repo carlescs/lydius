@@ -13,13 +13,15 @@ namespace Lydius.Core.Contracts;
 /// latest analysis of the request's target branch. Null for branch scans and from CLIs older than this field.
 /// </param>
 /// <param name="Coverage">The scan's code coverage (ADR 0051); null when the CLI found no report, and from older CLIs.</param>
+/// <param name="ArchitectureMetrics">The scan's coupling and cohesion metrics; null when none were collected or from older CLIs.</param>
 public sealed record AnalysisUploadRequest(
     string Branch,
     string CommitSha,
     IReadOnlyList<UploadedFinding> Findings,
     IReadOnlyList<UploadedDependency> Dependencies,
     MergeRequestRef? MergeRequest = null,
-    UploadedCoverage? Coverage = null)
+    UploadedCoverage? Coverage = null,
+    UploadedArchitectureMetrics? ArchitectureMetrics = null)
 {
     public const int MaxFindings = 50_000;
     public const int MaxDependencies = 50_000;
@@ -158,4 +160,5 @@ public sealed record AnalysisUploadResponse(
     IReadOnlyList<FixedFindingCode>? FixedCode = null,
     CoverageTotals? Coverage = null,
     int AdvisoryNewIssues = 0,
-    int AdvisoryExistingIssues = 0);
+    int AdvisoryExistingIssues = 0,
+    ArchitectureMetricsSummary? ArchitectureMetrics = null);

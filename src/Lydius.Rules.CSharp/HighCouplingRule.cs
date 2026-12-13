@@ -1,0 +1,59 @@
+using Lydius.Analyzers.CSharp.Metrics;
+using Lydius.Analyzers.CSharp.Rules;
+using Lydius.Core.Findings;
+using Lydius.Plugins;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Lydius.Rules.CSharp;
+
+/// <summary>
+/// Types whose efferent coupling (distinct non-primitive types referenced) exceeds the project's maximum
+/// (<c>max</c>, 20 by default): they depend on too many collaborators and are harder to change and test.
+/// </summary>
+[LydiusRule(
+    RuleId,
+    FindingKind.Sast,
+    "High efferent coupling",
+    Severity.Low,
+    "Types that depend on too many other types (efferent coupling above the maximum) are harder to change and test.",
+    HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
+    Group = "Architecture")]
+[RuleParameter(
+    MaximumParameter,
+    RuleParameterType.Integer,
+    "Maximum efferent coupling",
+    "The highest number of distinct non-primitive types a type may depend on without being reported.",
+    Default = DefaultMaximum,
+    Minimum = 1,
+    Maximum = 1000)]
+public sealed class HighCouplingRule(int maximum = HighCouplingRule.DefaultMaximum) : ICSharpRule
+{
+    public const string RuleId = "csharp/high-coupling";
+    public const string MaximumParameter = "max";
+    public const int DefaultMaximum = 25;
+
+    public int Maximum { get; } = maximum >= 1 ? maximum : throw new ArgumentOutOfRangeException(nameof(maximum));
+
+    public HighCouplingRule(RuleParameters parameters)
+        : this((parameters ?? throw new ArgumentNullException(nameof(parameters))).GetInt32(MaximumParameter, DefaultMaximum))
+    {
+    }
+
+    public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)
+    {
+        foreach (var type in root.DescendantNodes().OfType<TypeDeclarationSyntax>())
+        {
+            ct.ThrowIfCancellationRequested();
+            var result = CSharpTypeMetrics.Analyze(type, model, ct);
+            if (result.EfferentCoupling > Maximum)
+            {
+                yield return new RuleMatch(
+                    type,
+                    $"'{type.Identifier.ValueText}' has an efferent coupling (Ce) of {result.EfferentCoupling}, above the maximum of {Maximum}. Split responsibilities or depend on fewer abstractions.",
+                    Span: type.Identifier.Span,
+                    SnippetNode: type);
+            }
+        }
+    }
+}

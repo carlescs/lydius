@@ -144,6 +144,9 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.Property(a => a.CoverageHash).HasMaxLength(64);
             analysis.HasOne(a => a.CoverageBlob).WithMany().HasForeignKey(a => a.CoverageHash).OnDelete(DeleteBehavior.Restrict);
             analysis.HasIndex(a => a.CoverageHash).HasFilter("\"CoverageHash\" IS NOT NULL");
+            analysis.Property(a => a.ArchitectureMetricsHash).HasMaxLength(64);
+            analysis.HasOne(a => a.ArchitectureMetricsBlob).WithMany().HasForeignKey(a => a.ArchitectureMetricsHash).OnDelete(DeleteBehavior.Restrict);
+            analysis.HasIndex(a => a.ArchitectureMetricsHash).HasFilter("\"ArchitectureMetricsHash\" IS NOT NULL");
             analysis.HasMany(a => a.Findings).WithOne().HasForeignKey(f => f.AnalysisId).OnDelete(DeleteBehavior.Cascade);
         });
 
