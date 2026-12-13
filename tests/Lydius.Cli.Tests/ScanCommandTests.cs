@@ -379,6 +379,7 @@ public sealed class ScanCommandTests
                 + "    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}\n",
             TestContext.Current.CancellationToken);
 
+        server.DisabledRules.Add("csharp/low-cohesion");
         await RunAsync(Scan(repo.Path));
 
         var findings = server.Uploads.Single().Findings;
