@@ -177,7 +177,7 @@ internal static class ScanCommand
 
         if (!directory.Exists)
         {
-            error.WriteLine($"Directory not found: {directory.FullName}");
+            await error.WriteLineAsync($"Directory not found: {directory.FullName}".AsMemory(), ct);
             return ExitCodes.Error;
         }
 
@@ -201,7 +201,7 @@ internal static class ScanCommand
             mergeRequest,
             output,
             error);
-        output.WriteLine(Headline(workspace, branch, commit, mergeRequest));
+        await output.WriteLineAsync(Headline(workspace, branch, commit, mergeRequest).AsMemory(), ct);
 
         try
         {
@@ -209,7 +209,7 @@ internal static class ScanCommand
         }
         catch (LydiusServerException ex)
         {
-            error.WriteLine($"error: {ex.Message}");
+            await error.WriteLineAsync($"error: {ex.Message}".AsMemory(), ct);
             return ExitCodes.Error;
         }
     }
@@ -388,9 +388,9 @@ internal static class ScanCommand
             parseResult.GetValue(options.Branch), parseResult.GetValue(options.Commit), environment, directory.FullName, ct);
         if (branch is null || commit is null)
         {
-            error.WriteLine("error: could not determine the "
+            await error.WriteLineAsync(("error: could not determine the "
                 + (branch is null ? "branch" : "commit")
-                + ". Run inside a git checkout on a branch, or pass --branch and --commit.");
+                + ". Run inside a git checkout on a branch, or pass --branch and --commit.").AsMemory(), ct);
             return null;
         }
 
@@ -403,7 +403,7 @@ internal static class ScanCommand
             branch);
         if (mergeRequestError is not null)
         {
-            error.WriteLine($"error: {mergeRequestError}");
+            await error.WriteLineAsync($"error: {mergeRequestError}".AsMemory(), ct);
             return null;
         }
 
@@ -618,11 +618,11 @@ internal static class ScanCommand
         try
         {
             await lydius.UploadFixesAsync(analysisId, new FixesUploadRequest(fixes), ct);
-            output.WriteLine($"Uploaded the code that fixed {fixes.Count} issue(s).");
+            await output.WriteLineAsync($"Uploaded the code that fixed {fixes.Count} issue(s).".AsMemory(), ct);
         }
         catch (LydiusServerException ex)
         {
-            error.WriteLine($"warning: could not upload the code that fixed issues: {ex.Message}");
+            await error.WriteLineAsync($"warning: could not upload the code that fixed issues: {ex.Message}".AsMemory(), ct);
         }
     }
 
