@@ -55,10 +55,10 @@ describe('app routes', () => {
     expect(router.url).toBe('/');
   });
 
-  it('opens the tasks for admins', async () => {
+  it('opens the tasks in the settings for admins', async () => {
     await loadSession(http, currentUser());
-    await router.navigateByUrl('/tasks');
-    expect(router.url).toBe('/tasks');
+    await router.navigateByUrl('/settings/tasks');
+    expect(router.url).toBe('/settings/tasks');
   });
 
   it('keeps other users out of the tasks', async () => {
@@ -71,6 +71,8 @@ describe('app routes', () => {
     await loadSession(http, currentUser());
     await router.navigateByUrl('/users');
     expect(router.url).toBe('/settings/users');
+    await router.navigateByUrl('/tasks');
+    expect(router.url).toBe('/settings/tasks');
     await router.navigateByUrl('/projects/p1/settings');
     expect(router.url).toBe('/settings/projects/p1');
   });

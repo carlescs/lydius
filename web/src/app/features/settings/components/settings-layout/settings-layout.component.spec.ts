@@ -48,6 +48,7 @@ describe('SettingsLayoutComponent', () => {
       ['Rules', ['/settings/rules']],
       ['Quality gate', ['/settings/quality-gate']],
       ['Server', ['/settings/server']],
+      ['Tasks', ['/settings/tasks']],
     ]);
   });
 });

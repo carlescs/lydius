@@ -6,7 +6,7 @@ namespace Lydius.Worker;
 
 /// <summary>Runs the OSV advisory sync at startup and then on a schedule.</summary>
 internal sealed partial class AdvisorySyncWorker(
-    IServiceScopeFactory scopes, IOptions<AdvisorySyncOptions> options, ScheduledTaskReporter reporter, TimeProvider time, ILogger<AdvisorySyncWorker> logger)
+    IServiceScopeFactory scopes, IOptions<AdvisorySyncOptions> options, ScheduledTaskReporter reporter, ILogger<AdvisorySyncWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -32,7 +32,7 @@ internal sealed partial class AdvisorySyncWorker(
                 await reporter.FailedAsync(name, ex, delay, stoppingToken);
             }
 
-            await Task.Delay(delay, time, stoppingToken);
+            await reporter.WaitForNextRunAsync(name, delay, stoppingToken);
         }
     }
 
