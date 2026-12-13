@@ -1,6 +1,8 @@
 using Lydius.Analyzers.CSharp.Loading;
+using Lydius.Analyzers.CSharp.Metrics;
 using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Analysis;
+using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -13,7 +15,14 @@ namespace Lydius.Analyzers.CSharp;
 /// <param name="FileCount">Source files analyzed.</param>
 /// <param name="Allowed">Findings dropped by a <c>lydius:allow</c> comment.</param>
 /// <param name="Problems">Loading issues, for warnings.</param>
-public sealed record CSharpResult(IReadOnlyList<Finding> Findings, LoadMode Mode, int ProjectCount, int FileCount, int Allowed, IReadOnlyList<string> Problems);
+public sealed record CSharpResult(
+    IReadOnlyList<Finding> Findings,
+    LoadMode Mode,
+    int ProjectCount,
+    int FileCount,
+    int Allowed,
+    IReadOnlyList<string> Problems,
+    UploadedArchitectureMetrics? ArchitectureMetrics = null);
 
 /// <summary>Runs C# rules (<see cref="ICSharpRule"/>, shipped in plugins) on a project or solution loaded with Roslyn.</summary>
 /// <param name="rules">The rules to run.</param>
@@ -73,13 +82,16 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
             }
         }
 
+        var archMetrics = await CSharpArchitectureMetrics.ComputeAsync(loaded, workspace, IsGenerated, ct);
+
         return new CSharpResult(
             [.. findings.OrderBy(f => f.Location.FilePath, StringComparer.Ordinal).ThenBy(f => f.Location.StartLine)],
             loaded.Mode,
             loaded.ProjectCount,
             files,
             allowed,
-            loaded.Problems);
+            loaded.Problems,
+            archMetrics);
     }
 
     /// <summary>Runs the rules on one file. <paramref name="path"/> is relative to the workspace root.</summary>

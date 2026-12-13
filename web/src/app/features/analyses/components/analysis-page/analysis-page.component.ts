@@ -28,6 +28,8 @@ import {
   toFindingSort,
 } from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
+import { ARCHITECTURE_SORTS, ArchitectureTabComponent } from '../architecture-tab/architecture-tab.component';
+import { ArchitectureFilter, ArchitectureTypeSort } from '../../models/architecture.model';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
@@ -42,10 +44,12 @@ import { nameProjectMenu } from '../../../projects/project-menus';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toCoverageSort = (value: unknown): CoverageSort =>
   COVERAGE_SORTS.find((s) => s.value === value)?.value ?? 'Uncovered';
+const toArchitectureSort = (value: unknown): ArchitectureTypeSort =>
+  ARCHITECTURE_SORTS.find((s) => s.value === value)?.value ?? 'Coupling';
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
-type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
+type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage' | 'architecture';
 
 /**
  * `/projects/:projectId/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
@@ -70,6 +74,7 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
     ShortShaPipe,
     CoveragePercentPipe,
     CoverageTabComponent,
+    ArchitectureTabComponent,
     FindingsFiltersComponent,
     FindingsTableComponent,
   ],
@@ -96,15 +101,18 @@ export class AnalysisPageComponent {
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
   /** Query parameter; the findings when missing or unknown. */
   readonly tab = input<string | undefined>();
-  /** Query parameters of the coverage tab. */
+  /** Query parameters of the coverage and architecture tabs. */
   readonly file = input<string | undefined>();
   readonly sort = input('Uncovered', { transform: toCoverageSort });
+  readonly language = input<string | undefined>();
+  readonly archSort = input('Coupling', { transform: toArchitectureSort });
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'findings', label: 'Findings' },
     { id: 'advisories', label: 'Advisories' },
     { id: 'fixed', label: 'Fixed' },
     { id: 'coverage', label: 'Coverage' },
+    { id: 'architecture', label: 'Architecture' },
   ];
   /** The tab without `?tab=`: the advisories when there are no code issues but advisories. */
   private readonly defaultTab = computed<AnalysisTab>(() => {
@@ -117,7 +125,11 @@ export class AnalysisPageComponent {
   });
   protected readonly currentTab = computed<AnalysisTab>(() => {
     const tab = this.tab();
-    return tab === 'findings' || tab === 'fixed' || tab === 'coverage' || tab === 'advisories'
+    return tab === 'findings' ||
+      tab === 'fixed' ||
+      tab === 'coverage' ||
+      tab === 'advisories' ||
+      tab === 'architecture'
       ? tab
       : this.defaultTab();
   });
@@ -126,6 +138,13 @@ export class AnalysisPageComponent {
     file: this.file() || undefined,
     newOnly: this.newOnly(),
     sort: this.sort(),
+    page: this.page(),
+  }));
+
+  protected readonly architectureFilter = computed<ArchitectureFilter>(() => ({
+    q: this.q() || undefined,
+    language: this.language() || undefined,
+    sort: this.archSort(),
     page: this.page(),
   }));
 
@@ -252,6 +271,19 @@ export class AnalysisPageComponent {
         newOnly: next.newOnly ? true : null,
         sort: next.sort === 'Uncovered' ? null : next.sort,
         page: null,
+      },
+    });
+  }
+
+  protected applyArchitectureFilter(change: Partial<ArchitectureFilter>): void {
+    const next = { ...this.architectureFilter(), ...change };
+    void this.router.navigate([], {
+      queryParams: {
+        tab: 'architecture',
+        q: next.q ?? null,
+        language: next.language ?? null,
+        archSort: next.sort === 'Coupling' ? null : next.sort,
+        page: next.page > 1 ? next.page : null,
       },
     });
   }

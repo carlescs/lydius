@@ -56,6 +56,11 @@ internal static partial class AnalysisUploadValidator
             ValidateCoverage(coverage, errors);
         }
 
+        if (request.ArchitectureMetrics is { } arch)
+        {
+            ValidateArchitectureMetrics(arch, errors);
+        }
+
         return errors.ToDictionary();
     }
 
@@ -279,6 +284,47 @@ internal static partial class AnalysisUploadValidator
         && points.All(p =>
             p is { Kind: { Length: > 0 and <= ComplexityBreakdown.MaxKindLength } kind, Line: >= 1, Column: null or >= 1, Weight: >= 1 }
             && !string.IsNullOrWhiteSpace(kind));
+
+    private static void ValidateArchitectureMetrics(UploadedArchitectureMetrics arch, Errors errors)
+    {
+        var modules = arch.Modules ?? [];
+        var types = arch.Types ?? [];
+        if (modules.Count > UploadedArchitectureMetrics.MaxModules)
+        {
+            errors.Add("architectureMetrics.modules", $"At most {UploadedArchitectureMetrics.MaxModules} modules per analysis.");
+        }
+
+        if (types.Count > UploadedArchitectureMetrics.MaxTypes)
+        {
+            errors.Add("architectureMetrics.types", $"At most {UploadedArchitectureMetrics.MaxTypes} types per analysis.");
+        }
+
+        for (var i = 0; i < modules.Count; i++)
+        {
+            var m = modules[i];
+            if (string.IsNullOrWhiteSpace(m.Name) || m.Name.Length > UploadedArchitectureMetrics.MaxNameLength)
+            {
+                errors.Add($"architectureMetrics.modules[{i}].name", $"Module name must be 1 to {UploadedArchitectureMetrics.MaxNameLength} characters.");
+                break;
+            }
+        }
+
+        for (var i = 0; i < types.Count; i++)
+        {
+            var t = types[i];
+            if (string.IsNullOrWhiteSpace(t.Name) || t.Name.Length > UploadedArchitectureMetrics.MaxNameLength)
+            {
+                errors.Add($"architectureMetrics.types[{i}].name", $"Type name must be 1 to {UploadedArchitectureMetrics.MaxNameLength} characters.");
+                break;
+            }
+
+            if (string.IsNullOrWhiteSpace(t.FilePath) || t.FilePath.Length > UploadedArchitectureMetrics.MaxPathLength)
+            {
+                errors.Add($"architectureMetrics.types[{i}].filePath", $"File path must be 1 to {UploadedArchitectureMetrics.MaxPathLength} characters.");
+                break;
+            }
+        }
+    }
 
     /// <summary>Errors by field, at most <see cref="MaxErrors"/> in all.</summary>
     private sealed class Errors

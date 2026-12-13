@@ -239,6 +239,17 @@ public sealed class RuleTests
             "function f<T = any>(x: T) { return x; }",
             "class C implements Handler<any> {}",
             "try { run(); } catch (e: any) { log(e.message); }",
+        ]),
+
+        // Architecture: high efferent coupling and low cohesion (LCOM4)
+        ("typescript/high-coupling",
+        [
+            "class C { a: T1; b: T2; c: T3; d: T4; e: T5; f: T6; g: T7; h: T8; i: T9; j: T10; k: T11; l: T12; m: T13; n: T14; o: T15; p: T16; q: T17; r: T18; s: T19; t: T20; u: T21; v: T22; w: T23; x: T24; y: T25; z: T26; }",
+        ]),
+        ("typescript/low-cohesion",
+        [
+            "class C { private a = 1; private b = 2; getA() { return this.a; } getB() { return this.b; } }",
+            "class C { constructor(private readonly a: number, private readonly b: number) {} getA() { return this.a; } getB() { return this.b; } }",
         ]));
 
     public static TheoryData<string, string> NearMisses => Cases(
@@ -495,6 +506,17 @@ public sealed class RuleTests
             "try { run(); } catch (e: unknown) { log(e); }",
             "// x: any\nconst x = 1;",
             "const s = 'as any';",
+        ]),
+
+        // Architecture: low coupling, cohesive methods sharing a field or calling each other
+        ("typescript/high-coupling",
+        [
+            "class C { private a: Foo; private b: Bar; name: string; count: number; }",
+        ]),
+        ("typescript/low-cohesion",
+        [
+            "class C { private a = 1; getA() { return this.a; } doubleA() { return this.getA() * 2; } }",
+            "class C { private a = 1; private b = 2; }",
         ]));
 
     [Theory]

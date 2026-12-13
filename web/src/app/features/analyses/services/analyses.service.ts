@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
 import { LiveUpdatesService } from '../../../services/live-updates.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
+import { ArchitectureFilter, ArchitectureMetricsResponse } from '../models/architecture.model';
 import { CoverageFileDetail, CoverageFilesPage, CoverageFilter } from '../models/coverage.model';
 import { PagedResult } from '../../../models/analysis.model';
 import {
@@ -149,6 +150,31 @@ export class AnalysesService {
         if (newOnly) params['newOnly'] = true;
         return {
           url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/coverage`),
+          params,
+        };
+      }),
+    );
+  }
+
+  /** The analysis's coupling and cohesion architecture metrics. */
+  architecture(id: Signal<string | undefined>, filter: Signal<ArchitectureFilter>) {
+    return this.live.keepFresh(
+      httpResource<ArchitectureMetricsResponse>(() => {
+        const analysisId = id();
+        if (!analysisId) {
+          return undefined;
+        }
+
+        const { q, language, sort, page } = filter();
+        const params: Record<string, string | number | boolean> = {
+          sort,
+          page,
+          pageSize: AnalysesService.coveragePageSize,
+        };
+        if (q) params['q'] = q;
+        if (language) params['language'] = language;
+        return {
+          url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/architecture`),
           params,
         };
       }),

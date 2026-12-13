@@ -36,7 +36,8 @@ public sealed record AnalysisSummary(
     string? MergeRequestUrl = null,
     CoverageTotals? Coverage = null,
     int AdvisoryNewIssues = 0,
-    int AdvisoryExistingIssues = 0)
+    int AdvisoryExistingIssues = 0,
+    ArchitectureMetricsSummary? ArchitectureMetrics = null)
 {
     /// <summary>Code issues (everything but dependency advisories) that are new.</summary>
     public int CodeNewIssues => NewIssues - AdvisoryNewIssues;
@@ -52,6 +53,20 @@ public sealed record AnalysisSummary(
         int? lines, int? covered, int? branches, int? coveredBranches, int? newLines, int? newCovered, int? newBranches, int? newCoveredBranches) =>
         lines is { } coverable
             ? new CoverageTotals(coverable, covered ?? 0, branches ?? 0, coveredBranches ?? 0, newLines, newCovered, newBranches, newCoveredBranches)
+            : null;
+
+    public static ArchitectureMetricsSummary? ArchitectureOf(
+        int? modules, int? types, double? avgInstability, double? avgDistance, double? maxDistance, int? maxCoupling, int? maxLcom4, int? lowCohesionTypes) =>
+        modules is { } moduleCount
+            ? new ArchitectureMetricsSummary(
+                moduleCount,
+                types ?? 0,
+                avgInstability ?? 0.0,
+                avgDistance ?? 0.0,
+                maxDistance ?? 0.0,
+                maxCoupling ?? 0,
+                maxLcom4 ?? 0,
+                lowCohesionTypes ?? 0)
             : null;
 }
 
@@ -330,3 +345,12 @@ public sealed record CoverageFilesPage(
 /// <param name="ChangedLines">Coverable lines that changed since the baseline.</param>
 /// <param name="Uncovered">Uncovered lines as ranges ("12–18, 40"), empty when all are covered.</param>
 public sealed record CoverageFileDetail(CoverageFileItem File, IReadOnlyList<int[]> Lines, IReadOnlyList<int> ChangedLines, string Uncovered);
+
+/// <summary><c>GET /api/analyses/{id}/architecture</c>: the analysis's coupling and cohesion metrics.</summary>
+public sealed record ArchitectureMetricsResponse(
+    ArchitectureMetricsSummary? Summary,
+    IReadOnlyList<UploadedModuleMetrics> Modules,
+    IReadOnlyList<UploadedTypeMetrics> Types,
+    int TotalTypes,
+    int Page,
+    int PageSize);

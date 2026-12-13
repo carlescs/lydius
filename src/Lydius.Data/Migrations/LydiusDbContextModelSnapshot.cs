@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213165337_AddScheduledTaskRunRequestedAt";
+    public override string LastMigrationId => "20261213191127_AddArchitectureMetrics";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -119,6 +119,34 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("AdvisoryNewIssues")
                     .HasColumnType("integer");
 
+                b.Property<double?>("ArchitectureAvgDistance")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("ArchitectureAvgInstability")
+                    .HasColumnType("double precision");
+
+                b.Property<int?>("ArchitectureLowCohesionTypes")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("ArchitectureMaxCoupling")
+                    .HasColumnType("integer");
+
+                b.Property<double?>("ArchitectureMaxDistance")
+                    .HasColumnType("double precision");
+
+                b.Property<int?>("ArchitectureMaxLcom4")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ArchitectureMetricsHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int?>("ArchitectureModuleCount")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("ArchitectureTypeCount")
+                    .HasColumnType("integer");
+
                 b.Property<Guid?>("BaselineAnalysisId")
                     .HasColumnType("uuid");
 
@@ -201,6 +229,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(255)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("ArchitectureMetricsHash")
+                    .HasFilter("\"ArchitectureMetricsHash\" IS NOT NULL");
 
                 b.HasIndex("BaselineAnalysisId");
 
@@ -1002,6 +1033,11 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Lydius.Data.Entities.Analysis", b =>
             {
+                b.HasOne("Lydius.Data.Entities.ContentBlob", "ArchitectureMetricsBlob")
+                    .WithMany()
+                    .HasForeignKey("ArchitectureMetricsHash")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Lydius.Data.Entities.Analysis", null)
                     .WithMany()
                     .HasForeignKey("BaselineAnalysisId")
@@ -1022,6 +1058,8 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("DependencySnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("ArchitectureMetricsBlob");
 
                 b.Navigation("Branch");
 

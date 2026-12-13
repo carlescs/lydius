@@ -238,7 +238,7 @@ internal static class ScanCommand
         var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(options.Plugins), environment));
         ScanReport.WritePlugins(context.Output, context.Error, catalog);
 
-        var (sca, findings, snippets) = await AnalyzeAsync(
+        var (sca, findings, snippets, architectureMetrics) = await AnalyzeAsync(
             context.Workspace,
             analyzerOptions,
             catalog,
@@ -273,7 +273,8 @@ internal static class ScanCommand
                 [.. findings.Select(f => UploadedFinding.From(f, snippets.GetValueOrDefault(f)))],
                 [.. sca.Dependencies.Select(UploadedDependency.From)],
                 context.MergeRequest,
-                coverage),
+                coverage,
+                architectureMetrics),
             ct);
 
         if (!parseResult.GetValue(options.NoSnippets) && result.FixedCode is { Count: > 0 } fixedCode)
@@ -517,7 +518,11 @@ internal static class ScanCommand
     /// Loads the plugins, runs every analyzer and collects the snippets, then unloads the plugins: nothing of theirs
     /// outlives this method, so the runtime can free them before the upload.
     /// </summary>
-    private static async Task<(ScaResult Sca, List<Finding> Findings, IReadOnlyDictionary<Finding, CodeSnippet> Snippets)> AnalyzeAsync(
+    private static async Task<(
+        ScaResult Sca,
+        List<Finding> Findings,
+        IReadOnlyDictionary<Finding, CodeSnippet> Snippets,
+        UploadedArchitectureMetrics? ArchitectureMetrics)> AnalyzeAsync(
         Workspace workspace,
         AnalyzerOptions options,
         PluginCatalog catalog,
@@ -582,7 +587,8 @@ internal static class ScanCommand
             snippets = await SnippetCollector.CollectAsync(workspace.RootPath, findings, secretRules, ct);
         }
 
-        return (sca, findings, snippets);
+        var architectureMetrics = UploadedArchitectureMetrics.Merge(csharp.ArchitectureMetrics, typescript.ArchitectureMetrics);
+        return (sca, findings, snippets, architectureMetrics);
     }
 
     /// <summary>
