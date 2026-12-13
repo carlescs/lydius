@@ -64,7 +64,7 @@ export interface VulnerabilityFeedItem {
 /** Which advisories the feed lists: every synced one, or those open on a project's main branch. */
 export type FeedScope = 'all' | 'projects';
 
-export const DEFAULT_FEED_SCOPE: FeedScope = 'all';
+export const DEFAULT_FEED_SCOPE: FeedScope = 'projects';
 
 /** `GET /api/overview?days=30`: status across projects. */
 export interface Overview {
