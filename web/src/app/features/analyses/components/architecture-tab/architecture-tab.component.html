@@ -35,6 +35,8 @@
       </div>
     }
 
+    <app-architecture-diagrams [analysisId]="analysisId()" [language]="filter().language" />
+
     <div class="flex flex-wrap items-center gap-3">
       <input
         type="search"
@@ -96,7 +98,7 @@
                   <td class="text-right tabular-nums">{{ m.instability.toFixed(2) }}</td>
                   <td class="text-right tabular-nums">{{ m.abstractness.toFixed(2) }}</td>
                   <td
-                    class="text-right tabular-nums font-medium"
+                    class="text-right font-medium tabular-nums"
                     [class.text-amber-600]="m.distance >= 0.5"
                   >
                     {{ m.distance.toFixed(2) }}
@@ -122,7 +124,7 @@
             >
               Previous
             </button>
-            <span class="tabular-nums text-fg-muted">Page {{ d.page }} of {{ totalPages() }}</span>
+            <span class="text-fg-muted tabular-nums">Page {{ d.page }} of {{ totalPages() }}</span>
             <button
               type="button"
               class="btn btn-sm"
@@ -149,7 +151,12 @@
                 <th class="text-right" title="Afferent coupling (incoming)">Ca</th>
                 <th class="text-right" title="Efferent coupling (outgoing)">Ce</th>
                 <th class="text-right" title="Instability I = Ce / (Ca + Ce)">I</th>
-                <th class="text-right" title="Lack of Cohesion of Methods (1 is cohesive, >1 indicates multiple responsibilities)">LCOM4</th>
+                <th
+                  class="text-right"
+                  title="Lack of Cohesion of Methods (1 is cohesive, >1 indicates multiple responsibilities)"
+                >
+                  LCOM4
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -164,10 +171,10 @@
                   <td class="text-right tabular-nums">{{ t.methodCount }}</td>
                   <td class="text-right tabular-nums">{{ t.fieldCount }}</td>
                   <td class="text-right tabular-nums">{{ t.afferentCoupling }}</td>
-                  <td class="text-right tabular-nums font-medium">{{ t.efferentCoupling }}</td>
+                  <td class="text-right font-medium tabular-nums">{{ t.efferentCoupling }}</td>
                   <td class="text-right tabular-nums">{{ t.instability.toFixed(2) }}</td>
                   <td
-                    class="text-right tabular-nums font-medium"
+                    class="text-right font-medium tabular-nums"
                     [class.text-amber-600]="t.lcom4 > 1"
                   >
                     {{ t.lcom4 }}

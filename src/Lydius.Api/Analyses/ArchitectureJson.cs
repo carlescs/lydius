@@ -15,7 +15,13 @@ internal static class ArchitectureJson
     {
         var canonical = new UploadedArchitectureMetrics(
             [.. metrics.Modules.OrderBy(m => m.Language, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal)],
-            [.. metrics.Types.OrderBy(t => t.FilePath, StringComparer.Ordinal).ThenBy(t => t.Line).ThenBy(t => t.Name, StringComparer.Ordinal)]);
+            [.. metrics.Types.OrderBy(t => t.FilePath, StringComparer.Ordinal).ThenBy(t => t.Line).ThenBy(t => t.Name, StringComparer.Ordinal)],
+            metrics.ModuleEdges is { Count: > 0 } me
+                ? [.. me.OrderBy(e => e.Language, StringComparer.Ordinal).ThenBy(e => e.Source, StringComparer.Ordinal).ThenBy(e => e.Target, StringComparer.Ordinal)]
+                : null,
+            metrics.TypeEdges is { Count: > 0 } te
+                ? [.. te.OrderBy(e => e.Language, StringComparer.Ordinal).ThenBy(e => e.Source, StringComparer.Ordinal).ThenBy(e => e.Target, StringComparer.Ordinal)]
+                : null);
         return JsonSerializer.Serialize(canonical, Options);
     }
 

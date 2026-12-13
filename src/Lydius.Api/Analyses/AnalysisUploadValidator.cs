@@ -299,6 +299,16 @@ internal static partial class AnalysisUploadValidator
             errors.Add("architectureMetrics.types", $"At most {UploadedArchitectureMetrics.MaxTypes} types per analysis.");
         }
 
+        if ((arch.ModuleEdges?.Count ?? 0) > UploadedArchitectureMetrics.MaxEdges)
+        {
+            errors.Add("architectureMetrics.moduleEdges", $"At most {UploadedArchitectureMetrics.MaxEdges} module edges per analysis.");
+        }
+
+        if ((arch.TypeEdges?.Count ?? 0) > UploadedArchitectureMetrics.MaxEdges)
+        {
+            errors.Add("architectureMetrics.typeEdges", $"At most {UploadedArchitectureMetrics.MaxEdges} type edges per analysis.");
+        }
+
         for (var i = 0; i < modules.Count; i++)
         {
             var m = modules[i];

@@ -35,21 +35,28 @@ internal sealed class TsArchitectureCollector
         var module = ModuleOf(normalizedPath);
         allModules.Add(module);
 
+        RecordModuleImports(normalizedPath, module, tree);
+        CollectFileTypes(normalizedPath, module, tree, ct);
+    }
+
+    private void RecordModuleImports(string normalizedPath, string module, TsSyntaxTree tree)
+    {
         if (!moduleImports.TryGetValue(module, out var modDeps))
         {
             modDeps = new HashSet<string>(StringComparer.Ordinal);
             moduleImports[module] = modDeps;
         }
 
-        foreach (var imported in tree.Imports.Values)
+        foreach (var resolved in tree.Imports.Values
+            .Select(imported => ResolveModuleRef(normalizedPath, imported.Module))
+            .Where(resolved => !string.Equals(resolved, module, StringComparison.Ordinal)))
         {
-            var resolved = ResolveModuleRef(normalizedPath, imported.Module);
-            if (!string.Equals(resolved, module, StringComparison.Ordinal))
-            {
-                modDeps.Add(resolved);
-            }
+            modDeps.Add(resolved);
         }
+    }
 
+    private void CollectFileTypes(string normalizedPath, string module, TsSyntaxTree tree, CancellationToken ct)
+    {
         foreach (var node in tree.Root.Descendants())
         {
             ct.ThrowIfCancellationRequested();
@@ -73,23 +80,6 @@ internal sealed class TsArchitectureCollector
                 _ => "class",
             };
 
-            var refTargets = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var r in metrics.ReferencedKeys)
-            {
-                var colon = r.IndexOf(':', StringComparison.Ordinal);
-                if (colon > 0)
-                {
-                    var spec = r[..colon];
-                    var sym = r[(colon + 1)..];
-                    var resolvedMod = ResolveModuleRef(normalizedPath, spec);
-                    refTargets.Add($"{resolvedMod}:{sym}");
-                }
-                else
-                {
-                    refTargets.Add(r);
-                }
-            }
-
             types.Add(new CollectedType(
                 $"{NoExt(normalizedPath)}:{name}",
                 name,
@@ -102,8 +92,30 @@ internal sealed class TsArchitectureCollector
                 metrics.FieldCount,
                 metrics.EfferentCoupling,
                 metrics.Lcom4,
-                refTargets));
+                ResolveReferencedKeys(normalizedPath, metrics.ReferencedKeys)));
         }
+    }
+
+    private static HashSet<string> ResolveReferencedKeys(string normalizedPath, IEnumerable<string> keys)
+    {
+        var refTargets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var r in keys)
+        {
+            var colon = r.IndexOf(':', StringComparison.Ordinal);
+            if (colon > 0)
+            {
+                var spec = r[..colon];
+                var sym = r[(colon + 1)..];
+                var resolvedMod = ResolveModuleRef(normalizedPath, spec);
+                refTargets.Add($"{resolvedMod}:{sym}");
+            }
+            else
+            {
+                refTargets.Add(r);
+            }
+        }
+
+        return refTargets;
     }
 
     public UploadedArchitectureMetrics? Build()
@@ -113,58 +125,125 @@ internal sealed class TsArchitectureCollector
             return null;
         }
 
-        // Map exported/declared type names and module:name to CollectedType keys for Ca calculation.
+        var (byKey, byModuleAndName, byBareName) = BuildTypeLookups();
+        var (afferent, typeEdgeCounts) = ComputeAfferentAndTypeEdges(byKey, byModuleAndName, byBareName);
+
+        var typeResults = BuildTypeResults(afferent);
+        var moduleResults = BuildModuleResults();
+
+        if (moduleResults.Count == 0 && typeResults.Count == 0)
+        {
+            return null;
+        }
+
+        var moduleEdges = BuildModuleEdges(moduleResults);
+        var typeEdges = typeEdgeCounts
+            .Select(kv => new UploadedArchitectureEdge(kv.Key.Source, kv.Key.Target, Language, kv.Value))
+            .OrderBy(e => e.Source, StringComparer.Ordinal)
+            .ThenBy(e => e.Target, StringComparer.Ordinal)
+            .ToList();
+
+        return new UploadedArchitectureMetrics(moduleResults, typeResults, moduleEdges, typeEdges);
+    }
+
+    private (
+        Dictionary<string, CollectedType> ByKey,
+        Dictionary<string, List<string>> ByModuleAndName,
+        Dictionary<string, List<string>> ByBareName) BuildTypeLookups()
+    {
         var byKey = types.ToDictionary(t => t.Key, t => t, StringComparer.Ordinal);
         var byModuleAndName = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var byBareName = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
         foreach (var t in types)
         {
-            var modNameKey = $"{t.Module}:{t.Name}";
-            if (!byModuleAndName.TryGetValue(modNameKey, out var ml))
-            {
-                ml = [];
-                byModuleAndName[modNameKey] = ml;
-            }
-            ml.Add(t.Key);
-
-            if (!byBareName.TryGetValue(t.Name, out var bl))
-            {
-                bl = [];
-                byBareName[t.Name] = bl;
-            }
-            bl.Add(t.Key);
+            AddLookupEntry(byModuleAndName, $"{t.Module}:{t.Name}", t.Key);
+            AddLookupEntry(byBareName, t.Name, t.Key);
         }
 
+        return (byKey, byModuleAndName, byBareName);
+    }
+
+    private static void AddLookupEntry(Dictionary<string, List<string>> map, string lookupKey, string typeKey)
+    {
+        if (!map.TryGetValue(lookupKey, out var list))
+        {
+            list = [];
+            map[lookupKey] = list;
+        }
+
+        list.Add(typeKey);
+    }
+
+    private (Dictionary<string, int> Afferent, Dictionary<(string Source, string Target), int> TypeEdgeCounts)
+        ComputeAfferentAndTypeEdges(
+            Dictionary<string, CollectedType> byKey,
+            Dictionary<string, List<string>> byModuleAndName,
+            Dictionary<string, List<string>> byBareName)
+    {
         var afferent = new Dictionary<string, int>(StringComparer.Ordinal);
+        var typeEdgeCounts = new Dictionary<(string Source, string Target), int>();
+
         foreach (var t in types)
         {
-            var hitTargets = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var r in t.ReferencedModulesOrKeys)
+            var hitTargets = ResolveHitTargets(t, byModuleAndName, byBareName);
+            RecordTypeHits(t, hitTargets, byKey, afferent, typeEdgeCounts);
+        }
+
+        return (afferent, typeEdgeCounts);
+    }
+
+    private static HashSet<string> ResolveHitTargets(
+        CollectedType t,
+        Dictionary<string, List<string>> byModuleAndName,
+        Dictionary<string, List<string>> byBareName)
+    {
+        var hitTargets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var r in t.ReferencedModulesOrKeys)
+        {
+            if (byModuleAndName.TryGetValue(r, out var matchedMod))
             {
-                if (byModuleAndName.TryGetValue(r, out var matchedMod))
+                foreach (var k in matchedMod)
                 {
-                    foreach (var k in matchedMod)
-                    {
-                        hitTargets.Add(k);
-                    }
-                }
-                else if (byBareName.TryGetValue(r, out var matchedBare) && matchedBare.Count == 1)
-                {
-                    hitTargets.Add(matchedBare[0]);
+                    hitTargets.Add(k);
                 }
             }
-
-            foreach (var targetKey in hitTargets)
+            else if (byBareName.TryGetValue(r, out var matchedBare) && matchedBare.Count == 1)
             {
-                if (!string.Equals(targetKey, t.Key, StringComparison.Ordinal) && byKey.ContainsKey(targetKey))
-                {
-                    afferent[targetKey] = afferent.GetValueOrDefault(targetKey) + 1;
-                }
+                hitTargets.Add(matchedBare[0]);
             }
         }
 
-        var typeResults = types
+        return hitTargets;
+    }
+
+    private static void RecordTypeHits(
+        CollectedType source,
+        HashSet<string> hitTargets,
+        Dictionary<string, CollectedType> byKey,
+        Dictionary<string, int> afferent,
+        Dictionary<(string Source, string Target), int> typeEdgeCounts)
+    {
+        var sourceTypeId = $"{source.Module}::{source.Name}";
+        foreach (var targetKey in hitTargets)
+        {
+            if (string.Equals(targetKey, source.Key, StringComparison.Ordinal) || !byKey.TryGetValue(targetKey, out var targetType))
+            {
+                continue;
+            }
+
+            afferent[targetKey] = afferent.GetValueOrDefault(targetKey) + 1;
+            var targetTypeId = $"{targetType.Module}::{targetType.Name}";
+            if (!string.Equals(sourceTypeId, targetTypeId, StringComparison.Ordinal))
+            {
+                var pair = (sourceTypeId, targetTypeId);
+                typeEdgeCounts[pair] = typeEdgeCounts.GetValueOrDefault(pair) + 1;
+            }
+        }
+    }
+
+    private List<UploadedTypeMetrics> BuildTypeResults(Dictionary<string, int> afferent) =>
+        types
             .Select(t =>
             {
                 var ca = afferent.GetValueOrDefault(t.Key);
@@ -190,6 +269,8 @@ internal sealed class TsArchitectureCollector
             .ThenBy(t => t.Line)
             .ToList();
 
+    private List<UploadedModuleMetrics> BuildModuleResults()
+    {
         var typesByModule = types.GroupBy(t => t.Module, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
 
@@ -223,14 +304,23 @@ internal sealed class TsArchitectureCollector
                 distance));
         }
 
-        moduleResults = [.. moduleResults
+        return [.. moduleResults
             .OrderByDescending(m => m.Distance)
             .ThenByDescending(m => m.EfferentCoupling)
             .ThenBy(m => m.Name, StringComparer.Ordinal)];
+    }
 
-        return moduleResults.Count == 0 && typeResults.Count == 0
-            ? null
-            : new UploadedArchitectureMetrics(moduleResults, typeResults);
+    private List<UploadedArchitectureEdge> BuildModuleEdges(List<UploadedModuleMetrics> moduleResults)
+    {
+        var moduleSet = moduleResults.Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+        return moduleImports
+            .Where(kv => moduleSet.Contains(kv.Key))
+            .SelectMany(kv => kv.Value
+                .Where(target => !string.Equals(kv.Key, target, StringComparison.Ordinal) && moduleSet.Contains(target))
+                .Select(target => new UploadedArchitectureEdge(kv.Key, target, Language, 1)))
+            .OrderBy(e => e.Source, StringComparer.Ordinal)
+            .ThenBy(e => e.Target, StringComparer.Ordinal)
+            .ToList();
     }
 
     private static string ModuleOf(string normalizedPath)

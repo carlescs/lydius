@@ -272,7 +272,7 @@ internal static class OverviewEndpoints
                     a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
                     a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
                     a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(a.CoverableLines, a.CoveredLines, a.CoverableBranches, a.CoveredBranches, a.NewCoverableLines, a.NewCoveredLines, a.NewCoverableBranches, a.NewCoveredBranches),
+                    AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
                     a.AdvisoryNewIssues, a.AdvisoryExistingIssues),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,

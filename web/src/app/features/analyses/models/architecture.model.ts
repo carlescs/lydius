@@ -36,6 +36,13 @@ export interface TypeMetrics {
   readonly lcom4: number;
 }
 
+export interface ArchitectureEdge {
+  readonly source: string;
+  readonly target: string;
+  readonly language: string;
+  readonly weight: number;
+}
+
 export interface ArchitectureMetricsResponse {
   readonly summary: ArchitectureMetricsSummary | null;
   readonly modules: readonly ModuleMetrics[];
@@ -43,4 +50,12 @@ export interface ArchitectureMetricsResponse {
   readonly totalTypes: number;
   readonly page: number;
   readonly pageSize: number;
+}
+
+export interface ArchitectureGraphResponse {
+  readonly summary: ArchitectureMetricsSummary | null;
+  readonly modules: readonly ModuleMetrics[];
+  readonly types: readonly TypeMetrics[];
+  readonly moduleEdges: readonly ArchitectureEdge[];
+  readonly typeEdges: readonly ArchitectureEdge[];
 }

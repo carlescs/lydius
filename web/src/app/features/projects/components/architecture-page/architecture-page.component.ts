@@ -1,0 +1,115 @@
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  numberAttribute,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
+import { WhenPipe } from '../../../../pipes/when.pipe';
+import { pageTitle } from '../../../../services/page-title';
+import { ArchitectureTabComponent } from '../../../analyses/components/architecture-tab/architecture-tab.component';
+import {
+  ArchitectureFilter,
+  ArchitectureTypeSort,
+} from '../../../analyses/models/architecture.model';
+import { ProjectsService } from '../../services/projects.service';
+import { ProjectHeaderComponent } from '../project-header/project-header.component';
+
+const VALID_SORTS: readonly ArchitectureTypeSort[] = [
+  'Coupling',
+  'Afferent',
+  'Instability',
+  'Cohesion',
+  'Name',
+];
+
+const toSort = (value: unknown): ArchitectureTypeSort =>
+  VALID_SORTS.find((s) => s === value) ?? 'Coupling';
+
+/**
+ * `/projects/:projectId/architecture?branch=…&q=…&language=…&sort=…&page=…`:
+ * the architecture tab of a project: coupling and cohesion diagrams and metrics from the latest
+ * analysis of a branch (the main branch by default).
+ */
+@Component({
+  selector: 'app-architecture-page',
+  imports: [
+    RouterLink,
+    ShortShaPipe,
+    WhenPipe,
+    SkeletonComponent,
+    LoadErrorComponent,
+    ProjectHeaderComponent,
+    ArchitectureTabComponent,
+  ],
+  templateUrl: './architecture-page.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ArchitecturePageComponent {
+  private readonly router = inject(Router);
+  private readonly service = inject(ProjectsService);
+
+  /** Route parameter. */
+  readonly projectId = input.required<string>();
+  /** Query parameters. */
+  readonly branch = input<string | undefined>();
+  readonly allBranches = input(false, { transform: booleanAttribute });
+  readonly q = input<string | undefined>();
+  readonly language = input<string | undefined>();
+  readonly sort = input('Coupling', { transform: toSort });
+  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
+
+  protected readonly project = this.service.project(this.projectId, {
+    branch: this.branch,
+    includeAllBranches: this.allBranches,
+  });
+  private readonly tabTitle = pageTitle(this.project, (p) => ['Architecture', p.name]);
+
+  protected readonly selectedBranch = computed(() => {
+    const branches = this.project.hasValue() ? this.project.value().branches : [];
+    const wanted = this.branch();
+    return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
+  });
+
+  protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
+
+  protected readonly filter = computed<ArchitectureFilter>(() => ({
+    q: this.q(),
+    language: this.language(),
+    sort: this.sort(),
+    page: this.page(),
+  }));
+
+  protected selectBranch(name: string): void {
+    this.updateQuery({ branch: name, page: null });
+  }
+
+  protected toggleAllBranches(all: boolean): void {
+    this.updateQuery({ allBranches: all ? 'true' : null });
+  }
+
+  protected updateFilter(patch: Partial<ArchitectureFilter>): void {
+    this.updateQuery({
+      q: patch.q === undefined && 'q' in patch ? null : patch.q,
+      language: patch.language === undefined && 'language' in patch ? null : patch.language,
+      sort: patch.sort === 'Coupling' ? null : patch.sort,
+      page: patch.page === undefined ? undefined : patch.page <= 1 ? null : patch.page,
+    });
+  }
+
+  private updateQuery(
+    queryParams: Record<string, string | number | boolean | null | undefined>,
+  ): void {
+    this.router.navigate([], {
+      queryParams,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+}

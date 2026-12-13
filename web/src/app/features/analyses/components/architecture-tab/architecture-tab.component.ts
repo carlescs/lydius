@@ -3,8 +3,12 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ArchitectureFilter, ArchitectureTypeSort } from '../../models/architecture.model';
 import { AnalysesService } from '../../services/analyses.service';
+import { ArchitectureDiagramsComponent } from '../architecture-diagrams/architecture-diagrams.component';
 
-export const ARCHITECTURE_SORTS: readonly { readonly value: ArchitectureTypeSort; readonly label: string }[] = [
+export const ARCHITECTURE_SORTS: readonly {
+  readonly value: ArchitectureTypeSort;
+  readonly label: string;
+}[] = [
   { value: 'Coupling', label: 'Highest efferent coupling (Ce)' },
   { value: 'Cohesion', label: 'Lowest cohesion (LCOM4)' },
   { value: 'Afferent', label: 'Highest afferent coupling (Ca)' },
@@ -18,7 +22,7 @@ export const ARCHITECTURE_SORTS: readonly { readonly value: ArchitectureTypeSort
  */
 @Component({
   selector: 'app-architecture-tab',
-  imports: [SkeletonComponent, LoadErrorComponent],
+  imports: [SkeletonComponent, LoadErrorComponent, ArchitectureDiagramsComponent],
   templateUrl: './architecture-tab.component.html',
   host: { class: 'flex flex-col gap-4' },
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,0 +1,143 @@
+<div class="relative flex min-h-0 flex-1 flex-col">
+  @if (!hasEdges()) {
+    <div class="border-b border-line bg-surface-muted/60 px-3 py-1.5 text-xs text-fg-muted">
+      No dependency edges recorded for this analysis yet. Re-scan with the latest CLI to populate
+      module and type dependency arrows.
+    </div>
+  }
+  @if (truncatedCount() > 0) {
+    <div class="border-b border-line bg-surface-muted/60 px-3 py-1.5 text-xs text-fg-muted">
+      Showing top 600 most coupled types ({{ truncatedCount() }} lower-coupling types omitted for
+      clarity).
+    </div>
+  }
+
+  <div
+    #canvasContainer
+    class="relative min-h-[420px] flex-1 overflow-hidden bg-surface select-none"
+    [class.min-h-[540px]]="!isFullscreen()"
+  >
+    <canvas
+      #graphCanvas
+      class="block size-full cursor-grab active:cursor-grabbing"
+      aria-label="Architecture dependency graph"
+    ></canvas>
+
+    @if (graphStats().nodeCount === 0) {
+      <div
+        class="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-sm text-fg-muted"
+      >
+        No matching modules or types to display.
+      </div>
+    }
+
+    <!-- Top-right zoom & fullscreen controls -->
+    <div
+      class="absolute top-3 right-3 flex items-center gap-1 rounded-md border border-line bg-surface/90 p-1 shadow-sm backdrop-blur-xs"
+    >
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Zoom in"
+        aria-label="Zoom in"
+        (click)="zoomIn()"
+      >
+        <app-icon name="plus" class="size-3.5" />
+      </button>
+      <span class="min-w-10 text-center text-xs font-medium text-fg-muted tabular-nums">
+        {{ zoomPercent() }}%
+      </span>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Zoom out"
+        aria-label="Zoom out"
+        (click)="zoomOut()"
+      >
+        <app-icon name="minus" class="size-3.5" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Fit to screen"
+        aria-label="Fit to screen"
+        (click)="fitToScreen()"
+      >
+        <app-icon name="fit" class="size-3.5" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        [title]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen'"
+        [attr.aria-label]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen'"
+        (click)="toggleFullscreen.emit()"
+      >
+        <app-icon [name]="isFullscreen() ? 'minimize' : 'maximize'" class="size-3.5" />
+      </button>
+    </div>
+
+    <!-- Bottom-left legend -->
+    <div
+      class="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface/90 px-2.5 py-1.5 text-xs text-fg-muted backdrop-blur-xs"
+    >
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-full bg-success"></span> Healthy
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-full bg-severity-high"></span> Moderate
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-full bg-severity-critical"></span> High risk
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="h-0.5 w-3 bg-primary"></span> Outgoing (Ce)
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="h-0.5 w-3 bg-severity-high"></span> Incoming (Ca)
+      </span>
+    </div>
+
+    <!-- Selected node inspector -->
+    @if (selectedNode(); as node) {
+      <div
+        class="absolute right-3 bottom-3 w-72 rounded-lg border border-line bg-surface/95 p-3 shadow-md backdrop-blur-xs"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="truncate text-sm font-semibold" [title]="node.id">{{ node.label }}</div>
+            <div class="truncate text-xs text-fg-muted" [title]="node.sublabel">
+              {{ node.sublabel }}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm h-6 px-1.5"
+            aria-label="Close inspector"
+            (click)="clearSelection()"
+          >
+            <app-icon name="close" class="size-3.5" />
+          </button>
+        </div>
+        <dl class="mt-2 grid grid-cols-3 gap-2 border-t border-line pt-2 text-xs">
+          <div>
+            <dt class="text-fg-muted">Ca</dt>
+            <dd class="font-semibold tabular-nums">{{ node.ca }}</dd>
+          </div>
+          <div>
+            <dt class="text-fg-muted">Ce</dt>
+            <dd class="font-semibold tabular-nums">{{ node.ce }}</dd>
+          </div>
+          <div>
+            <dt class="text-fg-muted">Instability</dt>
+            <dd class="font-semibold tabular-nums">{{ node.instability.toFixed(2) }}</dd>
+          </div>
+        </dl>
+        @if (node.extraLabel && node.extraValue) {
+          <div class="mt-1.5 text-xs text-fg-muted">
+            {{ node.extraLabel }}: <span class="font-medium text-fg">{{ node.extraValue }}</span>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

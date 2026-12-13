@@ -49,9 +49,17 @@ internal static class AnalysisArchitecture
         }
 
         var types = uploaded.Types.Where(t => !excluded.IsExcluded(t.FilePath)).ToList();
-        return uploaded.Modules.Count == 0 && types.Count == 0
-            ? null
-            : new UploadedArchitectureMetrics(uploaded.Modules, types);
+        if (uploaded.Modules.Count == 0 && types.Count == 0)
+        {
+            return null;
+        }
+
+        var keptTypeIds = types.Select(t => $"{t.Namespace}::{t.Name}").ToHashSet(StringComparer.Ordinal);
+        var typeEdges = uploaded.TypeEdges?
+            .Where(e => keptTypeIds.Contains(e.Source) && keptTypeIds.Contains(e.Target))
+            .ToList();
+
+        return new UploadedArchitectureMetrics(uploaded.Modules, types, uploaded.ModuleEdges, typeEdges);
     }
 
     public static ArchitectureMetricsSummary? SummaryOf(UploadedArchitectureMetrics? metrics) =>

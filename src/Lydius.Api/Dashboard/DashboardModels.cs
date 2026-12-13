@@ -45,28 +45,52 @@ public sealed record AnalysisSummary(
     /// <summary>Code issues that are also in the baseline.</summary>
     public int CodeExistingIssues => ExistingIssues - AdvisoryExistingIssues;
 
+    /// <summary>Columns projected from <c>Analysis</c> for <see cref="CoverageOf"/>.</summary>
+    public readonly record struct CoverageColumns
+    {
+        public int? Lines { get; init; }
+        public int? Covered { get; init; }
+        public int? Branches { get; init; }
+        public int? CoveredBranches { get; init; }
+        public int? NewLines { get; init; }
+        public int? NewCovered { get; init; }
+        public int? NewBranches { get; init; }
+        public int? NewCoveredBranches { get; init; }
+    }
+
+    /// <summary>Columns projected from <c>Analysis</c> for <see cref="ArchitectureOf"/>.</summary>
+    public readonly record struct ArchitectureColumns
+    {
+        public int? Modules { get; init; }
+        public int? Types { get; init; }
+        public double? AvgInstability { get; init; }
+        public double? AvgDistance { get; init; }
+        public double? MaxDistance { get; init; }
+        public int? MaxCoupling { get; init; }
+        public int? MaxLcom4 { get; init; }
+        public int? LowCohesionTypes { get; init; }
+    }
+
     /// <summary>
     /// The coverage totals stored on an analysis; null when it uploaded none (ADR 0051). Called in query projections,
     /// where EF Core runs it on the selected columns.
     /// </summary>
-    public static CoverageTotals? CoverageOf(
-        int? lines, int? covered, int? branches, int? coveredBranches, int? newLines, int? newCovered, int? newBranches, int? newCoveredBranches) =>
-        lines is { } coverable
-            ? new CoverageTotals(coverable, covered ?? 0, branches ?? 0, coveredBranches ?? 0, newLines, newCovered, newBranches, newCoveredBranches)
+    public static CoverageTotals? CoverageOf(CoverageColumns c) =>
+        c.Lines is { } coverable
+            ? new CoverageTotals(coverable, c.Covered ?? 0, c.Branches ?? 0, c.CoveredBranches ?? 0, c.NewLines, c.NewCovered, c.NewBranches, c.NewCoveredBranches)
             : null;
 
-    public static ArchitectureMetricsSummary? ArchitectureOf(
-        int? modules, int? types, double? avgInstability, double? avgDistance, double? maxDistance, int? maxCoupling, int? maxLcom4, int? lowCohesionTypes) =>
-        modules is { } moduleCount
+    public static ArchitectureMetricsSummary? ArchitectureOf(ArchitectureColumns c) =>
+        c.Modules is { } moduleCount
             ? new ArchitectureMetricsSummary(
                 moduleCount,
-                types ?? 0,
-                avgInstability ?? 0.0,
-                avgDistance ?? 0.0,
-                maxDistance ?? 0.0,
-                maxCoupling ?? 0,
-                maxLcom4 ?? 0,
-                lowCohesionTypes ?? 0)
+                c.Types ?? 0,
+                c.AvgInstability ?? 0.0,
+                c.AvgDistance ?? 0.0,
+                c.MaxDistance ?? 0.0,
+                c.MaxCoupling ?? 0,
+                c.MaxLcom4 ?? 0,
+                c.LowCohesionTypes ?? 0)
             : null;
 }
 
@@ -354,3 +378,11 @@ public sealed record ArchitectureMetricsResponse(
     int TotalTypes,
     int Page,
     int PageSize);
+
+/// <summary><c>GET /api/analyses/{id}/architecture/graph</c>: full module/type nodes and dependency edges for diagrams.</summary>
+public sealed record ArchitectureGraphResponse(
+    ArchitectureMetricsSummary? Summary,
+    IReadOnlyList<UploadedModuleMetrics> Modules,
+    IReadOnlyList<UploadedTypeMetrics> Types,
+    IReadOnlyList<UploadedArchitectureEdge> ModuleEdges,
+    IReadOnlyList<UploadedArchitectureEdge> TypeEdges);

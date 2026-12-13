@@ -5,14 +5,17 @@ namespace Lydius.Core.Contracts;
 /// </summary>
 public sealed record UploadedArchitectureMetrics(
     IReadOnlyList<UploadedModuleMetrics> Modules,
-    IReadOnlyList<UploadedTypeMetrics> Types)
+    IReadOnlyList<UploadedTypeMetrics> Types,
+    IReadOnlyList<UploadedArchitectureEdge>? ModuleEdges = null,
+    IReadOnlyList<UploadedArchitectureEdge>? TypeEdges = null)
 {
     public const int MaxModules = 50_000;
     public const int MaxTypes = 200_000;
+    public const int MaxEdges = 500_000;
     public const int MaxNameLength = 1000;
     public const int MaxPathLength = 1000;
 
-    public static UploadedArchitectureMetrics Empty { get; } = new([], []);
+    public static UploadedArchitectureMetrics Empty { get; } = new([], [], [], []);
 
     public bool IsEmpty => Modules.Count == 0 && Types.Count == 0;
 
@@ -21,6 +24,8 @@ public sealed record UploadedArchitectureMetrics(
     {
         var modules = new List<UploadedModuleMetrics>();
         var types = new List<UploadedTypeMetrics>();
+        var moduleEdges = new List<UploadedArchitectureEdge>();
+        var typeEdges = new List<UploadedArchitectureEdge>();
         foreach (var part in parts)
         {
             if (part is null)
@@ -30,11 +35,32 @@ public sealed record UploadedArchitectureMetrics(
 
             modules.AddRange(part.Modules);
             types.AddRange(part.Types);
+            if (part.ModuleEdges is { Count: > 0 })
+            {
+                moduleEdges.AddRange(part.ModuleEdges);
+            }
+            if (part.TypeEdges is { Count: > 0 })
+            {
+                typeEdges.AddRange(part.TypeEdges);
+            }
         }
 
-        return modules.Count == 0 && types.Count == 0 ? null : new UploadedArchitectureMetrics(modules, types);
+        return modules.Count == 0 && types.Count == 0
+            ? null
+            : new UploadedArchitectureMetrics(modules, types, moduleEdges, typeEdges);
     }
 }
+
+/// <summary>Directed dependency edge between two modules or two types within the workspace.</summary>
+/// <param name="Source">Source module name or type key (<c>Namespace::Name</c>).</param>
+/// <param name="Target">Target module name or type key (<c>Namespace::Name</c>).</param>
+/// <param name="Language">Language identifier (e.g. "csharp", "typescript").</param>
+/// <param name="Weight">Number of references from source to target.</param>
+public sealed record UploadedArchitectureEdge(
+    string Source,
+    string Target,
+    string Language,
+    int Weight = 1);
 
 /// <summary>Coupling and abstractness metrics for a namespace (C#) or module directory (TypeScript/JavaScript).</summary>
 /// <param name="Name">Namespace or module path.</param>
@@ -101,9 +127,7 @@ public sealed record ArchitectureMetricsSummary(
         var moduleCount = metrics.Modules.Count;
         var typeCount = metrics.Types.Count;
 
-        var avgInstability = moduleCount > 0
-            ? Math.Round(metrics.Modules.Average(m => m.Instability), 3)
-            : (typeCount > 0 ? Math.Round(metrics.Types.Average(t => t.Instability), 3) : 0.0);
+        var avgInstability = AverageInstabilityOf(metrics);
 
         var avgDistance = moduleCount > 0 ? Math.Round(metrics.Modules.Average(m => m.Distance), 3) : 0.0;
         var maxDistance = moduleCount > 0 ? Math.Round(metrics.Modules.Max(m => m.Distance), 3) : 0.0;
@@ -120,5 +144,15 @@ public sealed record ArchitectureMetricsSummary(
             maxCoupling,
             maxLcom4,
             lowCohesionTypes);
+    }
+
+    private static double AverageInstabilityOf(UploadedArchitectureMetrics metrics)
+    {
+        if (metrics.Modules.Count > 0)
+        {
+            return Math.Round(metrics.Modules.Average(m => m.Instability), 3);
+        }
+
+        return metrics.Types.Count > 0 ? Math.Round(metrics.Types.Average(t => t.Instability), 3) : 0.0;
     }
 }

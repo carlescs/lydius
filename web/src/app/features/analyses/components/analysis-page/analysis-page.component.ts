@@ -28,7 +28,10 @@ import {
   toFindingSort,
 } from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
-import { ARCHITECTURE_SORTS, ArchitectureTabComponent } from '../architecture-tab/architecture-tab.component';
+import {
+  ARCHITECTURE_SORTS,
+  ArchitectureTabComponent,
+} from '../architecture-tab/architecture-tab.component';
 import { ArchitectureFilter, ArchitectureTypeSort } from '../../models/architecture.model';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';

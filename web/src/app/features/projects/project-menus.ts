@@ -76,6 +76,13 @@ export const projectMenu: SidebarMenuFactory = (route: ActivatedRouteSnapshot): 
         queryParams: branchParams,
         activeOptions: EXACT_ACTIVE,
       },
+      {
+        label: 'Architecture',
+        icon: 'git-branch',
+        link: ['/projects', id, 'architecture'],
+        queryParams: branchParams,
+        activeOptions: EXACT_ACTIVE,
+      },
     ],
   };
 };

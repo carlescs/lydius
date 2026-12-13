@@ -4,7 +4,11 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
 import { LiveUpdatesService } from '../../../services/live-updates.service';
 import { AnalysisDetail } from '../models/analysis-detail.model';
-import { ArchitectureFilter, ArchitectureMetricsResponse } from '../models/architecture.model';
+import {
+  ArchitectureFilter,
+  ArchitectureGraphResponse,
+  ArchitectureMetricsResponse,
+} from '../models/architecture.model';
 import { CoverageFileDetail, CoverageFilesPage, CoverageFilter } from '../models/coverage.model';
 import { PagedResult } from '../../../models/analysis.model';
 import {
@@ -175,6 +179,26 @@ export class AnalysesService {
         if (language) params['language'] = language;
         return {
           url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/architecture`),
+          params,
+        };
+      }),
+    );
+  }
+
+  /** Full module/type nodes and dependency edges for D3 architecture diagrams. */
+  architectureGraph(id: Signal<string | undefined>, language?: Signal<string | undefined>) {
+    return this.live.keepFresh(
+      httpResource<ArchitectureGraphResponse>(() => {
+        const analysisId = id();
+        if (!analysisId) {
+          return undefined;
+        }
+
+        const lang = language?.();
+        const params: Record<string, string> = {};
+        if (lang) params['language'] = lang;
+        return {
+          url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/architecture/graph`),
           params,
         };
       }),

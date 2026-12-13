@@ -1,0 +1,36 @@
+<section class="flex flex-col gap-4">
+  @if (project.error()) {
+    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
+  } @else if (project.value(); as detail) {
+    <app-project-header
+      [project]="detail"
+      [selectedBranch]="selectedBranch()"
+      [includeAllBranches]="allBranches()"
+      (branchChange)="selectBranch($event)"
+      (includeAllBranchesChange)="toggleAllBranches($event)"
+    />
+
+    @if (analysis(); as a) {
+      <p class="text-sm text-fg-muted">
+        Measured by the
+        <a [routerLink]="['/projects', projectId(), 'analyses', a.id]"
+          >analysis of <code>{{ a.commitSha | shortSha }}</code></a
+        >
+        on {{ a.branchName }}, {{ a.createdAt | when }}
+      </p>
+
+      <app-architecture-tab
+        [analysisId]="a.id"
+        [filter]="filter()"
+        (filterChange)="updateFilter($event)"
+      />
+    } @else {
+      <p class="message">
+        No analyses yet. Run <code>lydius scan</code> in CI with this project's token:
+        <a [routerLink]="['/projects', detail.id]">see how</a>.
+      </p>
+    }
+  } @else {
+    <app-skeleton [rows]="6" />
+  }
+</section>

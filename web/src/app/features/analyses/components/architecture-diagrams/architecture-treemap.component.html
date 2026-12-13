@@ -1,0 +1,83 @@
+<div class="relative flex min-h-0 flex-1 flex-col">
+  @if (focusedModule(); as mod) {
+    <div
+      class="flex items-center justify-between gap-2 border-b border-line bg-surface-muted/60 px-3 py-1.5 text-xs"
+    >
+      <div class="flex items-center gap-1.5 truncate">
+        <button
+          type="button"
+          class="cursor-pointer font-medium text-primary hover:underline"
+          (click)="clearModuleFocus()"
+        >
+          All modules
+        </button>
+        <span class="text-fg-muted">/</span>
+        <span class="truncate font-mono text-fg" [title]="mod">{{ mod }}</span>
+      </div>
+      <button type="button" class="btn btn-sm h-6 px-2 text-xs" (click)="clearModuleFocus()">
+        Back
+      </button>
+    </div>
+  }
+
+  <div
+    #treemapContainer
+    class="relative min-h-[480px] flex-1 overflow-hidden bg-surface select-none"
+  >
+    <svg #treemapSvg class="block size-full" aria-label="Architecture treemap"></svg>
+
+    @if (visibleTypes().length === 0) {
+      <div
+        class="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-sm text-fg-muted"
+      >
+        No types match the current filter.
+      </div>
+    }
+
+    <div
+      class="absolute top-3 right-3 flex items-center gap-1 rounded-md border border-line bg-surface/90 p-1 shadow-sm backdrop-blur-xs"
+    >
+      <span class="px-2 text-xs font-medium text-fg-muted tabular-nums">
+        {{ zoomPercent() }}%
+      </span>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Reset zoom"
+        aria-label="Reset zoom"
+        (click)="resetZoom()"
+      >
+        <app-icon name="fit" class="size-3.5" />
+      </button>
+    </div>
+
+    @if (hoveredType(); as t) {
+      <div
+        class="pointer-events-none absolute right-3 bottom-3 w-72 rounded-lg border border-line bg-surface/95 p-3 shadow-md backdrop-blur-xs"
+      >
+        <div class="truncate text-sm font-semibold" [title]="t.name">{{ t.name }}</div>
+        <div class="truncate font-mono text-xs text-fg-muted" [title]="t.namespace">
+          {{ t.namespace }}
+        </div>
+        <dl class="mt-2 grid grid-cols-4 gap-2 border-t border-line pt-2 text-xs">
+          <div>
+            <dt class="text-fg-muted">Ca</dt>
+            <dd class="font-semibold tabular-nums">{{ t.afferentCoupling }}</dd>
+          </div>
+          <div>
+            <dt class="text-fg-muted">Ce</dt>
+            <dd class="font-semibold tabular-nums">{{ t.efferentCoupling }}</dd>
+          </div>
+          <div>
+            <dt class="text-fg-muted">I</dt>
+            <dd class="font-semibold tabular-nums">{{ t.instability.toFixed(2) }}</dd>
+          </div>
+          <div>
+            <dt class="text-fg-muted">LCOM4</dt>
+            <dd class="font-semibold tabular-nums">{{ t.lcom4 }}</dd>
+          </div>
+        </dl>
+      </div>
+    }
+  </div>
+</div>
