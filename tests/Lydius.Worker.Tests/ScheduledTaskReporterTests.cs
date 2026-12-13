@@ -172,6 +172,71 @@ public sealed class ScheduledTaskReporterTests(PostgresDatabase database) : ICla
     }
 
     [Fact]
+    public async Task Requesting_a_run_wakes_the_waiting_task_and_starting_clears_the_flag()
+    {
+        var reporter = CreateReporter();
+        await reporter.RegisterAsync(Definition, Ct);
+        await using (var db = database.CreateDbContext())
+        {
+            var row = await db.ScheduledTasks.SingleAsync(t => t.Name == Definition.Name, Ct);
+            row.RunRequestedAt = Now;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var waiting = reporter.WaitForNextRunAsync(Definition.Name, TimeSpan.FromHours(12), Ct);
+        Assert.False(waiting.IsCompleted);
+
+        reporter.RequestRun(Definition.Name);
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        await reporter.StartedAsync(Definition.Name, Ct);
+        var started = await ReadAsync();
+        Assert.Null(started.RunRequestedAt);
+    }
+
+    [Fact]
+    public async Task Run_listener_wakes_tasks_from_notifications_and_pending_rows()
+    {
+        var reporter = CreateReporter();
+        await reporter.RegisterAsync(Definition, Ct);
+
+        // Pending request present before the listener starts.
+        await using (var db = database.CreateDbContext())
+        {
+            var row = await db.ScheduledTasks.SingleAsync(t => t.Name == Definition.Name, Ct);
+            row.RunRequestedAt = Now;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using var listener = new ScheduledTaskRunListener(
+            services!.GetRequiredService<IServiceScopeFactory>(),
+            reporter,
+            NullLogger<ScheduledTaskRunListener>.Instance);
+        await listener.StartAsync(Ct);
+        try
+        {
+            await reporter.WaitForNextRunAsync(Definition.Name, TimeSpan.FromHours(12), Ct)
+                .WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            await reporter.StartedAsync(Definition.Name, Ct);
+            await reporter.SucceededAsync(Definition.Name, "ok", TimeSpan.FromHours(1), Ct);
+
+            // Live notification while the listener is running.
+            var waiting = reporter.WaitForNextRunAsync(Definition.Name, TimeSpan.FromHours(12), Ct);
+            await using (var db = database.CreateDbContext())
+            {
+                await db.NotifyRunRequestedAsync(Definition.Name, Ct);
+            }
+
+            await waiting.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.True(waiting.IsCompletedSuccessfully);
+        }
+        finally
+        {
+            await listener.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task Reporting_never_throws_when_the_database_is_unreachable()
     {
         await using var broken = new ServiceCollection()
@@ -180,10 +245,15 @@ public sealed class ScheduledTaskReporterTests(PostgresDatabase database) : ICla
         var reporter = new ScheduledTaskReporter(
             broken.GetRequiredService<IServiceScopeFactory>(), time, NullLogger<ScheduledTaskReporter>.Instance);
 
-        await reporter.RegisterAsync(Definition, Ct);
-        await reporter.StartedAsync(Definition.Name, Ct);
-        await reporter.SucceededAsync(Definition.Name, "ok", TimeSpan.FromHours(1), Ct);
-        await reporter.FailedAsync(Definition.Name, new InvalidOperationException("boom"), TimeSpan.FromHours(1), Ct);
+        var exception = await Record.ExceptionAsync(async () =>
+        {
+            await reporter.RegisterAsync(Definition, Ct);
+            await reporter.StartedAsync(Definition.Name, Ct);
+            await reporter.SucceededAsync(Definition.Name, "ok", TimeSpan.FromHours(1), Ct);
+            await reporter.FailedAsync(Definition.Name, new InvalidOperationException("boom"), TimeSpan.FromHours(1), Ct);
+        });
+
+        Assert.Null(exception);
     }
 }
 

@@ -57,6 +57,9 @@ public sealed class ScheduledTask
     /// <summary>When the worker plans to run the task next; null while it runs.</summary>
     public DateTimeOffset? NextRunAt { get; set; }
 
+    /// <summary>When an admin asked to run this task right away; cleared when the run starts.</summary>
+    public DateTimeOffset? RunRequestedAt { get; set; }
+
     /// <summary>The last time the worker touched the row: tells whether the worker is alive.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 }

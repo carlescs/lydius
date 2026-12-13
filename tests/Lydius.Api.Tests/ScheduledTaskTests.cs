@@ -100,6 +100,57 @@ public sealed class ScheduledTaskTests(LydiusTestServer server) : IClassFixture<
     }
 
     [Fact]
+    public async Task Admins_can_request_a_manual_run_of_an_idle_task()
+    {
+        var name = await SeedTaskAsync(ScheduledTaskStatus.Idle);
+        var (_, admin) = await server.CreateSignedInUserAsync(isAdmin: true);
+        using (admin)
+        {
+            var response = await admin.PostAsync($"/api/tasks/{name}/run", content: null, Ct);
+
+            Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+
+            var tasks = await admin.GetFromJsonAsync<JsonElement>(TasksUrl, Ct);
+            var task = tasks.EnumerateArray().Single(t => t.GetProperty("name").GetString() == name);
+            Assert.NotEqual(JsonValueKind.Null, task.GetProperty("runRequestedAt").ValueKind);
+        }
+    }
+
+    [Fact]
+    public async Task Requesting_a_run_of_a_running_task_is_a_conflict()
+    {
+        var name = await SeedTaskAsync(ScheduledTaskStatus.Running);
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        var response = await admin.PostAsync($"/api/tasks/{name}/run", content: null, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Requesting_a_run_of_an_unknown_task_returns_not_found()
+    {
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        var response = await admin.PostAsync("/api/tasks/does-not-exist/run", content: null, Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Non_admins_cannot_request_a_manual_run()
+    {
+        var name = await SeedTaskAsync(ScheduledTaskStatus.Idle);
+        var (_, user) = await server.CreateSignedInUserAsync(isAdmin: false);
+        using var anonymous = server.CreateClient();
+        using (user)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsync($"/api/tasks/{name}/run", null, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync($"/api/tasks/{name}/run", null, Ct)).StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task A_notification_from_the_worker_becomes_a_live_update()
     {
         var hub = new RecordingHub();

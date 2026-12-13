@@ -16,6 +16,7 @@ builder.Services.AddHttpClient<OsvClient>((services, http) =>
     http.Timeout = TimeSpan.FromMinutes(10); // all.zip for npm is a few hundred MB
 });
 builder.Services.AddSingleton<ScheduledTaskReporter>();
+builder.Services.AddHostedService<ScheduledTaskRunListener>();
 builder.Services.AddScoped<AdvisoryStore>();
 builder.Services.AddScoped<AdvisorySyncService>();
 builder.Services.AddScoped<RetentionCleanupService>();

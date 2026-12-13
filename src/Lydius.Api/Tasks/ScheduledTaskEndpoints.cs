@@ -1,4 +1,5 @@
 using Lydius.Api.Auth;
+using Lydius.Api.Live;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ public sealed record ScheduledTaskInfo(
     string? LastSummary,
     string? LastError,
     DateTimeOffset? NextRunAt,
+    DateTimeOffset? RunRequestedAt,
     DateTimeOffset UpdatedAt);
 
 /// <summary>What the worker's scheduled tasks are doing (ADR 0066). The page reloads when a <c>tasks</c> live update arrives.</summary>
@@ -45,9 +47,36 @@ internal static class ScheduledTaskEndpoints
                     t.LastSummary,
                     t.LastError,
                     t.NextRunAt,
+                    t.RunRequestedAt,
                     t.UpdatedAt))
                 .ToListAsync(ct);
             return Results.Ok(tasks);
+        });
+
+        api.MapPost("/tasks/{name}/run", async (string name, LydiusDbContext db, TimeProvider time, LiveUpdates live, CancellationToken ct) =>
+        {
+            var task = await db.ScheduledTasks.FirstOrDefaultAsync(t => t.Name == name, ct);
+            if (task is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (task.Status == ScheduledTaskStatus.Running)
+            {
+                return Results.Problem("This task is already running.", statusCode: StatusCodes.Status409Conflict);
+            }
+
+            if (task.RunRequestedAt is null)
+            {
+                var now = time.GetUtcNow();
+                task.RunRequestedAt = now;
+                task.UpdatedAt = now;
+                await db.SaveChangesAsync(ct);
+            }
+
+            await db.NotifyRunRequestedAsync(name, ct);
+            await live.PublishAsync(LiveUpdates.TasksKind);
+            return Results.Accepted();
         });
 
         return routes;
