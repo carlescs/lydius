@@ -225,6 +225,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
   });
 
   afterEach(() => {
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
     if (origResizeObserver) {
       globalThis.ResizeObserver = origResizeObserver;
@@ -467,6 +468,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
     // Mousedown on empty background passes zoom filter
     canvas.dispatchEvent(createMouseEvent('mousedown', 5, 5, { button: 0 }));
     window.dispatchEvent(createMouseEvent('mouseup', 5, 5));
+    vi.advanceTimersByTime(50);
   });
 
   it('reacts to ResizeObserver and theme MutationObserver, and cleans up pending rAF on destroy', async () => {
