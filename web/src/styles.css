@@ -262,16 +262,6 @@
     @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
   }
 
-  cdk-virtual-scroll-viewport[scrollwindow] {
-    contain: none;
-    overflow: visible;
-  }
-
-  cdk-virtual-scroll-viewport[scrollwindow] > .cdk-virtual-scroll-content-wrapper {
-    width: 100%;
-    overflow-x: auto;
-  }
-
   .table {
     @apply w-full border-collapse text-sm;
 
@@ -391,4 +381,18 @@
     background: color-mix(in srgb, var(--color-severity-medium) 34%, transparent);
     color: var(--color-fg);
   }
+}
+
+/*
+ * Window-scrolled CDK virtual viewports must be unlayered so they override CDK's unlayered
+ * `overflow: auto; contain: strict;` component styles and never create a nested vertical scrollbar.
+ */
+cdk-virtual-scroll-viewport[scrollwindow] {
+  contain: none;
+  overflow: visible;
+}
+
+cdk-virtual-scroll-viewport[scrollwindow] > .cdk-virtual-scroll-content-wrapper {
+  width: 100%;
+  overflow: visible;
 }
