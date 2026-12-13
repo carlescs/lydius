@@ -1,8 +1,12 @@
 <div class="flex flex-col gap-4">
   <app-page-header>
-    <h1 pageTitle>Scheduled tasks</h1>
+    <h2 pageTitle>Scheduled tasks</h2>
     <span pageSubtitle>What the worker runs in the background. Updates as it happens.</span>
   </app-page-header>
+
+  @if (runError(); as message) {
+    <p class="message-error" role="alert">{{ message }}</p>
+  }
 
   @if (tasks.error()) {
     <app-load-error (retry)="tasks.reload()">Could not load the scheduled tasks.</app-load-error>
@@ -18,7 +22,7 @@
         <li class="card flex flex-col gap-3" [attr.data-task]="row.task.name">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="flex min-w-0 flex-col gap-1">
-              <h2 class="break-words">{{ row.task.title }}</h2>
+              <h3 class="break-words">{{ row.task.title }}</h3>
               <p class="message text-sm">
                 {{ row.task.description }}
                 @if (row.interval) {
@@ -26,12 +30,23 @@
                 }
               </p>
             </div>
-            <span
-              class="inline-block rounded-full px-2 text-[0.8125rem] font-semibold whitespace-nowrap"
-              [class]="row.badgeClass"
-              data-testid="task-state"
-              >{{ row.label }}</span
-            >
+            <div class="flex items-center gap-2">
+              <span
+                class="inline-block rounded-full px-2 text-[0.8125rem] font-semibold whitespace-nowrap"
+                [class]="row.badgeClass"
+                data-testid="task-state"
+                >{{ row.label }}</span
+              >
+              <button
+                type="button"
+                class="btn"
+                [disabled]="!row.canRun"
+                [attr.data-testid]="'run-' + row.task.name"
+                (click)="run(row.task)"
+              >
+                {{ row.runButtonLabel }}
+              </button>
+            </div>
           </div>
 
           <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">

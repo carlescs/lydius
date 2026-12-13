@@ -1,10 +1,5 @@
 import { Routes } from '@angular/router';
-import {
-  adminGuard,
-  setupCompleteGuard,
-  setupRequiredGuard,
-  signedInGuard,
-} from './guards/auth.guard';
+import { setupCompleteGuard, setupRequiredGuard, signedInGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -42,11 +37,6 @@ export const routes: Routes = [
               import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
           },
           {
-            path: 'tasks',
-            canActivate: [adminGuard],
-            loadChildren: () => import('./features/tasks/tasks.routes').then((m) => m.TASKS_ROUTES),
-          },
-          {
             // Analyses live under their project; these are the old links (ADR 0059).
             path: 'analyses',
             loadChildren: () =>
@@ -59,8 +49,9 @@ export const routes: Routes = [
             loadChildren: () =>
               import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
           },
-          // User management moved under the settings.
+          // User management and scheduled tasks moved under the settings.
           { path: 'users', redirectTo: '/settings/users' },
+          { path: 'tasks', redirectTo: '/settings/tasks' },
           {
             path: '**',
             loadComponent: () =>

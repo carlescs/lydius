@@ -21,6 +21,8 @@ export interface ScheduledTask {
   readonly lastError: string | null;
   /** When the worker plans the next run; null while it runs. */
   readonly nextRunAt: string | null;
+  /** When an admin asked to run this task right away; cleared when the run starts. */
+  readonly runRequestedAt: string | null;
   /** The last time the worker touched the task. */
   readonly updatedAt: string;
 }

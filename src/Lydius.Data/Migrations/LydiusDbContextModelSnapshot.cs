@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212170304_AddScheduledTasks";
+    public override string LastMigrationId => "20261213165337_AddScheduledTaskRunRequestedAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -711,6 +711,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)");
 
                 b.Property<DateTimeOffset?>("NextRunAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("RunRequestedAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<short>("Status")

@@ -19,6 +19,7 @@ function task(overrides: Partial<ScheduledTask> = {}): ScheduledTask {
     lastSummary: 'NuGet: 3 advisories written',
     lastError: null,
     nextRunAt,
+    runRequestedAt: null,
     updatedAt: '2026-12-12T10:01:30Z',
     ...overrides,
   };
@@ -58,17 +59,57 @@ describe('TasksPageComponent', () => {
   const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
   const row = (name: string) => element.querySelector(`[data-task="${name}"]`)!;
   const state = (name: string) => text(row(name).querySelector('[data-testid="task-state"]'));
+  const runButton = (name: string) =>
+    row(name).querySelector<HTMLButtonElement>(`[data-testid="run-${name}"]`)!;
 
   it('shows each task with its last result and schedule', async () => {
     await render([task()]);
 
     const card = row('advisory-sync');
-    expect(text(card.querySelector('h2'))).toBe('Advisory sync');
+    expect(text(card.querySelector('h3'))).toBe('Advisory sync');
     expect(text(card)).toContain('Downloads advisories from OSV.');
     expect(text(card)).toContain('Runs every hour.');
     expect(text(card)).toContain('NuGet: 3 advisories written');
     expect(text(card)).toContain('(1 min 30 s)');
     expect(state('advisory-sync')).toBe('Succeeded');
+    expect(runButton('advisory-sync').disabled).toBe(false);
+    expect(text(runButton('advisory-sync'))).toBe('Run now');
+  });
+
+  it('runs a task manually and reloads the list', async () => {
+    await render([task()]);
+
+    runButton('advisory-sync').click();
+    fixture.detectChanges();
+    expect(runButton('advisory-sync').disabled).toBe(true);
+    expect(text(runButton('advisory-sync'))).toBe('Requesting…');
+
+    const post = http.expectOne('/api/tasks/advisory-sync/run');
+    expect(post.request.method).toBe('POST');
+    post.flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    TestBed.tick();
+
+    http.expectOne('/api/tasks').flush([task({ runRequestedAt: '2026-12-12T10:05:00Z' })]);
+    await fixture.whenStable();
+
+    expect(runButton('advisory-sync').disabled).toBe(true);
+    expect(text(runButton('advisory-sync'))).toBe('Run requested');
+  });
+
+  it('shows an error when a manual run fails to start', async () => {
+    await render([task()]);
+
+    runButton('advisory-sync').click();
+    const post = http.expectOne('/api/tasks/advisory-sync/run');
+    post.flush(
+      { detail: 'This task is already running.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+
+    expect(text(element.querySelector('[role="alert"]'))).toBe('This task is already running.');
+    expect(runButton('advisory-sync').disabled).toBe(false);
   });
 
   it('shows a task that is running now', async () => {
@@ -77,6 +118,7 @@ describe('TasksPageComponent', () => {
     expect(state('advisory-sync')).toBe('Running');
     expect(text(row('advisory-sync'))).toContain('Started');
     expect(text(row('advisory-sync'))).toContain('When this run is done');
+    expect(runButton('advisory-sync').disabled).toBe(true);
   });
 
   it('shows why a task failed', async () => {

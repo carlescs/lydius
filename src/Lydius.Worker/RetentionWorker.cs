@@ -6,7 +6,7 @@ namespace Lydius.Worker;
 
 /// <summary>Periodically removes expired branches (ADR 0061), expired historical analyses and unreferenced snapshots and content blobs.</summary>
 internal sealed partial class RetentionWorker(
-    IServiceScopeFactory scopes, IOptions<RetentionOptions> options, ScheduledTaskReporter reporter, TimeProvider time, ILogger<RetentionWorker> logger)
+    IServiceScopeFactory scopes, IOptions<RetentionOptions> options, ScheduledTaskReporter reporter, ILogger<RetentionWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -40,7 +40,7 @@ internal sealed partial class RetentionWorker(
                 await reporter.FailedAsync(name, ex, delay, stoppingToken);
             }
 
-            await Task.Delay(delay, time, stoppingToken);
+            await reporter.WaitForNextRunAsync(name, delay, stoppingToken);
         }
     }
 

@@ -14,6 +14,45 @@ internal sealed partial class ScheduledTaskReporter(IServiceScopeFactory scopes,
     public const string InterruptedMessage = "The worker stopped while this task was running.";
 
     private readonly ConcurrentDictionary<string, ScheduledTaskDefinition> definitions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> runSignals = new(StringComparer.Ordinal);
+
+    /// <summary>Wakes a waiting worker loop so the task runs now instead of waiting for its next scheduled time.</summary>
+    public void RequestRun(string name)
+    {
+        var signal = SignalFor(name);
+        if (signal.CurrentCount == 0)
+        {
+            try
+            {
+                signal.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+                // Already signalled; one pending wakeup is enough.
+            }
+        }
+    }
+
+    /// <summary>Waits until <paramref name="delay"/> elapses or <see cref="RequestRun"/> wakes <paramref name="name"/>.</summary>
+    public async Task WaitForNextRunAsync(string name, TimeSpan delay, CancellationToken ct)
+    {
+        var signal = SignalFor(name);
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var delayTask = Task.Delay(delay, time, delayCts.Token);
+        var signalTask = signal.WaitAsync(ct);
+        var completed = await Task.WhenAny(delayTask, signalTask);
+        if (completed == signalTask)
+        {
+            await delayCts.CancelAsync();
+            await signalTask;
+        }
+        else
+        {
+            await delayTask;
+        }
+    }
+
+    private SemaphoreSlim SignalFor(string name) => runSignals.GetOrAdd(name, _ => new SemaphoreSlim(0, 1));
 
     /// <summary>Adds the task to the list, and marks a run that was cut short by a worker restart as failed.</summary>
     public async Task RegisterAsync(ScheduledTaskDefinition definition, CancellationToken ct)
@@ -33,13 +72,22 @@ internal sealed partial class ScheduledTaskReporter(IServiceScopeFactory scopes,
         }, ct);
     }
 
-    public Task StartedAsync(string name, CancellationToken ct) =>
-        UpdateAsync(name, task =>
+    public Task StartedAsync(string name, CancellationToken ct)
+    {
+        var signal = SignalFor(name);
+        while (signal.CurrentCount > 0)
+        {
+            signal.Wait(0, CancellationToken.None);
+        }
+
+        return UpdateAsync(name, task =>
         {
             task.Status = ScheduledTaskStatus.Running;
             task.LastStartedAt = time.GetUtcNow();
             task.NextRunAt = null;
+            task.RunRequestedAt = null;
         }, ct);
+    }
 
     public Task SucceededAsync(string name, string? summary, TimeSpan nextRunIn, CancellationToken ct) =>
         UpdateAsync(name, task =>

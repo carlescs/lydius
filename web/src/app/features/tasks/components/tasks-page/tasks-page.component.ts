@@ -6,10 +6,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { WhenPipe } from '../../../../pipes/when.pipe';
+import { apiErrorMessage } from '../../../../services/api.service';
 import { ScheduledTask, ScheduledTaskState } from '../../models/scheduled-task.model';
 import { ScheduledTasksService } from '../../services/scheduled-tasks.service';
 
@@ -70,14 +72,20 @@ export function formatInterval(seconds: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TasksPageComponent {
-  protected readonly tasks = inject(ScheduledTasksService).tasks();
+  private readonly scheduledTasks = inject(ScheduledTasksService);
+  protected readonly tasks = this.scheduledTasks.tasks();
 
   /** Moves on now and then, so a task that never reports back turns "overdue" without a reload. */
   private readonly now = signal(Date.now());
+  private readonly requesting = signal<ReadonlySet<string>>(new Set());
+  protected readonly runError = signal<string | null>(null);
 
-  protected readonly rows = computed(() =>
-    (this.tasks.hasValue() ? this.tasks.value() : []).map((task) => {
+  protected readonly rows = computed(() => {
+    const busy = this.requesting();
+    return (this.tasks.hasValue() ? this.tasks.value() : []).map((task) => {
       const state = this.stateOf(task);
+      const isRequesting = busy.has(task.name);
+      const runRequested = task.status !== 'Running' && task.runRequestedAt !== null;
       return {
         task,
         state,
@@ -85,13 +93,38 @@ export class TasksPageComponent {
         badgeClass: STATE_CLASSES[state],
         interval: formatInterval(task.intervalSeconds),
         duration: formatDuration(task.lastStartedAt, task.lastFinishedAt),
+        runRequested,
+        canRun: task.status !== 'Running' && !runRequested && !isRequesting,
+        runButtonLabel: isRequesting ? 'Requesting…' : runRequested ? 'Run requested' : 'Run now',
       };
-    }),
-  );
+    });
+  });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected async run(task: ScheduledTask): Promise<void> {
+    this.runError.set(null);
+    this.setRequesting(task.name, true);
+    try {
+      await firstValueFrom(this.scheduledTasks.run(task.name));
+      this.tasks.reload();
+    } catch (error) {
+      this.runError.set(apiErrorMessage(error, `Could not start ${task.title}.`));
+    } finally {
+      this.setRequesting(task.name, false);
+    }
+  }
+
+  private setRequesting(name: string, active: boolean): void {
+    this.requesting.update((current) => {
+      const next = new Set(current);
+      if (active) next.add(name);
+      else next.delete(name);
+      return next;
+    });
   }
 
   private stateOf(task: ScheduledTask): ScheduledTaskState {

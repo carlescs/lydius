@@ -41,10 +41,16 @@ export const settingsMenu: SidebarMenuFactory = () => ({
       link: ['/settings/server'],
       activeOptions: SECTION_ACTIVE,
     },
+    {
+      label: 'Tasks',
+      icon: 'clock',
+      link: ['/settings/tasks'],
+      activeOptions: SECTION_ACTIVE,
+    },
   ],
 });
 
-/** `/settings`: project, user, sign-in provider, rule and quality gate management and server settings, for admins only. */
+/** `/settings`: project, user, sign-in provider, rule, quality gate, server and task management, for admins only. */
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
@@ -80,6 +86,10 @@ export const SETTINGS_ROUTES: Routes = [
         path: 'server',
         component: ServerSettingsPageComponent,
         title: 'Server · Settings · Lydius',
+      },
+      {
+        path: 'tasks',
+        loadChildren: () => import('../tasks/tasks.routes').then((m) => m.TASKS_ROUTES),
       },
     ],
   },
