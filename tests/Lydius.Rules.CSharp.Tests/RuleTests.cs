@@ -294,6 +294,13 @@ public sealed class RuleTests
         { "csharp/missing-namespace", """enum Color { Red }""" },
         { "csharp/missing-namespace", """delegate void Handler(); namespace N { class C { } }""" },
         { "csharp/missing-namespace", """class Program { static void Main() { } }""" },
+
+        // Prefer async methods when available
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task<string> M(string p) { await Task.Yield(); return File.ReadAllText(p); } }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task<int> M(Stream s, byte[] buf) { await Task.Yield(); return s.Read(buf, 0, buf.Length); } }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task<string> M(StreamReader r) { await Task.Yield(); return r.ReadToEnd(); } }""" },
+        { "csharp/prefer-async", """using System.Threading; using System.Threading.Tasks; class C { async Task M(SemaphoreSlim gate) { await Task.Yield(); gate.Wait(); } }""" },
+        { "csharp/prefer-async", """using System; using System.IO; using System.Threading.Tasks; class C { Task M(string p) { Func<Task<string>> f = async () => { await Task.Yield(); return File.ReadAllText(p); }; return f(); } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -584,6 +591,17 @@ public sealed class RuleTests
         { "csharp/missing-namespace", """namespace N; class C { }""" },
         { "csharp/missing-namespace", """namespace N { record R; enum E { A } delegate void D(); }""" },
         { "csharp/missing-namespace", """System.Console.WriteLine("hi"); public partial class Program;""" },
+
+        // Sync caller, sync lambda, already async, inside lock, in-memory streams/readers, Cancel/Dispose, incompatible Span overload.
+        { "csharp/prefer-async", """using System.IO; class C { string M(string p) => File.ReadAllText(p); }""" },
+        { "csharp/prefer-async", """using System; using System.IO; using System.Threading.Tasks; class C { async Task M(string p) { Action a = () => File.ReadAllText(p); a(); await Task.Yield(); } }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task<string> M(string p) => await File.ReadAllTextAsync(p); }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task M(object gate, Stream s) { lock (gate) { s.Flush(); } await Task.Yield(); } }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task<string> M() { using var r = new StringReader("hi"); await Task.Yield(); return r.ReadToEnd(); } }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task M(byte[] b) { using var m = new MemoryStream(); await Task.Yield(); m.Write(b, 0, b.Length); } }""" },
+        { "csharp/prefer-async", """using System.Threading; using System.Threading.Tasks; class C { async Task M(CancellationTokenSource cts) { cts.Cancel(); await Task.Yield(); } }""" },
+        { "csharp/prefer-async", """using System.IO; using System.Threading.Tasks; class C { async Task M(Stream s) { s.Dispose(); await Task.Yield(); } }""" },
+        { "csharp/prefer-async", """using System; using System.IO; using System.Threading.Tasks; class C { async Task<int> M(Stream s) { await Task.Yield(); return s.Read(new byte[4].AsSpan()); } }""" },
     };
 
     [Theory]
