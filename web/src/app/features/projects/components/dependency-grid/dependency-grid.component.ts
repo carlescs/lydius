@@ -1,6 +1,6 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import {
   DependencyItem,
@@ -12,28 +12,31 @@ import {
 import { severityRank, worstAdvisory } from '../../services/dependency-graph';
 import { NamePartsPipe } from '../../../../pipes/name-parts.pipe';
 
-/** A page's rows, in runs of one ecosystem. */
-interface EcosystemRows {
-  readonly ecosystem: Ecosystem;
-  readonly label: string;
-  /** Packages of the ecosystem in the whole list, not only on this page. */
-  readonly total: number;
-  readonly items: readonly DependencyItem[];
-}
+type DependencyRow =
+  | {
+      readonly kind: 'header';
+      readonly key: string;
+      readonly ecosystem: Ecosystem;
+      readonly label: string;
+      readonly total: number;
+    }
+  | {
+      readonly kind: 'item';
+      readonly key: string;
+      readonly item: DependencyItem;
+    };
 
 /**
- * The dependencies as a sortable, paged table, one row per package, version and lockfile, grouped by
- * ecosystem (npm, NuGet, ...) under a heading row when there is more than one.
+ * The dependencies as a sortable, virtual-scrolled table, one row per package, version and lockfile,
+ * grouped by ecosystem (npm, NuGet, ...) under a heading row when there is more than one.
  */
 @Component({
   selector: 'app-dependency-grid',
-  imports: [NamePartsPipe, RouterLink, PagerComponent, SeverityBadgeComponent],
+  imports: [ScrollingModule, NamePartsPipe, RouterLink, SeverityBadgeComponent],
   templateUrl: './dependency-grid.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DependencyGridComponent {
-  static readonly pageSize = 100;
-
   /** Already filtered. */
   readonly items = input.required<readonly DependencyItem[]>();
   /** For links to the advisories' findings. */
@@ -44,7 +47,7 @@ export class DependencyGridComponent {
   readonly sortChange = output<DependencySort>();
   readonly pageChange = output<number>();
 
-  protected readonly pageSize = DependencyGridComponent.pageSize;
+  protected readonly trackByRow = (_: number, row: DependencyRow) => row.key;
 
   /** The lockfile column is left out when there is only one. */
   protected readonly showLockfile = computed(
@@ -70,33 +73,26 @@ export class DependencyGridComponent {
     return items;
   });
 
-  /** The requested page, or the last one when the list has shrunk below it. */
-  protected readonly currentPage = computed(() =>
-    Math.min(this.page(), Math.max(1, Math.ceil(this.items().length / this.pageSize))),
-  );
-
-  protected readonly groups = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
+  protected readonly rows = computed<readonly DependencyRow[]>(() => {
     const totals = new Map<Ecosystem, number>();
     for (const d of this.items()) totals.set(d.ecosystem, (totals.get(d.ecosystem) ?? 0) + 1);
-    const groups: {
-      ecosystem: Ecosystem;
-      label: string;
-      total: number;
-      items: DependencyItem[];
-    }[] = [];
-    for (const d of this.sorted().slice(start, start + this.pageSize)) {
-      const last = groups.at(-1);
-      if (last?.ecosystem === d.ecosystem) last.items.push(d);
-      else
-        groups.push({
+    const showHeaders = this.showEcosystems();
+    const result: DependencyRow[] = [];
+    let currentEcosystem: Ecosystem | null = null;
+    for (const d of this.sorted()) {
+      if (showHeaders && d.ecosystem !== currentEcosystem) {
+        currentEcosystem = d.ecosystem;
+        result.push({
+          kind: 'header',
+          key: `header:${d.ecosystem}`,
           ecosystem: d.ecosystem,
           label: ECOSYSTEM_LABELS[d.ecosystem] ?? d.ecosystem,
           total: totals.get(d.ecosystem) ?? 0,
-          items: [d],
         });
+      }
+      result.push({ kind: 'item', key: `item:${d.id}`, item: d });
     }
-    return groups as readonly EcosystemRows[];
+    return result;
   });
 
   /** Columns of a row, for the heading rows' span. */

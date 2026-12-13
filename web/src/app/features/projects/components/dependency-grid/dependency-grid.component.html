@@ -1,5 +1,11 @@
 <div>
-  <div class="table-scroll">
+  <cdk-virtual-scroll-viewport
+    scrollWindow
+    class="table-scroll block"
+    [itemSize]="54"
+    [minBufferPx]="400"
+    [maxBufferPx]="800"
+  >
     <table class="table">
       <thead>
         <tr>
@@ -30,17 +36,17 @@
           </th>
         </tr>
       </thead>
-      @for (group of groups(); track group.ecosystem) {
-        <tbody [attr.aria-label]="group.label + ' dependencies'">
-          @if (showEcosystems()) {
+      <tbody>
+        <ng-container *cdkVirtualFor="let row of rows(); trackBy: trackByRow">
+          @if (row.kind === 'header') {
             <tr class="bg-surface-muted">
               <th scope="colgroup" class="text-sm text-fg normal-case" [attr.colspan]="columns()">
-                {{ group.label }}
-                <span class="ml-1 font-normal text-fg-muted tabular-nums">{{ group.total }}</span>
+                {{ row.label }}
+                <span class="ml-1 font-normal text-fg-muted tabular-nums">{{ row.total }}</span>
               </th>
             </tr>
-          }
-          @for (d of group.items; track d.id) {
+          } @else {
+            @let d = row.item;
             <tr>
               <td class="max-w-md min-w-40 break-words">
                 <!-- prettier-ignore -->
@@ -92,14 +98,8 @@
               </td>
             </tr>
           }
-        </tbody>
-      }
+        </ng-container>
+      </tbody>
     </table>
-  </div>
-  <app-pager
-    [page]="currentPage()"
-    [pageSize]="pageSize"
-    [total]="items().length"
-    (pageChange)="pageChange.emit($event)"
-  />
+  </cdk-virtual-scroll-viewport>
 </div>

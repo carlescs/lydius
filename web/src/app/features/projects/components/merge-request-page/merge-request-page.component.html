@@ -107,13 +107,23 @@
       }
 
       <h2 class="mt-2">Runs of MR #{{ mr.id }}</h2>
-      @if (history.error()) {
-        <app-load-error (retry)="history.reload()"
+      @if (history.initialError()) {
+        <app-load-error (retry)="history.retry()"
           >Could not load the runs of this merge request.</app-load-error
         >
-      } @else if (history.value(); as result) {
+      } @else if (history.latest(); as result) {
         <div>
-          <div class="table-scroll">
+          <cdk-virtual-scroll-viewport
+            scrollWindow
+            class="table-scroll block"
+            [itemSize]="41"
+            [minBufferPx]="400"
+            [maxBufferPx]="800"
+            appInfiniteVirtualScroll
+            [hasMore]="history.hasMore()"
+            [loading]="history.isLoadingMore()"
+            (loadMore)="history.loadMore()"
+          >
             <table class="table">
               <thead>
                 <tr>
@@ -127,37 +137,38 @@
                 </tr>
               </thead>
               <tbody>
-                @for (a of result.items; track a.id) {
-                  <tr>
-                    <td>
-                      <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
-                        a.createdAt | when
-                      }}</a>
-                    </td>
-                    <td class="hidden sm:table-cell">
-                      <code>{{ a.commitSha | shortSha }}</code>
-                    </td>
-                    <td class="hidden md:table-cell">
-                      <a
-                        [routerLink]="['/projects', detail.id]"
-                        [queryParams]="{ branch: a.branchName }"
-                        >{{ a.branchName }}</a
-                      >
-                    </td>
-                    <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                    <td class="numeric">{{ a.codeNewIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
-                  </tr>
-                }
+                <tr *cdkVirtualFor="let a of history.items(); trackBy: trackByAnalysisId">
+                  <td>
+                    <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
+                      a.createdAt | when
+                    }}</a>
+                  </td>
+                  <td class="hidden sm:table-cell">
+                    <code>{{ a.commitSha | shortSha }}</code>
+                  </td>
+                  <td class="hidden md:table-cell">
+                    <a
+                      [routerLink]="['/projects', detail.id]"
+                      [queryParams]="{ branch: a.branchName }"
+                      >{{ a.branchName }}</a
+                    >
+                  </td>
+                  <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
+                  <td class="numeric">{{ a.codeNewIssues }}</td>
+                  <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
+                  <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
+                </tr>
               </tbody>
             </table>
-          </div>
-          <app-pager
-            [page]="result.page"
-            [pageSize]="result.pageSize"
-            [total]="result.total"
-            (pageChange)="goToPage($event)"
+          </cdk-virtual-scroll-viewport>
+          <app-infinite-scroll-footer
+            [loaded]="history.items().length"
+            [total]="history.total()"
+            [hasMore]="history.hasMore()"
+            [loading]="history.isLoadingMore()"
+            [error]="history.loadMoreError()"
+            (loadMore)="history.loadMore()"
+            (retry)="history.retry()"
           />
         </div>
       } @else {

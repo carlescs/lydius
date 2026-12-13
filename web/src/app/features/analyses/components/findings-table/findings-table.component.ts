@@ -1,8 +1,11 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
-import { COLLAPSE_FROM_GROUPS } from '../../models/finding-groups';
+import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
+import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
+import { COLLAPSE_FROM_GROUPS, GROUP_ROWS_STEP } from '../../models/finding-groups';
 import {
   FindingFilter,
   FindingGroupBy,
@@ -28,10 +31,13 @@ import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    ScrollingModule,
     SeverityBadgeComponent,
     DismissalReasonPipe,
     FindingKindPipe,
     FindingGroupRowsComponent,
+    InfiniteScrollFooterComponent,
+    InfiniteVirtualScrollDirective,
   ],
   templateUrl: './findings-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,9 +63,29 @@ export class FindingsTableComponent {
   readonly sortable = input(false);
   readonly sort = input<FindingSort | ''>('');
   readonly sortChange = output<FindingSort | undefined>();
+  /** Infinite scrolling inputs/outputs for flat lists. */
+  readonly total = input(0);
+  readonly pageSize = input(50);
+  readonly hasMore = input(false);
+  readonly loadingMore = input(false);
+  readonly loadMoreError = input<unknown>(undefined);
+  readonly loadMore = output<void>();
+  readonly retryLoadMore = output<void>();
 
   private readonly mode = signal<'all' | 'none' | null>(null);
   private readonly overrides = signal<Readonly<Record<string, boolean>>>({});
+  private readonly groupLimits = signal<Readonly<Record<string, number>>>({});
+
+  protected readonly trackByFinding = (_: number, f: FindingItem) => f.id;
+  protected readonly trackByGroup = (_: number, g: FindingGroupSummary) => g.key;
+
+  protected limitFor(key: string): number {
+    return this.groupLimits()[key] ?? GROUP_ROWS_STEP;
+  }
+
+  protected setLimit(key: string, limit: number): void {
+    this.groupLimits.update((m) => ({ ...m, [key]: limit }));
+  }
 
   protected isOpen(key: string): boolean {
     const own = this.overrides()[key];
@@ -88,4 +114,11 @@ export class FindingsTableComponent {
    * and next finding in it.
    */
   readonly listParams = input<Params | null>(null);
+
+  protected itemParams(index: number): Params | null {
+    const params = this.listParams();
+    if (!params) return null;
+    const page = Math.floor(index / Math.max(1, this.pageSize())) + 1;
+    return { ...params, page: page > 1 ? page : null };
+  }
 }

@@ -53,13 +53,13 @@
         </ul>
       </nav>
 
-      @if (findings.error()) {
-        <app-load-error (retry)="findings.reload()">Could not load the issues.</app-load-error>
-      } @else if (findings.value(); as result) {
+      @if (findings.initialError()) {
+        <app-load-error (retry)="findings.retry()">Could not load the issues.</app-load-error>
+      } @else if (findings.latest(); as result) {
         @if (result.facets.total === 0) {
           <p class="message">No issues on {{ a.branchName }}. Nothing to fix here.</p>
         } @else {
-          <div class="flex flex-col gap-4" [class.opacity-60]="findings.isLoading()">
+          <div class="flex flex-col gap-4" [class.opacity-60]="findings.isInitialLoading()">
             @if (result.facets.severities.length > 0) {
               <div>
                 <h3 class="sr-only">Open issues by severity</h3>
@@ -100,7 +100,7 @@
                 <app-findings-table
                   [projectId]="projectId()"
                   [analysisId]="a.id"
-                  [findings]="result.items"
+                  [findings]="findings.items()"
                   [groups]="result.groups ?? null"
                   [groupBy]="result.groupedBy ?? 'none'"
                   [filter]="filter()"
@@ -108,15 +108,14 @@
                   [sortable]="true"
                   [sort]="filter().sort ?? ''"
                   (sortChange)="applyFilter({ sort: $event })"
+                  [total]="findings.total()"
+                  [pageSize]="result.pageSize"
+                  [hasMore]="findings.hasMore()"
+                  [loadingMore]="findings.isLoadingMore()"
+                  [loadMoreError]="findings.loadMoreError()"
+                  (loadMore)="findings.loadMore()"
+                  (retryLoadMore)="findings.retry()"
                 />
-                @if (!result.groups) {
-                  <app-pager
-                    [page]="result.page"
-                    [pageSize]="result.pageSize"
-                    [total]="result.total"
-                    (pageChange)="goToPage($event)"
-                  />
-                }
               </div>
             }
           </div>

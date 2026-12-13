@@ -94,9 +94,47 @@ describe('CoverageTabComponent', () => {
     expect(request.request.params.get('path')).toBe('calc');
     expect(request.request.params.get('newOnly')).toBe('true');
     expect(request.request.params.get('sort')).toBe('Coverage');
-    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('page')).toBe('1');
     expect(request.request.params.get('pageSize')).toBe('50');
     request.flush(page);
+  });
+
+  it('loads more coverage files when requested', async () => {
+    const fixture = TestBed.createComponent(CoverageTabComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('filter', filter);
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.url === '/api/analyses/a2/coverage')
+      .flush({
+        ...page,
+        items: [file({ path: 'a.cs' })],
+        total: 2,
+        page: 1,
+        pageSize: 1,
+      });
+    await new Promise((r) => setTimeout(r, 30));
+    fixture.detectChanges();
+    TestBed.tick();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const next = http.expectOne((r) => r.url === '/api/analyses/a2/coverage');
+    expect(next.request.params.get('page')).toBe('2');
+    next.flush({
+      ...page,
+      items: [file({ path: 'b.cs' })],
+      total: 2,
+      page: 2,
+      pageSize: 1,
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    fixture.detectChanges();
+
+    const rows = element.querySelectorAll('tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('a.cs');
+    expect(rows[1].textContent).toContain('b.cs');
   });
 
   it('emits filter changes', async () => {

@@ -1,3 +1,4 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -15,7 +16,9 @@ import { ColumnChartComponent } from '../../../../components/charts/column-chart
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
-import { PagerComponent } from '../../../../components/pager/pager.component';
+import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
+import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
+import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import { ColumnDatum, LineDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
@@ -42,11 +45,13 @@ import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
     SkeletonComponent,
     LoadErrorComponent,
     RouterLink,
+    ScrollingModule,
     ColumnChartComponent,
     LineChartComponent,
     GateBadgeComponent,
     IconComponent,
-    PagerComponent,
+    InfiniteScrollFooterComponent,
+    InfiniteVirtualScrollDirective,
     ShortShaPipe,
     PageHeaderComponent,
   ],
@@ -99,10 +104,13 @@ export class MergeRequestPageComponent {
     `MR #${mr.id}${mr.title ? ': ' + mr.title : ''}`,
     this.project.hasValue() ? this.project.value().name : null,
   ]);
-  protected readonly history = this.service.mergeRequestHistory(
-    this.projectId,
-    this.mrId,
-    this.page,
+  protected readonly trackByAnalysisId = (_: number, a: AnalysisSummary) => a.id;
+
+  protected readonly history = createInfiniteList(
+    (page) => this.service.mergeRequestHistory(this.projectId, this.mrId, page),
+    {
+      resetKey: computed(() => `${this.projectId()}:${this.mrId()}`),
+    },
   );
   protected readonly trend = this.service.mergeRequestTrend(this.projectId, this.mrId);
 

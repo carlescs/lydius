@@ -12,7 +12,7 @@ import { SegmentedBarComponent } from '../../../../components/charts/segmented-b
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
-import { PagerComponent } from '../../../../components/pager/pager.component';
+import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
@@ -66,7 +66,6 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage';
     GateBadgeComponent,
     IconComponent,
     PageHeaderComponent,
-    PagerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
     CoveragePercentPipe,
@@ -153,26 +152,51 @@ export class AnalysisPageComponent {
     d.projectName,
   ]);
   // Each tab loads only while it is shown.
-  protected readonly findings = this.service.findings(
-    computed(() =>
-      // Without a tab in the query, the analysis decides the tab: wait for it.
-      (this.tab() || this.detail.hasValue()) &&
-      (this.currentTab() === 'findings' || this.currentTab() === 'advisories')
-        ? this.analysisId()
-        : undefined,
-    ),
-    this.filter,
+  private readonly findingsEnabled = computed(
+    () =>
+      !!(this.tab() || this.detail.hasValue()) &&
+      (this.currentTab() === 'findings' || this.currentTab() === 'advisories'),
   );
-  protected readonly fixed = this.service.fixed(
-    // A first analysis has no baseline, so nothing to ask for.
-    computed(() =>
+  protected readonly findings = createInfiniteList(
+    (page) =>
+      this.service.findings(
+        computed(() => (this.findingsEnabled() ? this.analysisId() : undefined)),
+        computed(() => ({ ...this.filter(), page: page() })),
+      ),
+    {
+      enabled: this.findingsEnabled,
+      resetKey: computed(() =>
+        JSON.stringify({
+          id: this.analysisId(),
+          tab: this.currentTab(),
+          severity: this.severity(),
+          ruleId: this.ruleId(),
+          newOnly: this.newOnly(),
+          dismissed: this.dismissed(),
+          q: this.q(),
+          order: this.order(),
+          groupBy: this.groupBy(),
+        }),
+      ),
+    },
+  );
+
+  private readonly fixedEnabled = computed(
+    () =>
       this.currentTab() === 'fixed' &&
       this.detail.hasValue() &&
-      this.detail.value().analysis.baselineAnalysisId
-        ? this.analysisId()
-        : undefined,
-    ),
-    this.page,
+      !!this.detail.value().analysis.baselineAnalysisId,
+  );
+  protected readonly fixed = createInfiniteList(
+    (page) =>
+      this.service.fixed(
+        computed(() => (this.fixedEnabled() ? this.analysisId() : undefined)),
+        page,
+      ),
+    {
+      enabled: this.fixedEnabled,
+      resetKey: computed(() => `${this.analysisId()}:${this.currentTab()}`),
+    },
   );
 
   protected readonly isFiltered = computed(() => {
@@ -181,9 +205,10 @@ export class AnalysisPageComponent {
   });
 
   /** The analysis's findings by severity, whatever the filter (from the facets). */
-  protected readonly severityParts = computed(() =>
-    this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
-  );
+  protected readonly severityParts = computed(() => {
+    const latest = this.findings.latest();
+    return latest ? severityParts(latest.facets.severities) : [];
+  });
 
   /** The query string of `tab`, with nothing else but `extra`: the default tab has none. */
   protected tabParams(tab: AnalysisTab, extra: Params = {}): Params {
@@ -200,7 +225,6 @@ export class AnalysisPageComponent {
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
       ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
-      page: filter.page > 1 ? filter.page : null,
     };
   });
 

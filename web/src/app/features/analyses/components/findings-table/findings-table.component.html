@@ -1,4 +1,4 @@
-<ng-template #row let-f>
+<ng-template #rowTemplate let-f let-index="index">
   <tr>
     <td><app-severity-badge [severity]="f.severity" /></td>
     <td class="min-w-48">
@@ -29,7 +29,7 @@
                   f.id,
                 ]
           "
-          [queryParams]="fixedIn() ? null : listParams()"
+          [queryParams]="fixedIn() ? null : itemParams(index)"
           [class.text-fg-muted]="f.dismissal"
           >{{ f.message }}</a
         >
@@ -76,7 +76,17 @@
 }
 
 <!-- Below `md` the location moves under the message, so the table fits a phone. -->
-<div class="table-scroll">
+<cdk-virtual-scroll-viewport
+  scrollWindow
+  class="table-scroll block"
+  [itemSize]="groups() ? 44 : 68"
+  [minBufferPx]="400"
+  [maxBufferPx]="800"
+  appInfiniteVirtualScroll
+  [hasMore]="!groups() && hasMore()"
+  [loading]="loadingMore()"
+  (loadMore)="loadMore.emit()"
+>
   <table class="table">
     <thead>
       <tr>
@@ -126,25 +136,40 @@
       </tr>
     </thead>
     @if (groups(); as groups) {
-      @for (g of groups; track g.key) {
-        <tbody
-          appFindingGroupRows
-          [analysisId]="analysisId()"
-          [group]="g"
-          [groupBy]="groupBy()"
-          [filter]="filter()!"
-          [scope]="scope()"
-          [open]="isOpen(g.key)"
-          [rowTemplate]="row"
-          (toggled)="toggle(g.key)"
-        ></tbody>
-      }
+      <tbody
+        *cdkVirtualFor="let g of groups; trackBy: trackByGroup"
+        appFindingGroupRows
+        [analysisId]="analysisId()"
+        [group]="g"
+        [groupBy]="groupBy()"
+        [filter]="filter()!"
+        [scope]="scope()"
+        [open]="isOpen(g.key)"
+        [limit]="limitFor(g.key)"
+        [rowTemplate]="rowTemplate"
+        (toggled)="toggle(g.key)"
+        (limitChange)="setLimit(g.key, $event)"
+      ></tbody>
     } @else {
       <tbody>
-        @for (f of findings(); track f.id) {
-          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: f }" />
-        }
+        <ng-container *cdkVirtualFor="let f of findings(); let i = index; trackBy: trackByFinding">
+          <ng-container
+            [ngTemplateOutlet]="rowTemplate"
+            [ngTemplateOutletContext]="{ $implicit: f, index: i }"
+          />
+        </ng-container>
       </tbody>
     }
   </table>
-</div>
+</cdk-virtual-scroll-viewport>
+@if (!groups()) {
+  <app-infinite-scroll-footer
+    [loaded]="findings().length"
+    [total]="total()"
+    [hasMore]="hasMore()"
+    [loading]="loadingMore()"
+    [error]="loadMoreError()"
+    (loadMore)="loadMore.emit()"
+    (retry)="retryLoadMore.emit()"
+  />
+}

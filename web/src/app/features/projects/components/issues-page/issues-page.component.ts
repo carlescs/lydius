@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
-import { PagerComponent } from '../../../../components/pager/pager.component';
+import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
@@ -51,7 +51,6 @@ const toDismissed = (value: unknown): DismissedFilter | undefined =>
     SkeletonComponent,
     LoadErrorComponent,
     RouterLink,
-    PagerComponent,
     SegmentedBarComponent,
     ShortShaPipe,
     FindingsFiltersComponent,
@@ -118,16 +117,36 @@ export class IssuesPageComponent {
   });
 
   /** Open issues of the latest analysis, and every dismissed issue of the branch (ADR 0045). */
-  protected readonly findings = this.analyses.findings(
-    computed(() => this.analysis()?.id),
-    this.filter,
-    'branch',
+  protected readonly findings = createInfiniteList(
+    (page) =>
+      this.analyses.findings(
+        computed(() => this.analysis()?.id),
+        computed(() => ({ ...this.filter(), page: page() })),
+        'branch',
+      ),
+    {
+      enabled: computed(() => !!this.analysis()?.id),
+      resetKey: computed(() =>
+        JSON.stringify({
+          id: this.analysis()?.id,
+          category: this.category(),
+          severity: this.severity(),
+          ruleId: this.ruleId(),
+          newOnly: this.newOnly(),
+          dismissed: this.dismissed(),
+          q: this.q(),
+          order: this.order(),
+          groupBy: this.groupBy(),
+        }),
+      ),
+    },
   );
 
   /** The analysis's open issues by severity, whatever the filter (from the facets). */
-  protected readonly severityParts = computed(() =>
-    this.findings.hasValue() ? severityParts(this.findings.value().facets.severities) : [],
-  );
+  protected readonly severityParts = computed(() => {
+    const latest = this.findings.latest();
+    return latest ? severityParts(latest.facets.severities) : [];
+  });
 
   protected applyFilter(change: Partial<FindingFilter>): void {
     const next = { ...this.filter(), ...change };

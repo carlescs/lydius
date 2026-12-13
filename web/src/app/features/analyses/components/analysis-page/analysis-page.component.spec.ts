@@ -203,7 +203,7 @@ describe('AnalysisPageComponent', () => {
     expect(params.get('ruleId')).toBe('GHSA-1');
     expect(params.get('newOnly')).toBe('true');
     expect(params.has('dismissed')).toBe(false);
-    expect(params.get('page')).toBe('3');
+    expect(params.get('page')).toBe('1');
   });
 
   it('lists code issues and dependency advisories apart', async () => {
@@ -438,11 +438,11 @@ describe('AnalysisPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
     const request = http.expectOne((r) => r.url === '/api/analyses/a2/fixed');
-    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('page')).toBe('1');
     request.flush({
       items: [finding({ id: 7, severity: 'High', message: 'gone' })],
-      total: 51,
-      page: 2,
+      total: 1,
+      page: 1,
       pageSize: 50,
     });
     await fixture.whenStable();
@@ -616,6 +616,7 @@ describe('AnalysisPageComponent', () => {
     expect(request.request.params.get('groupBy')).toBe('file');
     request.flush(grouped);
     await settle();
+    await new Promise((r) => setTimeout(r, 30));
     fixture.detectChanges();
     TestBed.tick();
     http.match((r) => r.params.has('group')).forEach((r) => r.flush({ ...page, items: [] }));
@@ -626,5 +627,50 @@ describe('AnalysisPageComponent', () => {
     expect(headers).toHaveLength(2);
     expect(headers[0].textContent).toContain('200');
     expect(element.querySelector('app-pager')).toBeNull();
+  });
+
+  it('loads more findings via infinite scroll and links each with its page', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+    http
+      .expectOne((r) => r.url === '/api/analyses/a2/findings')
+      .flush({
+        ...page,
+        items: [finding({ id: 1, message: 'First' })],
+        total: 2,
+        page: 1,
+        pageSize: 1,
+      });
+    await settle();
+    await new Promise((r) => setTimeout(r, 30));
+    fixture.detectChanges();
+    TestBed.tick();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const page2 = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+    expect(page2.request.params.get('page')).toBe('2');
+    page2.flush({
+      ...page,
+      items: [finding({ id: 2, message: 'Second' })],
+      total: 2,
+      page: 2,
+      pageSize: 1,
+    });
+    await settle();
+    await new Promise((r) => setTimeout(r, 30));
+    fixture.detectChanges();
+
+    const links = [
+      ...element.querySelectorAll('app-findings-table tbody a[href^="/projects/"]'),
+    ].map((a) => a.getAttribute('href'));
+    expect(links).toEqual([
+      '/projects/p1/analyses/a2/findings/1',
+      '/projects/p1/analyses/a2/findings/2?page=2',
+    ]);
   });
 });

@@ -1,6 +1,6 @@
-@if (files.error()) {
-  <app-load-error (retry)="files.reload()">Could not load the coverage.</app-load-error>
-} @else if (files.value(); as result) {
+@if (files.initialError()) {
+  <app-load-error (retry)="files.retry()">Could not load the coverage.</app-load-error>
+} @else if (files.latest(); as result) {
   @if (!result.coverage) {
     <p class="message">
       This analysis has no coverage. Run <code>lydius scan</code> after your tests, with their
@@ -76,10 +76,20 @@
       </label>
     </div>
 
-    @if (result.items.length === 0) {
+    @if (files.items().length === 0) {
       <p class="message">No files match these filters.</p>
     } @else {
-      <div class="table-scroll">
+      <cdk-virtual-scroll-viewport
+        scrollWindow
+        class="table-scroll block"
+        [itemSize]="41"
+        [minBufferPx]="400"
+        [maxBufferPx]="800"
+        appInfiniteVirtualScroll
+        [hasMore]="files.hasMore()"
+        [loading]="files.isLoadingMore()"
+        (loadMore)="files.loadMore()"
+      >
         <table class="table">
           <thead>
             <tr>
@@ -93,7 +103,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (f of result.items; track f.path) {
+            <ng-container *cdkVirtualFor="let f of files.items(); trackBy: trackByPath">
               <tr>
                 <td class="max-w-md min-w-40 [overflow-wrap:anywhere]">
                   <button
@@ -164,15 +174,18 @@
                   </td>
                 </tr>
               }
-            }
+            </ng-container>
           </tbody>
         </table>
-      </div>
-      <app-pager
-        [page]="result.page"
-        [pageSize]="result.pageSize"
-        [total]="result.total"
-        (pageChange)="pageChange.emit($event)"
+      </cdk-virtual-scroll-viewport>
+      <app-infinite-scroll-footer
+        [loaded]="files.items().length"
+        [total]="files.total()"
+        [hasMore]="files.hasMore()"
+        [loading]="files.isLoadingMore()"
+        [error]="files.loadMoreError()"
+        (loadMore)="files.loadMore()"
+        (retry)="files.retry()"
       />
     }
   }

@@ -1,3 +1,4 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { formatDate, DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
@@ -15,7 +16,9 @@ import { IconComponent } from '../../../../components/icon/icon.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
-import { PagerComponent } from '../../../../components/pager/pager.component';
+import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
+import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
+import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
 import {
   BarPart,
@@ -47,12 +50,14 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
     SkeletonComponent,
     LoadErrorComponent,
     RouterLink,
+    ScrollingModule,
     ColumnChartComponent,
     LineChartComponent,
     IconComponent,
     SegmentedBarComponent,
     GateBadgeComponent,
-    PagerComponent,
+    InfiniteScrollFooterComponent,
+    InfiniteVirtualScrollDirective,
     ShortShaPipe,
     CoveragePercentPipe,
     ProjectHeaderComponent,
@@ -128,9 +133,18 @@ export class ProjectPageComponent {
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
 
-  protected readonly history = this.service.branchHistory(
-    computed(() => this.selectedBranch()?.id),
-    this.page,
+  protected readonly trackByAnalysisId = (_: number, a: AnalysisSummary) => a.id;
+
+  protected readonly history = createInfiniteList(
+    (page) =>
+      this.service.branchHistory(
+        computed(() => this.selectedBranch()?.id),
+        page,
+      ),
+    {
+      enabled: computed(() => !!this.selectedBranch()?.id),
+      resetKey: computed(() => this.selectedBranch()?.id ?? ''),
+    },
   );
 
   protected readonly trend = this.service.branchTrend(computed(() => this.selectedBranch()?.id));
