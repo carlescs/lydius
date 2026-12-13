@@ -76,81 +76,91 @@
 }
 
 <!-- Below `md` the location moves under the message, so the table fits a phone. -->
-<cdk-virtual-scroll-viewport
-  scrollWindow
-  class="table-scroll block"
-  [itemSize]="groups() ? 44 : 68"
-  [minBufferPx]="400"
-  [maxBufferPx]="800"
-  appInfiniteVirtualScroll
-  [hasMore]="!groups() && hasMore()"
-  [loading]="loadingMore()"
-  (loadMore)="loadMore.emit()"
->
-  <table class="table">
-    <thead>
-      <tr>
-        <th scope="col" class="w-px" [attr.aria-sort]="sortable() ? ariaSort('severity') : null">
-          @if (sortable()) {
-            <button
-              type="button"
-              class="cursor-pointer font-semibold hover:underline"
-              (click)="sortChange.emit(undefined)"
-            >
-              Severity{{ ariaSort('severity') === 'ascending' ? ' ↓' : '' }}
-            </button>
-          } @else {
-            Severity
-          }
-        </th>
-        <th scope="col" [attr.aria-sort]="sortable() ? ariaSort('rule') : null">
-          @if (sortable()) {
-            <button
-              type="button"
-              class="cursor-pointer font-semibold hover:underline"
-              (click)="sortChange.emit('rule')"
-            >
-              Finding{{ ariaSort('rule') === 'ascending' ? ' ↑' : '' }}
-            </button>
-          } @else {
-            Finding
-          }
-        </th>
-        <th
-          scope="col"
-          class="hidden min-w-64 md:table-cell"
-          [attr.aria-sort]="sortable() ? ariaSort('location') : null"
-        >
-          @if (sortable()) {
-            <button
-              type="button"
-              class="cursor-pointer font-semibold hover:underline"
-              (click)="sortChange.emit('location')"
-            >
-              Location{{ ariaSort('location') === 'ascending' ? ' ↑' : '' }}
-            </button>
-          } @else {
-            Location
-          }
-        </th>
-      </tr>
-    </thead>
-    @if (groups(); as groups) {
-      <tbody
-        *cdkVirtualFor="let g of groups; trackBy: trackByGroup"
-        appFindingGroupRows
-        [analysisId]="analysisId()"
-        [group]="g"
-        [groupBy]="groupBy()"
-        [filter]="filter()!"
-        [scope]="scope()"
-        [open]="isOpen(g.key)"
-        [limit]="limitFor(g.key)"
-        [rowTemplate]="rowTemplate"
-        (toggled)="toggle(g.key)"
-        (limitChange)="setLimit(g.key, $event)"
-      ></tbody>
-    } @else {
+<ng-template #headerRow>
+  <thead>
+    <tr>
+      <th scope="col" class="w-px" [attr.aria-sort]="sortable() ? ariaSort('severity') : null">
+        @if (sortable()) {
+          <button
+            type="button"
+            class="cursor-pointer font-semibold hover:underline"
+            (click)="sortChange.emit(undefined)"
+          >
+            Severity{{ ariaSort('severity') === 'ascending' ? ' ↓' : '' }}
+          </button>
+        } @else {
+          Severity
+        }
+      </th>
+      <th scope="col" [attr.aria-sort]="sortable() ? ariaSort('rule') : null">
+        @if (sortable()) {
+          <button
+            type="button"
+            class="cursor-pointer font-semibold hover:underline"
+            (click)="sortChange.emit('rule')"
+          >
+            Finding{{ ariaSort('rule') === 'ascending' ? ' ↑' : '' }}
+          </button>
+        } @else {
+          Finding
+        }
+      </th>
+      <th
+        scope="col"
+        class="hidden min-w-64 md:table-cell"
+        [attr.aria-sort]="sortable() ? ariaSort('location') : null"
+      >
+        @if (sortable()) {
+          <button
+            type="button"
+            class="cursor-pointer font-semibold hover:underline"
+            (click)="sortChange.emit('location')"
+          >
+            Location{{ ariaSort('location') === 'ascending' ? ' ↑' : '' }}
+          </button>
+        } @else {
+          Location
+        }
+      </th>
+    </tr>
+  </thead>
+</ng-template>
+
+@if (groups(); as groups) {
+  <div class="table-scroll">
+    <table class="table">
+      <ng-container [ngTemplateOutlet]="headerRow" />
+      @for (g of groups; track g.key) {
+        <tbody
+          appFindingGroupRows
+          [analysisId]="analysisId()"
+          [group]="g"
+          [groupBy]="groupBy()"
+          [filter]="filter()!"
+          [scope]="scope()"
+          [open]="isOpen(g.key)"
+          [limit]="limitFor(g.key)"
+          [rowTemplate]="rowTemplate"
+          (toggled)="toggle(g.key)"
+          (limitChange)="setLimit(g.key, $event)"
+        ></tbody>
+      }
+    </table>
+  </div>
+} @else {
+  <cdk-virtual-scroll-viewport
+    scrollWindow
+    class="block"
+    [itemSize]="68"
+    [minBufferPx]="400"
+    [maxBufferPx]="800"
+    appInfiniteVirtualScroll
+    [hasMore]="hasMore()"
+    [loading]="loadingMore()"
+    (loadMore)="loadMore.emit()"
+  >
+    <table class="table">
+      <ng-container [ngTemplateOutlet]="headerRow" />
       <tbody>
         <ng-container *cdkVirtualFor="let f of findings(); let i = index; trackBy: trackByFinding">
           <ng-container
@@ -159,10 +169,8 @@
           />
         </ng-container>
       </tbody>
-    }
-  </table>
-</cdk-virtual-scroll-viewport>
-@if (!groups()) {
+    </table>
+  </cdk-virtual-scroll-viewport>
   <app-infinite-scroll-footer
     [loaded]="findings().length"
     [total]="total()"

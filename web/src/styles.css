@@ -262,6 +262,16 @@
     @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
   }
 
+  cdk-virtual-scroll-viewport[scrollwindow] {
+    contain: none;
+    overflow: visible;
+  }
+
+  cdk-virtual-scroll-viewport[scrollwindow] > .cdk-virtual-scroll-content-wrapper {
+    width: 100%;
+    overflow-x: auto;
+  }
+
   .table {
     @apply w-full border-collapse text-sm;
 

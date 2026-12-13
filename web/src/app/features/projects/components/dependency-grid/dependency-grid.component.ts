@@ -2,6 +2,7 @@ import { ScrollingModule } from '@angular/cdk/scrolling';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
+import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import {
   DependencyItem,
   DependencySort,
@@ -32,7 +33,13 @@ type DependencyRow =
  */
 @Component({
   selector: 'app-dependency-grid',
-  imports: [ScrollingModule, NamePartsPipe, RouterLink, SeverityBadgeComponent],
+  imports: [
+    ScrollingModule,
+    NamePartsPipe,
+    RouterLink,
+    SeverityBadgeComponent,
+    InfiniteVirtualScrollDirective,
+  ],
   templateUrl: './dependency-grid.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
