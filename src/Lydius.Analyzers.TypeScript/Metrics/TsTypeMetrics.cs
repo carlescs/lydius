@@ -66,53 +66,37 @@ public static class TsTypeMetrics
     {
         var referenced = new HashSet<string>(StringComparer.Ordinal);
 
-        void TryAddLocalOrImport(string name)
-        {
-            if (string.IsNullOrEmpty(name)
-                || string.Equals(name, selfName, StringComparison.Ordinal)
-                || typeParams.Contains(name)
-                || BuiltInTypes.Contains(name))
-            {
-                return;
-            }
-
-            if (tree.Imports.TryGetValue(name, out var imported))
-            {
-                referenced.Add($"{imported.Module}:{imported.Name}");
-            }
-            else
-            {
-                referenced.Add(name);
-            }
-        }
-
         foreach (var node in typeNode.Descendants())
         {
             ct.ThrowIfCancellationRequested();
-            switch (node.Kind)
+            if (ReferencedTypeName(node, tree) is not { } name || !IsExternalType(name, selfName, typeParams))
             {
-                case "type_identifier":
-                    TryAddLocalOrImport(node.Text);
-                    break;
-                case "identifier" when tree.Imports.ContainsKey(node.Text):
-                    // Skip property names in member expressions (obj.prop)
-                    if (node.Parent?.Kind == "member_expression" && Equals(node.Parent.Field("property"), node))
-                    {
-                        break;
-                    }
-                    TryAddLocalOrImport(node.Text);
-                    break;
-                case "new_expression":
-                    if (node.Field("constructor") is { Kind: "identifier" } ctor)
-                    {
-                        TryAddLocalOrImport(ctor.Text);
-                    }
-                    break;
+                continue;
             }
+
+            referenced.Add(tree.Imports.TryGetValue(name, out var imported)
+                ? $"{imported.Module}:{imported.Name}"
+                : name);
         }
 
         return referenced;
     }
+
+    private static string? ReferencedTypeName(TsNode node, TsSyntaxTree tree) =>
+        node.Kind switch
+        {
+            "type_identifier" => node.Text,
+            "identifier" when tree.Imports.ContainsKey(node.Text)
+                && !(node.Parent?.Kind == "member_expression" && Equals(node.Parent.Field("property"), node)) => node.Text,
+            "new_expression" when node.Field("constructor") is { Kind: "identifier" } ctor => ctor.Text,
+            _ => null,
+        };
+
+    private static bool IsExternalType(string name, string selfName, HashSet<string> typeParams) =>
+        !string.IsNullOrEmpty(name)
+        && !string.Equals(name, selfName, StringComparison.Ordinal)
+        && !typeParams.Contains(name)
+        && !BuiltInTypes.Contains(name);
 
     private static (int Lcom4, int MethodCount, int FieldCount) ComputeLcom4(TsNode classNode, CancellationToken ct)
     {
@@ -122,37 +106,7 @@ public static class TsTypeMetrics
             return (0, 0, 0);
         }
 
-        var fields = new HashSet<string>(StringComparer.Ordinal);
-        var methods = new List<(string Name, TsNode Node)>();
-
-        foreach (var member in body.NamedChildren)
-        {
-            ct.ThrowIfCancellationRequested();
-            switch (member.Kind)
-            {
-                case "public_field_definition":
-                case "field_definition":
-                    if (member.Field("name")?.Text is { } fname && !string.IsNullOrEmpty(fname))
-                    {
-                        fields.Add(fname);
-                    }
-                    break;
-
-                case "method_definition":
-                    var mname = member.Field("name")?.Text ?? string.Empty;
-                    if (string.Equals(mname, "constructor", StringComparison.Ordinal))
-                    {
-                        // Parameter properties (e.g. constructor(private readonly svc: Svc)) count as fields.
-                        CollectParameterProperties(member, fields);
-                    }
-                    else if (!string.IsNullOrEmpty(mname))
-                    {
-                        methods.Add((mname, member));
-                    }
-                    break;
-            }
-        }
-
+        var (fields, methods) = CollectClassMembers(body, ct);
         if (methods.Count == 0 || fields.Count == 0)
         {
             return (0, methods.Count, fields.Count);
@@ -163,50 +117,107 @@ public static class TsTypeMetrics
             return (1, 1, fields.Count);
         }
 
-        var methodIndex = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < methods.Count; i++)
-        {
-            methodIndex.TryAdd(methods[i].Name, i);
-        }
+        var adj = BuildMethodAdjacency(methods, fields, ct);
+        return (CountConnectedComponents(adj), methods.Count, fields.Count);
+    }
 
-        var adj = new HashSet<int>[methods.Count];
-        for (var i = 0; i < methods.Count; i++)
-        {
-            adj[i] = [];
-        }
+    private static (HashSet<string> Fields, List<(string Name, TsNode Node)> Methods) CollectClassMembers(
+        TsNode body,
+        CancellationToken ct)
+    {
+        var fields = new HashSet<string>(StringComparer.Ordinal);
+        var methods = new List<(string Name, TsNode Node)>();
 
-        var fieldToMethods = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-
-        for (var i = 0; i < methods.Count; i++)
+        foreach (var member in body.NamedChildren)
         {
-            foreach (var expr in methods[i].Node.Descendants("member_expression"))
+            ct.ThrowIfCancellationRequested();
+            if (member.Kind is "public_field_definition" or "field_definition")
             {
-                ct.ThrowIfCancellationRequested();
-                var obj = expr.Field("object");
-                var prop = expr.Field("property");
-                if (obj?.Kind != "this" || prop is null)
+                if (member.Field("name")?.Text is { Length: > 0 } fname)
                 {
-                    continue;
+                    fields.Add(fname);
                 }
-
-                var target = prop.Text;
-                if (fields.Contains(target))
+            }
+            else if (member.Kind == "method_definition")
+            {
+                var mname = member.Field("name")?.Text ?? string.Empty;
+                if (string.Equals(mname, "constructor", StringComparison.Ordinal))
                 {
-                    if (!fieldToMethods.TryGetValue(target, out var list))
-                    {
-                        list = [];
-                        fieldToMethods[target] = list;
-                    }
-                    list.Add(i);
+                    // Parameter properties (e.g. constructor(private readonly svc: Svc)) count as fields.
+                    CollectParameterProperties(member, fields);
                 }
-                else if (methodIndex.TryGetValue(target, out var j) && j != i)
+                else if (!string.IsNullOrEmpty(mname))
                 {
-                    adj[i].Add(j);
-                    adj[j].Add(i);
+                    methods.Add((mname, member));
                 }
             }
         }
 
+        return (fields, methods);
+    }
+
+    private static HashSet<int>[] BuildMethodAdjacency(
+        List<(string Name, TsNode Node)> methods,
+        HashSet<string> fields,
+        CancellationToken ct)
+    {
+        var methodIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        var adj = new HashSet<int>[methods.Count];
+        for (var i = 0; i < methods.Count; i++)
+        {
+            methodIndex.TryAdd(methods[i].Name, i);
+            adj[i] = [];
+        }
+
+        var fieldToMethods = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var i = 0; i < methods.Count; i++)
+        {
+            RecordMemberEdges(methods[i].Node, i, fields, methodIndex, fieldToMethods, adj, ct);
+        }
+
+        ConnectSharedFieldMethods(fieldToMethods, adj);
+        return adj;
+    }
+
+    private static void RecordMemberEdges(
+        TsNode methodNode,
+        int index,
+        HashSet<string> fields,
+        Dictionary<string, int> methodIndex,
+        Dictionary<string, List<int>> fieldToMethods,
+        HashSet<int>[] adj,
+        CancellationToken ct)
+    {
+        foreach (var expr in methodNode.Descendants("member_expression"))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (expr.Field("object")?.Kind != "this" || expr.Field("property") is not { } prop)
+            {
+                continue;
+            }
+
+            var target = prop.Text;
+            if (fields.Contains(target))
+            {
+                if (!fieldToMethods.TryGetValue(target, out var list))
+                {
+                    list = [];
+                    fieldToMethods[target] = list;
+                }
+                list.Add(index);
+            }
+            else if (methodIndex.TryGetValue(target, out var other) && other != index)
+            {
+                adj[index].Add(other);
+                adj[other].Add(index);
+            }
+        }
+    }
+
+    private static void ConnectSharedFieldMethods(
+        Dictionary<string, List<int>> fieldToMethods,
+        HashSet<int>[] adj)
+    {
         foreach (var list in fieldToMethods.Values)
         {
             for (var k = 1; k < list.Count; k++)
@@ -220,12 +231,15 @@ public static class TsTypeMetrics
                 }
             }
         }
+    }
 
-        var visited = new bool[methods.Count];
+    private static int CountConnectedComponents(HashSet<int>[] adj)
+    {
+        var visited = new bool[adj.Length];
         var components = 0;
         var queue = new Queue<int>();
 
-        for (var i = 0; i < methods.Count; i++)
+        for (var i = 0; i < adj.Length; i++)
         {
             if (visited[i])
             {
@@ -249,7 +263,7 @@ public static class TsTypeMetrics
             }
         }
 
-        return (components, methods.Count, fields.Count);
+        return components;
     }
 
     private static void CollectParameterProperties(TsNode ctor, HashSet<string> fields)

@@ -289,12 +289,19 @@ internal static partial class AnalysisUploadValidator
     {
         var modules = arch.Modules ?? [];
         var types = arch.Types ?? [];
-        if (modules.Count > UploadedArchitectureMetrics.MaxModules)
+        ValidateArchitectureCounts(arch, modules.Count, types.Count, errors);
+        ValidateArchitectureModules(modules, errors);
+        ValidateArchitectureTypes(types, errors);
+    }
+
+    private static void ValidateArchitectureCounts(UploadedArchitectureMetrics arch, int moduleCount, int typeCount, Errors errors)
+    {
+        if (moduleCount > UploadedArchitectureMetrics.MaxModules)
         {
             errors.Add("architectureMetrics.modules", $"At most {UploadedArchitectureMetrics.MaxModules} modules per analysis.");
         }
 
-        if (types.Count > UploadedArchitectureMetrics.MaxTypes)
+        if (typeCount > UploadedArchitectureMetrics.MaxTypes)
         {
             errors.Add("architectureMetrics.types", $"At most {UploadedArchitectureMetrics.MaxTypes} types per analysis.");
         }
@@ -308,7 +315,10 @@ internal static partial class AnalysisUploadValidator
         {
             errors.Add("architectureMetrics.typeEdges", $"At most {UploadedArchitectureMetrics.MaxEdges} type edges per analysis.");
         }
+    }
 
+    private static void ValidateArchitectureModules(IReadOnlyList<UploadedModuleMetrics> modules, Errors errors)
+    {
         for (var i = 0; i < modules.Count; i++)
         {
             var m = modules[i];
@@ -318,7 +328,10 @@ internal static partial class AnalysisUploadValidator
                 break;
             }
         }
+    }
 
+    private static void ValidateArchitectureTypes(IReadOnlyList<UploadedTypeMetrics> types, Errors errors)
+    {
         for (var i = 0; i < types.Count; i++)
         {
             var t = types[i];
