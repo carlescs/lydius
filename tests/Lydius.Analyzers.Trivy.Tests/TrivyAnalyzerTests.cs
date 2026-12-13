@@ -142,7 +142,7 @@ public sealed class TrivyAnalyzerTests : IDisposable
     [InlineData("not json")]
     public async Task Reports_files_that_are_not_trivy_reports(string content)
     {
-        File.WriteAllText(Path.Combine(root, "trivy-report.json"), content);
+        await File.WriteAllTextAsync(Path.Combine(root, "trivy-report.json"), content, TestContext.Current.CancellationToken);
 
         var result = await ScanAsync(Path.Combine(root, "trivy-report.json"));
 

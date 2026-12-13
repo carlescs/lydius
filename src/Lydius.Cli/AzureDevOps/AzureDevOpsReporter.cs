@@ -33,9 +33,10 @@ internal static class AzureDevOpsReporter
                 context.PullRequestId,
                 new GitStatus(passed ? "succeeded" : "failed", StatusText.Of(result), result.AnalysisUrl, StatusName),
                 ct);
-            output.WriteLine(
-                $"Azure DevOps: status \"{StatusName}\" ({(passed ? "succeeded" : "failed")}) on "
-                + (context.PullRequestId is { } id ? $"pull request {id}." : $"{MergeRequestReporter.Short(commit)}."));
+            await output.WriteLineAsync(
+                ($"Azure DevOps: status \"{StatusName}\" ({(passed ? "succeeded" : "failed")}) on "
+                + (context.PullRequestId is { } id ? $"pull request {id}." : $"{MergeRequestReporter.Short(commit)}.")).AsMemory(),
+                ct);
         }
         catch (CodeHostException ex)
         {

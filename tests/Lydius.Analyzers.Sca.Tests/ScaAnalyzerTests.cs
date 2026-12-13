@@ -91,7 +91,7 @@ public sealed class ScaAnalyzerTests
         var root = Directory.CreateTempSubdirectory("lydius-sca-").FullName;
         try
         {
-            var lockfile = File.ReadAllText(TestPaths.Fixture("sca", "npm-app", "package-lock.json"));
+            var lockfile = await File.ReadAllTextAsync(TestPaths.Fixture("sca", "npm-app", "package-lock.json"), TestContext.Current.CancellationToken);
             Write(root, "node_modules/x/package-lock.json", lockfile);
             Write(root, "src/bin/Debug/package-lock.json", lockfile);
             Write(root, "vendor/package-lock.json", lockfile);
@@ -117,13 +117,13 @@ public sealed class ScaAnalyzerTests
         var root = Directory.CreateTempSubdirectory("lydius-sca-").FullName;
         try
         {
-            var assets = File.ReadAllText(TestPaths.Fixture("nuget-assets", "project.assets.json"));
+            var assets = await File.ReadAllTextAsync(TestPaths.Fixture("nuget-assets", "project.assets.json"), TestContext.Current.CancellationToken);
             Write(root, ".gitignore", "obj/\n");
             Write(root, "src/App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
             Write(root, "src/App/obj/project.assets.json", assets);
             Write(root, "src/Locked/Locked.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
             Write(root, "src/Locked/obj/project.assets.json", assets);
-            Write(root, "src/Locked/packages.lock.json", File.ReadAllText(TestPaths.Fixture("sca", "nuget-app", "packages.lock.json")));
+            Write(root, "src/Locked/packages.lock.json", await File.ReadAllTextAsync(TestPaths.Fixture("sca", "nuget-app", "packages.lock.json"), TestContext.Current.CancellationToken));
             Write(root, "src/NotRestored/NotRestored.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
 
             var result = await new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures())

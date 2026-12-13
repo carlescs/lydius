@@ -71,7 +71,7 @@ internal static class GitHubReporter
         var prefix = RepositoryPaths.Prefix(context.Workspace, scanRoot);
         if (prefix is null)
         {
-            error.WriteLine($"warning: GitHub: {scanRoot} is outside GITHUB_WORKSPACE; the check run has no annotations.");
+            await error.WriteLineAsync($"warning: GitHub: {scanRoot} is outside GITHUB_WORKSPACE; the check run has no annotations.".AsMemory(), ct);
         }
         else
         {
@@ -100,9 +100,10 @@ internal static class GitHubReporter
             await github.UpdateCheckRunAsync(id, new CheckRunOutput(title, summary, batch), ct);
         }
 
-        output.WriteLine(
-            $"GitHub: check run \"{CheckName}\" ({(result.Gate == GateStatus.Passed ? "success" : "failure")}) on {Short(headSha)}"
-            + (annotations.Count > 0 ? $" with {annotations.Count} annotation(s)." : "."));
+        await output.WriteLineAsync(
+            ($"GitHub: check run \"{CheckName}\" ({(result.Gate == GateStatus.Passed ? "success" : "failure")}) on {Short(headSha)}"
+            + (annotations.Count > 0 ? $" with {annotations.Count} annotation(s)." : ".")).AsMemory(),
+            ct);
     }
 
     private static CheckRunAnnotation Annotation(Finding finding, string prefix)

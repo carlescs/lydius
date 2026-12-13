@@ -83,7 +83,7 @@ public sealed class GitHubReportingTests : IDisposable
     public async Task Pushes_get_a_check_run_on_the_pushed_commit_only()
     {
         server.BaselineFingerprints = [];
-        File.WriteAllText(eventFile, """{"ref":"refs/heads/main","after":"abc"}""");
+        await File.WriteAllTextAsync(eventFile, """{"ref":"refs/heads/main","after":"abc"}""", TestContext.Current.CancellationToken);
         var variables = PullRequestVariables();
         variables["GITHUB_REF_NAME"] = "main";
         variables.Remove("GITHUB_HEAD_REF");
@@ -204,7 +204,7 @@ public sealed class GitHubReportingTests : IDisposable
     [Fact]
     public async Task Pull_request_title_and_url_come_from_event_or_server_url_fallback()
     {
-        File.WriteAllText(
+        await File.WriteAllTextAsync(
             eventFile,
             JsonSerializer.Serialize(new
             {
@@ -215,7 +215,8 @@ public sealed class GitHubReportingTests : IDisposable
                     html_url = "https://github.com/owner/repo/pull/7",
                     head = new { sha = HeadSha },
                 },
-            }));
+            }),
+            TestContext.Current.CancellationToken);
 
         var firstVariables = PullRequestVariables();
         firstVariables["GITHUB_BASE_REF"] = "main";
@@ -225,7 +226,10 @@ public sealed class GitHubReportingTests : IDisposable
             server.Uploads.Single().MergeRequest);
 
         server.Uploads.Clear();
-        File.WriteAllText(eventFile, JsonSerializer.Serialize(new { pull_request = new { number = 7, title = "Fallback URL PR", head = new { sha = HeadSha } } }));
+        await File.WriteAllTextAsync(
+            eventFile,
+            JsonSerializer.Serialize(new { pull_request = new { number = 7, title = "Fallback URL PR", head = new { sha = HeadSha } } }),
+            TestContext.Current.CancellationToken);
         var variables = PullRequestVariables();
         variables["GITHUB_SERVER_URL"] = "https://github.example.com";
         variables["GITHUB_BASE_REF"] = "develop";
