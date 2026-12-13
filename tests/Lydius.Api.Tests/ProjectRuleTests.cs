@@ -23,8 +23,6 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
     private static Dictionary<string, Dictionary<string, int>> MaxSetting(int max) => new() { [ComplexityRule] = new() { ["max"] = max } };
 
-    private static object Settings(int max) => new { ruleSettings = MaxSetting(max) };
-
     private static int? MaxOf(RuleSettings? settings, string rule = ComplexityRule) =>
         settings?.For(rule) is { } values && values.TryGetValue("max", out var max) ? max.GetInt32() : null;
 
@@ -42,7 +40,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/rules", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(RuleCatalog.VulnerableDependencyId, rules[0].Id);
-        Assert.Equal(107, rules.Count); // the built-in advisories plus the first-party plugins' 44 C#, 14 secret, 20 TypeScript and 28 HTML/CSS rules
+        Assert.Equal(111, rules.Count); // the built-in advisories plus the first-party plugins' 46 C#, 14 secret, 22 TypeScript and 28 HTML/CSS rules
         var weakHash = rules.Single(r => r.Id == "csharp/weak-hash");
         Assert.Equal((FindingKind.Sast, Severity.Medium, "lydius.csharp"), (weakHash.Kind, weakHash.Severity, weakHash.PluginId));
         foreach (var rule in (string[])[ComplexityRule, CognitiveRule])
