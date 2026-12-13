@@ -66,24 +66,24 @@ public sealed class ArchitectureEndpointTests(LydiusTestServer server) : IClassF
         Assert.Equal(["App.Billing", "app/ui"], defaultPage.Modules.Select(m => m.Name));
 
         var filtered = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
-            $"/api/analyses/{result.AnalysisId}/architecture?language=csharp&q=Invoice", Ct))!;
+            $"/api/analyses/{result.AnalysisId}/architecture?language=csharp&q=Billing", Ct))!;
         Assert.Single(filtered.Modules);
-        Assert.Equal(["InvoiceService"], filtered.Types.Select(t => t.Name));
+        Assert.Equal(["InvoiceService", "IBilling"], filtered.Types.Select(t => t.Name));
 
         var byAfferent = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
-            $"/api/analyses/{result.AnalysisId}/architecture?sort=afferent", Ct))!;
+            $"/api/analyses/{result.AnalysisId}/architecture?sort=Afferent", Ct))!;
         Assert.Equal(["IBilling", "InvoiceService", "BillingCard"], byAfferent.Types.Select(t => t.Name));
 
         var byInstability = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
-            $"/api/analyses/{result.AnalysisId}/architecture?sort=instability", Ct))!;
+            $"/api/analyses/{result.AnalysisId}/architecture?sort=Instability", Ct))!;
         Assert.Equal(["BillingCard", "InvoiceService", "IBilling"], byInstability.Types.Select(t => t.Name));
 
         var byCohesion = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
-            $"/api/analyses/{result.AnalysisId}/architecture?sort=cohesion", Ct))!;
+            $"/api/analyses/{result.AnalysisId}/architecture?sort=Cohesion", Ct))!;
         Assert.Equal(["InvoiceService", "BillingCard", "IBilling"], byCohesion.Types.Select(t => t.Name));
 
         var byName = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
-            $"/api/analyses/{result.AnalysisId}/architecture?sort=name", Ct))!;
+            $"/api/analyses/{result.AnalysisId}/architecture?sort=Name", Ct))!;
         Assert.Equal(["BillingCard", "IBilling", "InvoiceService"], byName.Types.Select(t => t.Name));
     }
 
