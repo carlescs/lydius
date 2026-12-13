@@ -90,7 +90,7 @@ describe('HomePageComponent', () => {
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
     http.expectOne('/api/projects').flush(projects);
-    expectFeed('all').flush(feed);
+    expectFeed('projects').flush(feed);
     await fixture.whenStable();
     return fixture;
   }
@@ -204,15 +204,15 @@ describe('HomePageComponent', () => {
     ),
   ];
 
-  it('lists every advisory by default, with the projects they affect', async () => {
-    const element = (await render(overview, undefined, feed)).nativeElement as HTMLElement;
+  it('lists the advisories affecting the projects by default', async () => {
+    const element = (await render(overview, undefined, [feed[0]])).nativeElement as HTMLElement;
 
     expect(feedButtons(element).map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
-      ['All advisories', 'true'],
-      ['Affecting my projects', 'false'],
+      ['All advisories', 'false'],
+      ['Affecting my projects', 'true'],
     ]);
     const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
-    expect(items.length).toBe(2);
+    expect(items.length).toBe(1);
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[0])).toContain('Prototype pollution in qs');
     expect(text(items[0])).toContain('High');
@@ -224,26 +224,27 @@ describe('HomePageComponent', () => {
     const link = items[0].querySelector('a[href="https://osv.dev/vulnerability/GHSA-new"]');
     expect(link?.textContent).toContain('GHSA-new');
     expect(link?.getAttribute('target')).toBe('_blank');
-    expect(text(items[1])).toContain('GHSA-other');
-    expect(text(items[1])).toContain('Does not affect your projects.');
   });
 
-  it('switches the feed to the advisories affecting the projects', async () => {
-    const fixture = await render(overview, undefined, feed);
+  it('switches the feed to all advisories', async () => {
+    const fixture = await render(overview, undefined, [feed[0]]);
     const element = fixture.nativeElement as HTMLElement;
 
-    feedButtons(element)[1].click();
+    feedButtons(element)[0].click();
     fixture.detectChanges();
     TestBed.tick();
-    expectFeed('projects').flush([feed[0]]);
+    expectFeed('all').flush(feed);
     await fixture.whenStable();
 
     expect(feedButtons(element).map((b) => b.getAttribute('aria-pressed'))).toEqual([
-      'false',
       'true',
+      'false',
     ]);
     const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
-    expect(items.map((i) => text(i)?.includes('GHSA-new'))).toEqual([true]);
+    expect(items.length).toBe(2);
+    expect(text(items[0])).toContain('GHSA-new');
+    expect(text(items[1])).toContain('GHSA-other');
+    expect(text(items[1])).toContain('Does not affect your projects.');
   });
 
   it('says so when there is no advisory', async () => {
@@ -251,17 +252,17 @@ describe('HomePageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('[aria-label="Vulnerability feed"]')).toBeNull();
-    expect(element.textContent).toContain('No advisories have been synced yet.');
-
-    feedButtons(element)[1].click();
-    fixture.detectChanges();
-    TestBed.tick();
-    expectFeed('projects').flush([]);
-    await fixture.whenStable();
-
     expect(element.textContent).toContain(
       'No dependency vulnerabilities are open on your main branches.',
     );
+
+    feedButtons(element)[0].click();
+    fixture.detectChanges();
+    TestBed.tick();
+    expectFeed('all').flush([]);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('No advisories have been synced yet.');
   });
 
   it('says so when every project passes', async () => {
