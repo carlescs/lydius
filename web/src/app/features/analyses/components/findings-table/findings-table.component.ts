@@ -2,6 +2,7 @@ import { ScrollingModule } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
+import { IconComponent } from '../../../../components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
@@ -18,6 +19,7 @@ import {
   FindingScope,
   FindingSort,
 } from '../../models/finding.model';
+import { findingRows, trackFindingRow } from '../../models/finding-rows';
 import { FindingGroupRowsComponent } from '../finding-group-rows/finding-group-rows.component';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
 import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
@@ -31,8 +33,9 @@ import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
  * it is opened. Groups start collapsed from six groups on, except the first ones with new findings. Filters
  * narrow the list, grouping only arranges it.
  *
- * A finding with the same rule and message as the one above shows its message once, muted, so a run of the same
- * problem reads as one problem in several places.
+ * Findings with the same rule, severity and message (the server marks them with `repeat` and keeps them together)
+ * show as one issue: a row with the message and the number of locations, which opens to list the locations
+ * (ADR 0071). Repeats start folded.
  */
 @Component({
   selector: 'app-findings-table',
@@ -40,6 +43,7 @@ import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
     NgTemplateOutlet,
     RouterLink,
     ScrollingModule,
+    IconComponent,
     SeverityBadgeComponent,
     DismissalReasonPipe,
     FindingKindPipe,
@@ -84,7 +88,14 @@ export class FindingsTableComponent {
   private readonly overrides = signal<Readonly<Record<string, boolean>>>({});
   private readonly groupLimits = signal<Readonly<Record<string, number>>>({});
 
-  protected readonly trackByFinding = (_: number, f: FindingItem) => f.id;
+  private readonly openRepeats = signal<ReadonlySet<string>>(new Set());
+
+  /** Whether a repeated issue is open; given to each group, which lists its own rows. */
+  protected readonly isRepeatOpen = (openKey: string): boolean => this.openRepeats().has(openKey);
+
+  /** The rows of a flat list. */
+  protected readonly rows = computed(() => findingRows(this.findings(), this.isRepeatOpen));
+  protected readonly trackByRow = trackFindingRow;
   protected readonly trackByGroup = (_: number, g: FindingGroupSummary) => g.key;
 
   protected limitFor(key: string): number {
@@ -114,9 +125,16 @@ export class FindingsTableComponent {
     return (this.groups()?.length ?? 0) < COLLAPSE_FROM_GROUPS || this.openedForNew().has(key);
   }
 
-  /** Whether `f` repeats the finding above it: same rule, same message. */
-  protected repeats(f: FindingItem, previous: FindingItem | undefined): boolean {
-    return !!previous && previous.ruleId === f.ruleId && previous.message === f.message;
+  protected toggleRepeat(openKey: string): void {
+    this.openRepeats.update((open) => {
+      const next = new Set(open);
+      if (!next.delete(openKey)) next.add(openKey);
+      return next;
+    });
+  }
+
+  protected location(f: FindingItem): string {
+    return f.line ? `${f.filePath}:${f.line}` : f.filePath;
   }
 
   protected toggle(key: string): void {

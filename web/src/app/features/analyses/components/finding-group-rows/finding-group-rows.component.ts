@@ -16,6 +16,7 @@ import {
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { GROUP_ROWS_MAX, GROUP_ROWS_STEP } from '../../models/finding-groups';
+import { findingRows } from '../../models/finding-rows';
 import {
   FindingFilter,
   FindingGroupBy,
@@ -49,8 +50,10 @@ export class FindingGroupRowsComponent {
   readonly scope = input<FindingScope>('analysis');
   readonly open = input(false);
   readonly limit = input(GROUP_ROWS_STEP);
-  /** The table's row template, given the finding as `$implicit` and its index as `index`. */
+  /** The table's row template, given a `FindingRow` as `$implicit`. */
   readonly rowTemplate = input.required<TemplateRef<unknown>>();
+  /** Whether a repeated issue of the table is open (ADR 0071). */
+  readonly isRepeatOpen = input<(openKey: string) => boolean>(() => false);
   readonly toggled = output<void>();
   readonly limitChange = output<number>();
 
@@ -101,6 +104,11 @@ export class FindingGroupRowsComponent {
     source: () => this.rows.value()?.items as FindingItem[] | undefined,
     computation: (items, previous) => items ?? previous?.value ?? [],
   });
+
+  /** The group's rows: its findings, with repeated issues folded; keys are kept apart from other groups'. */
+  protected readonly findingRows = computed(() =>
+    findingRows(this.items(), this.isRepeatOpen(), this.group().key),
+  );
 
   protected readonly canShowMore = computed(
     () => this.items().length < Math.min(this.group().count, GROUP_ROWS_MAX),

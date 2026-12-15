@@ -166,3 +166,72 @@ describe('FindingsTableComponent grouping', () => {
     );
   });
 });
+
+describe('FindingsTableComponent repeated issues', () => {
+  let fixture: ComponentFixture<FindingsTableComponent>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const repeat = { key: 'k1', count: 3, newCount: 1 };
+  const findings = [
+    finding(1),
+    finding(2, { ruleId: 'csharp/async', message: 'Blocks.', filePath: 'a.cs', repeat }),
+    finding(3, {
+      ruleId: 'csharp/async',
+      message: 'Blocks.',
+      filePath: 'b.cs',
+      repeat,
+      isNew: true,
+    }),
+    finding(4, { ruleId: 'csharp/async', message: 'Blocks.', filePath: 'c.cs', repeat }),
+  ];
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    fixture = TestBed.createComponent(FindingsTableComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a1');
+    fixture.componentRef.setInput('findings', findings);
+    await settle();
+  });
+
+  // The virtual scroll viewport renders its rows after a measure.
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 30));
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  const toggle = () => el().querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+  const rows = () => [...el().querySelectorAll('tbody tr')];
+
+  it('shows the message once with the number of locations, folded', () => {
+    expect(rows()).toHaveLength(2);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toContain('Blocks.');
+    expect(toggle().textContent).toContain('1 new');
+    expect(rows()[1].textContent).toContain('csharp/async');
+    expect(rows()[1].textContent).toContain('3 locations');
+    expect(el().querySelector('a[aria-label^="Blocks."]')).toBeNull();
+  });
+
+  it('opens to list each location as a link to its finding', async () => {
+    toggle().click();
+    await settle();
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(rows()).toHaveLength(5);
+    // Each location row links twice (under the message on phones, in the Location column otherwise).
+    const links = [...el().querySelectorAll<HTMLAnchorElement>('a[aria-label^="Blocks."]')];
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual([
+      'Blocks., a.cs:2',
+      'Blocks., a.cs:2',
+      'Blocks., b.cs:3',
+      'Blocks., b.cs:3',
+      'Blocks., c.cs:4',
+      'Blocks., c.cs:4',
+    ]);
+    expect(links[2].getAttribute('href')).toBe('/projects/p1/analyses/a1/findings/3');
+    expect(rows()[3].textContent).toContain('New');
+  });
+});

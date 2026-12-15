@@ -1,66 +1,156 @@
-<ng-template #rowTemplate let-f let-index="index" let-previous="previous">
-  @let repeated = repeats(f, previous);
-  <tr>
-    <td><app-severity-badge [severity]="f.severity" /></td>
-    <td class="min-w-48">
-      <div class="break-words">
-        @if (f.isNew) {
-          <span
-            class="mr-1 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
-            >New</span
-          >
-        }
-        @if (f.dismissal; as dismissal) {
-          <span
-            class="mr-1 inline-block rounded-full border border-line px-2 text-xs font-semibold text-fg-muted uppercase"
-            >{{ dismissal.reason | dismissalReason }}</span
-          >
-        }
-        <!-- The message is the link, in the text colour: a list of blue paragraphs is hard to scan. -->
-        <a
-          class="no-underline decoration-primary underline-offset-2 hover:underline"
-          [class]="f.dismissal || repeated ? 'text-fg-muted' : 'text-fg hover:text-primary'"
-          [class.line-clamp-1]="repeated"
-          [routerLink]="
-            fixedIn()
-              ? ['/projects', projectId(), 'analyses', fixedIn(), 'fixed', f.id]
-              : [
-                  '/projects',
-                  projectId(),
-                  'analyses',
-                  f.analysisId ?? analysisId(),
-                  'findings',
-                  f.id,
-                ]
-          "
-          [queryParams]="fixedIn() ? null : itemParams(index)"
-          [attr.aria-label]="repeated ? f.message + ', ' + f.filePath : null"
-          >{{ f.message }}</a
+<ng-template #findingLink let-f let-index="index" let-content="content">
+  <!-- Links to the finding's page, or for a fixed finding to the fix. -->
+  <a
+    class="no-underline decoration-primary underline-offset-2 hover:underline"
+    [class]="f.dismissal ? 'text-fg-muted' : 'text-fg hover:text-primary'"
+    [routerLink]="
+      fixedIn()
+        ? ['/projects', projectId(), 'analyses', fixedIn(), 'fixed', f.id]
+        : ['/projects', projectId(), 'analyses', f.analysisId ?? analysisId(), 'findings', f.id]
+    "
+    [queryParams]="fixedIn() ? null : itemParams(index)"
+    [attr.aria-label]="content === 'location' ? f.message + ', ' + location(f) : null"
+  >
+    @if (content === 'location') {
+      <code class="[overflow-wrap:anywhere]">{{ location(f) }}</code>
+    } @else {
+      {{ f.message }}
+    }
+  </a>
+</ng-template>
+
+<ng-template #badges let-f>
+  @if (f.isNew) {
+    <span
+      class="mr-1 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
+      >New</span
+    >
+  }
+  @if (f.dismissal; as dismissal) {
+    <span
+      class="mr-1 inline-block rounded-full border border-line px-2 text-xs font-semibold text-fg-muted uppercase"
+      >{{ dismissal.reason | dismissalReason }}</span
+    >
+  }
+</ng-template>
+
+<ng-template #ruleLine let-f>
+  @if (groupBy() !== 'rule') {
+    @if (f.kind === 'Secret') {
+      <span class="mr-2 tracking-wider uppercase">{{ f.kind | findingKind }}</span>
+    }
+    @if (f.helpUri) {
+      <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
+    } @else {
+      {{ f.ruleId }}
+    }
+  }
+</ng-template>
+
+<ng-template #rowTemplate let-row>
+  @let f = row.finding;
+  @if (row.kind === 'repeat') {
+    <!-- One issue in several places (ADR 0071): the message once, its places folded under it. -->
+    <tr>
+      <td><app-severity-badge [severity]="f.severity" /></td>
+      <td class="min-w-48">
+        <button
+          type="button"
+          class="flex w-full cursor-pointer items-start gap-2 text-left text-fg hover:text-primary"
+          [attr.aria-expanded]="row.open"
+          (click)="toggleRepeat(row.openKey)"
         >
-      </div>
-      @if (f.dismissal?.comment; as comment) {
-        <p class="mt-1 text-[0.8125rem] text-fg-muted">“{{ comment }}”</p>
-      }
-      @if (groupBy() !== 'rule' && !repeated) {
-        <div class="mt-1 text-[0.8125rem] text-fg-muted">
-          @if (f.kind === 'Secret') {
-            <span class="mr-2 tracking-wider uppercase">{{ f.kind | findingKind }}</span>
-          }
-          @if (f.helpUri) {
-            <a [href]="f.helpUri" rel="noopener noreferrer" target="_blank">{{ f.ruleId }}</a>
-          } @else {
-            {{ f.ruleId }}
-          }
+          <app-icon
+            [name]="row.open ? 'chevron-down' : 'chevron-right'"
+            class="mt-0.5 size-4 shrink-0 text-fg-muted"
+          />
+          <span class="min-w-0 break-words">
+            @if (row.repeat.newCount > 0) {
+              <span
+                class="mr-1 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
+                >{{
+                  row.repeat.newCount === row.repeat.count ? 'New' : row.repeat.newCount + ' new'
+                }}</span
+              >
+            }
+            {{ f.message }}
+            <span class="sr-only">, {{ row.repeat.count }} locations</span>
+          </span>
+        </button>
+        <div class="mt-1 pl-6 text-[0.8125rem] text-fg-muted">
+          <ng-container
+            [ngTemplateOutlet]="ruleLine"
+            [ngTemplateOutletContext]="{ $implicit: f }"
+          />
+          <span class="md:hidden">
+            @if (groupBy() !== 'rule') {
+              ·
+            }
+            {{ row.repeat.count }} locations</span
+          >
         </div>
-      }
-      <code class="mt-1 block text-[0.8125rem] [overflow-wrap:anywhere] md:hidden"
-        >{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code
-      >
-    </td>
-    <td class="hidden [overflow-wrap:anywhere] md:table-cell">
-      <code>{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code>
-    </td>
-  </tr>
+      </td>
+      <td class="hidden text-fg-muted tabular-nums md:table-cell" aria-hidden="true">
+        {{ row.repeat.count }} locations
+      </td>
+    </tr>
+  } @else if (row.nested) {
+    <!-- A place of a repeated issue: the location is the link, the message is in the header above. -->
+    <tr class="bg-surface-muted/40">
+      <td></td>
+      <td class="min-w-48">
+        <div class="pl-6">
+          <ng-container [ngTemplateOutlet]="badges" [ngTemplateOutletContext]="{ $implicit: f }" />
+          <span class="text-[0.8125rem] md:hidden">
+            <ng-container
+              [ngTemplateOutlet]="findingLink"
+              [ngTemplateOutletContext]="{ $implicit: f, index: row.index, content: 'location' }"
+            />
+          </span>
+        </div>
+        @if (f.dismissal?.comment; as comment) {
+          <p class="mt-1 pl-6 text-[0.8125rem] text-fg-muted">“{{ comment }}”</p>
+        }
+      </td>
+      <td class="hidden md:table-cell">
+        <ng-container
+          [ngTemplateOutlet]="findingLink"
+          [ngTemplateOutletContext]="{ $implicit: f, index: row.index, content: 'location' }"
+        />
+      </td>
+    </tr>
+  } @else {
+    <tr>
+      <td><app-severity-badge [severity]="f.severity" /></td>
+      <td class="min-w-48">
+        <div class="break-words">
+          <ng-container [ngTemplateOutlet]="badges" [ngTemplateOutletContext]="{ $implicit: f }" />
+          <!-- The message is the link, in the text colour: a list of blue paragraphs is hard to scan. -->
+          <ng-container
+            [ngTemplateOutlet]="findingLink"
+            [ngTemplateOutletContext]="{ $implicit: f, index: row.index, content: 'message' }"
+          />
+        </div>
+        @if (f.dismissal?.comment; as comment) {
+          <p class="mt-1 text-[0.8125rem] text-fg-muted">“{{ comment }}”</p>
+        }
+        @if (groupBy() !== 'rule') {
+          <div class="mt-1 text-[0.8125rem] text-fg-muted">
+            <ng-container
+              [ngTemplateOutlet]="ruleLine"
+              [ngTemplateOutletContext]="{ $implicit: f }"
+            />
+          </div>
+        }
+        <code class="mt-1 block text-[0.8125rem] [overflow-wrap:anywhere] md:hidden">{{
+          location(f)
+        }}</code>
+      </td>
+      <td class="hidden [overflow-wrap:anywhere] md:table-cell">
+        <code>{{ location(f) }}</code>
+      </td>
+    </tr>
+  }
 </ng-template>
 
 @if (groups()) {
@@ -82,7 +172,8 @@
   </div>
 }
 
-<!-- Below `md` the location moves under the message, so the table fits a phone. -->
+<!-- Below `md` the location moves under the message, so the table fits a phone. The Location column keeps its
+     width, so opening a repeated issue (whose locations are long) does not shift the table. -->
 <ng-template #headerRow>
   <thead>
     <tr>
@@ -114,7 +205,7 @@
       </th>
       <th
         scope="col"
-        class="hidden min-w-64 md:table-cell"
+        class="hidden w-[34%] min-w-64 md:table-cell"
         [attr.aria-sort]="sortable() ? ariaSort('location') : null"
       >
         @if (sortable()) {
@@ -148,6 +239,7 @@
           [open]="isOpen(g.key)"
           [limit]="limitFor(g.key)"
           [rowTemplate]="rowTemplate"
+          [isRepeatOpen]="isRepeatOpen"
           (toggled)="toggle(g.key)"
           (limitChange)="setLimit(g.key, $event)"
         ></tbody>
@@ -169,10 +261,10 @@
     <table class="table">
       <ng-container [ngTemplateOutlet]="headerRow" />
       <tbody>
-        <ng-container *cdkVirtualFor="let f of findings(); let i = index; trackBy: trackByFinding">
+        <ng-container *cdkVirtualFor="let row of rows(); trackBy: trackByRow">
           <ng-container
             [ngTemplateOutlet]="rowTemplate"
-            [ngTemplateOutletContext]="{ $implicit: f, index: i, previous: findings()[i - 1] }"
+            [ngTemplateOutletContext]="{ $implicit: row }"
           />
         </ng-container>
       </tbody>

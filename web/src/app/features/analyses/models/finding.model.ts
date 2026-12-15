@@ -44,6 +44,21 @@ export interface FindingItem {
   readonly analysisId?: string | null;
   /** The rule's group (ADR 0051), or "Dependencies", "Secrets", "ESLint" (ADR 0064) or "Other" when it has none (ADR 0058). */
   readonly ruleGroup?: string | null;
+  /**
+   * Set when other findings of the list have the same rule, severity and message: the server keeps them together,
+   * and the table shows them as one issue with its places under it (ADR 0071).
+   */
+  readonly repeat?: FindingRepeat | null;
+}
+
+/** One issue in several places of a findings list (ADR 0071). */
+export interface FindingRepeat {
+  /** Shared by the findings of the repeat, on every page of the list. */
+  readonly key: string;
+  /** How many findings of the whole list (or of the opened group) it holds. */
+  readonly count: number;
+  /** How many of those are new. */
+  readonly newCount: number;
 }
 
 /**

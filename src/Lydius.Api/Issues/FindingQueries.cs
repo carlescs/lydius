@@ -68,17 +68,43 @@ internal static class FindingQueries
             .ThenBy(f => f.FilePath).ThenBy(f => f.RuleId).ThenBy(f => f.Line).ThenBy(f => f.Id);
 
     /// <summary>
-    /// The order a list was asked for: <c>location</c> (path, then line), <c>rule</c>; anything else is the default
-    /// (<see cref="NewAndSevereFirst"/>). Each ends on the id, so paging is stable.
+    /// The order a dashboard list was asked for: <c>location</c> (path, then line), <c>rule</c>, or by default new
+    /// first, then most severe. Each ends on the id, so paging is stable. Except by location, findings with the same
+    /// rule and message come next to each other (and for the default, the same newness), so the dashboard can show
+    /// them as one issue in several places (<see cref="RepeatKey"/>, ADR 0071).
     /// </summary>
     public static IOrderedQueryable<FindingRecord> Sorted(this IQueryable<FindingRecord> findings, string? sort) =>
         sort switch
         {
             "location" => findings.OrderBy(f => f.FilePath).ThenBy(f => f.Line).ThenByDescending(f => f.Severity).ThenBy(f => f.RuleId).ThenBy(f => f.Id),
-            "rule" => findings.OrderBy(f => f.RuleId).ThenByDescending(f => f.Severity).ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id),
-            _ => findings.NewAndSevereFirst(),
+            "rule" => findings.OrderBy(f => f.RuleId).ThenByDescending(f => f.Severity).ThenBy(f => f.Message)
+                .ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id),
+            _ => findings
+                .OrderByDescending(f => f.IsNew)
+                .ThenByDescending(f => f.Severity)
+                .ThenBy(f => f.RuleId).ThenBy(f => f.Message)
+                .ThenBy(f => f.FilePath).ThenBy(f => f.Line).ThenBy(f => f.Id),
+        };
+
+    /// <summary>
+    /// What findings that <see cref="Sorted"/> puts next to each other share, for a sort that keeps repeats together;
+    /// null for <c>location</c>, which does not.
+    /// </summary>
+    public static RepeatKey? RepeatKeyFor(string? sort) =>
+        sort switch
+        {
+            "location" => null,
+            "rule" => RepeatKey.RuleSeverityAndMessage,
+            _ => RepeatKey.NewnessRuleSeverityAndMessage,
         };
 
     public static (int Page, int PageSize) Paging(int? page, int? pageSize, int defaultSize, int maxSize) =>
         (Math.Max(1, page ?? 1), Math.Clamp(pageSize ?? defaultSize, 1, maxSize));
+}
+
+/// <summary>What makes findings of a sorted list one repeated issue (<see cref="FindingQueries.RepeatKeyFor"/>).</summary>
+internal enum RepeatKey
+{
+    RuleSeverityAndMessage,
+    NewnessRuleSeverityAndMessage,
 }
