@@ -38,6 +38,9 @@ describe('MergeRequestPageComponent', () => {
       newIssues: 1,
       existingIssues: 2,
       fixedIssues: 1,
+      gateFailures: [
+        { scope: 'New', severities: ['Critical', 'High'], category: 'All', count: 1, maxIssues: 0 },
+      ],
     }),
   };
 
@@ -106,6 +109,30 @@ describe('MergeRequestPageComponent', () => {
       a.getAttribute('href'),
     );
     expect(runLinks).toEqual(['/projects/p1/analyses/a2', '/projects/p1/analyses/a1']);
+  });
+
+  it('leads with the gate of the latest run and links to its blocking issues', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const verdict = element.querySelector('[data-testid="gate-verdict"]');
+    expect(verdict?.textContent).toContain('Gate failed');
+    expect(verdict?.textContent).toContain('Latest run');
+    expect(element.querySelector('[data-testid="blocking-link"]')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2?blocking=true',
+    );
+
+    // The other counts open the whole list, not the blocking issues the failed analysis opens on.
+    const tiles = [
+      ...element.querySelectorAll<HTMLAnchorElement>(
+        '[data-testid="merge-request-stats"] a.metric-tile',
+      ),
+    ].map((a) => a.getAttribute('href'));
+    expect(tiles).toEqual([
+      '/projects/p1/analyses/a2?tab=findings&newOnly=true',
+      '/projects/p1/analyses/a2?tab=findings&blocking=false',
+      '/projects/p1/analyses/a2?tab=fixed',
+    ]);
   });
 
   it('leaves the chart out when the merge request has only one run', async () => {
