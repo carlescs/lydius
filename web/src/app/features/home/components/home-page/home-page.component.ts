@@ -13,6 +13,7 @@ import { ColumnChartComponent } from '../../../../components/charts/column-chart
 import { compactNumber } from '../../../../components/charts/chart-scale';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
+import { IconComponent } from '../../../../components/icon/icon.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import {
@@ -86,6 +87,7 @@ function openOf(project: ProjectHealth): number {
     RouterLink,
     ColumnChartComponent,
     GateBadgeComponent,
+    IconComponent,
     LineChartComponent,
     ProjectHealthPanelComponent,
     ProjectPickerComponent,

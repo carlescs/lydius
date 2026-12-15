@@ -31,11 +31,9 @@
         [class.opacity-60]="overview.isLoading()"
       >
         <!-- Full width on phones, so the five tiles fill rows of two with none left alone. -->
-        <div
-          class="col-span-2 flex flex-col gap-1.5 rounded-lg border border-line bg-surface-muted px-4 py-3 sm:col-span-1"
-        >
-          <dt class="text-[0.8125rem] text-fg-muted">Projects passing the gate</dt>
-          <dd class="text-2xl font-semibold tabular-nums">
+        <div class="metric-tile col-span-2 items-stretch gap-1.5 sm:col-span-1 sm:gap-1.5">
+          <dt class="metric-label">Projects passing the gate</dt>
+          <dd class="metric-value">
             {{ v.passing
             }}<span class="text-base font-normal text-fg-muted"> of {{ v.projectCount }}</span>
           </dd>
@@ -52,10 +50,16 @@
                 class="font-semibold text-danger hover:underline"
                 routerLink="/projects"
                 [queryParams]="{ status: 'failed' }"
-                >✕ {{ v.failing }} failing</a
+                ><app-icon name="close" class="mr-0.5 inline-block size-3.5 align-[-0.125em]" />{{
+                  v.failing
+                }}
+                failing</a
               >
             } @else if (v.analyzed > 0) {
-              <span class="font-semibold text-success">✓ none failing</span>
+              <span class="font-semibold text-success"
+                ><app-icon name="check" class="mr-0.5 inline-block size-3.5 align-[-0.125em]" />none
+                failing</span
+              >
             }
             @if (v.unanalyzed > 0) {
               @if (v.analyzed > 0) {
@@ -65,9 +69,9 @@
             }
           </dd>
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Open code issues</dt>
-          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.open) }}</dd>
+        <div class="metric-tile">
+          <dt class="metric-label">Open code issues</dt>
+          <dd class="metric-value">{{ format(v.open) }}</dd>
           <dd class="text-[0.8125rem] text-fg-muted">
             @if (v.severe > 0) {
               <span class="font-semibold text-danger"
@@ -87,9 +91,9 @@
             </dd>
           }
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Dependency advisories</dt>
-          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.advisoryCount) }}</dd>
+        <div class="metric-tile">
+          <dt class="metric-label">Dependency advisories</dt>
+          <dd class="metric-value">{{ format(v.advisoryCount) }}</dd>
           <dd class="text-[0.8125rem] text-fg-muted">
             @if (v.advisorySevere > 0) {
               <span class="font-semibold text-danger"
@@ -107,9 +111,9 @@
             </dd>
           }
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Scans, last {{ v.overview.days }} days</dt>
-          <dd class="text-2xl font-semibold tabular-nums">{{ format(v.scans) }}</dd>
+        <div class="metric-tile">
+          <dt class="metric-label">Scans, last {{ v.overview.days }} days</dt>
+          <dd class="metric-value">{{ format(v.scans) }}</dd>
           <dd class="text-[0.8125rem] text-fg-muted">
             @if (v.scanPassRate !== undefined) {
               {{ v.scanPassRate | percent }} passed the gate
@@ -121,10 +125,10 @@
             }
           </dd>
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted px-4 py-3">
-          <dt class="text-[0.8125rem] text-fg-muted">Active branches</dt>
+        <div class="metric-tile">
+          <dt class="metric-label">Active branches</dt>
           @if (footprint(); as f) {
-            <dd class="text-2xl font-semibold tabular-nums">
+            <dd class="metric-value">
               {{ format(f.active)
               }}<span class="text-base font-normal text-fg-muted"> of {{ format(f.total) }}</span>
             </dd>
@@ -136,7 +140,7 @@
               }
             </dd>
           } @else {
-            <dd class="text-2xl font-semibold text-fg-muted">–</dd>
+            <dd class="metric-value text-fg-muted">–</dd>
           }
         </div>
       </dl>
@@ -281,7 +285,9 @@
         <div class="min-w-0">
           <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2>Failing quality gates</h2>
-            <a class="text-sm" routerLink="/projects">All projects →</a>
+            <a class="inline-flex items-center gap-0.5 text-sm" routerLink="/projects"
+              >All projects<app-icon name="chevron-right" class="size-4"
+            /></a>
           </div>
           @if (v.failingProjects.length === 0) {
             <p class="message">
@@ -304,15 +310,17 @@
                       [routerLink]="['/projects', row.project.id]"
                       >{{ row.project.name }}</a
                     >
-                    @if (row.analysis.gateReason) {
-                      <p class="sub break-words">{{ row.analysis.gateReason }}</p>
-                    }
-                    <p class="sub">
+                    <!-- The analysis opens on the issues that fail its gate (ADR 0070). -->
+                    <p class="text-sm break-words">
                       <a
+                        class="text-danger no-underline hover:underline"
                         [routerLink]="['/projects', row.project.id, 'analyses', row.analysis.id]"
-                        >{{ row.analysis.createdAt | when }}</a
+                        >{{ row.analysis.gateReason || 'Quality gate failed' }}</a
                       >
-                      · <code>{{ row.analysis.commitSha | shortSha }}</code>
+                    </p>
+                    <p class="sub">
+                      {{ row.analysis.createdAt | when }} ·
+                      <code>{{ row.analysis.commitSha | shortSha }}</code>
                     </p>
                   </div>
                   <div class="flex w-28 shrink-0 flex-col items-end gap-1">

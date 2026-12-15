@@ -73,7 +73,15 @@
                   <span class="text-xs text-fg-muted sm:sr-only">{{ f.label }}</span>
                   <span class="flex items-baseline gap-2">
                     <span class="stat-value !text-2xl">{{ f.value }}</span>
-                    <span class="truncate text-xs text-fg-muted">{{ f.detail }}</span>
+                    <span class="truncate text-xs text-fg-muted">
+                      @if (f.clear) {
+                        <app-icon
+                          name="check"
+                          class="mr-0.5 inline-block size-3.5 align-[-0.2em] text-success"
+                        />
+                      }
+                      {{ f.detail }}</span
+                    >
                   </span>
                   @if (f.open > 0) {
                     <app-segmented-bar

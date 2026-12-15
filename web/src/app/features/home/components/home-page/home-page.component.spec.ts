@@ -115,7 +115,7 @@ describe('HomePageComponent', () => {
 
     const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
     expect(tiles).toEqual([
-      'Projects passing the gate 1 of 3 ✕ 1 failing · 1 not analyzed',
+      'Projects passing the gate 1 of 3 1 failing · 1 not analyzed',
       'Open code issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
       'Dependency advisories 0 nothing open',
       'Scans, last 30 days 4 75% passed the gate · 1 failed',
@@ -168,7 +168,10 @@ describe('HomePageComponent', () => {
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
     expect(text(items[0])).toContain('1 new critical issue');
     expect(text(items[0])).toContain('4 open');
-    expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')).toBeTruthy();
+    // The reason opens the analysis, which leads with the issues that fail its gate.
+    expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')?.textContent).toContain(
+      '1 new critical issue',
+    );
   });
 
   const feed: VulnerabilityFeedItem[] = [
