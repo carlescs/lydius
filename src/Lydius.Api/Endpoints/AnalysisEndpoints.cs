@@ -8,6 +8,7 @@ using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
 using Lydius.Core.Rules;
 using Lydius.Data;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Endpoints;
@@ -85,17 +86,18 @@ internal static class AnalysisEndpoints
 
         // The CLI asks which rules the token's project turned off, its rule parameters, the severities that replace
         // the rules' own and the paths it leaves out of the analysis and of coverage before it scans (ADR 0020, 0040, 0048, 0060).
-        api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, CancellationToken ct) =>
+        // One list of the rules that do not run, from the project's, the server's and the rules' own states (ADR 0069).
+        api.MapGet("/project/rules", async (ClaimsPrincipal user, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct) =>
         {
             var projectId = user.GetProjectId();
             var project = await db.Projects
                 .AsNoTracking()
                 .Where(p => p.Id == projectId)
-                .Select(p => new { p.DisabledRules, p.RuleSettings, p.SeverityOverrides, p.AnalysisExclusions, p.CoverageExclusions })
+                .Select(p => new { p.RuleStates, p.RuleSettings, p.SeverityOverrides, p.AnalysisExclusions, p.CoverageExclusions })
                 .SingleAsync(ct);
             var global = await ServerSettingsStore.SeverityOverridesAsync(db, ct);
             return new ProjectRulesResponse(
-                project.DisabledRules,
+                RuleSelection.DisabledRules(rules, await ServerSettingsStore.RuleStatesAsync(db, ct), project.RuleStates),
                 project.RuleSettings,
                 SeverityOverrides.Merge(global, project.SeverityOverrides),
                 project.AnalysisExclusions,

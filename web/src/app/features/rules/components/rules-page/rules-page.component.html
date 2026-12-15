@@ -61,55 +61,63 @@
     <div
       class="card flex flex-col gap-3"
       role="group"
-      aria-labelledby="severities-heading"
-      data-test="severities"
+      aria-labelledby="defaults-heading"
+      data-test="defaults"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-col gap-0.5">
-          <h3 id="severities-heading" class="text-sm font-semibold">Severities</h3>
+          <h3 id="defaults-heading" class="text-sm font-semibold">Defaults for every project</h3>
           <p class="sub">
+            @if (stateCount() === 0) {
+              Every rule runs as its plugin says.
+            } @else {
+              {{ stateCount() }} rule(s) turned on or off for every project.
+            }
             @if (overrideCount() === 0) {
               Every rule has its own severity.
             } @else {
               {{ overrideCount() }} rule(s) have a severity changed for every project.
             }
-            Changes apply from the next scan; analyses already stored keep theirs.
+            Projects may still choose for themselves. Changes apply from the next scan; analyses
+            already stored keep theirs.
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button
             type="button"
             class="btn"
-            data-test="reset-severities"
-            (click)="resetOverrides()"
-            [disabled]="saving() || overrideCount() === 0"
+            data-test="reset-defaults"
+            (click)="resetAll()"
+            [disabled]="editor.saving() || (overrideCount() === 0 && stateCount() === 0)"
           >
             Reset all to defaults
           </button>
           <button
             type="button"
             class="btn"
-            (click)="discardOverrides()"
-            [disabled]="saving() || !overridesDirty()"
+            (click)="editor.discard()"
+            [disabled]="editor.saving() || !editor.dirty()"
           >
             Discard changes
           </button>
           <button
             type="button"
             class="btn btn-primary"
-            data-test="save-severities"
-            (click)="saveOverrides()"
-            [disabled]="saving() || !overridesDirty() || !settings.hasValue()"
+            data-test="save-defaults"
+            (click)="editor.save()"
+            [disabled]="editor.saving() || !editor.dirty() || !editor.settings.hasValue()"
           >
-            Save severities
+            Save rules
           </button>
         </div>
       </div>
-      @if (saveError(); as message) {
+      @if (editor.saveError(); as message) {
         <p class="message-error" role="alert">{{ message }}</p>
       }
-      @if (settings.error()) {
-        <app-load-error (retry)="settings.reload()">Could not load the severities.</app-load-error>
+      @if (editor.settings.error()) {
+        <app-load-error (retry)="editor.settings.reload()"
+          >Could not load the rule settings.</app-load-error
+        >
       }
     </div>
 
@@ -124,6 +132,20 @@
         (clearAll)="clearFilters()"
       >
         <ng-container filters>
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>Status</span>
+            <select
+              #statusSelect
+              class="input w-auto"
+              data-test="status-filter"
+              (change)="setParam('status', statusSelect.value)"
+            >
+              <option value="" [selected]="!status()">All</option>
+              @for (s of ruleStates; track s) {
+                <option [value]="s" [selected]="s === status()">{{ s }}</option>
+              }
+            </select>
+          </label>
           <label class="flex items-center gap-1.5 text-sm text-fg-muted">
             <span>Severity</span>
             <select
@@ -166,6 +188,7 @@
             <thead>
               <tr>
                 <th scope="col">Rule</th>
+                <th scope="col">Status</th>
                 <th scope="col">Severity</th>
                 <th scope="col" class="hidden md:table-cell">Finds</th>
               </tr>
@@ -174,7 +197,7 @@
               <tbody [attr.data-section]="section.label">
                 @if (section.label) {
                   <tr>
-                    <th scope="colgroup" colspan="3" class="bg-surface-muted">
+                    <th scope="colgroup" colspan="4" class="bg-surface-muted">
                       {{ section.label }} <span class="muted">({{ section.rules.length }})</span>
                     </th>
                   </tr>
@@ -193,15 +216,31 @@
                       <div class="sub md:hidden">{{ rule.description }}</div>
                     </td>
                     <td>
-                      @if (rule.severity && settings.hasValue()) {
+                      <select
+                        #stateSelect
+                        class="input w-auto py-1"
+                        [attr.aria-label]="'Status of ' + rule.name"
+                        [attr.data-state]="rule.id"
+                        [disabled]="editor.saving() || !editor.settings.hasValue()"
+                        (change)="editor.setState(rule, $any(stateSelect.value))"
+                      >
+                        @for (state of ruleStates; track state) {
+                          <option [value]="state" [selected]="state === editor.stateOf(rule)">
+                            {{ state }}{{ state === defaultState(rule) ? ' (default)' : '' }}
+                          </option>
+                        }
+                      </select>
+                    </td>
+                    <td>
+                      @if (rule.severity && editor.settings.hasValue()) {
                         <app-severity-select
                           [ruleId]="rule.id"
                           [ruleName]="rule.name"
-                          [value]="overrideOf(rule)"
+                          [value]="editor.overrideOf(rule)"
                           [fallback]="rule.severity"
                           fallbackLabel="Default"
-                          [disabled]="saving()"
-                          (valueChange)="setOverride(rule, $event)"
+                          [disabled]="editor.saving()"
+                          (valueChange)="editor.setOverride(rule, $event)"
                         />
                       } @else if (rule.severity) {
                         <app-severity-badge [severity]="rule.severity" />

@@ -53,8 +53,8 @@ public sealed class ComplexityRuleMigrationTests : IAsyncLifetime
 
         await using (var after = database.CreateDbContext())
         {
-            var legacy = await after.Projects.Where(p => p.Id == ProjectWithLegacySettings).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
-            var both = await after.Projects.Where(p => p.Id == ProjectWithBothIds).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
+            var legacy = await after.LegacyRulesAsync(ProjectWithLegacySettings, Ct);
+            var both = await after.LegacyRulesAsync(ProjectWithBothIds, Ct);
             var findings = await after.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
 
             Assert.Equal(["csharp/complexity", "secret/jwt"], legacy.DisabledRules);
@@ -71,7 +71,7 @@ public sealed class ComplexityRuleMigrationTests : IAsyncLifetime
         }
 
         await using var reverted = database.CreateDbContext();
-        var legacyAfterDown = await reverted.Projects.Where(p => p.Id == ProjectWithLegacySettings).Select(p => new { p.DisabledRules, p.RuleSettings }).SingleAsync(Ct);
+        var legacyAfterDown = await reverted.LegacyRulesAsync(ProjectWithLegacySettings, Ct);
         var findingsAfterDown = await reverted.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
         Assert.Equal(["csharp/cyclomatic-complexity", "secret/jwt"], legacyAfterDown.DisabledRules);
         Assert.Equal(25, legacyAfterDown.RuleSettings["csharp/cyclomatic-complexity"]["max"].GetInt32());

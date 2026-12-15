@@ -151,6 +151,7 @@ export function ruleDefinitions(): RuleDefinition[] {
       description: 'Methods whose control flow is hard to read.',
       severity: 'Low',
       helpUri: null,
+      enabledByDefault: false,
       parameters: [
         {
           name: 'max',

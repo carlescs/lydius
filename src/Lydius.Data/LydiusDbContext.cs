@@ -9,6 +9,11 @@ namespace Lydius.Data;
 
 public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
+    private static readonly ValueComparer<RuleStates> RuleStatesComparer = new(
+        (a, b) => RuleStatesJson.Serialize(a) == RuleStatesJson.Serialize(b),
+        states => RuleStatesJson.Serialize(states).GetHashCode(StringComparison.Ordinal),
+        states => RuleStatesJson.Deserialize(RuleStatesJson.Serialize(states)));
+
     private static readonly ValueComparer<SeverityOverrides> SeverityOverridesComparer = new(
         (a, b) => SeverityOverridesJson.Serialize(a) == SeverityOverridesJson.Serialize(b),
         overrides => SeverityOverridesJson.Serialize(overrides).GetHashCode(StringComparison.Ordinal),
@@ -78,7 +83,10 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             project.Property(p => p.MainBranch).HasMaxLength(255);
             project.Property(p => p.TokenHash).HasMaxLength(64);
             project.HasIndex(p => p.TokenHash).IsUnique();
-            project.Property(p => p.DisabledRules).HasColumnType("text[]");
+            project.Property(p => p.RuleStates)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasConversion(states => RuleStatesJson.Serialize(states), json => RuleStatesJson.Deserialize(json), RuleStatesComparer);
             project.Property(p => p.AnalysisExclusions).HasColumnType("text[]");
             project.Property(p => p.CoverageExclusions).HasColumnType("text[]");
             project.Property(p => p.RuleSettings)
@@ -335,6 +343,10 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.ActiveBranchWindowDays).HasDefaultValue(BranchWindowLimits.DefaultDays).HasSentinel(-1);
             settings.Property(s => s.AnalysisRetentionDays).HasDefaultValue(RetentionLimits.DefaultDays).HasSentinel(-1);
+            settings.Property(s => s.RuleStates)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasConversion(states => RuleStatesJson.Serialize(states), json => RuleStatesJson.Deserialize(json), RuleStatesComparer);
             settings.Property(s => s.SeverityOverrides)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql("'{}'::jsonb")

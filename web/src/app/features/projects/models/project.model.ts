@@ -2,7 +2,7 @@ import { AnalysisSummary, GateStatus, Severity } from '../../../models/analysis.
 import { BranchRetentionRule } from '../../../models/branch-retention.model';
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { FindingKind } from '../../analyses/models/finding.model';
-import { RuleSettings, SeverityOverrides } from '../../rules/models/rule.model';
+import { RuleSettings, RuleStates, SeverityOverrides } from '../../rules/models/rule.model';
 
 /** One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. */
 export interface ProjectTrendPoint {
@@ -70,8 +70,8 @@ export interface ProjectDetail {
   readonly mainBranch: string;
   readonly createdAt: string;
   readonly branches: readonly BranchSummary[];
-  /** Ids of the rules turned off for this project (`GET /api/rules`); every other rule runs. */
-  readonly disabledRules: readonly string[];
+  /** Rules the project turned on or off (rule id → state); the others inherit (ADR 0069). */
+  readonly ruleStates: RuleStates;
   /** The project's rule parameter values (rule id → parameter → value); missing ones take the default. */
   readonly ruleSettings: RuleSettings;
   readonly totalBranchCount?: number;
@@ -93,6 +93,8 @@ export interface ProjectDetail {
   readonly branchRetentionRules?: readonly BranchRetentionRule[] | null;
   /** The server's branch removal rules. */
   readonly defaultBranchRetentionRules?: readonly BranchRetentionRule[];
+  /** The server-wide rule states, which rules the project leaves out inherit (ADR 0069). */
+  readonly defaultRuleStates?: RuleStates;
 }
 
 /** Limits of `activeBranchWindowDays`, as the server enforces them (`0` = show all). */
@@ -109,7 +111,7 @@ export interface CreateProjectRequest {
 
 /**
  * Body of `PATCH /api/admin/projects/{id}`: fields left out keep their value; `repoUrl: ''` removes it,
- * `disabledRules` replaces the rules turned off (`[]` turns every rule on), and `ruleSettings` replaces the
+ * `ruleStates` replaces the rules the project turns on or off (a rule left out inherits; ADR 0069), and `ruleSettings` replaces the
  * rule parameter values, checked against the parameters the plugins declare. `severityOverrides` replaces the
  * project's severity overrides: a rule left out inherits the server-wide one (ADR 0048).
  * `analysisExclusions` and `coverageExclusions` replace the project's path globs (`[]` leaves nothing out; ADR 0060).
@@ -118,7 +120,7 @@ export interface UpdateProjectRequest {
   readonly name?: string;
   readonly repoUrl?: string;
   readonly mainBranch?: string;
-  readonly disabledRules?: readonly string[];
+  readonly ruleStates?: RuleStates;
   readonly ruleSettings?: RuleSettings;
   readonly activeBranchWindowDays?: number;
   readonly clearActiveBranchWindowDays?: boolean;
@@ -139,7 +141,7 @@ export interface ProjectSettings {
   readonly name: string;
   readonly repoUrl: string | null;
   readonly mainBranch: string;
-  readonly disabledRules: readonly string[];
+  readonly ruleStates: RuleStates;
   readonly ruleSettings: RuleSettings;
   readonly activeBranchWindowDays?: number | null;
   readonly qualityGate?: QualityGatePolicy | null;

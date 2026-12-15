@@ -7,17 +7,22 @@ using Lydius.Plugins;
 namespace Lydius.Rules.TypeScript;
 
 /// <summary>
-/// Classes whose LCOM4 (Lack of Cohesion of Methods: connected components of methods sharing fields or calls)
-/// exceeds the project's maximum (<c>max</c>, 1 by default): they likely mix unrelated responsibilities.
+/// Classes whose LCOM4 (Lack of Cohesion of Methods, version 4) exceeds the project's maximum (<c>max</c>, 1 by
+/// default): they likely mix unrelated responsibilities. LCOM4 puts two methods (getters and setters included) in the
+/// same group when they use a common field through <c>this</c> (constructor parameter properties count as fields), or
+/// one calls the other, and counts the groups: 1 means one cohesive whole, 2 or more means separate groups that could
+/// be separate classes. The constructor is left out; a class without methods or fields scores 0 and is never reported.
+/// Off by default: the server or a project turns it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,
     FindingKind.Sast,
     "Low cohesion (LCOM4)",
     Severity.Low,
-    "Classes whose methods form multiple disconnected groups (LCOM4 above the maximum) likely mix unrelated responsibilities.",
-    HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
-    Group = "Architecture")]
+    "Classes whose methods split into groups that share no field and never call each other: LCOM4 (the number of groups) above the project's maximum (1 unless the project sets another). Each group is a candidate for its own class.",
+    HelpUri = "https://en.wikipedia.org/wiki/Cohesion_(computer_science)",
+    Group = "Architecture",
+    EnabledByDefault = false)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

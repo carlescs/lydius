@@ -146,7 +146,7 @@ public sealed record ProjectDetail(
     string MainBranch,
     DateTimeOffset CreatedAt,
     IReadOnlyList<BranchSummary> Branches,
-    IReadOnlyList<string> DisabledRules,
+    RuleStates RuleStates,
     RuleSettings RuleSettings,
     int TotalBranchCount = 0,
     int? ActiveBranchWindowDays = null,
@@ -160,7 +160,8 @@ public sealed record ProjectDetail(
     IReadOnlyList<string>? AnalysisExclusions = null,
     IReadOnlyList<string>? CoverageExclusions = null,
     IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
-    IReadOnlyList<BranchRetentionRule>? DefaultBranchRetentionRules = null);
+    IReadOnlyList<BranchRetentionRule>? DefaultBranchRetentionRules = null,
+    RuleStates? DefaultRuleStates = null);
 
 public sealed record AnalysisDetail(
     AnalysisSummary Analysis,

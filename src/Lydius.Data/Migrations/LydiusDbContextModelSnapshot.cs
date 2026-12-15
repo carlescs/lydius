@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213191127_AddArchitectureMetrics";
+    public override string LastMigrationId => "20261215065235_ReplaceDisabledRulesWithRuleStates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -616,10 +616,6 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<List<string>>("DisabledRules")
-                    .IsRequired()
-                    .HasColumnType("text[]");
-
                 b.Property<string>("MainBranch")
                     .IsRequired()
                     .HasMaxLength(255)
@@ -638,6 +634,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(2000)");
 
                 b.Property<string>("RuleSettings")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<string>("RuleStates")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("jsonb")
@@ -795,6 +797,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("jsonb")
                     .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb");
+
+                b.Property<string>("RuleStates")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
 
                 b.Property<string>("SeverityOverrides")
                     .IsRequired()

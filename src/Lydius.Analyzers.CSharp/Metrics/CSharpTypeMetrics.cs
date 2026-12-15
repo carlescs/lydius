@@ -117,51 +117,89 @@ public static class CSharpTypeMetrics
     }
 
     /// <summary>
-    /// LCOM4: number of connected components among non-constructor methods of <paramref name="type"/>,
-    /// where two methods are connected if they access a common field/auto-property of <paramref name="type"/>
-    /// or one calls the other. Returns 0 when the type has no methods or no fields.
+    /// LCOM4: number of connected components among the methods of <paramref name="type"/> (constructors left out), where
+    /// two methods are connected if they use a common field, auto-property or primary-constructor parameter of
+    /// <paramref name="type"/>, or one calls the other (generic methods included). Properties with a body take part as
+    /// methods when they use such state or another member, so a field read through a property connects the methods that
+    /// use either; a property that uses neither (a constant) is left out. Returns 0 when the type has no methods or no fields.
     /// </summary>
     private static (int Lcom4, int MethodCount, int FieldCount) ComputeLcom4(
         TypeDeclarationSyntax type,
         SemanticModel model,
         CancellationToken ct)
     {
-        var (fields, methods) = CollectMembers(type, model, ct);
-        if (methods.Count == 0 || fields.Count == 0)
+        var (fields, members) = CollectMembers(type, model, ct);
+        var graph = BuildMemberGraph(members, fields, model, ct);
+
+        // Properties with a body bridge methods; one that uses no state and no other member is not a responsibility.
+        var counted = Enumerable.Range(0, members.Count)
+            .Where(i => !members[i].IsProperty || graph.UsesState[i] || graph.Adjacency[i].Count > 0)
+            .ToList();
+        if (counted.Count == 0 || fields.Count == 0)
         {
-            return (0, methods.Count, fields.Count);
+            return (0, counted.Count, fields.Count);
         }
 
-        if (methods.Count == 1)
-        {
-            return (1, 1, fields.Count);
-        }
-
-        var adjacency = BuildMethodGraph(methods, fields, model, ct);
-        return (CountConnectedComponents(adjacency), methods.Count, fields.Count);
+        return (CountConnectedComponents(graph.Adjacency, counted), counted.Count, fields.Count);
     }
 
-    private static (HashSet<ISymbol> Fields, List<(MethodDeclarationSyntax Syntax, IMethodSymbol? Symbol)> Methods) CollectMembers(
+    /// <summary>A method, or a property with a body, of the measured type.</summary>
+    private sealed record Member(SyntaxNode Syntax, ISymbol? Symbol, bool IsProperty);
+
+    private sealed record MemberGraph(HashSet<int>[] Adjacency, bool[] UsesState);
+
+    private static (HashSet<ISymbol> Fields, List<Member> Members) CollectMembers(
         TypeDeclarationSyntax type,
         SemanticModel model,
         CancellationToken ct)
     {
         var fields = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-        var methods = new List<(MethodDeclarationSyntax Syntax, IMethodSymbol? Symbol)>();
+        var members = new List<Member>();
 
+        CollectPrimaryConstructorState(type, model, fields, ct);
         foreach (var member in type.Members)
         {
             ct.ThrowIfCancellationRequested();
-            CollectMember(member, fields, methods, model, ct);
+            CollectMember(member, fields, members, model, ct);
         }
 
-        return (fields, methods);
+        return (fields, members);
+    }
+
+    /// <summary>
+    /// Primary-constructor parameters are state the methods share, like fields. In a record they are positional
+    /// properties instead, which is what the methods' references resolve to.
+    /// </summary>
+    private static void CollectPrimaryConstructorState(
+        TypeDeclarationSyntax type,
+        SemanticModel model,
+        HashSet<ISymbol> fields,
+        CancellationToken ct)
+    {
+        if (type.ParameterList is not { } parameters)
+        {
+            return;
+        }
+
+        var self = model.GetDeclaredSymbol(type, ct) as INamedTypeSymbol;
+        foreach (var parameter in parameters.Parameters)
+        {
+            if (model.GetDeclaredSymbol(parameter, ct) is not { } symbol)
+            {
+                continue;
+            }
+
+            var positional = type is RecordDeclarationSyntax && self is not null
+                ? self.GetMembers(symbol.Name).OfType<IPropertySymbol>().FirstOrDefault()
+                : null;
+            fields.Add((ISymbol?)positional ?? symbol);
+        }
     }
 
     private static void CollectMember(
         MemberDeclarationSyntax member,
         HashSet<ISymbol> fields,
-        List<(MethodDeclarationSyntax Syntax, IMethodSymbol? Symbol)> methods,
+        List<Member> members,
         SemanticModel model,
         CancellationToken ct)
     {
@@ -182,38 +220,42 @@ public static class CSharpTypeMetrics
                     fields.Add(ps);
                 }
                 break;
+            case PropertyDeclarationSyntax propDecl:
+                members.Add(new Member(propDecl, model.GetDeclaredSymbol(propDecl, ct), IsProperty: true));
+                break;
             case MethodDeclarationSyntax methodDecl when methodDecl.Body is not null || methodDecl.ExpressionBody is not null:
-                methods.Add((methodDecl, model.GetDeclaredSymbol(methodDecl, ct)));
+                members.Add(new Member(methodDecl, model.GetDeclaredSymbol(methodDecl, ct), IsProperty: false));
                 break;
         }
     }
 
-    private static HashSet<int>[] BuildMethodGraph(
-        List<(MethodDeclarationSyntax Syntax, IMethodSymbol? Symbol)> methods,
+    private static MemberGraph BuildMemberGraph(
+        List<Member> members,
         HashSet<ISymbol> fields,
         SemanticModel model,
         CancellationToken ct)
     {
-        var methodIndex = IndexMethods(methods);
-        var adj = Enumerable.Range(0, methods.Count).Select(_ => new HashSet<int>()).ToArray();
-        var fieldToMethods = new Dictionary<ISymbol, List<int>>(SymbolEqualityComparer.Default);
+        var memberIndex = IndexMembers(members);
+        var graph = new MemberGraph(
+            [.. Enumerable.Range(0, members.Count).Select(_ => new HashSet<int>())],
+            new bool[members.Count]);
+        var fieldToMembers = new Dictionary<ISymbol, List<int>>(SymbolEqualityComparer.Default);
 
-        for (var i = 0; i < methods.Count; i++)
+        for (var i = 0; i < members.Count; i++)
         {
-            ScanMethodReferences(i, methods[i].Syntax, fields, methodIndex, fieldToMethods, adj, model, ct);
+            ScanMemberReferences(i, members[i].Syntax, fields, memberIndex, fieldToMembers, graph, model, ct);
         }
 
-        ConnectSharedFieldUsers(fieldToMethods, adj);
-        return adj;
+        ConnectSharedFieldUsers(fieldToMembers, graph.Adjacency);
+        return graph;
     }
 
-    private static Dictionary<IMethodSymbol, int> IndexMethods(
-        List<(MethodDeclarationSyntax Syntax, IMethodSymbol? Symbol)> methods)
+    private static Dictionary<ISymbol, int> IndexMembers(List<Member> members)
     {
-        var index = new Dictionary<IMethodSymbol, int>(SymbolEqualityComparer.Default);
-        for (var i = 0; i < methods.Count; i++)
+        var index = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
+        for (var i = 0; i < members.Count; i++)
         {
-            if (methods[i].Symbol is { } sym)
+            if (members[i].Symbol is { } sym)
             {
                 index[sym] = i;
             }
@@ -222,46 +264,53 @@ public static class CSharpTypeMetrics
         return index;
     }
 
-    private static void ScanMethodReferences(
-        int methodIdx,
-        MethodDeclarationSyntax syntax,
+    private static void ScanMemberReferences(
+        int memberIdx,
+        SyntaxNode syntax,
         HashSet<ISymbol> fields,
-        Dictionary<IMethodSymbol, int> methodIndex,
-        Dictionary<ISymbol, List<int>> fieldToMethods,
-        HashSet<int>[] adj,
+        Dictionary<ISymbol, int> memberIndex,
+        Dictionary<ISymbol, List<int>> fieldToMembers,
+        MemberGraph graph,
         SemanticModel model,
         CancellationToken ct)
     {
-        foreach (var id in syntax.DescendantNodes().OfType<IdentifierNameSyntax>())
+        // SimpleNameSyntax covers plain names and generic ones (Get<T>()); OriginalDefinition maps a call of a generic
+        // method back to its declaration.
+        foreach (var name in syntax.DescendantNodes().OfType<SimpleNameSyntax>())
         {
             ct.ThrowIfCancellationRequested();
-            var sym = model.GetSymbolInfo(id, ct).Symbol;
-            if (sym is not null && fields.Contains(sym))
+            if (model.GetSymbolInfo(name, ct).Symbol?.OriginalDefinition is not { } sym)
             {
-                AddFieldUser(fieldToMethods, sym, methodIdx);
+                continue;
             }
-            else if (sym is IMethodSymbol called && methodIndex.TryGetValue(called, out var j) && j != methodIdx)
+
+            if (fields.Contains(sym))
             {
-                adj[methodIdx].Add(j);
-                adj[j].Add(methodIdx);
+                graph.UsesState[memberIdx] = true;
+                AddFieldUser(fieldToMembers, sym, memberIdx);
+            }
+            else if (memberIndex.TryGetValue(sym, out var j) && j != memberIdx)
+            {
+                graph.Adjacency[memberIdx].Add(j);
+                graph.Adjacency[j].Add(memberIdx);
             }
         }
     }
 
-    private static void AddFieldUser(Dictionary<ISymbol, List<int>> fieldToMethods, ISymbol field, int methodIdx)
+    private static void AddFieldUser(Dictionary<ISymbol, List<int>> fieldToMembers, ISymbol field, int memberIdx)
     {
-        if (!fieldToMethods.TryGetValue(field, out var list))
+        if (!fieldToMembers.TryGetValue(field, out var list))
         {
             list = [];
-            fieldToMethods[field] = list;
+            fieldToMembers[field] = list;
         }
 
-        list.Add(methodIdx);
+        list.Add(memberIdx);
     }
 
-    private static void ConnectSharedFieldUsers(Dictionary<ISymbol, List<int>> fieldToMethods, HashSet<int>[] adj)
+    private static void ConnectSharedFieldUsers(Dictionary<ISymbol, List<int>> fieldToMembers, HashSet<int>[] adj)
     {
-        foreach (var list in fieldToMethods.Values)
+        foreach (var list in fieldToMembers.Values)
         {
             for (var k = 1; k < list.Count; k++)
             {
@@ -276,13 +325,13 @@ public static class CSharpTypeMetrics
         }
     }
 
-    private static int CountConnectedComponents(HashSet<int>[] adj)
+    private static int CountConnectedComponents(HashSet<int>[] adj, List<int> nodes)
     {
         var visited = new bool[adj.Length];
         var components = 0;
         var queue = new Queue<int>();
 
-        for (var i = 0; i < adj.Length; i++)
+        foreach (var i in nodes)
         {
             if (visited[i])
             {

@@ -44,6 +44,7 @@ describe('RulesPageComponent', () => {
       qualityGate: { conditions: [] },
       severityOverrides: {},
       branchRetentionRules: [],
+      ruleStates: {},
       ...overrides,
     };
   }
@@ -101,7 +102,7 @@ describe('RulesPageComponent', () => {
     const headings = [...element.querySelectorAll('h3')].map((h) => h.textContent?.trim());
     expect(headings).toEqual([
       'Plugins',
-      'Severities',
+      'Defaults for every project',
       'C# rules (4)',
       'Secrets (1)',
       'Dependencies (1)',
@@ -131,6 +132,58 @@ describe('RulesPageComponent', () => {
     );
     expect(parameters).toEqual(['Setting · Maximum cyclomatic complexity: 15 (1 to 1000)']);
     expect(rows[5].textContent).toContain('Per advisory');
+  });
+
+  it('turns rules on or off for every project', async () => {
+    const element = await render(ruleDefinitions());
+    const state = (id: string) =>
+      element.querySelector<HTMLSelectElement>(`select[data-state="${id}"]`)!;
+    expect(state('csharp/weak-hash').value).toBe('Enabled');
+    expect(state('csharp/weak-hash').selectedOptions[0].textContent?.trim()).toBe(
+      'Enabled (default)',
+    );
+    // The fixture's cognitive complexity rule is off by default.
+    expect(state('csharp/cognitive-complexity').value).toBe('Disabled');
+    expect(state('csharp/cognitive-complexity').selectedOptions[0].textContent?.trim()).toBe(
+      'Disabled (default)',
+    );
+
+    for (const [id, value] of [
+      ['csharp/weak-hash', 'Disabled'],
+      ['csharp/cognitive-complexity', 'Enabled'],
+      // Choosing a rule's own default is no choice.
+      ['csharp/sql-injection', 'Enabled'],
+    ]) {
+      state(id).value = value;
+      state(id).dispatchEvent(new Event('change'));
+    }
+    await fixture.whenStable();
+    expect(element.textContent).toContain('2 rule(s) turned on or off for every project');
+    await click(button(element, 'Save rules'));
+
+    const request = http.expectOne('/api/admin/settings');
+    expect(request.request.body).toEqual({
+      ruleStates: { 'csharp/weak-hash': 'Disabled', 'csharp/cognitive-complexity': 'Enabled' },
+      severityOverrides: {},
+    });
+    request.flush(
+      serverSettings({
+        ruleStates: { 'csharp/weak-hash': 'Disabled', 'csharp/cognitive-complexity': 'Enabled' },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(toastMessages()).toContain('Rules saved');
+    expect(button(element, 'Save rules').disabled).toBe(true);
+  });
+
+  it('shows the rules with one state', async () => {
+    const element = await render(ruleDefinitions(), 200, serverSettings(), { status: 'Disabled' });
+
+    expect([...element.querySelectorAll('tbody code')].map((c) => c.textContent)).toEqual([
+      'csharp/cognitive-complexity',
+    ]);
   });
 
   it('lists the plugins and the ones left out', async () => {
@@ -173,40 +226,53 @@ describe('RulesPageComponent', () => {
 
   it('changes the severity of a rule for every project', async () => {
     const element = await render(ruleDefinitions());
-    expect(button(element, 'Save severities').disabled).toBe(true);
+    expect(button(element, 'Save rules').disabled).toBe(true);
 
     await choose(severitySelect(element, 'csharp/weak-hash'), 'Critical');
     // Choosing a rule's own severity is no override.
     await choose(severitySelect(element, 'csharp/sql-injection'), 'High');
-    await click(button(element, 'Save severities'));
+    await click(button(element, 'Save rules'));
 
     const request = http.expectOne('/api/admin/settings');
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ severityOverrides: { 'csharp/weak-hash': 'Critical' } });
+    expect(request.request.body).toEqual({
+      ruleStates: {},
+      severityOverrides: { 'csharp/weak-hash': 'Critical' },
+    });
     request.flush(serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Critical' } }));
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
 
-    expect(toastMessages()).toContain('Severities saved');
+    expect(toastMessages()).toContain('Rules saved');
     expect(element.textContent).toContain('1 rule(s) have a severity changed');
-    expect(button(element, 'Save severities').disabled).toBe(true);
+    expect(button(element, 'Save rules').disabled).toBe(true);
   });
 
-  it('resets every rule to its own severity', async () => {
+  it('resets every rule to its own state and severity', async () => {
     const element = await render(
       ruleDefinitions(),
       200,
-      serverSettings({ severityOverrides: { 'csharp/weak-hash': 'Low', 'gone/rule': 'High' } }),
+      serverSettings({
+        severityOverrides: { 'csharp/weak-hash': 'Low', 'gone/rule': 'High' },
+        ruleStates: { 'csharp/weak-hash': 'Disabled', 'gone/rule': 'Disabled' },
+      }),
     );
+    const state = () =>
+      element.querySelector<HTMLSelectElement>('select[data-state="csharp/weak-hash"]')!;
     expect(severitySelect(element, 'csharp/weak-hash').dataset['value']).toBe('Low');
+    expect(state().value).toBe('Disabled');
 
     await click(button(element, 'Reset all to defaults'));
     expect(severitySelect(element, 'csharp/weak-hash').dataset['value']).toBe('');
-    await click(button(element, 'Save severities'));
+    expect(state().value).toBe('Enabled');
+    await click(button(element, 'Save rules'));
 
-    // Overrides of rules no loaded plugin lists are kept.
+    // Choices for rules no loaded plugin lists are kept.
     const request = http.expectOne('/api/admin/settings');
-    expect(request.request.body).toEqual({ severityOverrides: { 'gone/rule': 'High' } });
+    expect(request.request.body).toEqual({
+      ruleStates: { 'gone/rule': 'Disabled' },
+      severityOverrides: { 'gone/rule': 'High' },
+    });
     request.flush(serverSettings({ severityOverrides: { 'gone/rule': 'High' } }));
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
@@ -278,7 +344,7 @@ describe('RulesPageComponent', () => {
         queryParamsHandling: 'merge',
       });
       expect(navigate).toHaveBeenCalledWith([], {
-        queryParams: { q: null, severity: null, changed: null },
+        queryParams: { q: null, status: null, severity: null, changed: null },
         queryParamsHandling: 'merge',
       });
     });

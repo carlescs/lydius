@@ -23,7 +23,6 @@ public sealed class CSharpAnalyzerTests : IDisposable
         ("Async/Jobs.cs", "csharp/unobserved-task", Severity.Low),
         ("Async/Jobs.cs", "csharp/undisposed-local", Severity.Low),
         ("Data/Expressions.cs", "csharp/code-injection", Severity.High),
-        ("Data/OrderRepository.cs", "csharp/low-cohesion", Severity.Low),
         ("Data/OrderRepository.cs", "csharp/sql-injection", Severity.High),
         ("Data/OrderRepository.cs", "csharp/sql-injection", Severity.High),
         ("Jobs/Notifications.cs", "csharp/async-void", Severity.Medium),

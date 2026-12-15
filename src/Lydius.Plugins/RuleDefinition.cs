@@ -27,4 +27,10 @@ public sealed record RuleDefinition(
 
     /// <summary>Settings each project may change (<see cref="RuleParameterAttribute"/>).</summary>
     public IReadOnlyList<RuleParameterDefinition> Parameters { get; init; } = [];
+
+    /// <summary>
+    /// Whether the rule runs on projects that have not chosen (<see cref="LydiusRuleAttribute.EnabledByDefault"/>); when
+    /// false, a project runs it only once it turns it on (ADR 0069).
+    /// </summary>
+    public bool EnabledByDefault { get; init; } = true;
 }

@@ -8,17 +8,22 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Lydius.Rules.CSharp;
 
 /// <summary>
-/// Types whose LCOM4 (Lack of Cohesion of Methods: connected components of methods sharing fields or calls)
-/// exceeds the project's maximum (<c>max</c>, 1 by default): they likely mix unrelated responsibilities.
+/// Types whose LCOM4 (Lack of Cohesion of Methods, version 4) exceeds the project's maximum (<c>max</c>, 1 by default):
+/// they likely mix unrelated responsibilities. LCOM4 puts two methods in the same group when they use a common field,
+/// auto-property or primary-constructor parameter of the type, or one calls the other, and counts the groups: 1 means
+/// one cohesive whole, 2 or more means separate groups that could be separate types. Properties with a body count as
+/// methods when they use such state or another member. Constructors are left out; a type without methods or fields
+/// scores 0 and is never reported. Off by default: the server or a project turns it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,
     FindingKind.Sast,
     "Low cohesion (LCOM4)",
     Severity.Low,
-    "Types whose methods form multiple disconnected groups (LCOM4 above the maximum) likely mix unrelated responsibilities.",
-    HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
-    Group = "Architecture")]
+    "Types whose methods split into groups that share no field and never call each other: LCOM4 (the number of groups) above the project's maximum (1 unless the project sets another). Each group is a candidate for its own type.",
+    HelpUri = "https://en.wikipedia.org/wiki/Cohesion_(computer_science)",
+    Group = "Architecture",
+    EnabledByDefault = false)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

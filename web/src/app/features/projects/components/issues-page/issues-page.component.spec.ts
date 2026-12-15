@@ -32,7 +32,7 @@ describe('IssuesPageComponent', () => {
         latestAnalysis: analysisSummary({ id: 'a3', branchId: 'b-pr', branchName: 'feature/x' }),
       },
     ],
-    disabledRules: [],
+    ruleStates: {},
     ruleSettings: {},
   };
 

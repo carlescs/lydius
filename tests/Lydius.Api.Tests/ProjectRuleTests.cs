@@ -50,6 +50,23 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         }
     }
 
+    private static readonly string[] OffByDefault =
+        ["csharp/high-coupling", "csharp/low-cohesion", "typescript/high-coupling", "typescript/low-cohesion"];
+
+    /// <summary>Rule states as a client sends them.</summary>
+    private static Dictionary<string, string> States(params (string Rule, string State)[] states) =>
+        states.ToDictionary(s => s.Rule, s => s.State);
+
+    /// <summary>The rules off by default, plus <paramref name="also"/> and less <paramref name="but"/>, sorted.</summary>
+    private static string[] Off(string[]? also = null, string[]? but = null) =>
+        [.. OffByDefault.Concat(also ?? []).Except(but ?? []).Distinct().Order(StringComparer.Ordinal)];
+
+    private async Task<IReadOnlyList<string>> DisabledForCliAsync(string token)
+    {
+        using var cli = server.CreateClient(token);
+        return (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.DisabledRules;
+    }
+
     [Fact]
     public async Task Admins_turn_rules_off_and_on_again()
     {
@@ -57,21 +74,88 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
 
         var response = await admin.PatchAsJsonAsync(
-            $"/api/admin/projects/{id}", new { disabledRules = (string[])["secret/jwt", "csharp/weak-hash", "secret/jwt"] }, Ct);
+            $"/api/admin/projects/{id}", new { ruleStates = States(("secret/jwt", "Disabled"), ("csharp/weak-hash", "Disabled")) }, Ct);
         var detail = await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct);
-        using var cli = server.CreateClient(token);
-        var forCli = await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(["csharp/weak-hash", "secret/jwt"], detail!.DisabledRules);
-        Assert.Equal(["csharp/weak-hash", "secret/jwt"], forCli!.DisabledRules);
+        Assert.Equal(new RuleStates { ["csharp/weak-hash"] = RuleState.Disabled, ["secret/jwt"] = RuleState.Disabled }, detail!.RuleStates);
+        Assert.Equal(Off(also: ["csharp/weak-hash", "secret/jwt"]), await DisabledForCliAsync(token));
 
-        // Other fields leave the rules alone; an empty list turns every rule on.
+        // Other fields leave the rules alone; an empty map inherits every rule again.
         await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { repoUrl = "https://example.com/repo" }, Ct);
-        Assert.Equal(2, (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.DisabledRules.Count);
-        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = Array.Empty<string>() }, Ct);
-        Assert.Empty((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.DisabledRules);
+        Assert.Equal(2, (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.RuleStates.Count);
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { ruleStates = States() }, Ct);
+        Assert.Equal(OffByDefault, await DisabledForCliAsync(token));
     }
+
+    [Fact]
+    public async Task Rules_off_by_default_stay_off_until_a_project_turns_them_on()
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        var (_, otherToken) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+
+        var catalog = (await admin.GetFromJsonAsync<List<RuleDefinition>>("/api/rules", Ct))!;
+        Assert.Equal(OffByDefault, catalog.Where(r => !r.EnabledByDefault).Select(r => r.Id).Order(StringComparer.Ordinal));
+
+        // A new project chose nothing, and the CLI leaves those rules out.
+        Assert.Empty((await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.RuleStates);
+        Assert.Equal(OffByDefault, await DisabledForCliAsync(token));
+
+        // Turning one on reaches that project only.
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { ruleStates = States(("csharp/low-cohesion", "Enabled")) }, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(Off(but: ["csharp/low-cohesion"]), await DisabledForCliAsync(token));
+        Assert.Equal(OffByDefault, await DisabledForCliAsync(otherToken));
+
+        // Its findings are kept once it is on, and dropped while it is off.
+        var low = Finding("csharp/low-cohesion", FindingKind.Sast, Severity.Low, "Orders.cs");
+        var coupling = Finding("csharp/high-coupling", FindingKind.Sast, Severity.Low, "Orders.cs");
+        var turnedOn = await UploadAsync(token, "a1a1a1a", low, coupling);
+        var leftOff = await UploadAsync(otherToken, "a1a1a1a", low, coupling);
+        Assert.Equal(1, turnedOn.NewIssues + turnedOn.ExistingIssues);
+        Assert.Equal(0, leftOff.NewIssues + leftOff.ExistingIssues);
+    }
+
+    [Fact]
+    public async Task Server_wide_states_apply_to_projects_that_inherit()
+    {
+        var (inheriting, inheritingToken) = await server.CreateProjectAsync();
+        var (pinned, pinnedToken) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        await admin.PatchAsJsonAsync(
+            $"/api/admin/projects/{pinned}", new { ruleStates = States(("csharp/high-coupling", "Disabled"), ("secret/jwt", "Enabled")) }, Ct);
+
+        try
+        {
+            // A state equal to the rule's own default is not stored.
+            var response = await admin.PatchAsJsonAsync(
+                "/api/admin/settings",
+                new { ruleStates = States(("csharp/high-coupling", "Enabled"), ("csharp/low-cohesion", "Disabled"), ("secret/jwt", "Disabled")) },
+                Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var expected = new RuleStates { ["csharp/high-coupling"] = RuleState.Enabled, ["secret/jwt"] = RuleState.Disabled };
+            Assert.Equal(expected, (await response.Content.ReadFromJsonAsync<StatesOnly>(Ct))!.RuleStates);
+
+            // Projects show the server-wide states they inherit; one that chose keeps its choice.
+            var detail = (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{inheriting}", Ct))!;
+            Assert.Equal(expected, detail.DefaultRuleStates);
+            Assert.Empty(detail.RuleStates);
+            Assert.Equal(Off(also: ["secret/jwt"], but: ["csharp/high-coupling"]), await DisabledForCliAsync(inheritingToken));
+            Assert.Equal(OffByDefault, await DisabledForCliAsync(pinnedToken));
+
+            var unknown = await admin.PatchAsJsonAsync("/api/admin/settings", new { ruleStates = States(("csharp/no-such-rule", "Enabled")) }, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        }
+        finally
+        {
+            await admin.PatchAsJsonAsync("/api/admin/settings", new { ruleStates = States() }, Ct);
+        }
+
+        Assert.Equal(OffByDefault, await DisabledForCliAsync(inheritingToken));
+    }
+
+    private sealed record StatesOnly(RuleStates RuleStates);
 
     [Fact]
     public async Task Unknown_rules_are_rejected()
@@ -79,7 +163,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         var (id, _) = await server.CreateProjectAsync();
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
 
-        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = (string[])["csharp/no-such-rule"] }, Ct);
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { ruleStates = States(("csharp/no-such-rule", "Disabled")) }, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("csharp/no-such-rule", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
@@ -121,7 +205,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         Assert.Null(MaxOf((await otherCli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
 
         // Other fields leave them alone; values equal to the defaults are not stored.
-        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = (string[])["secret/jwt"] }, Ct);
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { ruleStates = States(("secret/jwt", "Disabled")) }, Ct);
         Assert.Equal(25, MaxOf((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.RuleSettings));
         await admin.PatchAsJsonAsync(
             $"/api/admin/projects/{id}",
@@ -160,18 +244,18 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         await using (var db = server.Database.CreateDbContext())
         {
             var project = await db.Projects.SingleAsync(p => p.Id == id, Ct);
-            project.DisabledRules = ["gone/rule"];
+            project.RuleStates = new RuleStates { ["gone/rule"] = RuleState.Disabled };
             project.RuleSettings = new RuleSettings { ["gone/rule"] = new() { ["level"] = JsonElement.Parse("2") } };
             await db.SaveChangesAsync(Ct);
         }
 
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
         var response = await admin.PatchAsJsonAsync(
-            $"/api/admin/projects/{id}", new { disabledRules = (string[])["gone/rule", "secret/jwt"], ruleSettings = MaxSetting(20) }, Ct);
+            $"/api/admin/projects/{id}", new { ruleStates = States(("secret/jwt", "Disabled")), ruleSettings = MaxSetting(20) }, Ct);
         var detail = (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!;
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(["gone/rule", "secret/jwt"], detail.DisabledRules);
+        Assert.Equal(new RuleStates { ["gone/rule"] = RuleState.Disabled, ["secret/jwt"] = RuleState.Disabled }, detail.RuleStates);
         Assert.Equal(2, detail.RuleSettings["gone/rule"]["level"].GetInt32());
         Assert.Equal(20, MaxOf(detail.RuleSettings));
     }
@@ -237,7 +321,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
     private async Task DisableAsync(Guid id, params string[] rules)
     {
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
-        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = rules }, Ct);
+        var response = await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { ruleStates = rules.ToDictionary(r => r, _ => "Disabled") }, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

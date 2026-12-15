@@ -20,8 +20,11 @@ public sealed class Project
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Ids of the rules turned off for this project (<see cref="RuleCatalog"/>); every other rule is on, new ones included.</summary>
-    public List<string> DisabledRules { get; set; } = [];
+    /// <summary>
+    /// The rules this project turned on or off, by catalog id (<see cref="RuleCatalog"/>); a rule left out inherits the
+    /// server-wide state, else its plugin's default (ADR 0069). Read through <c>RuleSelection</c>, never on its own.
+    /// </summary>
+    public RuleStates RuleStates { get; set; } = [];
 
     /// <summary>
     /// Glob patterns of paths left out of the analysis (ADR 0060): the CLI does not scan them, and the server drops

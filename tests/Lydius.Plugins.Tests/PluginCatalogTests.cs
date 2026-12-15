@@ -50,6 +50,33 @@ public sealed class PluginCatalogTests
     }
 
     [Fact]
+    public void Rules_are_on_by_default_unless_they_say_otherwise()
+    {
+        using var plugins = new TestPlugins();
+        plugins.Add("test.defaults", "Plugin_test_defaults", """
+            using Lydius.Core.Findings;
+            using Lydius.Plugins;
+
+            [assembly: LydiusPlugin("test.defaults", "Defaults", "For defaults.")]
+
+            [LydiusRule("test/on", FindingKind.Sast, "On", Severity.Low, "Finds nothing.")]
+            public sealed class OnRule;
+
+            [LydiusRule("test/on-explicitly", FindingKind.Sast, "On explicitly", Severity.Low, "Finds nothing.", EnabledByDefault = true)]
+            public sealed class OnExplicitlyRule;
+
+            [LydiusRule("test/off", FindingKind.Sast, "Off", Severity.Low, "Finds nothing.", EnabledByDefault = false)]
+            public sealed class OffRule;
+            """);
+
+        var plugin = Assert.Single(PluginCatalog.Read(plugins.Root).Plugins);
+
+        Assert.Equal(
+            [("test/off", false), ("test/on", true), ("test/on-explicitly", true)],
+            plugin.Rules.Select(r => (r.Id, r.EnabledByDefault)).OrderBy(r => r.Id, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Assemblies_without_the_plugin_attribute_are_dependencies()
     {
         using var plugins = new TestPlugins();

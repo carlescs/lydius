@@ -18,7 +18,7 @@ describe('ProjectSettingsComponent', () => {
     mainBranch: 'main',
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
-    disabledRules: [],
+    ruleStates: {},
     ruleSettings: {},
   };
 
@@ -143,7 +143,7 @@ describe('ProjectSettingsComponent', () => {
       name: 'alpha',
       repoUrl: 'https://github.com/acme/alpha',
       mainBranch: 'main',
-      disabledRules: [],
+      ruleStates: {},
       ruleSettings: {},
       activeBranchWindowDays: 7,
     });
@@ -165,7 +165,7 @@ describe('ProjectSettingsComponent', () => {
       name: 'alpha',
       repoUrl: 'https://github.com/acme/alpha',
       mainBranch: 'main',
-      disabledRules: [],
+      ruleStates: {},
       ruleSettings: {},
       activeBranchWindowDays: null,
     });
