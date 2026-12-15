@@ -35,7 +35,7 @@ import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
  *
  * Findings with the same rule, severity and message (the server marks them with `repeat` and keeps them together)
  * show as one issue: a row with the message and the number of locations, which opens to list the locations
- * (ADR 0071). Repeats start folded.
+ * (ADR 0072). Repeats start folded.
  */
 @Component({
   selector: 'app-findings-table',

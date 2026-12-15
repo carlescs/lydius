@@ -1,3 +1,4 @@
+using Lydius.Core.Analysis;
 using Lydius.Core.Rules;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
@@ -196,7 +197,7 @@ public sealed record FindingItem(
 /// <summary>
 /// Set on a finding when other findings of the same list have the same rule, severity and message (and, in the
 /// default order, the same newness): the list keeps them together, and the dashboard shows them as one issue in
-/// several places (ADR 0071).
+/// several places (ADR 0072).
 /// </summary>
 /// <param name="Key">Shared by the findings of the repeat; the same on every page of the list.</param>
 /// <param name="Count">How many findings of the whole filtered list (or of the opened group) it holds.</param>
@@ -385,13 +386,19 @@ public sealed record CoverageFilesPage(
 public sealed record CoverageFileDetail(CoverageFileItem File, IReadOnlyList<int[]> Lines, IReadOnlyList<int> ChangedLines, string Uncovered);
 
 /// <summary><c>GET /api/analyses/{id}/architecture</c>: the analysis's coupling and cohesion metrics.</summary>
+/// <param name="ModuleCycles">Modules that depend on each other, of the language asked for, whatever <c>q</c> matches (ADR 0071).</param>
+/// <param name="TypeCycles">Types that depend on each other, likewise.</param>
+/// <param name="Limits">The project's <c>high-coupling</c> and <c>low-cohesion</c> maximums, one entry per language.</param>
 public sealed record ArchitectureMetricsResponse(
     ArchitectureMetricsSummary? Summary,
     IReadOnlyList<UploadedModuleMetrics> Modules,
     IReadOnlyList<UploadedTypeMetrics> Types,
     int TotalTypes,
     int Page,
-    int PageSize);
+    int PageSize,
+    IReadOnlyList<DependencyCycle> ModuleCycles,
+    IReadOnlyList<DependencyCycle> TypeCycles,
+    IReadOnlyList<ArchitectureLimits> Limits);
 
 /// <summary><c>GET /api/analyses/{id}/architecture/graph</c>: full module/type nodes and dependency edges for diagrams.</summary>
 public sealed record ArchitectureGraphResponse(
@@ -399,4 +406,14 @@ public sealed record ArchitectureGraphResponse(
     IReadOnlyList<UploadedModuleMetrics> Modules,
     IReadOnlyList<UploadedTypeMetrics> Types,
     IReadOnlyList<UploadedArchitectureEdge> ModuleEdges,
-    IReadOnlyList<UploadedArchitectureEdge> TypeEdges);
+    IReadOnlyList<UploadedArchitectureEdge> TypeEdges,
+    IReadOnlyList<DependencyCycle> ModuleCycles,
+    IReadOnlyList<DependencyCycle> TypeCycles,
+    IReadOnlyList<ArchitectureLimits> Limits);
+
+/// <summary>
+/// The maximums a language's types are held to: the <c>max</c> of the project's <c>{language}/high-coupling</c> and
+/// <c>{language}/low-cohesion</c> rules, their defaults when the project sets none (ADR 0071). The dashboard colours
+/// types by them whether or not the rules run.
+/// </summary>
+public sealed record ArchitectureLimits(string Language, int MaxCoupling, int MaxLcom4);

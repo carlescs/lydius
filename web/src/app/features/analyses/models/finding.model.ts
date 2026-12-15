@@ -46,12 +46,12 @@ export interface FindingItem {
   readonly ruleGroup?: string | null;
   /**
    * Set when other findings of the list have the same rule, severity and message: the server keeps them together,
-   * and the table shows them as one issue with its places under it (ADR 0071).
+   * and the table shows them as one issue with its places under it (ADR 0072).
    */
   readonly repeat?: FindingRepeat | null;
 }
 
-/** One issue in several places of a findings list (ADR 0071). */
+/** One issue in several places of a findings list (ADR 0072). */
 export interface FindingRepeat {
   /** Shared by the findings of the repeat, on every page of the list. */
   readonly key: string;

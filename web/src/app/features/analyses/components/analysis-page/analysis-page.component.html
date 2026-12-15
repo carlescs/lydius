@@ -191,6 +191,7 @@
     } @else if (currentTab() === 'architecture') {
       <app-architecture-tab
         [analysisId]="analysisId()"
+        [projectId]="projectId()"
         [filter]="architectureFilter()"
         (filterChange)="applyArchitectureFilter($event)"
       />

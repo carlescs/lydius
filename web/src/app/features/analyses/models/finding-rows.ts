@@ -1,7 +1,7 @@
 import { FindingItem, FindingRepeat } from './finding.model';
 
 /**
- * A row of a findings table: a finding, or the header of one issue in several places (ADR 0071), which folds the
+ * A row of a findings table: a finding, or the header of one issue in several places (ADR 0072), which folds the
  * findings of the repeat (its places) under it.
  */
 export type FindingRow =

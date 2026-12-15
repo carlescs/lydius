@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lydius.Api.Dashboard;
 
 /// <summary>
-/// Marks the findings of a page that repeat one issue in several places (ADR 0071): the same rule, severity and
+/// Marks the findings of a page that repeat one issue in several places (ADR 0072): the same rule, severity and
 /// message as other findings of the whole list, which <see cref="FindingQueries.Sorted"/> keeps next to each other.
 /// </summary>
 internal static class FindingRepeats

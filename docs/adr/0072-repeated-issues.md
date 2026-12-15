@@ -1,4 +1,4 @@
-# 0071 — Repeated issues: one row per issue, its locations folded under it
+# 0072 — Repeated issues: one row per issue, its locations folded under it
 
 Date: 2026-12-15
 Status: Accepted (builds on ADR 0058; replaces the muted "repeat" rows of the findings table)

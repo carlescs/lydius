@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { analysisSummary } from '../../../../testing/fixtures';
 import { ProjectDetail } from '../../models/project.model';
 import { ArchitecturePageComponent } from './architecture-page.component';
@@ -63,11 +63,34 @@ describe('ArchitecturePageComponent', () => {
       totalTypes: 0,
       page: 1,
       pageSize: 50,
+      moduleCycles: [],
+      typeCycles: [],
+      limits: [],
     });
     await fixture.whenStable();
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('This analysis has no architecture metrics.');
+  });
+
+  it('keeps the diagrams in the query string and drops their defaults', () => {
+    const fixture = TestBed.createComponent(ArchitecturePageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const page = fixture.componentInstance as unknown as {
+      updateFilter(patch: Record<string, unknown>): void;
+    };
+
+    page.updateFilter({ view: 'treemap', node: undefined });
+    page.updateFilter({ view: 'graph', level: 'types', cycles: true });
+    page.updateFilter({ node: 'App.Core' });
+
+    expect(navigate.mock.calls.map(([, extras]) => extras?.queryParams)).toEqual([
+      expect.objectContaining({ view: 'treemap', node: null, level: undefined, cycles: undefined }),
+      expect.objectContaining({ view: null, level: 'types', cycles: 'true', node: undefined }),
+      expect.objectContaining({ node: 'App.Core', view: undefined }),
+    ]);
+    http.match(() => true);
   });
 });

@@ -240,8 +240,14 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)
 - [x] Projects and rule settings on the shared toolbar (ADR 0058)
 - [x] Grouping over the whole result on the server: group summaries, and a group's findings when opened (ADR 0058)
-- [x] Repeated issues: findings with the same rule, severity and message kept together and shown as one row whose locations fold under it (ADR 0071)
+- [x] Repeated issues: findings with the same rule, severity and message kept together and shown as one row whose locations fold under it (ADR 0072)
 - [ ] Dependencies page on the shared toolbar
+
+### Architecture
+- [x] Coupling (Ca, Ce, I) and cohesion (LCOM4) per type, and coupling, abstractness and distance per module, for C# and TypeScript/JavaScript; `high-coupling` and `low-cohesion` rules, off by default (ADR 0068, 0069)
+- [x] Dependency graph, main sequence and treemap on the analysis's and the project's Architecture tab (ADR 0068)
+- [x] Dependency cycles between modules and between types, computed on read; one colour system from the project's coupling and cohesion limits, with legends; the tab's search, language, diagram, level, selected node and "only cycles" in the query string; an inspector that lists dependencies and dependents and links to the findings (ADR 0071)
+- [ ] Focus on one node's neighbourhood; comparison with the previous analysis (new cycles, drift); trends over time
 
 ### Worker tasks
 - [x] Tasks page (`/tasks`) for the worker's scheduled jobs (advisory sync, retention cleanup): status, last run and result, next run, errors, and an overdue hint; the worker records each run in `scheduled_tasks` and tells the API with PostgreSQL `NOTIFY`, which pushes a `tasks` live update to open dashboards (ADR 0066)

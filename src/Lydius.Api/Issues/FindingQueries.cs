@@ -71,7 +71,7 @@ internal static class FindingQueries
     /// The order a dashboard list was asked for: <c>location</c> (path, then line), <c>rule</c>, or by default new
     /// first, then most severe. Each ends on the id, so paging is stable. Except by location, findings with the same
     /// rule and message come next to each other (and for the default, the same newness), so the dashboard can show
-    /// them as one issue in several places (<see cref="RepeatKey"/>, ADR 0071).
+    /// them as one issue in several places (<see cref="RepeatKey"/>, ADR 0072).
     /// </summary>
     public static IOrderedQueryable<FindingRecord> Sorted(this IQueryable<FindingRecord> findings, string? sort) =>
         sort switch

@@ -1,7 +1,7 @@
 # 0068 — Architecture metrics: coupling and cohesion
 
 Date: 2026-12-13
-Status: Accepted
+Status: Accepted (the dashboard charts were revised in ADR 0071)
 
 ## Context
 

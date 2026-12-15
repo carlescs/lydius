@@ -1,7 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
-import { ArchitectureFilter, ArchitectureTypeSort } from '../../models/architecture.model';
+import {
+  ArchitectureHealth,
+  cycleMembership,
+  HEALTH_COLORS,
+  languageLabel,
+  limitsFor,
+  moduleHealth,
+  typeHealth,
+  typeKey,
+} from '../../models/architecture-health';
+import {
+  ArchitectureFilter,
+  ArchitectureTypeSort,
+  ModuleMetrics,
+  TypeMetrics,
+} from '../../models/architecture.model';
 import { AnalysesService } from '../../services/analyses.service';
 import { ArchitectureDiagramsComponent } from '../architecture-diagrams/architecture-diagrams.component';
 
@@ -16,9 +31,15 @@ export const ARCHITECTURE_SORTS: readonly {
   { value: 'Name', label: 'Type name' },
 ];
 
+/** Only what the tables load by: changing the diagram, level or selected node must not reload them. */
+const sameListFilter = (a: ArchitectureFilter, b: ArchitectureFilter) =>
+  a.q === b.q && a.language === b.language && a.sort === b.sort && a.page === b.page;
+
 /**
- * Coupling and cohesion metrics of an analysis: summary tiles, module-level (namespace/directory)
- * coupling/abstractness/distance, and type-level coupling and LCOM4 cohesion.
+ * Coupling and cohesion metrics of an analysis: summary tiles, the diagrams, module-level (namespace/directory)
+ * coupling/abstractness/distance, and type-level coupling and LCOM4 cohesion. The search and language filter the
+ * diagrams and the tables; the tables mark what is in a dependency cycle and what is over the project's limits
+ * (ADR 0068, 0071).
  */
 @Component({
   selector: 'app-architecture-tab',
@@ -31,11 +52,71 @@ export class ArchitectureTabComponent {
   private readonly service = inject(AnalysesService);
 
   readonly analysisId = input.required<string>();
+  /** For links from the diagrams to the analysis's findings. */
+  readonly projectId = input<string | undefined>(undefined);
   readonly filter = input.required<ArchitectureFilter>();
   readonly filterChange = output<Partial<ArchitectureFilter>>();
 
   protected readonly sorts = ARCHITECTURE_SORTS;
-  protected readonly data = this.service.architecture(this.analysisId, this.filter);
+  private readonly listFilter = computed(() => this.filter(), { equal: sameListFilter });
+  protected readonly data = this.service.architecture(this.analysisId, this.listFilter);
+
+  private readonly moduleCycleOf = computed(() =>
+    cycleMembership(this.data.value()?.moduleCycles ?? []),
+  );
+  private readonly typeCycleOf = computed(() =>
+    cycleMembership(this.data.value()?.typeCycles ?? []),
+  );
+
+  /** How many modules and types are in a dependency cycle. */
+  protected readonly cycleCounts = computed(() => ({
+    cycles: this.data.value()?.moduleCycles.length ?? 0,
+    modules: this.moduleCycleOf().size,
+    typeCycles: this.data.value()?.typeCycles.length ?? 0,
+  }));
+
+  /** The limits the tables colour by, for the note under them. */
+  protected readonly limitNote = computed(() => {
+    const d = this.data.value();
+    if (!d) return '';
+    const languages = [...new Set(d.types.map((t) => t.language))].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    return languages
+      .map((l) => {
+        const limits = limitsFor(d.limits, l);
+        return `${languages.length > 1 ? languageLabel(l) + ': ' : ''}Ce up to ${limits.maxCoupling}, LCOM4 up to ${limits.maxLcom4}`;
+      })
+      .join(' · ');
+  });
+
+  protected moduleCycle(m: ModuleMetrics): number | undefined {
+    return this.moduleCycleOf().get(`${m.language}:${m.name}`);
+  }
+
+  protected typeCycle(t: TypeMetrics): number | undefined {
+    return this.typeCycleOf().get(`${t.language}:${typeKey(t)}`);
+  }
+
+  protected distanceColor(m: ModuleMetrics): string | null {
+    return this.colorOf(moduleHealth(m));
+  }
+
+  protected couplingColor(t: TypeMetrics): string | null {
+    const limits = limitsFor(this.data.value()?.limits ?? [], t.language);
+    if (t.efferentCoupling > limits.maxCoupling) return this.colorOf('over');
+    return typeHealth({ ...t, lcom4: 0 }, limits) === 'near' ? this.colorOf('near') : null;
+  }
+
+  protected cohesionColor(t: TypeMetrics): string | null {
+    const limits = limitsFor(this.data.value()?.limits ?? [], t.language);
+    return t.lcom4 > limits.maxLcom4 ? this.colorOf('over') : null;
+  }
+
+  /** A cell's left border colour; none when within limits. */
+  private colorOf(health: ArchitectureHealth): string | null {
+    return health === 'within' ? null : HEALTH_COLORS[health];
+  }
 
   protected readonly totalPages = computed(() => {
     const val = this.data.value();

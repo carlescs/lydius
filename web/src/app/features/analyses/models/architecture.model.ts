@@ -2,11 +2,39 @@ import { ArchitectureMetricsSummary } from '../../../models/analysis.model';
 
 export type ArchitectureTypeSort = 'Coupling' | 'Afferent' | 'Instability' | 'Cohesion' | 'Name';
 
+/** The diagram on show (`?view=`), the dependency graph by default. */
+export type ArchitectureView = 'graph' | 'main-sequence' | 'treemap';
+/** What the dependency graph draws (`?level=`), modules by default. */
+export type ArchitectureLevel = 'modules' | 'types';
+
+/**
+ * The architecture tab's query string (ADR 0006): `q` and `language` filter the diagrams and the tables alike; `view`,
+ * `level`, `node` (the selected module name or type key) and `cycles` (only what is in a dependency cycle) are the
+ * diagrams' own (ADR 0071).
+ */
 export interface ArchitectureFilter {
   readonly q?: string;
   readonly language?: string;
   readonly sort: ArchitectureTypeSort;
   readonly page: number;
+  readonly view?: ArchitectureView;
+  readonly level?: ArchitectureLevel;
+  readonly node?: string;
+  readonly cycles?: boolean;
+}
+
+/** Modules or types that depend on each other, directly or through one another (ADR 0071). */
+export interface DependencyCycle {
+  readonly language: string;
+  /** Module names or type keys (`Namespace::Name`), sorted. */
+  readonly members: readonly string[];
+}
+
+/** The project's `{language}/high-coupling` and `{language}/low-cohesion` maximums (ADR 0071). */
+export interface ArchitectureLimits {
+  readonly language: string;
+  readonly maxCoupling: number;
+  readonly maxLcom4: number;
 }
 
 export interface ModuleMetrics {
@@ -50,6 +78,9 @@ export interface ArchitectureMetricsResponse {
   readonly totalTypes: number;
   readonly page: number;
   readonly pageSize: number;
+  readonly moduleCycles: readonly DependencyCycle[];
+  readonly typeCycles: readonly DependencyCycle[];
+  readonly limits: readonly ArchitectureLimits[];
 }
 
 export interface ArchitectureGraphResponse {
@@ -58,4 +89,7 @@ export interface ArchitectureGraphResponse {
   readonly types: readonly TypeMetrics[];
   readonly moduleEdges: readonly ArchitectureEdge[];
   readonly typeEdges: readonly ArchitectureEdge[];
+  readonly moduleCycles: readonly DependencyCycle[];
+  readonly typeCycles: readonly DependencyCycle[];
+  readonly limits: readonly ArchitectureLimits[];
 }

@@ -523,7 +523,7 @@ internal static class DashboardEndpoints
             RuleGroup = RuleGroups.Of(rules, r.Item.Kind, r.Item.RuleId),
         }, r.RecordIsNew)).ToList();
 
-        // One issue in several places shows once, with its places under it (ADR 0071).
+        // One issue in several places shows once, with its places under it (ADR 0072).
         var items = await FindingRepeats.MarkAsync(query, page, FindingQueries.RepeatKeyFor(filter.Sort), id, ct);
 
         var facets = await FacetsAsync(counted, dismissed, rules, ct);

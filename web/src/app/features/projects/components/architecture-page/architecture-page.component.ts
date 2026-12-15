@@ -16,7 +16,9 @@ import { pageTitle } from '../../../../services/page-title';
 import { ArchitectureTabComponent } from '../../../analyses/components/architecture-tab/architecture-tab.component';
 import {
   ArchitectureFilter,
+  ArchitectureLevel,
   ArchitectureTypeSort,
+  ArchitectureView,
 } from '../../../analyses/models/architecture.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
@@ -31,9 +33,13 @@ const VALID_SORTS: readonly ArchitectureTypeSort[] = [
 
 const toSort = (value: unknown): ArchitectureTypeSort =>
   VALID_SORTS.find((s) => s === value) ?? 'Coupling';
+const toView = (value: unknown): ArchitectureView | undefined =>
+  value === 'main-sequence' || value === 'treemap' ? value : undefined;
+const toLevel = (value: unknown): ArchitectureLevel | undefined =>
+  value === 'types' ? value : undefined;
 
 /**
- * `/projects/:projectId/architecture?branch=…&q=…&language=…&sort=…&page=…`:
+ * `/projects/:projectId/architecture?branch=…&q=…&language=…&sort=…&page=…&view=…&level=…&node=…&cycles=true`:
  * the architecture tab of a project: coupling and cohesion diagrams and metrics from the latest
  * analysis of a branch (the main branch by default).
  */
@@ -64,6 +70,11 @@ export class ArchitecturePageComponent {
   readonly language = input<string | undefined>();
   readonly sort = input('Coupling', { transform: toSort });
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
+  /** The diagrams' state (ADR 0071). */
+  readonly view = input(undefined, { transform: toView });
+  readonly level = input(undefined, { transform: toLevel });
+  readonly node = input<string | undefined>();
+  readonly cycles = input(false, { transform: booleanAttribute });
 
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
@@ -84,10 +95,14 @@ export class ArchitecturePageComponent {
     language: this.language(),
     sort: this.sort(),
     page: this.page(),
+    view: this.view(),
+    level: this.level(),
+    node: this.node() || undefined,
+    cycles: this.cycles() || undefined,
   }));
 
   protected selectBranch(name: string): void {
-    this.updateQuery({ branch: name, page: null });
+    this.updateQuery({ branch: name, page: null, node: null });
   }
 
   protected toggleAllBranches(all: boolean): void {
@@ -100,6 +115,18 @@ export class ArchitecturePageComponent {
       language: patch.language === undefined && 'language' in patch ? null : patch.language,
       sort: patch.sort === 'Coupling' ? null : patch.sort,
       page: patch.page === undefined ? undefined : patch.page <= 1 ? null : patch.page,
+      view: !('view' in patch)
+        ? undefined
+        : patch.view && patch.view !== 'graph'
+          ? patch.view
+          : null,
+      level: !('level' in patch)
+        ? undefined
+        : patch.level && patch.level !== 'modules'
+          ? patch.level
+          : null,
+      node: !('node' in patch) ? undefined : (patch.node ?? null),
+      cycles: !('cycles' in patch) ? undefined : patch.cycles ? 'true' : null,
     });
   }
 

@@ -1,6 +1,9 @@
 using Lydius.Api.Analyses;
+using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
+using Lydius.Core.Rules;
 using Lydius.Data;
+using Lydius.Plugins;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lydius.Api.Dashboard;
@@ -14,9 +17,11 @@ internal enum ArchitectureTypeSort
     Name,
 }
 
-/// <summary>An analysis's coupling and cohesion metrics for the dashboard.</summary>
+/// <summary>An analysis's coupling and cohesion metrics for the dashboard (ADR 0068, 0071).</summary>
 internal static class ArchitectureEndpoints
 {
+    private static readonly string[] Languages = ["csharp", "typescript"];
+
     public static RouteGroupBuilder MapArchitectureEndpoints(this RouteGroupBuilder api)
     {
         api.MapGet("/analyses/{id:guid}/architecture", GetArchitectureAsync);
@@ -35,6 +40,7 @@ internal static class ArchitectureEndpoints
         Guid id,
         [AsParameters] ArchitectureQuery query,
         LydiusDbContext db,
+        IRuleRegistry rules,
         CancellationToken ct)
     {
         var row = await db.Analyses
@@ -43,6 +49,7 @@ internal static class ArchitectureEndpoints
             .Select(a => new
             {
                 Analysis = a,
+                a.Branch!.Project!.RuleSettings,
                 Content = a.ArchitectureMetricsBlob == null ? null : a.ArchitectureMetricsBlob.Content,
             })
             .SingleOrDefaultAsync(ct);
@@ -53,22 +60,30 @@ internal static class ArchitectureEndpoints
         }
 
         var summary = AnalysisArchitecture.Summary(row.Analysis);
+        var limits = LimitsOf(rules, row.RuleSettings);
         if (row.Content is null)
         {
-            return Results.Ok(new ArchitectureMetricsResponse(summary, [], [], 0, 1, DashboardEndpoints.DefaultPageSize));
+            return Results.Ok(new ArchitectureMetricsResponse(summary, [], [], 0, 1, DashboardEndpoints.DefaultPageSize, [], [], limits));
         }
 
         var metrics = ArchitectureJson.Deserialize(row.Content);
 
         IEnumerable<UploadedModuleMetrics> modules = metrics.Modules;
         IEnumerable<UploadedTypeMetrics> types = metrics.Types;
+        IEnumerable<UploadedArchitectureEdge> moduleEdges = metrics.ModuleEdges ?? [];
+        IEnumerable<UploadedArchitectureEdge> typeEdges = metrics.TypeEdges ?? [];
 
         if (!string.IsNullOrWhiteSpace(query.Language))
         {
             var lang = query.Language.Trim();
             modules = modules.Where(m => string.Equals(m.Language, lang, StringComparison.OrdinalIgnoreCase));
             types = types.Where(t => string.Equals(t.Language, lang, StringComparison.OrdinalIgnoreCase));
+            moduleEdges = moduleEdges.Where(e => string.Equals(e.Language, lang, StringComparison.OrdinalIgnoreCase));
+            typeEdges = typeEdges.Where(e => string.Equals(e.Language, lang, StringComparison.OrdinalIgnoreCase));
         }
+
+        var moduleCycles = DependencyCycles.Find(moduleEdges);
+        var typeCycles = DependencyCycles.Find(typeEdges);
 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
@@ -106,13 +121,17 @@ internal static class ArchitectureEndpoints
             pagedTypes,
             typeList.Count,
             number,
-            size));
+            size,
+            moduleCycles,
+            typeCycles,
+            limits));
     }
 
     private static async Task<IResult> GetArchitectureGraphAsync(
         Guid id,
         string? language,
         LydiusDbContext db,
+        IRuleRegistry rules,
         CancellationToken ct)
     {
         var row = await db.Analyses
@@ -121,6 +140,7 @@ internal static class ArchitectureEndpoints
             .Select(a => new
             {
                 Analysis = a,
+                a.Branch!.Project!.RuleSettings,
                 Content = a.ArchitectureMetricsBlob == null ? null : a.ArchitectureMetricsBlob.Content,
             })
             .SingleOrDefaultAsync(ct);
@@ -131,9 +151,10 @@ internal static class ArchitectureEndpoints
         }
 
         var summary = AnalysisArchitecture.Summary(row.Analysis);
+        var limits = LimitsOf(rules, row.RuleSettings);
         if (row.Content is null)
         {
-            return Results.Ok(new ArchitectureGraphResponse(summary, [], [], [], []));
+            return Results.Ok(new ArchitectureGraphResponse(summary, [], [], [], [], [], [], limits));
         }
 
         var metrics = ArchitectureJson.Deserialize(row.Content);
@@ -151,11 +172,33 @@ internal static class ArchitectureEndpoints
             typeEdges = typeEdges.Where(e => string.Equals(e.Language, lang, StringComparison.OrdinalIgnoreCase));
         }
 
+        var moduleEdgeList = moduleEdges.ToList();
+        var typeEdgeList = typeEdges.ToList();
         return Results.Ok(new ArchitectureGraphResponse(
             summary,
             modules.ToList(),
             types.ToList(),
-            moduleEdges.ToList(),
-            typeEdges.ToList()));
+            moduleEdgeList,
+            typeEdgeList,
+            DependencyCycles.Find(moduleEdgeList),
+            DependencyCycles.Find(typeEdgeList),
+            limits));
     }
+
+    /// <summary>
+    /// Each language's <c>high-coupling</c> and <c>low-cohesion</c> maximums: the project's values, else the rules' defaults
+    /// (25 and 1 when a plugin is missing).
+    /// </summary>
+    internal static IReadOnlyList<ArchitectureLimits> LimitsOf(IRuleRegistry rules, RuleSettings? settings) =>
+    [
+        .. Languages.Select(language => new ArchitectureLimits(
+            language,
+            Maximum(rules, settings, $"{language}/high-coupling", 25),
+            Maximum(rules, settings, $"{language}/low-cohesion", 1))),
+    ];
+
+    private static int Maximum(IRuleRegistry rules, RuleSettings? settings, string ruleId, int fallback) =>
+        rules.Find(ruleId) is { } rule
+            ? new RuleParameters(rule.Parameters, settings?.For(ruleId)).GetInt32("max", fallback)
+            : fallback;
 }
