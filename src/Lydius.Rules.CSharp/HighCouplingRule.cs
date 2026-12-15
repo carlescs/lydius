@@ -15,6 +15,7 @@ namespace Lydius.Rules.CSharp;
 /// <c>object</c>), type parameters and the type itself are left out, and so is what nested types use in their own
 /// bodies. A generic type counts its definition and its arguments: <c>List&lt;Order&gt;</c> is <c>List&lt;T&gt;</c>
 /// and <c>Order</c>.
+/// Off by default: projects turn it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,
@@ -23,7 +24,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Low,
     "Classes, structs, records and interfaces that use too many distinct types: efferent coupling (Ce) above the project's maximum (25 unless the project sets another). Framework types count; keyword types such as string and int do not.",
     HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
-    Group = "Architecture")]
+    Group = "Architecture",
+    EnabledByDefault = false)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

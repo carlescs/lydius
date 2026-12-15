@@ -98,7 +98,16 @@
                         (change)="toggle(rule.id, $any($event.target).checked)"
                       />
                       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="text-sm font-medium">{{ rule.name }}</span>
+                        <span class="flex flex-wrap items-center gap-2">
+                          <span class="text-sm font-medium">{{ rule.name }}</span>
+                          @if (rule.enabledByDefault === false) {
+                            <span
+                              class="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-fg-muted"
+                              title="Runs only on projects that turn it on"
+                              >Off by default</span
+                            >
+                          }
+                        </span>
                         <code class="sub break-all">{{ rule.id }}</code>
                         <span class="sub">{{ rule.description }}</span>
                       </span>

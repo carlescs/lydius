@@ -73,6 +73,49 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         Assert.Empty((await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.DisabledRules);
     }
 
+    private static readonly string[] OffByDefault =
+        ["csharp/high-coupling", "csharp/low-cohesion", "typescript/high-coupling", "typescript/low-cohesion"];
+
+    [Fact]
+    public async Task Rules_off_by_default_stay_off_until_a_project_turns_them_on()
+    {
+        var (id, token) = await server.CreateProjectAsync();
+        var (_, otherToken) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        using var cli = server.CreateClient(token);
+        using var otherCli = server.CreateClient(otherToken);
+
+        var catalog = (await admin.GetFromJsonAsync<List<RuleDefinition>>("/api/rules", Ct))!;
+        Assert.Equal(OffByDefault, catalog.Where(r => !r.EnabledByDefault).Select(r => r.Id).Order(StringComparer.Ordinal));
+
+        // A new project lists them as off, for the dashboard and for the CLI.
+        Assert.Equal(OffByDefault, (await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.DisabledRules);
+        Assert.Equal(OffByDefault, (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.DisabledRules);
+
+        // Leaving one out of the list turns it on for that project only; the project stores the choice apart.
+        var response = await admin.PatchAsJsonAsync(
+            $"/api/admin/projects/{id}", new { disabledRules = (string[])["csharp/high-coupling", "secret/jwt", "typescript/high-coupling", "typescript/low-cohesion"] }, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            ["csharp/high-coupling", "secret/jwt", "typescript/high-coupling", "typescript/low-cohesion"],
+            (await cli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.DisabledRules);
+        Assert.Equal(OffByDefault, (await otherCli.GetFromJsonAsync<ProjectRulesResponse>("/api/project/rules", Ct))!.DisabledRules);
+        await using (var db = server.Database.CreateDbContext())
+        {
+            var stored = await db.Projects.Where(p => p.Id == id).Select(p => new { p.DisabledRules, p.EnabledRules }).SingleAsync(Ct);
+            Assert.Equal(["secret/jwt"], stored.DisabledRules);
+            Assert.Equal(["csharp/low-cohesion"], stored.EnabledRules);
+        }
+
+        // Its findings are kept once it is on, and dropped while it is off.
+        var low = Finding("csharp/low-cohesion", FindingKind.Sast, Severity.Low, "Orders.cs");
+        var coupling = Finding("csharp/high-coupling", FindingKind.Sast, Severity.Low, "Orders.cs");
+        var turnedOn = await UploadAsync(token, "a1a1a1a", low, coupling);
+        var leftOff = await UploadAsync(otherToken, "a1a1a1a", low, coupling);
+        Assert.Equal(1, turnedOn.NewIssues + turnedOn.ExistingIssues);
+        Assert.Equal(0, leftOff.NewIssues + leftOff.ExistingIssues);
+    }
+
     [Fact]
     public async Task Unknown_rules_are_rejected()
     {

@@ -90,8 +90,8 @@ public sealed record UploadedModuleMetrics(
 /// <param name="Line">1-based start line of the type declaration.</param>
 /// <param name="Language">Language identifier (e.g. "csharp", "typescript").</param>
 /// <param name="Kind">Type kind (e.g. "class", "interface", "struct", "record").</param>
-/// <param name="MethodCount">Number of methods/constructors analyzed for cohesion.</param>
-/// <param name="FieldCount">Number of fields/auto-properties analyzed for cohesion.</param>
+/// <param name="MethodCount">Number of methods (constructors left out; in C#, properties with a body that use state or another member) analyzed for cohesion.</param>
+/// <param name="FieldCount">Number of fields, auto-properties and (C#) primary-constructor parameters analyzed for cohesion.</param>
 /// <param name="AfferentCoupling">Ca: distinct types in the workspace that depend on this type.</param>
 /// <param name="EfferentCoupling">Ce: distinct non-primitive types referenced by this type.</param>
 /// <param name="Instability">I = Ce / (Ca + Ce), 0.0 when Ca + Ce == 0.</param>

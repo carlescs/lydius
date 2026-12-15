@@ -29,4 +29,10 @@ public sealed class LydiusRuleAttribute(string id, FindingKind kind, string name
     /// lists related rules together; rules without one are listed after the groups (ADR 0051).
     /// </summary>
     public string? Group { get; init; }
+
+    /// <summary>
+    /// Whether the rule runs on a project that has not chosen (true, the default). A rule that is false runs only on the
+    /// projects that turn it on, for checks too opinionated or noisy to impose on every project (ADR 0069).
+    /// </summary>
+    public bool EnabledByDefault { get; init; } = true;
 }

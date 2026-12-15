@@ -133,6 +133,15 @@ describe('RulesPageComponent', () => {
     expect(rows[5].textContent).toContain('Per advisory');
   });
 
+  it('marks the rules that are off by default', async () => {
+    const element = await render(ruleDefinitions());
+
+    const marked = [...element.querySelectorAll('tbody tr')]
+      .filter((row) => row.textContent?.includes('Off by default'))
+      .map((row) => row.querySelector('code')?.textContent);
+    expect(marked).toEqual(['csharp/cognitive-complexity']);
+  });
+
   it('lists the plugins and the ones left out', async () => {
     const element = await render(ruleDefinitions());
 

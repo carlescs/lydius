@@ -41,6 +41,11 @@ export interface RuleDefinition {
   /** The group the rule belongs to within its plugin (ADR 0051); null when it has none. */
   readonly group: string | null;
   readonly parameters: readonly RuleParameterDefinition[];
+  /**
+   * Whether the rule runs on projects that have not chosen (ADR 0069). A rule off by default runs only on the
+   * projects that turn it on; projects list it in `disabledRules` until then. Missing from older servers (on).
+   */
+  readonly enabledByDefault?: boolean;
 }
 
 /** A project's parameter values: rule id → parameter name → value. Missing values take the default. */

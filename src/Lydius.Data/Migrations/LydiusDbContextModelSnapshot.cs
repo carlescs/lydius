@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213191127_AddArchitectureMetrics";
+    public override string LastMigrationId => "20261215054214_AddProjectEnabledRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -617,6 +617,10 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<List<string>>("DisabledRules")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<List<string>>("EnabledRules")
                     .IsRequired()
                     .HasColumnType("text[]");
 

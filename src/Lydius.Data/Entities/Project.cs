@@ -20,8 +20,15 @@ public sealed class Project
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Ids of the rules turned off for this project (<see cref="RuleCatalog"/>); every other rule is on, new ones included.</summary>
+    /// <summary>
+    /// Ids of the rules on by default that this project turned off (<see cref="RuleCatalog"/>); every other rule on by default
+    /// runs, new ones included. What clients see is <c>RuleSelection.DisabledRules</c>, which adds the rules off by default
+    /// that are not in <see cref="EnabledRules"/> (ADR 0069).
+    /// </summary>
     public List<string> DisabledRules { get; set; } = [];
+
+    /// <summary>Ids of the rules off by default that this project turned on (ADR 0069); the others stay off.</summary>
+    public List<string> EnabledRules { get; set; } = [];
 
     /// <summary>
     /// Glob patterns of paths left out of the analysis (ADR 0060): the CLI does not scan them, and the server drops

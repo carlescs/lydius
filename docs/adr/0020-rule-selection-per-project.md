@@ -10,7 +10,7 @@ Every scan ran every built-in rule. Teams need to turn off rules that do not fit
 
 - **A rule catalog in `Lydius.Core`** (`RuleCatalog`): id, kind, name, description, default severity and help link of each built-in rule. The API lists it without loading the analyzers (Roslyn stays out of the API image); the analyzers' tests check that their rules match the catalog (ids, severities, help links).
 - **Dependency advisories are one entry**, `sca/vulnerable-dependency`: SCA findings carry the advisory id as their rule id, so they are turned off together.
-- **Projects store the rules turned off** (`projects.DisabledRules`, `text[]`), not the ones turned on, so new rules run everywhere by default. Ids not in the catalog are rejected.
+- **Projects store the rules turned off** (`projects.DisabledRules`, `text[]`), not the ones turned on, so new rules run everywhere by default. Ids not in the catalog are rejected. (Amended by ADR 0069: rules may be off by default; projects store the ones of those they turn on in `projects.EnabledRules`, and the API's `disabledRules` lists both kinds of rules that are off.)
 - **Endpoints**
   - `GET /api/rules` (signed-in user or admin key): the catalog.
   - `GET /api/projects/{id}` returns `disabledRules`; `PATCH /api/admin/projects/{id}` takes `disabledRules`, which replaces the list (`[]` turns every rule on).

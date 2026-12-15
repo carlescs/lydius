@@ -80,6 +80,15 @@ describe('ProjectRulesComponent', () => {
     expect(button('Save rules').disabled).toBe(true);
   });
 
+  it('marks the rules that are off by default', () => {
+    const marked = [...element.querySelectorAll('label')]
+      .filter((label) => label.textContent?.includes('Off by default'))
+      .map((label) => label.querySelector('input')?.dataset['rule']);
+    expect(marked).toEqual(['csharp/cognitive-complexity']);
+    // The project turned it on: the server leaves it out of disabledRules.
+    expect(checkbox('csharp/cognitive-complexity').checked).toBe(true);
+  });
+
   it('saves the rules turned off', async () => {
     const saved = vi.fn();
     fixture.componentInstance.saved.subscribe(saved);

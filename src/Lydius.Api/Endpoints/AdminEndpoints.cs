@@ -21,7 +21,8 @@ internal static class AdminEndpoints
 
     /// <summary>
     /// Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.
-    /// <c>DisabledRules</c> replaces the list of rules turned off (catalog ids); an empty list turns every rule on.
+    /// <c>DisabledRules</c> replaces the list of rules that are off (catalog ids), rules off by default included: leaving one
+    /// of those out turns it on (ADR 0069); an empty list turns every rule on.
     /// <c>RuleSettings</c> replaces the values of rule parameters (rule id → parameter → value), checked against the plugins'
     /// parameter definitions; values equal to a default are not stored (ADR 0040).
     /// <c>ActiveBranchWindowDays</c> overrides the global window (<c>0</c> shows all); <c>ClearActiveBranchWindowDays</c> resets to the global default.
@@ -167,7 +168,7 @@ internal static class AdminEndpoints
         project.Name = name;
         project.RepoUrl = repoUrl;
         project.MainBranch = mainBranch;
-        ApplyRules(project, request, ruleSettings);
+        ApplyRules(project, request, ruleSettings, rules);
         if (severityOverrides is not null)
         {
             project.SeverityOverrides = severityOverrides;
@@ -182,7 +183,7 @@ internal static class AdminEndpoints
             project.Name,
             project.RepoUrl,
             project.MainBranch,
-            project.DisabledRules,
+            RuleSelection.DisabledRules(rules, project.DisabledRules, project.EnabledRules),
             project.RuleSettings,
             project.ActiveBranchWindowDays,
             project.QualityGate,
@@ -227,7 +228,7 @@ internal static class AdminEndpoints
         UpdateProjectRequest request, Project project, IRuleRegistry rules)
     {
         if (request.DisabledRules is not null
-            && RuleSettingsValidator.ValidateDisabledRules(rules, request.DisabledRules!, project.DisabledRules) is { } disabledErrors)
+            && RuleSettingsValidator.ValidateDisabledRules(rules, request.DisabledRules!, [.. project.DisabledRules, .. project.EnabledRules]) is { } disabledErrors)
         {
             return (null, disabledErrors);
         }
@@ -287,11 +288,11 @@ internal static class AdminEndpoints
     }
 
     /// <summary>Applies the validated rule and quality gate changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
-    private static void ApplyRules(Project project, UpdateProjectRequest request, RuleSettings? ruleSettings)
+    private static void ApplyRules(Project project, UpdateProjectRequest request, RuleSettings? ruleSettings, IRuleRegistry rules)
     {
         if (request.DisabledRules is not null)
         {
-            project.DisabledRules = [.. request.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+            (project.DisabledRules, project.EnabledRules) = RuleSelection.Split(rules, request.DisabledRules, project.EnabledRules);
         }
 
         if (ruleSettings is not null)

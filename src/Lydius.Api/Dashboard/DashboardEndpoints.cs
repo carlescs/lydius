@@ -196,6 +196,7 @@ internal static class DashboardEndpoints
         bool? includeAllBranches,
         LydiusDbContext db,
         TimeProvider time,
+        IRuleRegistry rules,
         CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
@@ -255,7 +256,7 @@ internal static class DashboardEndpoints
             project.MainBranch,
             project.CreatedAt,
             ordered,
-            project.DisabledRules,
+            RuleSelection.DisabledRules(rules, project.DisabledRules, project.EnabledRules),
             project.RuleSettings,
             totalBranchCount,
             project.ActiveBranchWindowDays,
@@ -551,7 +552,7 @@ internal static class DashboardEndpoints
         var analysis = await db.Analyses
             .AsNoTracking()
             .Where(a => a.Id == id)
-            .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules, a.Branch.Project.AnalysisExclusions })
+            .Select(a => new { a.BaselineAnalysisId, a.Branch!.Project!.DisabledRules, a.Branch.Project.EnabledRules, a.Branch.Project.AnalysisExclusions })
             .SingleOrDefaultAsync(ct);
         if (analysis is null)
         {
@@ -564,7 +565,7 @@ internal static class DashboardEndpoints
             return Results.Ok(new PagedResult<FindingItem>([], 0, pageNumber, size));
         }
 
-        var scope = new AnalysisScope(analysis.DisabledRules, analysis.AnalysisExclusions);
+        var scope = new AnalysisScope(RuleSelection.DisabledRules(rules, analysis.DisabledRules, analysis.EnabledRules), analysis.AnalysisExclusions);
         var fixedFindings = (await db.Findings
                 .AsNoTracking()
                 .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))

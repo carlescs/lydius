@@ -13,6 +13,7 @@ namespace Lydius.Rules.TypeScript;
 /// <c>Component</c>), the other type names it mentions (local and global types such as <c>HTMLElement</c>) and the
 /// classes it constructs with <c>new</c>; common built-ins (<c>Promise</c>, <c>Map</c>, <c>Partial</c>, ...), type
 /// parameters and the type itself are left out.
+/// Off by default: projects turn it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,
@@ -21,7 +22,8 @@ namespace Lydius.Rules.TypeScript;
     Severity.Low,
     "Classes and interfaces that use too many distinct imports and types: efferent coupling (Ce) above the project's maximum (25 unless the project sets another). Imported functions and decorators count too.",
     HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
-    Group = "Architecture")]
+    Group = "Architecture",
+    EnabledByDefault = false)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,
