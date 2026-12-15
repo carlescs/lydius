@@ -305,6 +305,8 @@ public sealed class RuleTests
         // Architecture: high efferent coupling and low cohesion (LCOM4)
         { "csharp/high-coupling", """namespace N { class T1{} class T2{} class T3{} class T4{} class T5{} class T6{} class T7{} class T8{} class T9{} class T10{} class T11{} class T12{} class T13{} class T14{} class T15{} class T16{} class T17{} class T18{} class T19{} class T20{} class T21{} class T22{} class T23{} class T24{} class T25{} class T26{} class C { T1? a; T2? b; T3? c; T4? d; T5? e; T6? f; T7? g; T8? h; T9? i; T10? j; T11? k; T12? l; T13? m; T14? n; T15? o; T16? p; T17? q; T18? r; T19? s; T20? t; T21? u; T22? v; T23? w; T24? x; T25? y; T26? z; } }""" },
         { "csharp/low-cohesion", """namespace N { class C { int _a; int _b; int GetA() => _a; int GetB() => _b; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C(int a, int b) { int GetA() => a; int GetB() => b; } }""" },
+        { "csharp/low-cohesion", """namespace N { record R(int X, int Y) { int Twice() => X * 2; int Half() => Y / 2; } }""" },
     };
 
     public static TheoryData<string, string> NearMisses => new()
@@ -611,6 +613,12 @@ public sealed class RuleTests
         { "csharp/high-coupling", """namespace N { class A {} class B {} class C { A? _a; B? _b; string _s = ""; int _n; } }""" },
         { "csharp/low-cohesion", """namespace N { class C { int _a; int GetA() => _a; int DoubleA() => GetA() * 2; } }""" },
         { "csharp/low-cohesion", """namespace N { record Dto(int X, int Y); }""" },
+        { "csharp/low-cohesion", """namespace N { class C(int a, int b) { int _x; int GetA() => a + _x; int GetB() => b + _x; int Sum() => a + b; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C(int a) { int _x; int Both() => a + _x; int GetA() => a; int GetX() => _x; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C { int _a; int A => _a; int GetA() => _a; int Twice() => A * 2; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C { int _a; string Kind => "c"; int GetA() => _a; int Twice() => _a * 2; } }""" },
+        { "csharp/low-cohesion", """namespace N { class C { int _a; T Make<T>() where T : new() { _a++; return new T(); } int GetA() { Make<object>(); return _a; } int Count() { Make<object>(); return 1; } } }""" },
+        { "csharp/low-cohesion", """namespace N { record R(int X, int Y) { int Sum() => X + Y; int Twice() => X * 2; } }""" },
     };
 
     [Theory]
