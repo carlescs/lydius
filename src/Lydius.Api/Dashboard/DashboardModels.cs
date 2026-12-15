@@ -191,7 +191,18 @@ public sealed record FindingItem(
     bool IsNew,
     IssueDismissal? Dismissal = null,
     Guid? AnalysisId = null,
-    string? RuleGroup = null);
+    string? RuleGroup = null,
+    FindingRepeat? Repeat = null);
+
+/// <summary>
+/// Set on a finding when other findings of the same list have the same rule, severity and message (and, in the
+/// default order, the same newness): the list keeps them together, and the dashboard shows them as one issue in
+/// several places (ADR 0072).
+/// </summary>
+/// <param name="Key">Shared by the findings of the repeat; the same on every page of the list.</param>
+/// <param name="Count">How many findings of the whole filtered list (or of the opened group) it holds.</param>
+/// <param name="NewCount">How many of those are new in the listed analysis.</param>
+public sealed record FindingRepeat(string Key, int Count, int NewCount);
 
 /// <summary>One finding with the code around it, for its page in the dashboard.</summary>
 /// <param name="EndLine">Last line when the finding spans several.</param>

@@ -509,18 +509,22 @@ internal static class DashboardEndpoints
                 Item = new FindingItem(
                     f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri,
                     f.IsNew && f.AnalysisId == id, null, f.AnalysisId == id ? null : f.AnalysisId),
+                RecordIsNew = f.IsNew,
                 Dismissal = db.Issues
                     .Where(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint)
                     .Select(i => new DismissalRow(i.Status, i.DismissalComment, i.DismissedBy, i.DismissedAt))
                     .FirstOrDefault(),
             })
             .ToListAsync(ct);
-        var items = rows.Select(r => r.Item with
+        var page = rows.Select(r => (Item: r.Item with
         {
             HelpUri = r.Item.HelpUri ?? rules.DefaultHelpUri(r.Item.Kind, r.Item.RuleId),
             Dismissal = r.Dismissal?.ToContract(),
             RuleGroup = RuleGroups.Of(rules, r.Item.Kind, r.Item.RuleId),
-        }).ToList();
+        }, r.RecordIsNew)).ToList();
+
+        // One issue in several places shows once, with its places under it (ADR 0072).
+        var items = await FindingRepeats.MarkAsync(query, page, FindingQueries.RepeatKeyFor(filter.Sort), id, ct);
 
         var facets = await FacetsAsync(counted, dismissed, rules, ct);
         return Results.Ok(new FindingsPage(items, await query.CountAsync(ct), pageNumber, size, facets, null, groupedBy));

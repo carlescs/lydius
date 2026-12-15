@@ -356,6 +356,49 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Findings_with_the_same_rule_and_message_come_together_as_one_repeated_issue()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var analysisId = (await UploadAsync(token, "main", "c3c3c3c",
+            CodeFinding("csharp/async", "Blocks.", "src/c.cs"),
+            CodeFinding("csharp/x", "Other rule.", "src/b.cs"),
+            CodeFinding("csharp/async", "Blocks.", "src/a.cs"),
+            CodeFinding("csharp/async", "Blocks elsewhere.", "src/b.cs"),
+            CodeFinding("csharp/async", "Blocks.", "src/b.cs"))).AnalysisId;
+
+        var all = await GetFindingsAsync(analysisId, "");
+        var firstPage = await GetFindingsAsync(analysisId, "?pageSize=2");
+        var secondPage = await GetFindingsAsync(analysisId, "?pageSize=2&page=2");
+        var byRule = await GetFindingsAsync(analysisId, "?sort=rule");
+        var byLocation = await GetFindingsAsync(analysisId, "?sort=location");
+        var oneFile = await GetFindingsAsync(analysisId, "?groupBy=file&group=src/a.cs");
+
+        // The repeated issue's places are next to each other, in path order, and share one key and the whole count
+        // (messages follow the database's collation).
+        Assert.Equal(
+            [("Blocks elsewhere.", "src/b.cs"), ("Blocks.", "src/a.cs"), ("Blocks.", "src/b.cs"), ("Blocks.", "src/c.cs"), ("Other rule.", "src/b.cs")],
+            all.Items.Select(f => (f.Message, f.FilePath)));
+        var repeat = all.Items[1].Repeat;
+        Assert.NotNull(repeat);
+        Assert.Equal(3, repeat.Count);
+        Assert.Equal([null, repeat, repeat, repeat, null], all.Items.Select(f => f.Repeat));
+        Assert.Equal(repeat.NewCount, all.Items.Skip(1).Take(3).Count(f => f.IsNew));
+
+        // A page counts over the whole list, and the key stays the same from page to page.
+        Assert.Equal([null, repeat], firstPage.Items.Select(f => f.Repeat));
+        Assert.Equal(repeat, secondPage.Items[0].Repeat);
+        Assert.Equal(3, byRule.Items.Count(f => f.Repeat is { Count: 3 }));
+
+        // By location the places are apart, and a group counts only its own findings.
+        Assert.All(byLocation.Items, f => Assert.Null(f.Repeat));
+        Assert.Null(oneFile.Items.Single().Repeat);
+    }
+
+    private static UploadedFinding CodeFinding(string ruleId, string message, string filePath) => new(
+        ruleId, FindingKind.Sast, Severity.Low, message, filePath, Line: 3,
+        Fingerprint.Compute(ruleId, filePath, message, null).Value, HelpUri: null);
+
+    [Fact]
     public async Task Grouping_rejects_an_unknown_kind_of_group()
     {
         var analysisId = await AnalysisWithFindingsAsync();

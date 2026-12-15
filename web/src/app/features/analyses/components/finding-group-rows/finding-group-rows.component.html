@@ -23,10 +23,10 @@
   </th>
 </tr>
 @if (open()) {
-  @for (f of items(); track f.id) {
+  @for (row of findingRows(); track row.kind === 'repeat' ? row.openKey : row.finding.id) {
     <ng-container
       [ngTemplateOutlet]="rowTemplate()"
-      [ngTemplateOutletContext]="{ $implicit: f, index: $index, previous: items()[$index - 1] }"
+      [ngTemplateOutletContext]="{ $implicit: row }"
     />
   }
   @if (rows.error()) {
