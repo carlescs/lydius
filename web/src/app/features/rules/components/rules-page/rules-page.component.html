@@ -88,29 +88,34 @@
             class="btn"
             data-test="reset-defaults"
             (click)="resetAll()"
-            [disabled]="saving() || (overrideCount() === 0 && stateCount() === 0)"
+            [disabled]="editor.saving() || (overrideCount() === 0 && stateCount() === 0)"
           >
             Reset all to defaults
           </button>
-          <button type="button" class="btn" (click)="discard()" [disabled]="saving() || !dirty()">
+          <button
+            type="button"
+            class="btn"
+            (click)="editor.discard()"
+            [disabled]="editor.saving() || !editor.dirty()"
+          >
             Discard changes
           </button>
           <button
             type="button"
             class="btn btn-primary"
             data-test="save-defaults"
-            (click)="save()"
-            [disabled]="saving() || !dirty() || !settings.hasValue()"
+            (click)="editor.save()"
+            [disabled]="editor.saving() || !editor.dirty() || !editor.settings.hasValue()"
           >
             Save rules
           </button>
         </div>
       </div>
-      @if (saveError(); as message) {
+      @if (editor.saveError(); as message) {
         <p class="message-error" role="alert">{{ message }}</p>
       }
-      @if (settings.error()) {
-        <app-load-error (retry)="settings.reload()"
+      @if (editor.settings.error()) {
+        <app-load-error (retry)="editor.settings.reload()"
           >Could not load the rule settings.</app-load-error
         >
       }
@@ -216,26 +221,26 @@
                         class="input w-auto py-1"
                         [attr.aria-label]="'Status of ' + rule.name"
                         [attr.data-state]="rule.id"
-                        [disabled]="saving() || !settings.hasValue()"
-                        (change)="setState(rule, $any(stateSelect.value))"
+                        [disabled]="editor.saving() || !editor.settings.hasValue()"
+                        (change)="editor.setState(rule, $any(stateSelect.value))"
                       >
                         @for (state of ruleStates; track state) {
-                          <option [value]="state" [selected]="state === stateOf(rule)">
+                          <option [value]="state" [selected]="state === editor.stateOf(rule)">
                             {{ state }}{{ state === defaultState(rule) ? ' (default)' : '' }}
                           </option>
                         }
                       </select>
                     </td>
                     <td>
-                      @if (rule.severity && settings.hasValue()) {
+                      @if (rule.severity && editor.settings.hasValue()) {
                         <app-severity-select
                           [ruleId]="rule.id"
                           [ruleName]="rule.name"
-                          [value]="overrideOf(rule)"
+                          [value]="editor.overrideOf(rule)"
                           [fallback]="rule.severity"
                           fallbackLabel="Default"
-                          [disabled]="saving()"
-                          (valueChange)="setOverride(rule, $event)"
+                          [disabled]="editor.saving()"
+                          (valueChange)="editor.setOverride(rule, $event)"
                         />
                       } @else if (rule.severity) {
                         <app-severity-badge [severity]="rule.severity" />

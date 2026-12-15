@@ -32,8 +32,13 @@ public static class RuleSelection
     }
 
     private static RuleState? StateOf(
-        string ruleId, IReadOnlyDictionary<string, RuleState>? serverStates, IReadOnlyDictionary<string, RuleState>? projectStates) =>
-        projectStates is not null && projectStates.TryGetValue(ruleId, out var project) ? project
-        : serverStates is not null && serverStates.TryGetValue(ruleId, out var server) ? server
-        : null;
+        string ruleId, IReadOnlyDictionary<string, RuleState>? serverStates, IReadOnlyDictionary<string, RuleState>? projectStates)
+    {
+        if (projectStates is not null && projectStates.TryGetValue(ruleId, out var project))
+        {
+            return project;
+        }
+
+        return serverStates is not null && serverStates.TryGetValue(ruleId, out var server) ? server : null;
+    }
 }

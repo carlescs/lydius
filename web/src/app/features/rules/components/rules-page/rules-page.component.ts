@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   signal,
@@ -14,27 +13,18 @@ import { ActiveFilter } from '../../../../components/list-toolbar/list-toolbar.m
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { apiErrorMessage } from '../../../../services/api.service';
-import { ServerSettingsService } from '../../../settings/services/server-settings.service';
 import {
   defaultState,
-  effectiveState,
   groupRules,
   RULE_STATES,
-  RuleDefinition,
   RuleParameterDefinition,
   RuleState,
-  RuleStates,
-  sameOverrides,
-  sameStates,
-  SeverityOverrides,
-  withOverride,
-  withState,
 } from '../../models/rule.model';
+import { RuleDefaultsEditor } from '../../services/rule-defaults-editor.service';
 import { RulesService } from '../../services/rules.service';
 import { SeveritySelectComponent } from '../severity-select/severity-select.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
-import { ToastService } from '../../../../services/toast.service';
 
 /**
  * `/settings/rules`: the rule plugins the server loaded (with the ones it left out, and a reload), and every
@@ -52,13 +42,14 @@ import { ToastService } from '../../../../services/toast.service';
     SeverityBadgeComponent,
     SeveritySelectComponent,
   ],
+  providers: [RuleDefaultsEditor],
   templateUrl: './rules-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RulesPageComponent {
-  private readonly toasts = inject(ToastService);
   private readonly service = inject(RulesService);
-  private readonly serverSettings = inject(ServerSettingsService);
+  /** The server-wide rule states and severity overrides, as edited. */
+  protected readonly editor = inject(RuleDefaultsEditor);
   private readonly router = inject(Router);
 
   /** Query parameters. */
@@ -86,11 +77,11 @@ export class RulesPageComponent {
     const changed = this.changed();
     const status = this.status();
     return this.rules.value().filter((rule) => {
-      const current = this.overrides()[rule.id] ?? rule.severity;
+      const current = this.editor.overrideOf(rule) ?? rule.severity;
       return (
-        (!status || this.stateOf(rule) === status) &&
+        (!status || this.editor.stateOf(rule) === status) &&
         (!severity || current === severity) &&
-        (!changed || rule.id in this.overrides()) &&
+        (!changed || rule.id in this.editor.overrides()) &&
         (!search ||
           `${rule.name} ${rule.id} ${rule.description} ${rule.group ?? ''}`
             .toLowerCase()
@@ -113,40 +104,16 @@ export class RulesPageComponent {
     return this.activeFilters().length > 0 ? `${shown} of ${total} ${noun}` : `${total} ${noun}`;
   });
 
-  /** The server-wide settings, for the rule states and severity overrides. */
-  protected readonly settings = this.serverSettings.settings();
-  /** Severity overrides as edited (not saved yet). */
-  protected readonly overrides = signal<SeverityOverrides>({});
-  protected readonly savedOverrides = computed(
-    () => this.settings.value()?.severityOverrides ?? {},
-  );
-  /** Rule states as edited (not saved yet); a rule left out follows its plugin's default. */
-  protected readonly states = signal<RuleStates>({});
-  protected readonly savedStates = computed(() => this.settings.value()?.ruleStates ?? {});
-  protected readonly dirty = computed(
-    () =>
-      !sameOverrides(this.overrides(), this.savedOverrides()) ||
-      !sameStates(this.states(), this.savedStates()),
-  );
   /** How many of the listed rules are turned on or off against their default. */
   protected readonly stateCount = computed(
-    () => this.rules.value().filter((rule) => rule.id in this.states()).length,
+    () => this.rules.value().filter((rule) => rule.id in this.editor.states()).length,
   );
   /** How many of the listed rules have a severity of their own choosing. */
   protected readonly overrideCount = computed(
-    () => this.rules.value().filter((rule) => rule.id in this.overrides()).length,
+    () => this.rules.value().filter((rule) => rule.id in this.editor.overrides()).length,
   );
-  protected readonly saving = signal(false);
-  protected readonly saveError = signal<string | null>(null);
-
   protected readonly reloading = signal(false);
   protected readonly reloadError = signal<string | null>(null);
-
-  constructor() {
-    // Follow the settings as loaded (again after each save).
-    effect(() => this.overrides.set(this.savedOverrides()));
-    effect(() => this.states.set(this.savedStates()));
-  }
 
   protected setParam(name: 'q' | 'status' | 'severity' | 'changed', value: string | boolean): void {
     void this.router.navigate([], {
@@ -162,55 +129,9 @@ export class RulesPageComponent {
     });
   }
 
-  protected stateOf(rule: RuleDefinition): RuleState {
-    return effectiveState(rule, this.states());
-  }
-
-  protected setState(rule: RuleDefinition, state: RuleState): void {
-    // Choosing the rule's own default is the same as no choice.
-    this.states.set(withState(this.states(), rule.id, state === defaultState(rule) ? null : state));
-  }
-
-  protected overrideOf(rule: RuleDefinition): Severity | null {
-    return this.overrides()[rule.id] ?? null;
-  }
-
-  protected setOverride(rule: RuleDefinition, severity: Severity | null): void {
-    // Choosing the rule's own severity is the same as no override.
-    const value = severity === rule.severity ? null : severity;
-    this.overrides.set(withOverride(this.overrides(), rule.id, value));
-  }
-
   /** Every listed rule back to its own state and severity (saved with the button next to it). */
   protected resetAll(): void {
-    const listed = new Set(this.rules.value().map((rule) => rule.id));
-    const unlisted = <T>(map: Readonly<Record<string, T>>) =>
-      Object.fromEntries(Object.entries(map).filter(([id]) => !listed.has(id)));
-    this.overrides.set(unlisted(this.overrides()));
-    this.states.set(unlisted(this.states()));
-  }
-
-  protected discard(): void {
-    this.overrides.set(this.savedOverrides());
-    this.states.set(this.savedStates());
-    this.saveError.set(null);
-  }
-
-  protected async save(): Promise<void> {
-    this.saving.set(true);
-    this.saveError.set(null);
-    try {
-      const saved = await this.serverSettings.update({
-        ruleStates: this.states(),
-        severityOverrides: this.overrides(),
-      });
-      this.settings.set(saved);
-      this.toasts.show("Rules saved. They apply from each project's next scan.");
-    } catch (error) {
-      this.saveError.set(apiErrorMessage(error, 'The rules could not be saved.'));
-    } finally {
-      this.saving.set(false);
-    }
+    this.editor.reset(new Set(this.rules.value().map((rule) => rule.id)));
   }
 
   /** Reads the server's plugins folder again, then the rules. */
