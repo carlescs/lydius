@@ -196,7 +196,9 @@ describe('ArchitectureTabComponent', () => {
     });
     fixture.detectChanges();
     TestBed.tick();
-    http.expectNone('/api/analyses/a1/architecture?sort=Coupling&page=1&pageSize=50');
+    expect(http.match('/api/analyses/a1/architecture?sort=Coupling&page=1&pageSize=50')).toEqual(
+      [],
+    );
   });
 
   it('shows empty state when analysis has no architecture metrics', async () => {

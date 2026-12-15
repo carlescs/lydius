@@ -79,7 +79,9 @@ export class ArchitectureTabComponent {
   protected readonly limitNote = computed(() => {
     const d = this.data.value();
     if (!d) return '';
-    const languages = [...new Set(d.types.map((t) => t.language))].sort();
+    const languages = [...new Set(d.types.map((t) => t.language))].sort((a, b) =>
+      a.localeCompare(b),
+    );
     return languages
       .map((l) => {
         const limits = limitsFor(d.limits, l);

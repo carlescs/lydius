@@ -40,14 +40,21 @@ public static class DependencyCycles
     /// <summary>Tarjan's algorithm, iterative so deep graphs cannot overflow the stack; only components of two or more.</summary>
     private static List<List<string>> StronglyConnected(IEnumerable<UploadedArchitectureEdge> edges)
     {
-        var successors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var edge in edges)
+        var search = new Tarjan(Successors(edges));
+        foreach (var start in search.Nodes)
         {
-            if (string.Equals(edge.Source, edge.Target, StringComparison.Ordinal))
-            {
-                continue;
-            }
+            search.Visit(start);
+        }
 
+        return search.Components;
+    }
+
+    /// <summary>Each node's targets, self-edges left out; every node is a key.</summary>
+    private static Dictionary<string, List<string>> Successors(IEnumerable<UploadedArchitectureEdge> edges)
+    {
+        var successors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var edge in edges.Where(e => !string.Equals(e.Source, e.Target, StringComparison.Ordinal)))
+        {
             if (!successors.TryGetValue(edge.Source, out var targets))
             {
                 successors[edge.Source] = targets = [];
@@ -57,26 +64,30 @@ public static class DependencyCycles
             successors.TryAdd(edge.Target, []);
         }
 
-        var index = new Dictionary<string, int>(StringComparer.Ordinal);
-        var lowLink = new Dictionary<string, int>(StringComparer.Ordinal);
-        var onStack = new HashSet<string>(StringComparer.Ordinal);
-        var stack = new Stack<string>();
-        var components = new List<List<string>>();
-        var next = 0;
+        return successors;
+    }
 
-        foreach (var start in successors.Keys.Order(StringComparer.Ordinal))
+    private sealed class Tarjan(Dictionary<string, List<string>> successors)
+    {
+        private readonly Dictionary<string, int> index = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> lowLink = new(StringComparer.Ordinal);
+        private readonly HashSet<string> onStack = new(StringComparer.Ordinal);
+        private readonly Stack<string> stack = new();
+        private readonly Stack<(string Node, int Child)> work = new();
+        private int next;
+
+        public IEnumerable<string> Nodes => successors.Keys.Order(StringComparer.Ordinal);
+
+        public List<List<string>> Components { get; } = [];
+
+        public void Visit(string start)
         {
             if (index.ContainsKey(start))
             {
-                continue;
+                return;
             }
 
-            var work = new Stack<(string Node, int Child)>();
-            work.Push((start, 0));
-            index[start] = lowLink[start] = next++;
-            stack.Push(start);
-            onStack.Add(start);
-
+            Enter(start);
             while (work.Count > 0)
             {
                 var (node, child) = work.Pop();
@@ -84,49 +95,62 @@ public static class DependencyCycles
                 if (child < targets.Count)
                 {
                     work.Push((node, child + 1));
-                    var target = targets[child];
-                    if (!index.TryGetValue(target, out var targetIndex))
-                    {
-                        index[target] = lowLink[target] = next++;
-                        stack.Push(target);
-                        onStack.Add(target);
-                        work.Push((target, 0));
-                    }
-                    else if (onStack.Contains(target))
-                    {
-                        lowLink[node] = Math.Min(lowLink[node], targetIndex);
-                    }
-
-                    continue;
+                    Follow(node, targets[child]);
                 }
-
-                if (work.TryPeek(out var parent))
+                else
                 {
-                    lowLink[parent.Node] = Math.Min(lowLink[parent.Node], lowLink[node]);
-                }
-
-                if (lowLink[node] != index[node])
-                {
-                    continue;
-                }
-
-                var component = new List<string>();
-                string member;
-                do
-                {
-                    member = stack.Pop();
-                    onStack.Remove(member);
-                    component.Add(member);
-                }
-                while (!string.Equals(member, node, StringComparison.Ordinal));
-
-                if (component.Count > 1)
-                {
-                    components.Add(component);
+                    Leave(node);
                 }
             }
         }
 
-        return components;
+        private void Enter(string node)
+        {
+            index[node] = lowLink[node] = next++;
+            stack.Push(node);
+            onStack.Add(node);
+            work.Push((node, 0));
+        }
+
+        private void Follow(string node, string target)
+        {
+            if (!index.TryGetValue(target, out var targetIndex))
+            {
+                Enter(target);
+            }
+            else if (onStack.Contains(target))
+            {
+                lowLink[node] = Math.Min(lowLink[node], targetIndex);
+            }
+        }
+
+        /// <summary>All of a node's targets are done: pass its low link to its parent, and pop its component if it is a root.</summary>
+        private void Leave(string node)
+        {
+            if (work.TryPeek(out var parent))
+            {
+                lowLink[parent.Node] = Math.Min(lowLink[parent.Node], lowLink[node]);
+            }
+
+            if (lowLink[node] != index[node])
+            {
+                return;
+            }
+
+            var component = new List<string>();
+            string member;
+            do
+            {
+                member = stack.Pop();
+                onStack.Remove(member);
+                component.Add(member);
+            }
+            while (!string.Equals(member, node, StringComparison.Ordinal));
+
+            if (component.Count > 1)
+            {
+                Components.Add(component);
+            }
+        }
     }
 }

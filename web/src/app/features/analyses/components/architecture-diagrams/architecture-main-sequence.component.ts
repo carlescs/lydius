@@ -82,11 +82,13 @@ export class ArchitectureMainSequenceComponent {
   protected readonly plotted = computed(() => this.modules().filter((m) => !isIsolated(m)));
   protected readonly isolatedCount = computed(() => this.modules().length - this.plotted().length);
   protected readonly languages = computed(() =>
-    [...new Set(this.plotted().map((m) => m.language))].sort().map((language) => ({
-      language,
-      label: languageLabel(language),
-      color: languageColor(language),
-    })),
+    [...new Set(this.plotted().map((m) => m.language))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((language) => ({
+        language,
+        label: languageLabel(language),
+        color: languageColor(language),
+      })),
   );
   private readonly membership = computed(() => cycleMembership(this.cycles()));
   /** The modules drifting from the main sequence: the furthest that fit get a label. */

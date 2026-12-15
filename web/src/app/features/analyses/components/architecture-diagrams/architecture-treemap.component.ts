@@ -110,7 +110,9 @@ export class ArchitectureTreemapComponent {
   /** The legend: what each colour means for the colour metric and the project's limits. */
   protected readonly legend = computed(() => {
     const mode = this.colorBy();
-    const languages = [...new Set(this.types().map((t) => t.language))].sort();
+    const languages = [...new Set(this.types().map((t) => t.language))].sort((a, b) =>
+      a.localeCompare(b),
+    );
     const limits = languages.map((l) => limitsFor(this.limits(), l));
     const describe = (f: (l: ArchitectureLimits) => string) => {
       const texts = limits.map(f);
