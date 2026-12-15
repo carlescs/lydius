@@ -38,6 +38,9 @@ describe('MergeRequestPageComponent', () => {
       newIssues: 1,
       existingIssues: 2,
       fixedIssues: 1,
+      gateFailures: [
+        { scope: 'New', severities: ['Critical', 'High'], category: 'All', count: 1, maxIssues: 0 },
+      ],
     }),
   };
 
@@ -53,6 +56,7 @@ describe('MergeRequestPageComponent', () => {
 
   async function render(
     trend: TrendPoint[] = [],
+    request: MergeRequestSummary = mr,
   ): Promise<ComponentFixture<MergeRequestPageComponent>> {
     const fixture = TestBed.createComponent(MergeRequestPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
@@ -61,13 +65,13 @@ describe('MergeRequestPageComponent', () => {
     TestBed.tick();
 
     http.expectOne('/api/projects/p1').flush(project);
-    http.expectOne('/api/projects/p1/merge-requests/42').flush(mr);
+    http.expectOne('/api/projects/p1/merge-requests/42').flush(request);
     const historyReq = http.expectOne(
       '/api/projects/p1/merge-requests/42/analyses?page=1&pageSize=20',
     );
     historyReq.flush({
       items: [
-        mr.latestAnalysis,
+        request.latestAnalysis,
         analysisSummary({ id: 'a1', commitSha: 'abcdef1234', mergeRequestId: '42' }),
       ],
       total: 2,
@@ -106,6 +110,62 @@ describe('MergeRequestPageComponent', () => {
       a.getAttribute('href'),
     );
     expect(runLinks).toEqual(['/projects/p1/analyses/a2', '/projects/p1/analyses/a1']);
+  });
+
+  it('leads with the gate of the latest run and links to its blocking issues', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const verdict = element.querySelector('[data-testid="gate-verdict"]');
+    expect(verdict?.textContent).toContain('Gate failed');
+    expect(verdict?.textContent).toContain('Latest run');
+    expect(element.querySelector('[data-testid="blocking-link"]')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2?blocking=true',
+    );
+
+    // The other counts open the whole list, not the blocking issues the failed analysis opens on.
+    const tiles = [
+      ...element.querySelectorAll<HTMLAnchorElement>(
+        '[data-testid="merge-request-stats"] a.metric-tile',
+      ),
+    ].map((a) => a.getAttribute('href'));
+    expect(tiles).toEqual([
+      '/projects/p1/analyses/a2?tab=findings&newOnly=true',
+      '/projects/p1/analyses/a2?tab=findings&blocking=false',
+      '/projects/p1/analyses/a2?tab=fixed',
+    ]);
+  });
+
+  it('counts the advisories and dismissed issues of the latest run when there are any', async () => {
+    const latest = {
+      ...mr.latestAnalysis,
+      advisoryNewIssues: 2,
+      advisoryExistingIssues: 3,
+      dismissedIssues: 4,
+    };
+    const fixture = await render([], { ...mr, latestAnalysis: latest });
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tiles = [
+      ...element.querySelectorAll<HTMLAnchorElement>(
+        '[data-testid="merge-request-stats"] a.metric-tile',
+      ),
+    ];
+    const advisories = tiles.find((a) => a.textContent?.includes('Dependency advisories'));
+    expect(advisories?.textContent).toContain('5');
+    expect(advisories?.textContent).toContain('2 new');
+    expect(advisories?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2?tab=advisories&blocking=false',
+    );
+    const dismissed = tiles.find((a) => a.textContent?.includes('Dismissed'));
+    expect(dismissed?.textContent).toContain('4');
+    expect(dismissed?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2?tab=findings&dismissed=only',
+    );
+
+    const counts = element.querySelector('[data-testid="merge-request-counts"]')?.textContent;
+    expect(counts).toContain('5 advisories');
+    expect(counts).toContain('4 dismissed');
   });
 
   it('leaves the chart out when the merge request has only one run', async () => {

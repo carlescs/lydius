@@ -36,24 +36,113 @@
       </app-page-header>
 
       @let latest = mr.latestAnalysis;
-      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="metric-tile col-span-2 lg:col-span-1">
-          <span class="metric-label">Quality gate</span>
-          <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <app-gate-badge [status]="latest.gate" />
-            <span class="metric-label">{{ latest.gateReason }}</span>
-          </span>
-        </div>
-        @for (panel of issuePanels; track panel.label) {
+      @let analysisLink = ['/projects', projectId(), 'analyses', latest.id];
+      <!-- With blocking issues the analysis opens on them, so the other counts' links turn that off (ADR 0070). -->
+      @let blocking = hasBlocking(latest) ? false : null;
+      <!-- The verdict of the latest run leads; the counts behind it follow, the ones at zero left out. -->
+      <div
+        class="grid items-start gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+        data-testid="merge-request-stats"
+      >
+        <app-gate-verdict [analysis]="latest" [analysisLink]="analysisLink" [framed]="true">
+          <p verdictHeading class="text-[0.8125rem] text-fg-muted">
+            Latest run ·
+            <a [routerLink]="analysisLink" [queryParams]="{ blocking: blocking }"
+              ><code>{{ latest.commitSha | shortSha }}</code></a
+            >
+            · {{ latest.createdAt | when }}
+          </p>
+        </app-gate-verdict>
+        <!-- On phones the counts are one line of links. -->
+        <p
+          class="flex flex-wrap gap-x-4 gap-y-1 text-sm sm:hidden [&_a]:no-underline [&_b]:tabular-nums"
+          data-testid="merge-request-counts"
+        >
+          <a [routerLink]="analysisLink" [queryParams]="{ tab: 'findings', newOnly: true }"
+            ><b [class]="latest.codeNewIssues > 0 ? 'text-danger' : 'text-fg'">{{
+              latest.codeNewIssues
+            }}</b>
+            <span class="text-fg-muted"> new</span></a
+          >
+          <a [routerLink]="analysisLink" [queryParams]="{ tab: 'findings', blocking: blocking }"
+            ><b class="text-fg">{{ latest.codeExistingIssues }}</b
+            ><span class="text-fg-muted"> existing</span></a
+          >
+          @if (latest.fixedIssues > 0 || latest.baselineAnalysisId) {
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'fixed' }"
+              ><b [class]="latest.fixedIssues > 0 ? 'text-success' : 'text-fg'">{{
+                latest.fixedIssues
+              }}</b
+              ><span class="text-fg-muted"> fixed</span></a
+            >
+          }
+          @if (advisories(latest) > 0) {
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'advisories', blocking: blocking }"
+              ><b class="text-fg">{{ advisories(latest) }}</b
+              ><span class="text-fg-muted"> advisories</span></a
+            >
+          }
+          @if (latest.dismissedIssues > 0) {
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'findings', dismissed: 'only' }"
+              ><b class="text-fg">{{ latest.dismissedIssues }}</b
+              ><span class="text-fg-muted"> dismissed</span></a
+            >
+          }
+        </p>
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 max-sm:hidden">
           <a
             class="metric-tile"
-            [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
-            [queryParams]="panel.queryParams"
+            [routerLink]="analysisLink"
+            [queryParams]="{ tab: 'findings', newOnly: true }"
           >
-            <span class="metric-label">{{ panel.label }}</span>
-            <span class="metric-value">{{ latest[panel.count] }}</span>
+            <span class="metric-label">New issues</span>
+            <span class="metric-value" [class.text-danger]="latest.codeNewIssues > 0">{{
+              latest.codeNewIssues
+            }}</span>
           </a>
-        }
+          <a
+            class="metric-tile"
+            [routerLink]="analysisLink"
+            [queryParams]="{ tab: 'findings', blocking: blocking }"
+          >
+            <span class="metric-label">Existing issues</span>
+            <span class="metric-value">{{ latest.codeExistingIssues }}</span>
+          </a>
+          @if (latest.fixedIssues > 0 || latest.baselineAnalysisId) {
+            <a class="metric-tile" [routerLink]="analysisLink" [queryParams]="{ tab: 'fixed' }">
+              <span class="metric-label">Fixed</span>
+              <span class="metric-value" [class.text-success]="latest.fixedIssues > 0">{{
+                latest.fixedIssues
+              }}</span>
+            </a>
+          }
+          @if (advisories(latest) > 0) {
+            <a
+              class="metric-tile"
+              [routerLink]="analysisLink"
+              [queryParams]="{ tab: 'advisories', blocking: blocking }"
+            >
+              <span class="metric-label">Dependency advisories</span>
+              <span class="metric-value">{{ advisories(latest) }}</span>
+              @if (latest.advisoryNewIssues > 0) {
+                <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
+                  >{{ latest.advisoryNewIssues }} new</span
+                >
+              }
+            </a>
+          }
+          @if (latest.dismissedIssues > 0) {
+            <a
+              class="metric-tile"
+              [routerLink]="analysisLink"
+              [queryParams]="{ tab: 'findings', dismissed: 'only' }"
+            >
+              <span class="metric-label">Dismissed</span>
+              <span class="metric-value">{{ latest.dismissedIssues }}</span>
+              <span class="text-[0.8125rem] text-fg-muted">Not counted</span>
+            </a>
+          }
+        </div>
       </div>
 
       @if (trend.value(); as points) {
@@ -129,7 +218,6 @@
                 <tr>
                   <th scope="col">Analyzed</th>
                   <th scope="col" class="hidden sm:table-cell">Commit</th>
-                  <th scope="col" class="hidden md:table-cell">Branch</th>
                   <th scope="col">Quality gate</th>
                   <th scope="col" class="numeric">New</th>
                   <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
@@ -145,13 +233,6 @@
                   </td>
                   <td class="hidden sm:table-cell">
                     <code>{{ a.commitSha | shortSha }}</code>
-                  </td>
-                  <td class="hidden md:table-cell">
-                    <a
-                      [routerLink]="['/projects', detail.id]"
-                      [queryParams]="{ branch: a.branchName }"
-                      >{{ a.branchName }}</a
-                    >
                   </td>
                   <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
                   <td class="numeric">{{ a.codeNewIssues }}</td>

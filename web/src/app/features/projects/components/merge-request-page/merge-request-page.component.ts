@@ -8,18 +8,18 @@ import {
   inject,
   input,
   LOCALE_ID,
-  numberAttribute,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
-import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
+import { AnalysisSummary, hasBlockingIssues, SEVERITIES } from '../../../../models/analysis.model';
 import { ColumnDatum, LineDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
@@ -34,8 +34,8 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
 import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
 
 /**
- * `/projects/:projectId/merge-requests/:mrId?page=<n>`: summary, severity trend, and runs
- * history of a single merge/pull request.
+ * `/projects/:projectId/merge-requests/:mrId`: the quality gate of the latest run, its counts, the trends,
+ * and the runs of a single merge/pull request.
  */
 @Component({
   selector: 'app-merge-request-page',
@@ -49,6 +49,7 @@ import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
     ColumnChartComponent,
     LineChartComponent,
     GateBadgeComponent,
+    GateVerdictComponent,
     IconComponent,
     InfiniteScrollFooterComponent,
     InfiniteVirtualScrollDirective,
@@ -78,25 +79,9 @@ export class MergeRequestPageComponent {
   /** Route parameters. */
   readonly projectId = input.required<string>();
   readonly mrId = input.required<string>();
-  /** Query parameter: history page, from 1. */
-  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
-
-  protected readonly issuePanels: readonly {
-    readonly label: string;
-    readonly count: keyof Pick<
-      AnalysisSummary,
-      'codeNewIssues' | 'codeExistingIssues' | 'fixedIssues'
-    >;
-    readonly queryParams: Record<string, string | boolean>;
-  }[] = [
-    {
-      label: 'New issues',
-      count: 'codeNewIssues',
-      queryParams: { tab: 'findings', newOnly: true },
-    },
-    { label: 'Existing issues', count: 'codeExistingIssues', queryParams: { tab: 'findings' } },
-    { label: 'Fixed issues', count: 'fixedIssues', queryParams: { tab: 'fixed' } },
-  ];
+  protected readonly hasBlocking = hasBlockingIssues;
+  protected readonly advisories = (a: AnalysisSummary) =>
+    a.advisoryNewIssues + a.advisoryExistingIssues;
 
   protected readonly project = this.service.project(this.projectId);
   protected readonly mergeRequest = this.service.mergeRequest(this.projectId, this.mrId);
@@ -126,11 +111,4 @@ export class MergeRequestPageComponent {
   );
 
   protected readonly formatPercent = (value: number) => this.percent.transform(value);
-
-  protected goToPage(page: number): void {
-    void this.router.navigate([], {
-      queryParams: { page: page > 1 ? page : null },
-      queryParamsHandling: 'merge',
-    });
-  }
 }
