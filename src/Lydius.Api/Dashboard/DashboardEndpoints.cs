@@ -430,6 +430,18 @@ internal static class DashboardEndpoints
                 detail.Summary, detail.ProjectId, detail.ProjectName, detail.Baseline?.BranchName, detail.Baseline?.CommitSha));
     }
 
+    /// <summary>The findings a list shows: the blocking ones, or the counted and dismissed ones the filter asks for.</summary>
+    private static IQueryable<FindingRecord> Listed(
+        FindingFilter filter, IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, Guid analysisId, IReadOnlyList<GateFailure> failures) =>
+        filter.Blocking == true
+            ? Blocking(counted, analysisId, failures)
+            : filter.Dismissed switch
+            {
+                true => dismissed,
+                false => counted,
+                null => counted.Concat(dismissed),
+            };
+
     private static async Task<IResult> ListFindingsAsync(
         Guid id,
         [AsParameters] FindingFilter filter,
@@ -459,14 +471,7 @@ internal static class DashboardEndpoints
         }
 
         // Blocking issues (ADR 0070): those the failed gate conditions counted. Dismissed ones never count.
-        var listed = filter.Blocking == true
-            ? Blocking(counted, id, analysis.GateFailures)
-            : filter.Dismissed switch
-            {
-                true => dismissed,
-                false => counted,
-                null => counted.Concat(dismissed),
-            };
+        var listed = Listed(filter, counted, dismissed, id, analysis.GateFailures);
 
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed

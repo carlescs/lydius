@@ -88,22 +88,25 @@ internal static class QualityGate
     private static string FormatCoveragePass(int issueConditions, int measured, int coverageConditions, CoverageTotals? coverage)
     {
         var passed = issueConditions + measured;
-        var reason = passed == 0
-            ? "No quality gate condition applied."
-            : passed == 1
-                ? "The quality gate condition passed."
-                : string.Create(CultureInfo.InvariantCulture, $"All {passed} quality gate conditions passed.");
+        var reason = passed switch
+        {
+            0 => "No quality gate condition applied.",
+            1 => "The quality gate condition passed.",
+            _ => string.Create(CultureInfo.InvariantCulture, $"All {passed} quality gate conditions passed."),
+        };
         var unmeasured = coverageConditions - measured;
         if (unmeasured == 0)
         {
             return reason;
         }
 
-        return Truncate(reason + (coverage is null
-            ? " Coverage not measured: no coverage report."
-            : unmeasured == 1
-                ? " 1 coverage condition had nothing to measure."
-                : string.Create(CultureInfo.InvariantCulture, $" {unmeasured} coverage conditions had nothing to measure.")));
+        var note = (coverage, unmeasured) switch
+        {
+            (null, _) => " Coverage not measured: no coverage report.",
+            (_, 1) => " 1 coverage condition had nothing to measure.",
+            _ => string.Create(CultureInfo.InvariantCulture, $" {unmeasured} coverage conditions had nothing to measure."),
+        };
+        return Truncate(reason + note);
     }
 
     /// <summary>The coverage a condition looks at, in percent; null when there is none to measure.</summary>
