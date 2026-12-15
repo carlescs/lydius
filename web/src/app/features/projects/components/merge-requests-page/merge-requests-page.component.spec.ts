@@ -16,7 +16,7 @@ describe('MergeRequestsPageComponent', () => {
     mainBranch: 'main',
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
-    disabledRules: [],
+    ruleStates: {},
     ruleSettings: {},
   };
 

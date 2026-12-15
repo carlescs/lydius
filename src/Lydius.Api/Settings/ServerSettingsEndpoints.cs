@@ -20,11 +20,14 @@ internal static class ServerSettingsEndpoints
         int AnalysisRetentionDays,
         QualityGatePolicy QualityGate,
         SeverityOverrides SeverityOverrides,
-        IReadOnlyList<BranchRetentionRule> BranchRetentionRules);
+        IReadOnlyList<BranchRetentionRule> BranchRetentionRules,
+        RuleStates RuleStates);
 
     /// <summary>
     /// Fields left out (null) keep their value. <c>SeverityOverrides</c> replaces the server-wide severity overrides
-    /// (rule id → severity; ADR 0048): a rule left out goes back to its own severity. <c>BranchRetentionRules</c> replaces
+    /// (rule id → severity; ADR 0048): a rule left out goes back to its own severity. <c>RuleStates</c> replaces the rules
+    /// turned on or off for every project (rule id → Enabled or Disabled; ADR 0069): a rule left out goes back to its
+    /// plugin's default, and a state equal to that default is not stored. <c>BranchRetentionRules</c> replaces
     /// the rules that remove inactive branches (ADR 0061); an empty list removes none.
     /// </summary>
     public sealed record UpdateServerSettingsRequest(
@@ -34,7 +37,8 @@ internal static class ServerSettingsEndpoints
         int? AnalysisRetentionDays = null,
         QualityGatePolicy? QualityGate = null,
         SeverityOverrides? SeverityOverrides = null,
-        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null);
+        IReadOnlyList<BranchRetentionRule>? BranchRetentionRules = null,
+        RuleStates? RuleStates = null);
 
     public static RouteGroupBuilder MapServerSettingsEndpoints(this RouteGroupBuilder admin)
     {
@@ -48,7 +52,8 @@ internal static class ServerSettingsEndpoints
                 settings.AnalysisRetentionDays,
                 settings.QualityGate,
                 settings.SeverityOverrides,
-                settings.BranchRetentionRules);
+                settings.BranchRetentionRules,
+                settings.RuleStates);
         });
 
         admin.MapPatch("/settings", UpdateSettingsAsync);
@@ -81,6 +86,17 @@ internal static class ServerSettingsEndpoints
             }
 
             settings.SeverityOverrides = overrides!;
+        }
+
+        if (request.RuleStates is not null)
+        {
+            var (states, stateErrors) = RuleSettingsValidator.ValidateRuleStates(rules, request.RuleStates, settings.RuleStates, dropDefaults: true);
+            if (stateErrors is not null)
+            {
+                return Results.ValidationProblem(stateErrors);
+            }
+
+            settings.RuleStates = states!;
         }
 
         if (request.McpEnabled is { } mcpEnabled)
@@ -122,7 +138,8 @@ internal static class ServerSettingsEndpoints
             settings.AnalysisRetentionDays,
             settings.QualityGate,
             settings.SeverityOverrides,
-            settings.BranchRetentionRules));
+            settings.BranchRetentionRules,
+            settings.RuleStates));
     }
 
     /// <summary>Checks the fields of <paramref name="request"/> that need no stored state; null when they are valid.</summary>
@@ -195,6 +212,15 @@ internal static class ServerSettingsStore
             .AsNoTracking()
             .Where(s => s.Id == ServerSettings.SingletonId)
             .Select(s => s.SeverityOverrides)
+            .SingleOrDefaultAsync(ct)
+        ?? [];
+
+    /// <summary>The rules turned on or off for every project (ADR 0069); empty without a settings row.</summary>
+    public static async Task<RuleStates> RuleStatesAsync(LydiusDbContext db, CancellationToken ct) =>
+        await db.ServerSettings
+            .AsNoTracking()
+            .Where(s => s.Id == ServerSettings.SingletonId)
+            .Select(s => s.RuleStates)
             .SingleOrDefaultAsync(ct)
         ?? [];
 }

@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { RuleParameterFieldComponent } from '../../../rules/components/rule-parameter-field/rule-parameter-field.component';
 import { SeveritySelectComponent } from '../../../rules/components/severity-select/severity-select.component';
 import {
+  effectiveState,
   groupRules,
   parameterError,
   parameterValue,
@@ -20,12 +21,17 @@ import {
   RuleGroup,
   RuleParameterDefinition,
   RuleParameterValue,
+  RULE_STATES,
   RuleSettings,
+  RuleState,
+  RuleStates,
   sameOverrides,
   sameSettings,
+  sameStates,
   settingsToSave,
   SeverityOverrides,
   withOverride,
+  withState,
 } from '../../../rules/models/rule.model';
 import { RulesService } from '../../../rules/services/rules.service';
 import { ProjectDetail } from '../../models/project.model';
@@ -35,7 +41,8 @@ import { SkeletonComponent } from '../../../../components/skeleton/skeleton.comp
 import { ToastService } from '../../../../services/toast.service';
 
 /**
- * Which rules run on a project and how they are set up: one checkbox per rule, grouped by plugin, and a
+ * Which rules run on a project and how they are set up: a state per rule (inherited from the server-wide
+ * settings, or the project's own: on or off; ADR 0069), grouped by plugin, and a
  * form control for each parameter a rule declares, built from its definition (ADR 0040), and the severity
  * its findings get: inherited from the server-wide settings, or the project's own (ADR 0048). Saved together.
  * Admins only.
@@ -62,8 +69,9 @@ export class ProjectRulesComponent {
   protected readonly rules = inject(RulesService).rules();
   protected readonly groups = computed(() => groupRules(this.rules.value()));
 
-  /** Ids of the rules turned off, as edited (not saved yet). */
-  protected readonly disabled = signal<ReadonlySet<string>>(new Set());
+  protected readonly ruleStates = RULE_STATES;
+  /** The project's rule states as edited (not saved yet); rules left out inherit. */
+  protected readonly states = signal<RuleStates>({});
   /** Parameter values as edited (not saved yet); a null value is an empty number field. */
   protected readonly settings = signal<
     Readonly<Record<string, Readonly<Record<string, RuleParameterValue | null>>>>
@@ -86,12 +94,12 @@ export class ProjectRulesComponent {
   );
   protected readonly dirty = computed(
     () =>
-      !sameIds(this.disabled(), new Set(this.project().disabledRules)) ||
+      !sameStates(this.states(), this.project().ruleStates) ||
       !sameSettings(this.toSave(), this.project().ruleSettings) ||
       !sameOverrides(this.overrides(), this.project().severityOverrides ?? {}),
   );
   protected readonly enabledCount = computed(
-    () => this.rules.value().filter((rule) => !this.disabled().has(rule.id)).length,
+    () => this.rules.value().filter((rule) => this.isEnabled(rule)).length,
   );
 
   protected readonly busy = signal(false);
@@ -100,10 +108,25 @@ export class ProjectRulesComponent {
   constructor() {
     // Follow the project as loaded (again after each save).
     effect(() => {
-      this.disabled.set(new Set(this.project().disabledRules));
+      this.states.set(this.project().ruleStates);
       this.settings.set(this.project().ruleSettings);
       this.overrides.set(this.project().severityOverrides ?? {});
     });
+  }
+
+  /** The state a rule gets without a project choice: the server-wide one, else its own. */
+  protected inheritedState(rule: RuleDefinition): RuleState {
+    return effectiveState(rule, this.project().defaultRuleStates);
+  }
+
+  /** The project's own state for a rule, or null when it inherits. */
+  protected stateOf(rule: RuleDefinition): RuleState | null {
+    return this.states()[rule.id] ?? null;
+  }
+
+  /** `''` inherits again. */
+  protected setState(rule: RuleDefinition, state: RuleState | ''): void {
+    this.states.set(withState(this.states(), rule.id, state || null));
   }
 
   /** The severity a rule gets without a project override: the server-wide one, else its own. */
@@ -147,28 +170,30 @@ export class ProjectRulesComponent {
     this.settings.set({ ...current, [rule.id]: { ...current[rule.id], [parameter.name]: value } });
   }
 
-  protected isEnabled(id: string): boolean {
-    return !this.disabled().has(id);
+  protected isEnabled(rule: RuleDefinition): boolean {
+    return effectiveState(rule, this.project().defaultRuleStates, this.states()) === 'Enabled';
   }
 
   protected enabledIn(group: Pick<RuleGroup, 'rules'>): number {
-    return group.rules.filter((rule) => this.isEnabled(rule.id)).length;
+    return group.rules.filter((rule) => this.isEnabled(rule)).length;
   }
 
-  protected toggle(id: string, enabled: boolean): void {
-    this.setRules([id], enabled);
+  /** Whether every rule of a plugin, or of one of its groups, already has `state` (null: inherits). */
+  protected allIn(group: Pick<RuleGroup, 'rules'>, state: RuleState | null): boolean {
+    return group.rules.every((rule) => this.stateOf(rule) === state);
   }
 
-  /** Turns every rule of a plugin, or of one of its groups, on or off. */
-  protected setGroup(group: Pick<RuleGroup, 'rules'>, enabled: boolean): void {
-    this.setRules(
-      group.rules.map((rule) => rule.id),
-      enabled,
-    );
+  /** Turns every rule of a plugin, or of one of its groups, on or off, or lets them all inherit. */
+  protected setGroup(group: Pick<RuleGroup, 'rules'>, state: RuleState | null): void {
+    let next = this.states();
+    for (const rule of group.rules) {
+      next = withState(next, rule.id, state);
+    }
+    this.states.set(next);
   }
 
   protected reset(): void {
-    this.disabled.set(new Set(this.project().disabledRules));
+    this.states.set(this.project().ruleStates);
     this.settings.set(this.project().ruleSettings);
     this.overrides.set(this.project().severityOverrides ?? {});
     this.error.set(null);
@@ -178,9 +203,8 @@ export class ProjectRulesComponent {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const disabledRules = [...this.disabled()].sort((a, b) => a.localeCompare(b));
       await this.projects.update(this.project().id, {
-        disabledRules,
+        ruleStates: this.states(),
         ruleSettings: this.toSave(),
         severityOverrides: this.overrides(),
       });
@@ -206,20 +230,4 @@ export class ProjectRulesComponent {
     }
     return settingsToSave(this.rules.value(), this.project().ruleSettings, edited);
   }
-
-  private setRules(ids: readonly string[], enabled: boolean): void {
-    const next = new Set(this.disabled());
-    for (const id of ids) {
-      if (enabled) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-    }
-    this.disabled.set(next);
-  }
-}
-
-function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
-  return a.size === b.size && [...a].every((id) => b.has(id));
 }

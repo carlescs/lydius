@@ -1,6 +1,6 @@
 import { BranchRetentionRule } from '../../../models/branch-retention.model';
 import { QualityGatePolicy } from '../../../models/quality-gate.model';
-import { SeverityOverrides } from '../../rules/models/rule.model';
+import { RuleStates, SeverityOverrides } from '../../rules/models/rule.model';
 
 /** `GET /api/admin/settings`: settings admins change in the dashboard. */
 export interface ServerSettings {
@@ -24,4 +24,9 @@ export interface ServerSettings {
    * them too (ADR 0048). Sending it replaces the map: a rule left out goes back to its own severity.
    */
   readonly severityOverrides: SeverityOverrides;
+  /**
+   * Rules turned on or off for every project (rule id → state), unless a project chooses too (ADR 0069).
+   * Sending it replaces the map: a rule left out goes back to its plugin's default. Missing from older servers.
+   */
+  readonly ruleStates?: RuleStates;
 }

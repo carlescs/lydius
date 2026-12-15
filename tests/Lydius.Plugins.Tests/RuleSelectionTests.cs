@@ -1,55 +1,58 @@
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 
 namespace Lydius.Plugins.Tests;
 
-/// <summary>Which rules a project runs, from its two stored lists (ADR 0069).</summary>
+/// <summary>Which rules a project runs: its state, else the server's, else the rule's own (ADR 0069).</summary>
 public sealed class RuleSelectionTests
 {
     private static readonly FakeRegistry Registry = new(
         new RuleDefinition("test/on", FindingKind.Sast, "On", "", Severity.Low),
-        new RuleDefinition("test/other", FindingKind.Sast, "Other", "", Severity.Low),
-        new RuleDefinition("test/off", FindingKind.Sast, "Off", "", Severity.Low) { EnabledByDefault = false },
-        new RuleDefinition("test/quiet", FindingKind.Sast, "Quiet", "", Severity.Low) { EnabledByDefault = false });
+        new RuleDefinition("test/off", FindingKind.Sast, "Off", "", Severity.Low) { EnabledByDefault = false });
+
+    private static readonly RuleDefinition On = Registry.Find("test/on")!;
+    private static readonly RuleDefinition Off = Registry.Find("test/off")!;
+
+    private static RuleStates States(params (string Id, RuleState State)[] states) =>
+        new(states.ToDictionary(s => s.Id, s => s.State));
 
     [Fact]
-    public void Rules_off_by_default_are_off_until_turned_on()
+    public void Without_states_rules_follow_their_default()
     {
-        Assert.Equal(["test/off", "test/quiet"], RuleSelection.DisabledRules(Registry, [], []));
-        Assert.Equal(["test/off", "test/on"], RuleSelection.DisabledRules(Registry, ["test/on"], ["test/quiet"]));
-        Assert.Equal(["test/on"], RuleSelection.DisabledRules(Registry, ["test/on", "test/on"], ["test/off", "test/quiet"]));
+        Assert.True(RuleSelection.IsEnabled(On, null, null));
+        Assert.False(RuleSelection.IsEnabled(Off, States(), States()));
+        Assert.Equal(["test/off"], RuleSelection.DisabledRules(Registry, null, null));
     }
 
     [Fact]
-    public void Splits_the_rules_a_client_wants_off_into_the_stored_lists()
+    public void The_server_state_replaces_the_default()
     {
-        Assert.Equal(Pair(["test/on"], ["test/quiet"]), Pair(RuleSelection.Split(Registry, ["test/on", "test/off"], [])));
-        Assert.Equal(Pair([], ["test/off", "test/quiet"]), Pair(RuleSelection.Split(Registry, [], ["test/off"])));
-        Assert.Equal(Pair([], []), Pair(RuleSelection.Split(Registry, ["test/off", "test/quiet"], ["test/off"])));
+        var server = States(("test/on", RuleState.Disabled), ("test/off", RuleState.Enabled));
+
+        Assert.False(RuleSelection.IsEnabled(On, server, null));
+        Assert.True(RuleSelection.IsEnabled(Off, server, null));
+        Assert.Equal(["test/on"], RuleSelection.DisabledRules(Registry, server, States()));
     }
 
     [Fact]
-    public void What_the_client_sees_round_trips()
+    public void The_project_state_replaces_the_server_state()
     {
-        var shown = RuleSelection.DisabledRules(Registry, ["test/other"], ["test/off"]);
-        Assert.Equal(Pair(["test/other"], ["test/off"]), Pair(RuleSelection.Split(Registry, shown, ["test/off"])));
+        var server = States(("test/on", RuleState.Disabled), ("test/off", RuleState.Enabled));
+        var project = States(("test/on", RuleState.Enabled), ("test/off", RuleState.Disabled));
+
+        Assert.True(RuleSelection.IsEnabled(On, server, project));
+        Assert.False(RuleSelection.IsEnabled(Off, server, project));
+        Assert.Equal(["test/off"], RuleSelection.DisabledRules(Registry, server, project));
     }
 
     [Fact]
-    public void Rules_no_plugin_lists_keep_their_selection()
+    public void Rules_no_plugin_lists_are_off_only_when_a_state_says_so()
     {
-        // A rule of a plugin that is not loaded stays on when the client, which cannot list it, leaves it out...
-        Assert.Equal(Pair([], ["gone/rule", "test/off", "test/quiet"]), Pair(RuleSelection.Split(Registry, [], ["gone/rule"])));
-        Assert.DoesNotContain("gone/rule", RuleSelection.DisabledRules(Registry, [], ["gone/rule"]));
+        var server = States(("gone/a", RuleState.Disabled), ("gone/b", RuleState.Disabled));
+        var project = States(("gone/b", RuleState.Enabled), ("gone/c", RuleState.Disabled));
 
-        // ...and goes off when it sends it.
-        Assert.Equal(Pair(["gone/rule"], ["test/off", "test/quiet"]), Pair(RuleSelection.Split(Registry, ["gone/rule"], ["gone/rule"])));
+        Assert.Equal(["gone/a", "gone/c", "test/off"], RuleSelection.DisabledRules(Registry, server, project));
     }
-
-    /// <summary>Both lists as one string, which compares by value.</summary>
-    private static string Pair((List<string> Disabled, List<string> Enabled) split) =>
-        $"off: [{string.Join(", ", split.Disabled)}] on: [{string.Join(", ", split.Enabled)}]";
-
-    private static string Pair(string[] disabled, string[] enabled) => Pair(([.. disabled], [.. enabled]));
 
     private sealed class FakeRegistry(params RuleDefinition[] rules) : IRuleRegistry
     {

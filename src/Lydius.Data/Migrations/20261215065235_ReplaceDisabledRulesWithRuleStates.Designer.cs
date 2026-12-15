@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Lydius.Data.Migrations;
 
 [DbContext(typeof(LydiusDbContext))]
-[Migration("20261215054214_AddProjectEnabledRules")]
-partial class _20261215054214_AddProjectEnabledRules
+[Migration("20261215065235_ReplaceDisabledRulesWithRuleStates")]
+partial class _20261215065235_ReplaceDisabledRulesWithRuleStates
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -614,14 +614,6 @@ partial class _20261215054214_AddProjectEnabledRules
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<List<string>>("DisabledRules")
-                    .IsRequired()
-                    .HasColumnType("text[]");
-
-                b.Property<List<string>>("EnabledRules")
-                    .IsRequired()
-                    .HasColumnType("text[]");
-
                 b.Property<string>("MainBranch")
                     .IsRequired()
                     .HasMaxLength(255)
@@ -640,6 +632,12 @@ partial class _20261215054214_AddProjectEnabledRules
                     .HasColumnType("character varying(2000)");
 
                 b.Property<string>("RuleSettings")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<string>("RuleStates")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("jsonb")
@@ -797,6 +795,12 @@ partial class _20261215054214_AddProjectEnabledRules
                     .ValueGeneratedOnAdd()
                     .HasColumnType("jsonb")
                     .HasDefaultValueSql("'{\"conditions\":[{\"scope\":\"New\",\"severity\":\"High\",\"match\":\"AtOrAbove\",\"maxIssues\":0}]}'::jsonb");
+
+                b.Property<string>("RuleStates")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'{}'::jsonb");
 
                 b.Property<string>("SeverityOverrides")
                     .IsRequired()

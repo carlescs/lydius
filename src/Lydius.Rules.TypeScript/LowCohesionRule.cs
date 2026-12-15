@@ -12,7 +12,7 @@ namespace Lydius.Rules.TypeScript;
 /// same group when they use a common field through <c>this</c> (constructor parameter properties count as fields), or
 /// one calls the other, and counts the groups: 1 means one cohesive whole, 2 or more means separate groups that could
 /// be separate classes. The constructor is left out; a class without methods or fields scores 0 and is never reported.
-/// Off by default: projects turn it on (ADR 0069).
+/// Off by default: the server or a project turns it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,

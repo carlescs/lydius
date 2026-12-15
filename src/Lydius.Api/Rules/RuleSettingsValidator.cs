@@ -10,12 +10,49 @@ namespace Lydius.Api.Rules;
 /// </summary>
 internal static class RuleSettingsValidator
 {
-    public static Dictionary<string, string[]>? ValidateDisabledRules(IRuleRegistry registry, IReadOnlyList<string?> requested, IReadOnlyCollection<string> current)
+    /// <summary>
+    /// Checks rule states (rule id → Enabled or Disabled; ADR 0069). Rules that are not loaded keep the state they had, even
+    /// when the client leaves them out. With <paramref name="dropDefaults"/>, a state equal to the rule's own default is not
+    /// stored: the server-wide map does that, while a project keeps it, since it pins the rule against a server-wide state.
+    /// </summary>
+    /// <returns>The states to store, or the errors by field (<c>ruleStates.&lt;rule&gt;</c>).</returns>
+    public static (RuleStates? States, Dictionary<string, string[]>? Errors) ValidateRuleStates(
+        IRuleRegistry registry, IReadOnlyDictionary<string, RuleState> requested, IReadOnlyDictionary<string, RuleState> current, bool dropDefaults)
     {
-        var unknown = requested.Where(r => r is null || (registry.Find(r) is null && !current.Contains(r))).ToList();
-        return unknown.Count == 0
-            ? null
-            : new() { ["disabledRules"] = [$"Unknown rules: {string.Join(", ", unknown.Select(r => r ?? "null"))}."] };
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var states = new RuleStates();
+        foreach (var (ruleId, state) in requested)
+        {
+            if (!Enum.IsDefined(state))
+            {
+                errors[$"ruleStates.{ruleId}"] = ["Unknown state."];
+            }
+            else if (registry.Find(ruleId) is not { } rule)
+            {
+                if (current.TryGetValue(ruleId, out var kept))
+                {
+                    states[ruleId] = kept; // a rule of a plugin that is not loaded: keep what it had
+                }
+                else
+                {
+                    errors[$"ruleStates.{ruleId}"] = ["Unknown rule."];
+                }
+            }
+            else if (!dropDefaults || (state == RuleState.Enabled) != rule.EnabledByDefault)
+            {
+                states[ruleId] = state;
+            }
+        }
+
+        foreach (var (ruleId, state) in current)
+        {
+            if (registry.Find(ruleId) is null && !states.ContainsKey(ruleId))
+            {
+                states[ruleId] = state;
+            }
+        }
+
+        return errors.Count > 0 ? (null, errors) : (states, null);
     }
 
     /// <summary>

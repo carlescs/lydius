@@ -409,7 +409,7 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
         await UploadAsync(token, "main", "a1a1a1a", Finding("GONE", Severity.High));
         var second = await UploadAsync(token, "main", "b2b2b2b");
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
-        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { disabledRules = (string[])[RuleCatalog.VulnerableDependencyId] }, Ct);
+        await admin.PatchAsJsonAsync($"/api/admin/projects/{id}", new { ruleStates = new Dictionary<string, string> { [RuleCatalog.VulnerableDependencyId] = "Disabled" } }, Ct);
 
         using var client = await ReaderAsync();
         var page = (await client.GetFromJsonAsync<PagedResult<FindingItem>>($"/api/analyses/{second.AnalysisId}/fixed", Ct))!;

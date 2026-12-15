@@ -28,7 +28,7 @@ Add first-class **coupling and cohesion** metrics across both **C#** (Roslyn) an
    - `GET /api/analyses/{id}/architecture` returns the summary, modules, and filtered/sorted/paged types.
 3. **Dashboard**:
    - Analyses with architecture metrics show an **Architecture** tab (`app-architecture-tab`) with summary tiles, filters, a Modules table, and a paginated Types table.
-4. **Threshold rules** (Group `Architecture`, configurable `max` parameter, off by default: a project turns them on, ADR 0069):
+4. **Threshold rules** (Group `Architecture`, configurable `max` parameter, off by default: the server or a project turns them on, ADR 0069):
    - `csharp/high-coupling` and `typescript/high-coupling` (default `max = 25` for `Ce`).
    - `csharp/low-cohesion` and `typescript/low-cohesion` (default `max = 1` for `LCOM4`).
 

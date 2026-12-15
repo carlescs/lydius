@@ -36,7 +36,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
 
         // Rules the project turned off and paths it excluded count neither way: their findings are dropped (an older
         // CLI may still send them), and their findings in the baseline are not "fixed" (ADR 0020, 0060).
-        var scope = new AnalysisScope(RuleSelection.DisabledRules(rules, project.DisabledRules, project.EnabledRules), project.AnalysisExclusions);
+        var serverStates = await ServerSettingsStore.RuleStatesAsync(db, ct);
+        var scope = new AnalysisScope(RuleSelection.DisabledRules(rules, serverStates, project.RuleStates), project.AnalysisExclusions);
 
         // Severities the server or the project gave rules replace the ones reported (ADR 0048), also from older CLIs.
         var severities = SeverityOverrides.Merge(await ServerSettingsStore.SeverityOverridesAsync(db, ct), project.SeverityOverrides);

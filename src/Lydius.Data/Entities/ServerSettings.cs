@@ -51,4 +51,10 @@ public sealed class ServerSettings
     /// (ADR 0048). Values equal to a rule's own severity are not stored.
     /// </summary>
     public SeverityOverrides SeverityOverrides { get; set; } = [];
+
+    /// <summary>
+    /// Rules turned on or off for every project, by rule id, unless the project chooses too (ADR 0069). States equal to a
+    /// rule's own default are not stored.
+    /// </summary>
+    public RuleStates RuleStates { get; set; } = [];
 }

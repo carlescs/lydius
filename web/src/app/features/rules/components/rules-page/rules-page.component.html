@@ -61,47 +61,48 @@
     <div
       class="card flex flex-col gap-3"
       role="group"
-      aria-labelledby="severities-heading"
-      data-test="severities"
+      aria-labelledby="defaults-heading"
+      data-test="defaults"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-col gap-0.5">
-          <h3 id="severities-heading" class="text-sm font-semibold">Severities</h3>
+          <h3 id="defaults-heading" class="text-sm font-semibold">Defaults for every project</h3>
           <p class="sub">
+            @if (stateCount() === 0) {
+              Every rule runs as its plugin says.
+            } @else {
+              {{ stateCount() }} rule(s) turned on or off for every project.
+            }
             @if (overrideCount() === 0) {
               Every rule has its own severity.
             } @else {
               {{ overrideCount() }} rule(s) have a severity changed for every project.
             }
-            Changes apply from the next scan; analyses already stored keep theirs.
+            Projects may still choose for themselves. Changes apply from the next scan; analyses
+            already stored keep theirs.
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button
             type="button"
             class="btn"
-            data-test="reset-severities"
-            (click)="resetOverrides()"
-            [disabled]="saving() || overrideCount() === 0"
+            data-test="reset-defaults"
+            (click)="resetAll()"
+            [disabled]="saving() || (overrideCount() === 0 && stateCount() === 0)"
           >
             Reset all to defaults
           </button>
-          <button
-            type="button"
-            class="btn"
-            (click)="discardOverrides()"
-            [disabled]="saving() || !overridesDirty()"
-          >
+          <button type="button" class="btn" (click)="discard()" [disabled]="saving() || !dirty()">
             Discard changes
           </button>
           <button
             type="button"
             class="btn btn-primary"
-            data-test="save-severities"
-            (click)="saveOverrides()"
-            [disabled]="saving() || !overridesDirty() || !settings.hasValue()"
+            data-test="save-defaults"
+            (click)="save()"
+            [disabled]="saving() || !dirty() || !settings.hasValue()"
           >
-            Save severities
+            Save rules
           </button>
         </div>
       </div>
@@ -109,7 +110,9 @@
         <p class="message-error" role="alert">{{ message }}</p>
       }
       @if (settings.error()) {
-        <app-load-error (retry)="settings.reload()">Could not load the severities.</app-load-error>
+        <app-load-error (retry)="settings.reload()"
+          >Could not load the rule settings.</app-load-error
+        >
       }
     </div>
 
@@ -124,6 +127,20 @@
         (clearAll)="clearFilters()"
       >
         <ng-container filters>
+          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+            <span>Status</span>
+            <select
+              #statusSelect
+              class="input w-auto"
+              data-test="status-filter"
+              (change)="setParam('status', statusSelect.value)"
+            >
+              <option value="" [selected]="!status()">All</option>
+              @for (s of ruleStates; track s) {
+                <option [value]="s" [selected]="s === status()">{{ s }}</option>
+              }
+            </select>
+          </label>
           <label class="flex items-center gap-1.5 text-sm text-fg-muted">
             <span>Severity</span>
             <select
@@ -166,6 +183,7 @@
             <thead>
               <tr>
                 <th scope="col">Rule</th>
+                <th scope="col">Status</th>
                 <th scope="col">Severity</th>
                 <th scope="col" class="hidden md:table-cell">Finds</th>
               </tr>
@@ -174,7 +192,7 @@
               <tbody [attr.data-section]="section.label">
                 @if (section.label) {
                   <tr>
-                    <th scope="colgroup" colspan="3" class="bg-surface-muted">
+                    <th scope="colgroup" colspan="4" class="bg-surface-muted">
                       {{ section.label }} <span class="muted">({{ section.rules.length }})</span>
                     </th>
                   </tr>
@@ -187,17 +205,26 @@
                       } @else {
                         {{ rule.name }}
                       }
-                      @if (rule.enabledByDefault === false) {
-                        <span
-                          class="ml-1 rounded-full border border-line px-2 py-0.5 text-xs font-medium text-fg-muted"
-                          title="Runs only on projects that turn it on"
-                          >Off by default</span
-                        >
-                      }
                       <div class="sub">
                         <code class="break-all">{{ rule.id }}</code>
                       </div>
                       <div class="sub md:hidden">{{ rule.description }}</div>
+                    </td>
+                    <td>
+                      <select
+                        #stateSelect
+                        class="input w-auto py-1"
+                        [attr.aria-label]="'Status of ' + rule.name"
+                        [attr.data-state]="rule.id"
+                        [disabled]="saving() || !settings.hasValue()"
+                        (change)="setState(rule, $any(stateSelect.value))"
+                      >
+                        @for (state of ruleStates; track state) {
+                          <option [value]="state" [selected]="state === stateOf(rule)">
+                            {{ state }}{{ state === defaultState(rule) ? ' (default)' : '' }}
+                          </option>
+                        }
+                      </select>
                     </td>
                     <td>
                       @if (rule.severity && settings.hasValue()) {

@@ -15,7 +15,7 @@ namespace Lydius.Rules.CSharp;
 /// <c>object</c>), type parameters and the type itself are left out, and so is what nested types use in their own
 /// bodies. A generic type counts its definition and its arguments: <c>List&lt;Order&gt;</c> is <c>List&lt;T&gt;</c>
 /// and <c>Order</c>.
-/// Off by default: projects turn it on (ADR 0069).
+/// Off by default: the server or a project turns it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,

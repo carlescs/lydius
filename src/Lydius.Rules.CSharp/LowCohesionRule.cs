@@ -13,7 +13,7 @@ namespace Lydius.Rules.CSharp;
 /// auto-property or primary-constructor parameter of the type, or one calls the other, and counts the groups: 1 means
 /// one cohesive whole, 2 or more means separate groups that could be separate types. Properties with a body count as
 /// methods when they use such state or another member. Constructors are left out; a type without methods or fields
-/// scores 0 and is never reported. Off by default: projects turn it on (ADR 0069).
+/// scores 0 and is never reported. Off by default: the server or a project turns it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,

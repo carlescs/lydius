@@ -25,7 +25,7 @@ export interface RuleParameterDefinition {
 
 /**
  * A rule as listed by `GET /api/rules`. Rules come from plugins, which describe them (ADR 0040);
- * projects turn rules off by id (ADR 0020) and set their parameters.
+ * the server and each project turn rules on or off by id (ADR 0069) and set their parameters.
  */
 export interface RuleDefinition {
   readonly id: string;
@@ -42,10 +42,52 @@ export interface RuleDefinition {
   readonly group: string | null;
   readonly parameters: readonly RuleParameterDefinition[];
   /**
-   * Whether the rule runs on projects that have not chosen (ADR 0069). A rule off by default runs only on the
-   * projects that turn it on; projects list it in `disabledRules` until then. Missing from older servers (on).
+   * Whether the rule runs where neither the server nor the project chose (ADR 0069). Missing from older
+   * servers (on).
    */
   readonly enabledByDefault?: boolean;
+}
+
+/** Whether a rule runs (ADR 0069). */
+export type RuleState = 'Enabled' | 'Disabled';
+
+export const RULE_STATES: readonly RuleState[] = ['Enabled', 'Disabled'];
+
+/**
+ * Rules turned on or off: rule id → state (ADR 0069). The server keeps one map for every project and one
+ * per project, which wins; a rule in neither follows `enabledByDefault`.
+ */
+export type RuleStates = Readonly<Record<string, RuleState>>;
+
+/** The state a rule has without any choice: its plugin's default. */
+export function defaultState(rule: RuleDefinition): RuleState {
+  return rule.enabledByDefault === false ? 'Disabled' : 'Enabled';
+}
+
+/** The state a rule gets: the project's, else the server's, else its own. */
+export function effectiveState(
+  rule: RuleDefinition,
+  serverStates: RuleStates | undefined,
+  projectStates?: RuleStates,
+): RuleState {
+  return projectStates?.[rule.id] ?? serverStates?.[rule.id] ?? defaultState(rule);
+}
+
+/** Whether two state maps hold the same states (ignoring key order). */
+export function sameStates(a: RuleStates, b: RuleStates): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/** `states` with `ruleId` set to `state`, or left out when `state` is null. */
+export function withState(states: RuleStates, ruleId: string, state: RuleState | null): RuleStates {
+  const next: Record<string, RuleState> = { ...states };
+  if (state === null) {
+    delete next[ruleId];
+  } else {
+    next[ruleId] = state;
+  }
+  return next;
 }
 
 /** A project's parameter values: rule id → parameter name → value. Missing values take the default. */

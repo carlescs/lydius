@@ -1,6 +1,6 @@
 # 0048 — Changing the severity of rules, server-wide and per project
 
-Status: accepted (extends ADR 0040 and ADR 0043)
+Status: accepted (extends ADR 0040 and ADR 0043; ADR 0069 turns rules on and off in the same layers)
 
 ## Context
 

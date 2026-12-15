@@ -18,7 +18,8 @@ describe('ProjectRulesComponent', () => {
     mainBranch: 'main',
     createdAt: '2026-01-01T00:00:00Z',
     branches: [],
-    disabledRules: ['secret/jwt'],
+    // The fixture's cognitive complexity rule is off by default: the project turned it on.
+    ruleStates: { 'secret/jwt': 'Disabled', 'csharp/cognitive-complexity': 'Enabled' },
     ruleSettings: {},
   };
 
@@ -44,8 +45,24 @@ describe('ProjectRulesComponent', () => {
     await fixture.whenStable();
   }
 
-  function checkbox(id: string): HTMLInputElement {
-    return element.querySelector<HTMLInputElement>(`input[data-rule="${id}"]`)!;
+  function stateSelect(id: string): HTMLSelectElement {
+    return element.querySelector<HTMLSelectElement>(`select[data-rule="${id}"]`)!;
+  }
+
+  /** Whether a rule runs, as its drop-down shows: its own state, or the one it inherits. */
+  function runs(id: string): boolean {
+    const select = stateSelect(id);
+    return select.value === ''
+      ? select.selectedOptions[0].textContent!.includes('Enabled')
+      : select.value === 'Enabled';
+  }
+
+  /** Picks a state for a rule: `''` inherits. */
+  async function pickState(id: string, value: '' | 'Enabled' | 'Disabled'): Promise<void> {
+    const select = stateSelect(id);
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
   }
 
   function complexityInput(rule = 'csharp/cyclomatic-complexity'): HTMLInputElement {
@@ -71,40 +88,54 @@ describe('ProjectRulesComponent', () => {
     await fixture.whenStable();
   }
 
-  it('checks the rules that run on the project', () => {
-    expect(checkbox('csharp/sql-injection').checked).toBe(true);
-    expect(checkbox('csharp/weak-hash').checked).toBe(true);
-    expect(checkbox('secret/jwt').checked).toBe(false);
-    expect(checkbox('sca/vulnerable-dependency').checked).toBe(true);
+  it('shows the state of each rule and what it inherits', () => {
+    expect(runs('csharp/sql-injection')).toBe(true);
+    expect(stateSelect('csharp/sql-injection').value).toBe('');
+    expect(stateSelect('csharp/sql-injection').selectedOptions[0].textContent?.trim()).toBe(
+      'Inherit (Enabled)',
+    );
+    expect(stateSelect('secret/jwt').value).toBe('Disabled');
+    expect(runs('secret/jwt')).toBe(false);
+    expect(stateSelect('csharp/cognitive-complexity').value).toBe('Enabled');
+    expect(runs('sca/vulnerable-dependency')).toBe(true);
     expect(element.textContent).toContain('5 of 6 rules run on this project');
     expect(button('Save rules').disabled).toBe(true);
   });
 
-  it('marks the rules that are off by default', () => {
-    const marked = [...element.querySelectorAll('label')]
-      .filter((label) => label.textContent?.includes('Off by default'))
-      .map((label) => label.querySelector('input')?.dataset['rule']);
-    expect(marked).toEqual(['csharp/cognitive-complexity']);
-    // The project turned it on: the server leaves it out of disabledRules.
-    expect(checkbox('csharp/cognitive-complexity').checked).toBe(true);
+  it('inherits the server-wide state of a rule', async () => {
+    fixture.componentRef.setInput('project', {
+      ...project,
+      ruleStates: {},
+      defaultRuleStates: { 'csharp/weak-hash': 'Disabled' },
+    });
+    await fixture.whenStable();
+
+    expect(stateSelect('csharp/weak-hash').selectedOptions[0].textContent?.trim()).toBe(
+      'Inherit (Disabled)',
+    );
+    expect(stateSelect('csharp/cognitive-complexity').selectedOptions[0].textContent?.trim()).toBe(
+      'Inherit (Disabled)',
+    );
+    expect(runs('secret/jwt')).toBe(true);
+    expect(element.textContent).toContain('4 of 6 rules run on this project');
   });
 
-  it('saves the rules turned off', async () => {
+  it('saves the states the project chooses', async () => {
     const saved = vi.fn();
     fixture.componentInstance.saved.subscribe(saved);
 
-    await click(checkbox('csharp/weak-hash'));
-    await click(checkbox('secret/jwt'));
+    await pickState('csharp/weak-hash', 'Disabled');
+    await pickState('secret/jwt', '');
     await click(button('Save rules'));
 
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({
-      disabledRules: ['csharp/weak-hash'],
+      ruleStates: { 'csharp/cognitive-complexity': 'Enabled', 'csharp/weak-hash': 'Disabled' },
       ruleSettings: {},
       severityOverrides: {},
     });
-    request.flush({ ...project, disabledRules: ['csharp/weak-hash'] });
+    request.flush({ ...project, ruleStates: { 'csharp/weak-hash': 'Disabled' } });
     await settle();
 
     expect(saved).toHaveBeenCalled();
@@ -127,7 +158,7 @@ describe('ProjectRulesComponent', () => {
 
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.body).toEqual({
-      disabledRules: ['secret/jwt'],
+      ruleStates: { 'secret/jwt': 'Disabled', 'csharp/cognitive-complexity': 'Enabled' },
       ruleSettings: {
         'csharp/cyclomatic-complexity': { max: 25 },
         'csharp/cognitive-complexity': { max: 30 },
@@ -185,7 +216,7 @@ describe('ProjectRulesComponent', () => {
 
     const request = http.expectOne('/api/admin/projects/p1');
     expect(request.request.body).toEqual({
-      disabledRules: ['secret/jwt'],
+      ruleStates: { 'secret/jwt': 'Disabled', 'csharp/cognitive-complexity': 'Enabled' },
       ruleSettings: {},
       severityOverrides: {},
     });
@@ -200,7 +231,7 @@ describe('ProjectRulesComponent', () => {
     });
     await fixture.whenStable();
 
-    await click(checkbox('csharp/weak-hash'));
+    await pickState('csharp/weak-hash', 'Disabled');
     await click(button('Save rules'));
 
     const request = http.expectOne('/api/admin/projects/p1');
@@ -217,20 +248,27 @@ describe('ProjectRulesComponent', () => {
     expect(button('Save rules').disabled).toBe(true);
   });
 
-  it('turns a whole group off and discards changes', async () => {
+  it('turns a whole group off, lets it inherit and discards changes', async () => {
     const code = element.querySelector<HTMLElement>('[role="group"][aria-label="C# rules"]')!;
-    await click(
-      [...code.querySelectorAll('button')].find((b) => b.textContent?.includes('All off'))!,
-    );
+    const groupButton = (text: string) =>
+      [...code.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+    await click(groupButton('All off'));
 
-    expect(checkbox('csharp/sql-injection').checked).toBe(false);
-    expect(checkbox('csharp/weak-hash').checked).toBe(false);
+    expect(stateSelect('csharp/sql-injection').value).toBe('Disabled');
+    expect(runs('csharp/weak-hash')).toBe(false);
     expect(code.querySelector('h3')?.textContent).toContain('0 of 4 on');
     expect(button('Save rules').disabled).toBe(false);
 
+    await click(groupButton('All inherit'));
+
+    expect(stateSelect('csharp/cognitive-complexity').value).toBe('');
+    expect(runs('csharp/cognitive-complexity')).toBe(false); // off by default
+    expect(code.querySelector('h3')?.textContent).toContain('3 of 4 on');
+
     await click(button('Discard changes'));
 
-    expect(checkbox('csharp/sql-injection').checked).toBe(true);
+    expect(runs('csharp/sql-injection')).toBe(true);
+    expect(stateSelect('csharp/cognitive-complexity').value).toBe('Enabled');
     expect(button('Save rules').disabled).toBe(true);
   });
 
@@ -254,26 +292,26 @@ describe('ProjectRulesComponent', () => {
       )!,
     );
 
-    expect(checkbox('csharp/cyclomatic-complexity').checked).toBe(false);
-    expect(checkbox('csharp/cognitive-complexity').checked).toBe(false);
-    expect(checkbox('csharp/sql-injection').checked).toBe(true);
+    expect(runs('csharp/cyclomatic-complexity')).toBe(false);
+    expect(runs('csharp/cognitive-complexity')).toBe(false);
+    expect(runs('csharp/sql-injection')).toBe(true);
     expect(maintainability.querySelector('h4')?.textContent).toContain('0 of 2 on');
     expect(code.querySelector('h3')?.textContent).toContain('2 of 4 on');
   });
 
   it('shows why saving failed', async () => {
-    await click(checkbox('csharp/weak-hash'));
+    await pickState('csharp/weak-hash', 'Disabled');
     await click(button('Save rules'));
 
     http
       .expectOne('/api/admin/projects/p1')
       .flush(
-        { errors: { disabledRules: ['Unknown rules: csharp/weak-hash.'] } },
+        { errors: { 'ruleStates.csharp/weak-hash': ['Unknown rule.'] } },
         { status: 400, statusText: 'Bad Request' },
       );
     await settle();
 
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Unknown rules');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Unknown rule');
   });
 
   function severitySelect(rule: string): HTMLButtonElement {

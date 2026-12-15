@@ -13,7 +13,7 @@ namespace Lydius.Rules.TypeScript;
 /// <c>Component</c>), the other type names it mentions (local and global types such as <c>HTMLElement</c>) and the
 /// classes it constructs with <c>new</c>; common built-ins (<c>Promise</c>, <c>Map</c>, <c>Partial</c>, ...), type
 /// parameters and the type itself are left out.
-/// Off by default: projects turn it on (ADR 0069).
+/// Off by default: the server or a project turns it on (ADR 0069).
 /// </summary>
 [LydiusRule(
     RuleId,

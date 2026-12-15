@@ -21,8 +21,8 @@ internal static class AdminEndpoints
 
     /// <summary>
     /// Fields left out (null) keep their value; an empty <c>RepoUrl</c> removes the repository link.
-    /// <c>DisabledRules</c> replaces the list of rules that are off (catalog ids), rules off by default included: leaving one
-    /// of those out turns it on (ADR 0069); an empty list turns every rule on.
+    /// <c>RuleStates</c> replaces the rules the project turns on or off (catalog id → Enabled or Disabled; ADR 0069): a rule
+    /// left out inherits the server-wide state, or else its plugin's default.
     /// <c>RuleSettings</c> replaces the values of rule parameters (rule id → parameter → value), checked against the plugins'
     /// parameter definitions; values equal to a default are not stored (ADR 0040).
     /// <c>ActiveBranchWindowDays</c> overrides the global window (<c>0</c> shows all); <c>ClearActiveBranchWindowDays</c> resets to the global default.
@@ -38,7 +38,7 @@ internal static class AdminEndpoints
         string? Name,
         string? RepoUrl,
         string? MainBranch,
-        IReadOnlyList<string>? DisabledRules = null,
+        RuleStates? RuleStates = null,
         RuleSettings? RuleSettings = null,
         int? ActiveBranchWindowDays = null,
         bool ClearActiveBranchWindowDays = false,
@@ -58,7 +58,7 @@ internal static class AdminEndpoints
         string Name,
         string? RepoUrl,
         string MainBranch,
-        IReadOnlyList<string> DisabledRules,
+        RuleStates RuleStates,
         RuleSettings RuleSettings,
         int? ActiveBranchWindowDays,
         QualityGatePolicy? QualityGate = null,
@@ -134,7 +134,7 @@ internal static class AdminEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        var (ruleSettings, ruleErrors) = ValidateRules(request, project, rules);
+        var (ruleSettings, ruleStates, ruleErrors) = ValidateRules(request, project, rules);
         if (ruleErrors is not null)
         {
             return Results.ValidationProblem(ruleErrors);
@@ -168,7 +168,7 @@ internal static class AdminEndpoints
         project.Name = name;
         project.RepoUrl = repoUrl;
         project.MainBranch = mainBranch;
-        ApplyRules(project, request, ruleSettings, rules);
+        ApplyRules(project, request, ruleStates, ruleSettings);
         if (severityOverrides is not null)
         {
             project.SeverityOverrides = severityOverrides;
@@ -183,7 +183,7 @@ internal static class AdminEndpoints
             project.Name,
             project.RepoUrl,
             project.MainBranch,
-            RuleSelection.DisabledRules(rules, project.DisabledRules, project.EnabledRules),
+            project.RuleStates,
             project.RuleSettings,
             project.ActiveBranchWindowDays,
             project.QualityGate,
@@ -221,16 +221,20 @@ internal static class AdminEndpoints
     }
 
     /// <summary>
-    /// Checks the rule changes of <paramref name="request"/>: turned-off rules, rule settings, active branch window, and quality gate.
-    /// Returns the merged rule settings (null when the request leaves them as they are) or the errors.
+    /// Checks the rule changes of <paramref name="request"/>: rule states, rule settings, active branch window, and quality gate.
+    /// Returns the merged rule settings and states (null when the request leaves them as they are) or the errors.
     /// </summary>
-    private static (RuleSettings? Settings, Dictionary<string, string[]>? Errors) ValidateRules(
+    private static (RuleSettings? Settings, RuleStates? States, Dictionary<string, string[]>? Errors) ValidateRules(
         UpdateProjectRequest request, Project project, IRuleRegistry rules)
     {
-        if (request.DisabledRules is not null
-            && RuleSettingsValidator.ValidateDisabledRules(rules, request.DisabledRules!, [.. project.DisabledRules, .. project.EnabledRules]) is { } disabledErrors)
+        RuleStates? ruleStates = null;
+        if (request.RuleStates is not null)
         {
-            return (null, disabledErrors);
+            (ruleStates, var stateErrors) = RuleSettingsValidator.ValidateRuleStates(rules, request.RuleStates, project.RuleStates, dropDefaults: false);
+            if (stateErrors is not null)
+            {
+                return (null, null, stateErrors);
+            }
         }
 
         RuleSettings? ruleSettings = null;
@@ -239,18 +243,18 @@ internal static class AdminEndpoints
             (ruleSettings, var settingErrors) = RuleSettingsValidator.ValidateSettings(rules, request.RuleSettings, project.RuleSettings);
             if (settingErrors is not null)
             {
-                return (null, settingErrors);
+                return (null, null, settingErrors);
             }
         }
 
         if (ValidateExclusions(request) is { } exclusionErrors)
         {
-            return (null, exclusionErrors);
+            return (null, null, exclusionErrors);
         }
 
         if (!request.ClearActiveBranchWindowDays && request.ActiveBranchWindowDays is { } window && !BranchWindowLimits.IsValid(window))
         {
-            return (null, new Dictionary<string, string[]>
+            return (null, null, new Dictionary<string, string[]>
             {
                 ["activeBranchWindowDays"] = [$"Must be between {BranchWindowLimits.MinimumDays} and {BranchWindowLimits.MaximumDays} days (0 shows all)."],
             });
@@ -259,16 +263,16 @@ internal static class AdminEndpoints
         if (!request.ClearQualityGate && request.QualityGate is not null
             && QualityGatePolicyValidator.Validate(request.QualityGate) is { } gateErrors)
         {
-            return (null, gateErrors);
+            return (null, null, gateErrors);
         }
 
         if (!request.ClearBranchRetentionRules && request.BranchRetentionRules is not null
             && BranchRetention.Validate(request.BranchRetentionRules, "branchRetentionRules") is { } retentionErrors)
         {
-            return (null, retentionErrors);
+            return (null, null, retentionErrors);
         }
 
-        return (ruleSettings, null);
+        return (ruleSettings, ruleStates, null);
     }
 
     private static Dictionary<string, string[]>? ValidateExclusions(UpdateProjectRequest request)
@@ -288,11 +292,11 @@ internal static class AdminEndpoints
     }
 
     /// <summary>Applies the validated rule and quality gate changes of <paramref name="request"/> to <paramref name="project"/>.</summary>
-    private static void ApplyRules(Project project, UpdateProjectRequest request, RuleSettings? ruleSettings, IRuleRegistry rules)
+    private static void ApplyRules(Project project, UpdateProjectRequest request, RuleStates? ruleStates, RuleSettings? ruleSettings)
     {
-        if (request.DisabledRules is not null)
+        if (ruleStates is not null)
         {
-            (project.DisabledRules, project.EnabledRules) = RuleSelection.Split(rules, request.DisabledRules, project.EnabledRules);
+            project.RuleStates = ruleStates;
         }
 
         if (ruleSettings is not null)
