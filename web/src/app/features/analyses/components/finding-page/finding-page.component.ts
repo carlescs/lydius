@@ -43,6 +43,7 @@ import {
   IssueDismissal,
   listQueryParams,
   toFindingGroupBy,
+  toBlocking,
   toFindingSort,
 } from '../../models/finding.model';
 import { DismissalReasonPipe } from '../../pipes/dismissal-reason.pipe';
@@ -119,6 +120,8 @@ export class FindingPageComponent {
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /** Only the issues failing the gate (ADR 0070); kept as given so the link back restores the list. */
+  readonly blocking = input(undefined, { transform: toBlocking });
   /** Search, order and grouping of the list (ADR 0058); kept so the link back to the list restores them. */
   readonly q = input<string | undefined>();
   readonly order = input(undefined, { transform: toFindingSort });
@@ -155,6 +158,7 @@ export class FindingPageComponent {
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
     dismissed: this.dismissed(),
+    blocking: this.blocking() === true,
     q: this.q() || undefined,
     sort: this.order(),
     page: this.page(),
@@ -235,6 +239,7 @@ export class FindingPageComponent {
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
+      blocking: this.blocking() ?? null,
       ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
       page: page > 1 ? page : null,
     };

@@ -104,6 +104,8 @@ export interface FindingFilter {
   readonly ruleId?: string;
   readonly newOnly: boolean;
   readonly dismissed?: DismissedFilter;
+  /** Only the issues that fail the quality gate (ADR 0070). */
+  readonly blocking?: boolean;
   /** Text to find in the message, path or rule id. */
   readonly q?: string;
   /** `location` or `rule`; the default order (new, then severity) when missing. */
@@ -202,6 +204,13 @@ export interface FixedFindingDetail {
 }
 
 /** Query parameter parsers shared by the pages that list findings. */
+/** `?blocking=`: true or false when set; missing lets the analysis page decide (ADR 0070). */
+export const toBlocking = (value: unknown): boolean | undefined =>
+  value === true || value === 'true'
+    ? true
+    : value === false || value === 'false'
+      ? false
+      : undefined;
 export const toFindingSort = (value: unknown): FindingSort | undefined =>
   FINDING_SORTS.find((s) => s === value);
 export const toFindingGroupBy = (value: unknown): FindingGroupBy =>

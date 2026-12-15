@@ -1,11 +1,15 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
-import { COLLAPSE_FROM_GROUPS, GROUP_ROWS_STEP } from '../../models/finding-groups';
+import {
+  AUTO_OPEN_NEW_GROUPS,
+  COLLAPSE_FROM_GROUPS,
+  GROUP_ROWS_STEP,
+} from '../../models/finding-groups';
 import {
   FindingFilter,
   FindingGroupBy,
@@ -24,7 +28,11 @@ import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
  *
  * With `groups` (the server grouped the list, ADR 0058) it shows one level of group headers instead, each with
  * the count, the worst severity and the new findings over the whole filtered list; a group's findings load when
- * it is opened. Groups start collapsed from six groups on. Filters narrow the list, grouping only arranges it.
+ * it is opened. Groups start collapsed from six groups on, except the first ones with new findings. Filters
+ * narrow the list, grouping only arranges it.
+ *
+ * A finding with the same rule and message as the one above shows its message once, muted, so a run of the same
+ * problem reads as one problem in several places.
  */
 @Component({
   selector: 'app-findings-table',
@@ -87,11 +95,28 @@ export class FindingsTableComponent {
     this.groupLimits.update((m) => ({ ...m, [key]: limit }));
   }
 
+  /** Groups that start open although the list is long: the first ones with new findings. */
+  private readonly openedForNew = computed(
+    () =>
+      new Set(
+        (this.groups() ?? [])
+          .filter((g) => g.newCount > 0)
+          .slice(0, AUTO_OPEN_NEW_GROUPS)
+          .map((g) => g.key),
+      ),
+  );
+
   protected isOpen(key: string): boolean {
     const own = this.overrides()[key];
     if (own !== undefined) return own;
     const mode = this.mode();
-    return mode ? mode === 'all' : (this.groups()?.length ?? 0) < COLLAPSE_FROM_GROUPS;
+    if (mode) return mode === 'all';
+    return (this.groups()?.length ?? 0) < COLLAPSE_FROM_GROUPS || this.openedForNew().has(key);
+  }
+
+  /** Whether `f` repeats the finding above it: same rule, same message. */
+  protected repeats(f: FindingItem, previous: FindingItem | undefined): boolean {
+    return !!previous && previous.ruleId === f.ruleId && previous.message === f.message;
   }
 
   protected toggle(key: string): void {
@@ -103,10 +128,13 @@ export class FindingsTableComponent {
     this.overrides.set({});
   }
 
-  protected ariaSort(column: 'severity' | 'rule' | 'location'): 'ascending' | 'none' {
+  /** The order of a sortable column: severity runs from most to least severe, the others from A to Z. */
+  protected ariaSort(
+    column: 'severity' | 'rule' | 'location',
+  ): 'ascending' | 'descending' | 'none' {
     const sort = this.sort();
-    const active = column === 'severity' ? sort === '' : sort === column;
-    return active ? 'ascending' : 'none';
+    if (column === 'severity') return sort === '' ? 'descending' : 'none';
+    return sort === column ? 'ascending' : 'none';
   }
 
   /**

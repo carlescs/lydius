@@ -16,10 +16,11 @@ import { IconComponent } from '../../../../components/icon/icon.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
 import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
-import { AnalysisSummary, SEVERITIES } from '../../../../models/analysis.model';
+import { AnalysisSummary, hasBlockingIssues, SEVERITIES } from '../../../../models/analysis.model';
 import {
   BarPart,
   ColumnDatum,
@@ -56,6 +57,7 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
     IconComponent,
     SegmentedBarComponent,
     GateBadgeComponent,
+    GateVerdictComponent,
     InfiniteScrollFooterComponent,
     InfiniteVirtualScrollDirective,
     ShortShaPipe,
@@ -132,6 +134,12 @@ export class ProjectPageComponent {
     const wanted = this.branch();
     return (wanted ? branches.find((b) => b.name === wanted) : undefined) ?? branches[0];
   });
+
+  /**
+   * Whether the latest analysis lists issues failing its gate: the verdict links to them, and "Open analysis" then
+   * opens the whole list (ADR 0070).
+   */
+  protected readonly hasBlocking = hasBlockingIssues;
 
   protected readonly trackByAnalysisId = (_: number, a: AnalysisSummary) => a.id;
 

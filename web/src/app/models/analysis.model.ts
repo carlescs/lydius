@@ -43,7 +43,40 @@ export interface AnalysisSummary {
   readonly coverage?: CoverageTotals | null;
   /** Aggregate architecture metrics (coupling & cohesion); null when none were collected. */
   readonly architectureMetrics?: ArchitectureMetricsSummary | null;
+  /**
+   * The issue conditions of the quality gate it failed (ADR 0070); their issues are its blocking issues. Empty when
+   * it passed, missing for analyses uploaded before the server kept them.
+   */
+  readonly gateFailures?: readonly GateFailure[] | null;
 }
+
+/** An issue condition of the quality gate that an analysis failed. */
+export interface GateFailure {
+  readonly scope: 'New' | 'Open';
+  /** The severities it counted. */
+  readonly severities: readonly Severity[];
+  readonly category: 'All' | 'Code' | 'Advisories';
+  /** How many issues it counted, and how many it allowed. */
+  readonly count: number;
+  readonly maxIssues: number;
+}
+
+/**
+ * How many issues block the gate, when that is known: the conditions can count the same issue, so only a single
+ * failed condition gives an exact number.
+ */
+export const blockingCount = (a: AnalysisSummary): number | null =>
+  a.gateFailures?.length === 1 ? a.gateFailures[0].count : null;
+
+/** Whether the analysis can list its blocking issues: it failed issue conditions the server kept. */
+export const hasBlockingIssues = (a: AnalysisSummary): boolean =>
+  a.gate === 'Failed' && (a.gateFailures?.length ?? 0) > 0;
+
+/** Where the blocking issues are listed: the advisories tab when only advisory conditions failed (ADR 0057). */
+export const blockingTab = (a: AnalysisSummary): 'findings' | 'advisories' =>
+  a.gateFailures?.length && a.gateFailures.every((f) => f.category === 'Advisories')
+    ? 'advisories'
+    : 'findings';
 
 /** Aggregate coupling and cohesion metrics of an analysis. */
 export interface ArchitectureMetricsSummary {

@@ -17,6 +17,7 @@ namespace Lydius.Api.Dashboard;
 /// <param name="Coverage">The scan's coverage counts; null when it uploaded no coverage (ADR 0051).</param>
 /// <param name="AdvisoryNewIssues">Of <paramref name="NewIssues"/>, the dependency advisories (ADR 0057).</param>
 /// <param name="AdvisoryExistingIssues">Of <paramref name="ExistingIssues"/>, the dependency advisories.</param>
+/// <param name="GateFailures">The issue conditions of the quality gate it failed; their issues are its blocking issues (ADR 0070).</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -37,7 +38,8 @@ public sealed record AnalysisSummary(
     CoverageTotals? Coverage = null,
     int AdvisoryNewIssues = 0,
     int AdvisoryExistingIssues = 0,
-    ArchitectureMetricsSummary? ArchitectureMetrics = null)
+    ArchitectureMetricsSummary? ArchitectureMetrics = null,
+    IReadOnlyList<GateFailure>? GateFailures = null)
 {
     /// <summary>Code issues (everything but dependency advisories) that are new.</summary>
     public int CodeNewIssues => NewIssues - AdvisoryNewIssues;

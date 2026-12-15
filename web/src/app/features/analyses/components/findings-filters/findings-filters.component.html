@@ -2,6 +2,7 @@
   searchLabel="Search findings"
   [search]="filter().q ?? ''"
   [sortOptions]="sorts"
+  [sortInHeaders]="controlsElsewhere()"
   [sort]="filter().sort ?? ''"
   [groupOptions]="groupBy() ? groups : []"
   [groupBy]="groupBy() ?? 'none'"
@@ -14,9 +15,16 @@
   (clearAll)="clear()"
 >
   <ng-container filters>
-    <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-      <span>Severity</span>
-      <select class="input w-auto" #severity (change)="setSeverity(severity.value)">
+    <label
+      class="flex items-center gap-1.5 text-sm text-fg-muted max-sm:w-full"
+      [class.md:hidden]="controlsElsewhere()"
+    >
+      <span class="max-sm:w-20">Severity</span>
+      <select
+        class="input flex-1 sm:w-auto sm:flex-none"
+        #severity
+        (change)="setSeverity(severity.value)"
+      >
         <option value="" [selected]="!filter().severity">All</option>
         @for (s of severities(); track s.severity) {
           <option [value]="s.severity" [selected]="s.severity === filter().severity">
@@ -27,9 +35,13 @@
     </label>
 
     @if (facets().rules.length > 1 || filter().ruleId) {
-      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-        <span>Rule</span>
-        <select class="input w-auto sm:max-w-56" #rule (change)="setRule(rule.value)">
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted max-sm:w-full">
+        <span class="max-sm:w-20">Rule</span>
+        <select
+          class="input flex-1 sm:w-auto sm:max-w-56 sm:flex-none"
+          #rule
+          (change)="setRule(rule.value)"
+        >
           <option value="" [selected]="!filter().ruleId">All rules</option>
           @if (ruleSections().length > 1) {
             @for (section of ruleSections(); track section.label) {
@@ -53,9 +65,13 @@
     }
 
     @if (facets().dismissedCount || filter().dismissed) {
-      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-        <span>Dismissed</span>
-        <select class="input w-auto" #dismissed (change)="setDismissed(dismissed.value)">
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted max-sm:w-full">
+        <span class="max-sm:w-20">Dismissed</span>
+        <select
+          class="input flex-1 sm:w-auto sm:flex-none"
+          #dismissed
+          (change)="setDismissed(dismissed.value)"
+        >
           <option value="" [selected]="!filter().dismissed">Hide</option>
           <option value="show" [selected]="filter().dismissed === 'show'">
             Show ({{ facets().dismissedCount }})

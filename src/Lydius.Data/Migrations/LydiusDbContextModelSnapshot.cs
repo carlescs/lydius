@@ -17,7 +17,7 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215065235_ReplaceDisabledRulesWithRuleStates";
+    public override string LastMigrationId => "20261215163725_StoreGateFailures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -188,6 +188,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("FixedIssues")
                     .HasColumnType("integer");
+
+                b.Property<string>("GateFailures")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'[]'::jsonb");
 
                 b.Property<string>("GateReason")
                     .IsRequired()

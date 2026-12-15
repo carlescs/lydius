@@ -61,6 +61,7 @@ export class AnalysesService {
           ruleId,
           newOnly,
           dismissed,
+          blocking,
           page,
           kinds,
           q,
@@ -81,6 +82,7 @@ export class AnalysesService {
         if (kinds?.length) params['kind'] = kinds;
         if (ruleId) params['ruleId'] = ruleId;
         if (newOnly) params['newOnly'] = true;
+        if (blocking) params['blocking'] = true;
         if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
         if (scope === 'branch') params['scope'] = 'Branch';
         return {

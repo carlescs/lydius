@@ -34,6 +34,9 @@ public sealed class Analysis
 
     public required string GateReason { get; set; }
 
+    /// <summary>The issue conditions of the quality gate that this analysis failed; empty when it passed (ADR 0070).</summary>
+    public IReadOnlyList<GateFailure> GateFailures { get; set; } = [];
+
     /// <summary>New issues, not counting dismissed ones (ADR 0033).</summary>
     public int NewIssues { get; set; }
 

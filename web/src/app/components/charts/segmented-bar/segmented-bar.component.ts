@@ -9,7 +9,8 @@ const GAP = 2;
  * A whole split into parts, e.g. findings by severity. `tall` (28px) prints each part's count
  * inside it when it fits and names the parts in a legend, adding the counts that did not fit;
  * `thin` (8px) is a compact figure for table rows, with the counts in its accessible name and
- * tooltips. Parts at zero draw nothing. With `selectable`, parts are buttons that emit their key.
+ * tooltips. Parts at zero draw nothing. With `selectable`, parts are buttons that emit their key, at least 24px wide
+ * so a small part stays a target, and `selected` marks the one in use.
  */
 @Component({
   selector: 'app-segmented-bar',
@@ -23,6 +24,8 @@ export class SegmentedBarComponent {
   readonly label = input.required<string>();
   readonly variant = input<'tall' | 'thin'>('tall');
   readonly selectable = input(false);
+  /** With `selectable`: the part the list is filtered to; the others are dimmed. */
+  readonly selected = input<string | undefined>(undefined);
   readonly partSelect = output<string>();
 
   protected readonly width = hostWidth(480);

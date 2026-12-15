@@ -35,7 +35,7 @@ public sealed class ScanToGateTests(LydiusTestServer server) : IClassFixture<Lyd
         Assert.Contains("NEW  CRITICAL  GHSA-ghhp-997w-qr28  api/packages.lock.json", second.Output, StringComparison.Ordinal);
         Assert.Contains("NEW  HIGH      GHSA-5crp-9r3c-p9vr  api/packages.lock.json", second.Output, StringComparison.Ordinal);
         Assert.Contains("Compared with main @ 1111111: 2 new, 1 existing, 0 fixed.", second.Output, StringComparison.Ordinal);
-        Assert.Contains("Quality gate: FAILED - 2 new critical or high issue(s).", second.Output, StringComparison.Ordinal);
+        Assert.Contains("Quality gate: FAILED - 2 new critical or high issues.", second.Output, StringComparison.Ordinal);
 
         // 3. A pull request removes the .NET project: compared with main, two issues are fixed, none new.
         Directory.Delete(Path.Combine(workspace, "api"), recursive: true);

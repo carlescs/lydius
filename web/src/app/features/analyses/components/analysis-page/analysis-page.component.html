@@ -48,73 +48,102 @@
       </p>
     </app-page-header>
 
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="analysis-stats">
-      <div class="metric-tile col-span-2 sm:col-span-3 lg:col-span-2">
-        <span class="metric-label">Quality gate</span>
-        <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <app-gate-badge [status]="a.gate" />
-          <span class="metric-label">{{ a.gateReason }}</span>
-        </span>
+    <!-- The verdict leads; the counts behind it follow, the ones at zero left out. -->
+    <div
+      class="grid items-start gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+      data-testid="analysis-stats"
+    >
+      <app-gate-verdict
+        [analysis]="a"
+        [framed]="true"
+        [analysisLink]="[]"
+        [blockingParams]="blockingParams() ?? {}"
+      />
+      <!-- On phones the counts are one line of links, so the findings come sooner. -->
+      <p
+        class="flex flex-wrap gap-x-4 gap-y-1 text-sm sm:hidden [&_a]:no-underline [&_b]:tabular-nums"
+        data-testid="analysis-counts"
+      >
+        <a [routerLink]="[]" [queryParams]="tabParams('findings', { newOnly: true })"
+          ><b [class.text-danger]="a.codeNewIssues > 0">{{ a.codeNewIssues }}</b>
+          <span class="text-fg-muted"> new</span></a
+        >
+        <a
+          [routerLink]="[]"
+          [queryParams]="tabParams('findings', { blocking: blockingParams() ? false : null })"
+          ><b class="text-fg">{{ a.codeExistingIssues }}</b
+          ><span class="text-fg-muted"> existing</span></a
+        >
+        @if (a.fixedIssues > 0 || a.baselineAnalysisId) {
+          <a [routerLink]="[]" [queryParams]="tabParams('fixed')"
+            ><b [class]="a.fixedIssues > 0 ? 'text-success' : 'text-fg'">{{ a.fixedIssues }}</b
+            ><span class="text-fg-muted"> fixed</span></a
+          >
+        }
+        @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
+          <a [routerLink]="[]" [queryParams]="tabParams('advisories')"
+            ><b class="text-fg">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</b
+            ><span class="text-fg-muted"> advisories</span></a
+          >
+        }
+        @if (a.dismissedIssues > 0) {
+          <a [routerLink]="[]" [queryParams]="tabParams('findings', { dismissed: 'only' })"
+            ><b class="text-fg">{{ a.dismissedIssues }}</b
+            ><span class="text-fg-muted"> dismissed</span></a
+          >
+        }
+      </p>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 max-sm:hidden">
+        <a
+          class="metric-tile"
+          [routerLink]="[]"
+          [queryParams]="tabParams('findings', { newOnly: true })"
+        >
+          <span class="metric-label">New issues</span>
+          <span class="metric-value" [class.text-danger]="a.codeNewIssues > 0">{{
+            a.codeNewIssues
+          }}</span>
+        </a>
+        <a
+          class="metric-tile"
+          [routerLink]="[]"
+          [queryParams]="tabParams('findings', { blocking: blockingParams() ? false : null })"
+        >
+          <span class="metric-label">Existing issues</span>
+          <span class="metric-value">{{ a.codeExistingIssues }}</span>
+        </a>
+        @if (a.fixedIssues > 0 || a.baselineAnalysisId) {
+          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('fixed')">
+            <span class="metric-label">Fixed</span>
+            <span class="metric-value" [class.text-success]="a.fixedIssues > 0">{{
+              a.fixedIssues
+            }}</span>
+          </a>
+        }
+        @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
+          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('advisories')">
+            <span class="metric-label">Dependency advisories</span>
+            <span class="metric-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
+            @if (a.advisoryNewIssues > 0) {
+              <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
+                >{{ a.advisoryNewIssues }} new</span
+              >
+            }
+          </a>
+        }
+        @if (a.dismissedIssues > 0) {
+          <a
+            class="metric-tile"
+            [routerLink]="[]"
+            [queryParams]="tabParams('findings', { dismissed: 'only' })"
+          >
+            <span class="metric-label">Dismissed</span>
+            <span class="metric-value">{{ a.dismissedIssues }}</span>
+            <span class="text-[0.8125rem] text-fg-muted">Not counted</span>
+          </a>
+        }
       </div>
-      <a
-        class="metric-tile"
-        [routerLink]="[]"
-        [queryParams]="tabParams('findings', { newOnly: true })"
-      >
-        <span class="metric-label">New issues</span>
-        <span class="metric-value">{{ a.codeNewIssues }}</span>
-      </a>
-      <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('findings')">
-        <span class="metric-label">Existing issues</span>
-        <span class="metric-value">{{ a.codeExistingIssues }}</span>
-      </a>
-      <a
-        class="metric-tile"
-        [routerLink]="[]"
-        [queryParams]="tabParams('advisories')"
-        [title]="
-          a.advisoryNewIssues +
-          ' new and ' +
-          a.advisoryExistingIssues +
-          ' existing vulnerable dependencies; not counted as code issues'
-        "
-      >
-        <span class="metric-label">Advisories</span>
-        <span class="metric-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
-      </a>
-      <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('fixed')">
-        <span class="metric-label">Fixed</span>
-        <span class="metric-value">{{ a.fixedIssues }}</span>
-      </a>
     </div>
-    @if (a.dismissedIssues || a.coverage) {
-      <dl
-        class="-mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm [&_dd]:font-semibold [&_dd]:tabular-nums [&_div]:flex [&_div]:gap-1.5 [&_dt]:text-fg-muted"
-      >
-        @if (a.dismissedIssues) {
-          <div title="Dismissed as false positive or won't fix: not counted">
-            <dt>Dismissed</dt>
-            <dd>{{ a.dismissedIssues }}</dd>
-          </div>
-        }
-        @if (a.coverage; as c) {
-          <div [title]="c.coveredLines + ' of ' + c.coverableLines + ' lines covered by tests'">
-            <dt>Coverage</dt>
-            <dd>{{ c.linePercent | coveragePercent }}</dd>
-          </div>
-          @if (c.newCoverableLines) {
-            <div
-              [title]="
-                c.newCoveredLines + ' of ' + c.newCoverableLines + ' changed lines covered by tests'
-              "
-            >
-              <dt>New code</dt>
-              <dd>{{ c.newLinePercent | coveragePercent }}</dd>
-            </div>
-          }
-        }
-      </dl>
-    }
 
     <nav class="tabs-scroll mt-2" aria-label="Analysis">
       <ul class="tabs">
@@ -137,9 +166,7 @@
                     a.coverage ? (a.coverage.linePercent | coveragePercent) : '–'
                   }}</span>
                 } @else if (link.id === 'architecture') {
-                  <span class="tabular-nums">{{
-                    a.architectureMetrics ? a.architectureMetrics.typeCount : '–'
-                  }}</span>
+                  <!-- Not a count of problems, so no number. -->
                 } @else {
                   <span class="tabular-nums">{{
                     link.id === 'fixed'
@@ -216,9 +243,10 @@
             <h2 class="sr-only">Findings by severity</h2>
             <app-segmented-bar
               [parts]="severityParts()"
-              label="Findings by severity; select one to show only those"
+              label="Findings by severity; select one to show only those, again to show all"
               [selectable]="true"
-              (partSelect)="applyFilter({ severity: $any($event) })"
+              [selected]="filter().severity"
+              (partSelect)="selectSeverity($event)"
             />
           </div>
         }
@@ -227,8 +255,21 @@
           [filter]="filter()"
           [total]="result.total"
           [groupBy]="result.groupedBy ?? 'none'"
+          [controlsElsewhere]="result.facets.severities.length > 0"
           (filterChange)="applyFilter($event)"
         />
+        @if (isAdmin() && filter().dismissed !== 'only') {
+          <p class="-mt-2 text-right text-[0.8125rem] text-fg-muted">
+            Findings in vendored or generated code?
+            <button
+              type="button"
+              class="cursor-pointer font-medium text-primary hover:underline"
+              (click)="excludeFolders()"
+            >
+              Exclude folders…
+            </button>
+          </p>
+        }
         @if (result.total === 0) {
           <p class="message">
             {{

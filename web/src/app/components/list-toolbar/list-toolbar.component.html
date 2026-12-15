@@ -49,7 +49,10 @@
     </div>
 
     @if (sortOptions().length > 0) {
-      <label class="flex items-center gap-1.5 text-sm text-fg-muted sm:ml-auto">
+      <label
+        class="flex items-center gap-1.5 text-sm text-fg-muted sm:ml-auto"
+        [class.md:hidden]="sortInHeaders()"
+      >
         <span>Sort</span>
         <select
           #sortSelect
@@ -68,6 +71,7 @@
       <label
         class="flex items-center gap-1.5 text-sm text-fg-muted"
         [class.sm:ml-auto]="sortOptions().length === 0"
+        [class.md:ml-auto]="sortInHeaders()"
       >
         <span>Group</span>
         <select

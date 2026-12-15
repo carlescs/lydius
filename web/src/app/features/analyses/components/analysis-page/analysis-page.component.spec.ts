@@ -133,9 +133,15 @@ describe('AnalysisPageComponent', () => {
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
-    const stats = (fixture.nativeElement as HTMLElement).querySelector('dl')!;
-    expect(stats.textContent).toContain('Dismissed');
-    expect(stats.lastElementChild?.textContent).toContain('2');
+    const stats = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="analysis-stats"]',
+    )!;
+    const dismissed = [...stats.querySelectorAll('a.metric-tile')].find((t) =>
+      t.textContent?.includes('Dismissed'),
+    );
+    expect(dismissed?.textContent).toContain('2');
+    expect(dismissed?.textContent).toContain('Not counted');
+    expect(dismissed?.getAttribute('href')).toBe('/?dismissed=only');
   });
 
   it('names and links the merge request a scan was for', async () => {
@@ -292,6 +298,7 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: 'show',
+        blocking: null,
         page: null,
       },
     });
@@ -307,6 +314,7 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
+        blocking: null,
         page: null,
       },
     });
@@ -378,6 +386,7 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
+        blocking: null,
         page: null,
       },
     });
@@ -391,6 +400,7 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
+        blocking: null,
         page: null,
       },
     });
@@ -418,6 +428,7 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
+        blocking: null,
         page: null,
       },
     });
@@ -519,8 +530,12 @@ describe('AnalysisPageComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    const stats = element.querySelector('dl')!.textContent!.replace(/\s+/g, ' ');
-    expect(stats).toContain('Coverage80%');
+    // Coverage is in its tab, not repeated in the stats.
+    expect(element.querySelector('[data-testid="analysis-stats"]')?.textContent).not.toContain(
+      'Coverage',
+    );
+    const stats = element.querySelector('app-coverage-tab dl')!.textContent!.replace(/\s+/g, ' ');
+    expect(stats).toContain('Lines80%');
     expect(stats).toContain('New code60%');
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
@@ -581,10 +596,10 @@ describe('AnalysisPageComponent', () => {
     const element = (await render({ severity: 'Critical' })).nativeElement as HTMLElement;
 
     const tiles = [...element.querySelectorAll('[data-testid="analysis-stats"] a.metric-tile')];
+    // Advisories at zero get no tile.
     expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
       '/?newOnly=true',
       '/',
-      '/?tab=advisories',
       '/?tab=fixed',
     ]);
     const finding = element.querySelector('app-findings-table tbody a');
@@ -672,5 +687,88 @@ describe('AnalysisPageComponent', () => {
       '/projects/p1/analyses/a2/findings/1',
       '/projects/p1/analyses/a2/findings/2?page=2',
     ]);
+  });
+  describe('when the gate failed', () => {
+    const failed: AnalysisDetail = {
+      ...detail,
+      analysis: {
+        ...detail.analysis,
+        gateReason: '14 new critical or high issues.',
+        gateFailures: [
+          {
+            scope: 'New',
+            severities: ['Critical', 'High'],
+            category: 'All',
+            count: 14,
+            maxIssues: 0,
+          },
+        ],
+      },
+    };
+
+    async function renderFailed(query: Record<string, string> = {}) {
+      const fixture = TestBed.createComponent(AnalysisPageComponent);
+      fixture.componentRef.setInput('projectId', 'p1');
+      fixture.componentRef.setInput('analysisId', 'a2');
+      for (const [name, value] of Object.entries(query)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne('/api/analyses/a2').flush(failed);
+      await settle();
+      const request = http.expectOne((r) => r.url === '/api/analyses/a2/findings');
+      request.flush(page);
+      await fixture.whenStable();
+      return { fixture, request, element: fixture.nativeElement as HTMLElement };
+    }
+
+    it('opens on the blocking issues, linked from the verdict', async () => {
+      const { fixture, request, element } = await renderFailed();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(request.request.params.get('blocking')).toBe('true');
+      const verdict = element.querySelector('[data-testid="gate-verdict"]')!;
+      expect(verdict.textContent).toContain('Gate failed');
+      const link = verdict.querySelector('[data-testid="blocking-link"]')!;
+      expect(link.textContent).toContain('Show the 14 blocking issues');
+      expect(link.getAttribute('href')).toBe('/?blocking=true');
+
+      // Turning them off sticks, rather than falling back to the default.
+      element
+        .querySelector<HTMLButtonElement>('[aria-label="Remove filter: Failing the gate"]')!
+        .click();
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: expect.objectContaining({ blocking: false, page: null }),
+      });
+    });
+
+    it('lists everything when another filter is set, or blocking is off', async () => {
+      const { request } = await renderFailed({ newOnly: 'true' });
+      expect(request.request.params.has('blocking')).toBe(false);
+    });
+
+    it('lists everything when the blocking issues are turned off', async () => {
+      const { request, element } = await renderFailed({ blocking: 'false' });
+      expect(request.request.params.has('blocking')).toBe(false);
+      expect(element.textContent).not.toContain('Failing the gate');
+    });
+  });
+
+  it('marks the severity selected in the bar, and selecting it again shows every severity', async () => {
+    const fixture = await render({ severity: 'Low' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const parts = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'app-segmented-bar button',
+      ),
+    ];
+
+    expect(parts.map((p) => p.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    parts[1].click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: expect.objectContaining({ severity: null }),
+    });
   });
 });

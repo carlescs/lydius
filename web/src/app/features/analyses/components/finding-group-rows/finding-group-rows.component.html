@@ -10,7 +10,9 @@
       <span class="min-w-0 font-semibold break-words">{{ group().label }}</span>
       <span class="text-fg-muted tabular-nums">{{ group().count }}</span>
       @if (groupBy() !== 'severity') {
-        <app-severity-badge [severity]="group().worst" />
+        <span class="inline-flex items-center gap-1.5 text-[0.8125rem] text-fg-muted">
+          worst <app-severity-badge [severity]="group().worst" />
+        </span>
       }
       @if (group().newCount > 0) {
         <span class="rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase">
@@ -24,7 +26,7 @@
   @for (f of items(); track f.id) {
     <ng-container
       [ngTemplateOutlet]="rowTemplate()"
-      [ngTemplateOutletContext]="{ $implicit: f, index: $index }"
+      [ngTemplateOutletContext]="{ $implicit: f, index: $index, previous: items()[$index - 1] }"
     />
   }
   @if (rows.error()) {

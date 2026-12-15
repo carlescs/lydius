@@ -122,7 +122,7 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         using var payload = JsonDocument.Parse(wantsBrowser.Decrypt(body));
         var notification = payload.RootElement.GetProperty("notification");
         Assert.Equal($"Quality gate failed · {failed.Project}", notification.GetProperty("title").GetString());
-        Assert.Equal("main at ccccccc: 1 new critical or high issue(s).", notification.GetProperty("body").GetString());
+        Assert.Equal("main at ccccccc: 1 new critical or high issue.", notification.GetProperty("body").GetString());
         Assert.Equal($"/analyses/{failed.AnalysisId}", notification.GetProperty("data").GetProperty("onActionClick").GetProperty("default").GetProperty("url").GetString());
         Assert.StartsWith("vapid t=", request.Headers.Authorization!.ToString(), StringComparison.Ordinal);
         Assert.Equal("aes128gcm", Assert.Single(request.Content!.Headers.ContentEncoding));

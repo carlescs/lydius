@@ -7,13 +7,20 @@ import {
   input,
   numberAttribute,
 } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { Params, Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
-import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
+import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
-import { SEVERITIES, Severity } from '../../../../models/analysis.model';
+import {
+  blockingCount,
+  blockingTab,
+  hasBlockingIssues,
+  SEVERITIES,
+  Severity,
+} from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
@@ -24,6 +31,7 @@ import {
   DismissedFilter,
   FindingFilter,
   listQueryParams,
+  toBlocking,
   toFindingGroupBy,
   toFindingSort,
 } from '../../models/finding.model';
@@ -40,6 +48,12 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { CopyButtonComponent } from '../../../../components/copy-button/copy-button.component';
 import { pageTitle } from '../../../../services/page-title';
+import { AuthService } from '../../../../services/auth.service';
+import { ToastService } from '../../../../services/toast.service';
+import {
+  ExcludePathsDialogComponent,
+  ExcludePathsDialogData,
+} from '../exclude-paths-dialog/exclude-paths-dialog.component';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
 import { nameProjectMenu } from '../../../projects/project-menus';
@@ -70,7 +84,7 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage' | 'architect
     SkeletonComponent,
     LoadErrorComponent,
     RouterLink,
-    GateBadgeComponent,
+    GateVerdictComponent,
     IconComponent,
     PageHeaderComponent,
     SegmentedBarComponent,
@@ -87,6 +101,9 @@ type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage' | 'architect
 export class AnalysisPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(AnalysesService);
+  private readonly dialog = inject(Dialog);
+  private readonly toasts = inject(ToastService);
+  protected readonly isAdmin = inject(AuthService).isAdmin;
 
   /** Route parameter. */
   readonly projectId = input.required<string>();
@@ -97,6 +114,11 @@ export class AnalysisPageComponent {
   readonly newOnly = input(false, { transform: booleanAttribute });
   /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
+  /**
+   * Only the issues failing the gate (ADR 0070). When missing, a failed analysis opens on them unless another filter
+   * is set; `false` turns that off.
+   */
+  readonly blocking = input(undefined, { transform: toBlocking });
   /** Text search, order (`?order=location` or `rule`) and group by (ADR 0058); `auto` groups long lists by rule group. */
   readonly q = input<string | undefined>();
   readonly order = input(undefined, { transform: toFindingSort });
@@ -117,9 +139,13 @@ export class AnalysisPageComponent {
     { id: 'coverage', label: 'Coverage' },
     { id: 'architecture', label: 'Architecture' },
   ];
-  /** The tab without `?tab=`: the advisories when there are no code issues but advisories. */
+  /**
+   * The tab without `?tab=`: where the blocking issues are when the gate failed, else the advisories when there are
+   * no code issues but advisories.
+   */
   private readonly defaultTab = computed<AnalysisTab>(() => {
     const a = this.detail.hasValue() ? this.detail.value().analysis : null;
+    if (a && hasBlockingIssues(a)) return blockingTab(a);
     return a &&
       a.codeNewIssues + a.codeExistingIssues === 0 &&
       a.advisoryNewIssues + a.advisoryExistingIssues > 0
@@ -151,8 +177,42 @@ export class AnalysisPageComponent {
     page: this.page(),
   }));
 
+  /** The analysis, once loaded. */
+  protected readonly analysis = computed(() =>
+    this.detail.hasValue() ? this.detail.value().analysis : null,
+  );
+
+  /** How many issues fail the gate, when one condition failed; null otherwise (ADR 0070). */
+  protected readonly blockingCount = computed(() => {
+    const a = this.analysis();
+    return a && hasBlockingIssues(a) ? blockingCount(a) : null;
+  });
+
+  /** The query string of the list of blocking issues; null when the analysis has none to list. */
+  protected readonly blockingParams = computed<Params | null>(() => {
+    const a = this.analysis();
+    return a && hasBlockingIssues(a) ? { ...this.tabParams(blockingTab(a)), blocking: true } : null;
+  });
+
+  /**
+   * Whether the list shows only the blocking issues: as `?blocking=` says, else by default on a failed analysis's
+   * blocking tab when nothing else filters the list.
+   */
+  private readonly showBlocking = computed(() => {
+    const explicit = this.blocking();
+    if (explicit !== undefined) return explicit;
+    const a = this.analysis();
+    return (
+      !!a &&
+      hasBlockingIssues(a) &&
+      this.currentTab() === blockingTab(a) &&
+      !(this.severity() || this.ruleId() || this.newOnly() || this.dismissed() || this.q())
+    );
+  });
+
   protected readonly filter = computed<FindingFilter>(() => ({
     kinds: this.currentTab() === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
+    blocking: this.showBlocking(),
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),
@@ -195,6 +255,7 @@ export class AnalysisPageComponent {
           ruleId: this.ruleId(),
           newOnly: this.newOnly(),
           dismissed: this.dismissed(),
+          blocking: this.showBlocking(),
           q: this.q(),
           order: this.order(),
           groupBy: this.groupBy(),
@@ -223,7 +284,7 @@ export class AnalysisPageComponent {
 
   protected readonly isFiltered = computed(() => {
     const f = this.filter();
-    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed);
+    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed || f.blocking);
   });
 
   /** The analysis's findings by severity, whatever the filter (from the facets). */
@@ -246,6 +307,7 @@ export class AnalysisPageComponent {
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
       dismissed: filter.dismissed ?? null,
+      blocking: filter.blocking ? true : this.blocking() === false ? false : null,
       ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
     };
   });
@@ -259,10 +321,27 @@ export class AnalysisPageComponent {
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
         dismissed: next.dismissed ?? null,
+        // Kept as set, so that turning the blocking issues off sticks (ADR 0070).
+        blocking: next.blocking
+          ? true
+          : next.blocking === false && this.analysisFailed()
+            ? false
+            : null,
         ...listQueryParams({ ...next, groupBy: change.groupBy ?? this.groupBy() }),
         page: null,
       },
     });
+  }
+
+  private analysisFailed(): boolean {
+    const a = this.analysis();
+    return !!a && hasBlockingIssues(a);
+  }
+
+  /** The severity bar filters to the part selected, or back to every severity when it is selected again. */
+  protected selectSeverity(key: string): void {
+    const severity = toSeverity(key);
+    this.applyFilter({ severity: severity === this.filter().severity ? undefined : severity });
   }
 
   protected applyCoverageFilter(change: Partial<CoverageFilter>): void {
@@ -288,6 +367,28 @@ export class AnalysisPageComponent {
         archSort: next.sort === 'Coupling' ? null : next.sort,
         page: next.page > 1 ? next.page : null,
       },
+    });
+  }
+
+  /** Offers the folders holding most of the list's findings, to leave out of the project's analysis (ADR 0060). */
+  protected excludeFolders(): void {
+    const ref = this.dialog.open<readonly string[], ExcludePathsDialogData>(
+      ExcludePathsDialogComponent,
+      {
+        data: {
+          projectId: this.projectId(),
+          analysisId: this.analysisId(),
+          kinds: this.filter().kinds ?? CODE_KINDS,
+        },
+        ariaLabelledBy: 'exclude-paths-title',
+      },
+    );
+    ref.closed.subscribe((added) => {
+      if (added?.length) {
+        this.toasts.show(
+          `${added.join(', ')} left out of the analysis from the next scan. Change it in the project's settings.`,
+        );
+      }
     });
   }
 

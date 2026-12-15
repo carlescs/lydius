@@ -142,11 +142,11 @@ public sealed class CoverageTests(LydiusTestServer server) : IClassFixture<Lydiu
 
         var good = await UploadAsync(token, "main", "c3c3c3c", new UploadedCoverage([UtilTs with { ChangedLines = [4] }], "b2b2b2b"));
         Assert.Equal(GateStatus.Passed, good.Gate);
-        Assert.Equal("All 3 quality gate condition(s) passed.", good.GateReason);
+        Assert.Equal("All 3 quality gate conditions passed.", good.GateReason);
 
         var unmeasured = await UploadAsync(token, "main", "d4d4d4d", coverage: null);
         Assert.Equal(GateStatus.Passed, unmeasured.Gate);
-        Assert.Equal("All 1 quality gate condition(s) passed. Coverage not measured: no coverage report.", unmeasured.GateReason);
+        Assert.Equal("The quality gate condition passed. Coverage not measured: no coverage report.", unmeasured.GateReason);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class CoverageTests(LydiusTestServer server) : IClassFixture<Lydiu
             "R", FindingKind.Sca, Severity.High, "Problem", "package-lock.json", null,
             Fingerprint.Compute("R", "package-lock.json", "npm:R", null).Value, null);
         var result = await UploadAsync(token, "main", "a1a1a1a", new UploadedCoverage([ServiceCs]), finding);
-        Assert.Equal("1 open critical or high issue(s); line coverage 50% (min 90%).", result.GateReason);
+        Assert.Equal("1 open critical or high issue; line coverage 50% (min 90%).", result.GateReason);
 
         using var admin = server.CreateClient(LydiusTestServer.AdminKey);
         var findings = await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{result.AnalysisId}/findings", Ct);

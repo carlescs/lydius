@@ -52,7 +52,7 @@ public sealed class AnalysisUploadTests(LydiusTestServer server) : IClassFixture
         var second = await UploadAsync(token, Upload("main", "b2b2b2b", CriticalA, MediumC, HighD));
 
         Assert.Equal(GateStatus.Failed, second.Gate);
-        Assert.Equal("1 new critical or high issue(s).", second.GateReason);
+        Assert.Equal("1 new critical or high issue.", second.GateReason);
         Assert.Equal(first.AnalysisId, second.BaselineAnalysisId);
         Assert.Equal(("main", "a1a1a1a"), (second.BaselineBranch, second.BaselineCommitSha));
         Assert.Equal((1, 2, 1), (second.NewIssues, second.ExistingIssues, second.FixedIssues));
