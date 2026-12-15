@@ -1,13 +1,17 @@
 import { Severity } from '../../../models/analysis.model';
 
 /** Package ecosystems, named as in OSV. */
-export type Ecosystem = 'NuGet' | 'npm';
+export type Ecosystem = 'NuGet' | 'npm' | 'Maven';
 
 /** Every ecosystem, in the order the dependencies page lists them. */
-export const ECOSYSTEMS: readonly Ecosystem[] = ['npm', 'NuGet'];
+export const ECOSYSTEMS: readonly Ecosystem[] = ['npm', 'NuGet', 'Maven'];
 
 /** Where a package comes from, as people know it. */
-export const ECOSYSTEM_LABELS: Readonly<Record<Ecosystem, string>> = { npm: 'npm', NuGet: 'NuGet' };
+export const ECOSYSTEM_LABELS: Readonly<Record<Ecosystem, string>> = {
+  npm: 'npm',
+  NuGet: 'NuGet',
+  Maven: 'Maven',
+};
 
 /** An advisory affecting a dependency: one SCA finding of the same analysis. */
 export interface DependencyAdvisory {

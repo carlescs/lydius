@@ -11,7 +11,7 @@ Website: https://carlescs.github.io/lydius/ (source in `site/`, ADR 0055).
 | Path | What |
 | --- | --- |
 | `src/Lydius.Core` | Domain: `Finding`, `Fingerprint`, `Severity`, `IAnalyzer` |
-| `src/Lydius.Analyzers.*` | SCA, secrets and C# (Roslyn) analyzers |
+| `src/Lydius.Analyzers.*` | SCA, secrets, C# (Roslyn), and TypeScript, Java, HTML and CSS (tree-sitter) analyzers |
 | `src/Lydius.Cli` | `lydius scan` and `lydius issues` (.NET global tool) |
 | `src/Lydius.Api` | ASP.NET Core minimal API |
 | `src/Lydius.Worker` | Background jobs (OSV advisory sync) |
@@ -138,7 +138,7 @@ To let people sign in with your **identity provider** (Keycloak, Microsoft Entra
 
    With each finding the CLI uploads the few lines of code around it, so the dashboard can show the affected code on the finding's page. Secrets in those lines are masked before they leave the build (every value a secrets rule matches, and the string literals on credential findings' lines). When a scan fixes an issue, the CLI also uploads the lines that replaced its code, masked the same way (never for secrets), so the dashboard can show the fix next to the code as it was (ADR 0041). Pass `--no-snippets` to upload findings only, with no code (ADR 0018).
 
-`lydius scan` finds `packages.lock.json` and `package-lock.json` files (and, for .NET projects without a lockfile, the `obj/project.assets.json` that `dotnet restore` writes, so restore before scanning), asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. Each vulnerable dependency comes with its dependency paths: how it gets into the project, from the direct dependencies that pull it in. The server compares them with the branch's previous analysis (a new branch is compared with the main branch; a merge or pull request with the latest analysis of its target branch, on every push) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
+`lydius scan` finds `packages.lock.json` and `package-lock.json` files (and, for .NET projects without a lockfile, the `obj/project.assets.json` that `dotnet restore` writes, so restore before scanning), Maven projects (`pom.xml`, or better the `dependency-tree.txt` written by `mvn dependency:tree -DoutputFile=dependency-tree.txt`, which adds transitive dependencies) and `gradle.lockfile` files, asks the server which dependencies have known vulnerabilities (OSV advisories, synced by the worker) and uploads the results. Each vulnerable dependency comes with its dependency paths: how it gets into the project, from the direct dependencies that pull it in. The server compares them with the branch's previous analysis (a new branch is compared with the main branch; a merge or pull request with the latest analysis of its target branch, on every push) and applies the quality gate: **no new critical or high issues**. The first analysis of a project is the baseline and always passes.
 
 It also looks for hard-coded secrets (cloud keys, SCM and SaaS tokens, private keys, passwords in URLs and random-looking values assigned to variables such as `password` or `apiKey`). Files that `.gitignore` ignores, binary files and files over 1 MB are skipped. The secret itself is never printed or uploaded. To accept a finding, add a `.lydius-secrets-allowlist` file at the repository root:
 
@@ -182,7 +182,7 @@ claude mcp add --transport http lydius https://lydius.example.com/mcp --header "
 
 An issue that is not a problem (false positive), or one the team accepts (won't fix), can be dismissed with a comment: from its finding page in the dashboard (**Dismiss**), or by an assistant over MCP. From the branch's next scan on it is left out of open issues (`lydius issues`, `list_issues`) and never fails the quality gate; analyses already made keep their result. A dismissal follows the issue to branches it reaches later, so a false positive dismissed on a pull request stays dismissed once merged. **Reopen** on the finding page undoes it. The findings list hides dismissed findings by default, and can show them (marked) or show only them (ADR 0032).
 
-The first advisory sync downloads OSV's full NuGet and npm exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
+The first advisory sync downloads OSV's full NuGet, npm and Maven exports (the npm one is a few hundred MB), so it takes a few minutes; later syncs only fetch what changed.
 
 ## Tests
 

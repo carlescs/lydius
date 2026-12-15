@@ -9,7 +9,7 @@ public sealed class AdvisorySyncOptions
     /// <summary>OSV's public data bucket: per-ecosystem <c>all.zip</c>, <c>modified_id.csv</c> and <c>{id}.json</c>.</summary>
     public Uri BaseUrl { get; set; } = new("https://osv-vulnerabilities.storage.googleapis.com/");
 
-    public IList<Ecosystem> Ecosystems { get; set; } = [Ecosystem.NuGet, Ecosystem.Npm];
+    public IList<Ecosystem> Ecosystems { get; set; } = [Ecosystem.NuGet, Ecosystem.Npm, Ecosystem.Maven];
 
     /// <summary>Time between successful syncs.</summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(1);

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Lydius.Analyzers.CSharp;
+using Lydius.Analyzers.Java;
 using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
@@ -31,7 +32,7 @@ internal static partial class SnippetCollector
     /// and the CLI drops their findings where the secrets analyzer reported the same line.
     /// </summary>
     public static IReadOnlySet<string> CredentialRuleIds { get; } =
-        new HashSet<string>(StringComparer.Ordinal) { CSharpAnalyzer.HardcodedCredentialRuleId, TypeScriptAnalyzer.HardcodedCredentialRuleId };
+        new HashSet<string>(StringComparer.Ordinal) { CSharpAnalyzer.HardcodedCredentialRuleId, TypeScriptAnalyzer.HardcodedCredentialRuleId, JavaAnalyzer.HardcodedCredentialRuleId };
 
     /// <param name="secretRules">The rules whose matches are masked: every loaded secret rule, including ones the project turned off.</param>
     /// <returns>A snippet per finding, by reference; findings without a line or a readable file have none.</returns>

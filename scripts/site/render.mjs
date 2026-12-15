@@ -13,7 +13,7 @@ export function renderIndex(template, rules) {
     });
 }
 
-const LANGUAGES = { csharp: 'C#', typescript: 'TypeScript / JavaScript', html: 'HTML', css: 'CSS', secret: 'Secrets' };
+const LANGUAGES = { csharp: 'C#', typescript: 'TypeScript / JavaScript', java: 'Java', html: 'HTML', css: 'CSS', secret: 'Secrets' };
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Info'];
 
 export function renderRules(rules) {

@@ -48,11 +48,26 @@ function literal(expr) {
   return parts.map((m) => JSON.parse(`"${m[1]}"`)).join('');
 }
 
-/** String constants (`const string RuleId = "csharp/x";`), by name, so ids held in constants resolve. */
+/**
+ * String constants (`const string RuleId = "csharp/x";`), by `Class.Name` and by name, so ids held in constants
+ * resolve. Several classes may hold a constant of the same name (each analyzer's `HardcodedCredentialRuleId`), so
+ * `Class.Name` is looked up first.
+ */
 export function parseConstants(source) {
   const map = new Map();
-  for (const m of source.matchAll(/const\s+string\s+(\w+)\s*=\s*("(?:[^"\\]|\\.)*")\s*;/g)) map.set(m[1], JSON.parse(m[2]));
+  for (const m of source.matchAll(/const\s+string\s+(\w+)\s*=\s*("(?:[^"\\]|\\.)*")\s*;/g)) {
+    const value = JSON.parse(m[2]);
+    const owner = [...source.slice(0, m.index).matchAll(/\b(?:class|record|struct|interface)\s+(\w+)/g)].pop()?.[1];
+    if (owner) map.set(`${owner}.${m[1]}`, value);
+    map.set(m[1], value);
+  }
   return map;
+}
+
+/** The value of a constant written as `Name` or `Class.Name` (or `Namespace.Class.Name`). */
+function constantValue(constants, expression) {
+  const parts = expression.split('.');
+  return (parts.length > 1 ? constants.get(parts.slice(-2).join('.')) : undefined) ?? constants.get(parts.pop());
 }
 
 export function parseRules(source, constants = new Map()) {
@@ -81,7 +96,7 @@ export function parseRules(source, constants = new Map()) {
     );
     const positional = args.filter((a) => !/^\w+\s*=/.test(a));
     const [id, kind, name, severity, description] = positional;
-    const ruleId = literal(id ?? '') ?? constants.get((id ?? '').split('.').pop());
+    const ruleId = literal(id ?? '') ?? constantValue(constants, (id ?? '').trim());
     if (!ruleId) continue; // an id held in a constant: skipped rather than guessed
     rules.push({
       id: ruleId,

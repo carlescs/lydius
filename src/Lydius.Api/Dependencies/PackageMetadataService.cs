@@ -150,38 +150,25 @@ internal sealed partial class PackageMetadataService(
     }
 
     private async Task<Dictionary<PackageKey, PackageMetadata>> LoadRowsAsync(
-        IReadOnlyList<PackageKey> keys,
+        List<PackageKey> keys,
         bool asNoTracking,
         CancellationToken ct)
     {
-        var npmNames = keys.Where(k => k.Ecosystem == Ecosystem.Npm).Select(k => k.Name).Distinct(StringComparer.Ordinal).ToArray();
-        var nugetNames = keys.Where(k => k.Ecosystem == Ecosystem.NuGet).Select(k => k.Name).Distinct(StringComparer.Ordinal).ToArray();
+        if (keys.Count == 0)
+        {
+            return [];
+        }
 
+        // Narrowed by ecosystem and name in SQL; rows of a name in another ecosystem are dropped below.
+        var ecosystems = keys.Select(k => k.Ecosystem).Distinct().ToArray();
+        var names = keys.Select(k => k.Name).Distinct(StringComparer.Ordinal).ToArray();
         IQueryable<PackageMetadata> query = db.PackageMetadata;
         if (asNoTracking)
         {
             query = query.AsNoTracking();
         }
 
-        if (npmNames.Length > 0 && nugetNames.Length > 0)
-        {
-            query = query.Where(m =>
-                (m.Ecosystem == Ecosystem.Npm && npmNames.Contains(m.Name))
-                || (m.Ecosystem == Ecosystem.NuGet && nugetNames.Contains(m.Name)));
-        }
-        else if (npmNames.Length > 0)
-        {
-            query = query.Where(m => m.Ecosystem == Ecosystem.Npm && npmNames.Contains(m.Name));
-        }
-        else if (nugetNames.Length > 0)
-        {
-            query = query.Where(m => m.Ecosystem == Ecosystem.NuGet && nugetNames.Contains(m.Name));
-        }
-        else
-        {
-            return [];
-        }
-
+        query = query.Where(m => ecosystems.Contains(m.Ecosystem) && names.Contains(m.Name));
         var rows = await query.ToListAsync(ct);
         var keySet = keys.ToHashSet();
         var map = new Dictionary<PackageKey, PackageMetadata>(rows.Count);

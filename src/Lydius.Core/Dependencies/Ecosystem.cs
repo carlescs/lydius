@@ -11,6 +11,10 @@ public enum Ecosystem
 
     [JsonStringEnumMemberName("npm")]
     Npm,
+
+    /// <summary>Maven Central and other Maven repositories, also used by Gradle; packages are named <c>groupId:artifactId</c>.</summary>
+    [JsonStringEnumMemberName("Maven")]
+    Maven,
 }
 
 public static class EcosystemExtensions
@@ -20,6 +24,7 @@ public static class EcosystemExtensions
     {
         Ecosystem.NuGet => "NuGet",
         Ecosystem.Npm => "npm",
+        Ecosystem.Maven => "Maven",
         _ => throw new ArgumentOutOfRangeException(nameof(ecosystem), ecosystem, null),
     };
 
@@ -33,6 +38,9 @@ public static class EcosystemExtensions
             case "npm":
                 ecosystem = Ecosystem.Npm;
                 return true;
+            case "Maven":
+                ecosystem = Ecosystem.Maven;
+                return true;
             default:
                 ecosystem = default;
                 return false;
@@ -41,7 +49,8 @@ public static class EcosystemExtensions
 
     /// <summary>
     /// Canonical form of a package name for lookups. NuGet ids are case-insensitive; npm names are
-    /// lowercase by rule (a few legacy packages are not), so both are compared lowercased.
+    /// lowercase by rule (a few legacy packages are not); Maven's <c>groupId:artifactId</c> are lowercase in practice,
+    /// so all are compared lowercased.
     /// </summary>
     public static string NormalizePackageName(this Ecosystem ecosystem, string name) =>
         name.Trim().ToLowerInvariant();

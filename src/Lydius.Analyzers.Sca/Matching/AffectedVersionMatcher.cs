@@ -1,6 +1,5 @@
 using Lydius.Analyzers.Sca.Osv;
 using Lydius.Core.Dependencies;
-using NuGet.Versioning;
 
 namespace Lydius.Analyzers.Sca.Matching;
 
@@ -34,7 +33,7 @@ public static class AffectedVersionMatcher
 
         var isAffected = affected.Versions.Any(v =>
             VersionScheme.TryParse(ecosystem, v, out var listed) && VersionScheme.Compare(listed, target) == 0);
-        var fixedVersions = new List<SemanticVersion>();
+        var fixedVersions = new List<EcosystemVersion>();
 
         foreach (var range in affected.Ranges)
         {
@@ -58,7 +57,7 @@ public static class AffectedVersionMatcher
 
         return new AffectedResult(
             true,
-            [.. fixedVersions.Distinct().Order(Comparer<SemanticVersion>.Create(VersionScheme.Compare)).Select(v => v.ToNormalizedString())]);
+            [.. fixedVersions.Distinct().Order(Comparer<EcosystemVersion>.Create(VersionScheme.Compare)).Select(v => v.Display)]);
     }
 
     /// <summary>Distinct versions in ascending ecosystem order; unparseable ones sort as plain text, last.</summary>
@@ -67,14 +66,14 @@ public static class AffectedVersionMatcher
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(v => (Text: v, Parsed: VersionScheme.TryParse(ecosystem, v, out var parsed) ? parsed : null))
             .OrderBy(v => v.Parsed is null)
-            .ThenBy(v => v.Parsed, Comparer<SemanticVersion?>.Create((x, y) => x is null || y is null ? 0 : VersionScheme.Compare(x, y)))
+            .ThenBy(v => v.Parsed, Comparer<EcosystemVersion?>.Create((x, y) => x is null || y is null ? 0 : VersionScheme.Compare(x, y)))
             .ThenBy(v => v.Text, StringComparer.Ordinal)
             .Select(v => v.Text)];
 
     /// <returns>Whether <paramref name="target"/> is in the range, and the "fixed" version closing it, if any.</returns>
-    private static (bool InRange, SemanticVersion? Fix) EvaluateRange(Ecosystem ecosystem, OsvRange range, SemanticVersion target)
+    private static (bool InRange, EcosystemVersion? Fix) EvaluateRange(Ecosystem ecosystem, OsvRange range, EcosystemVersion target)
     {
-        (bool Affected, SemanticVersion? Fix) state = (false, null);
+        (bool Affected, EcosystemVersion? Fix) state = (false, null);
         foreach (var (eventVersion, evt) in SortedEvents(ecosystem, range))
         {
             state = Step(state, eventVersion, evt, target);
@@ -84,9 +83,9 @@ public static class AffectedVersionMatcher
     }
 
     /// <summary>The range's events with a parseable version, in version order; "introduced: 0" (version null) first.</summary>
-    private static List<(SemanticVersion? Version, OsvEvent Event)> SortedEvents(Ecosystem ecosystem, OsvRange range)
+    private static List<(EcosystemVersion? Version, OsvEvent Event)> SortedEvents(Ecosystem ecosystem, OsvRange range)
     {
-        var events = new List<(SemanticVersion? Version, OsvEvent Event)>();
+        var events = new List<(EcosystemVersion? Version, OsvEvent Event)>();
         foreach (var evt in range.Events)
         {
             var raw = evt.Introduced ?? evt.Fixed ?? evt.LastAffected ?? evt.Limit;
@@ -114,8 +113,8 @@ public static class AffectedVersionMatcher
     /// Whether <paramref name="target"/> is affected after the event, and the "fixed" version closing the range it is
     /// in, if one came after it.
     /// </summary>
-    private static (bool Affected, SemanticVersion? Fix) Step(
-        (bool Affected, SemanticVersion? Fix) state, SemanticVersion? version, OsvEvent evt, SemanticVersion target)
+    private static (bool Affected, EcosystemVersion? Fix) Step(
+        (bool Affected, EcosystemVersion? Fix) state, EcosystemVersion? version, OsvEvent evt, EcosystemVersion target)
     {
         if (evt.Introduced is not null)
         {
@@ -132,7 +131,7 @@ public static class AffectedVersionMatcher
     }
 
     /// <summary>A "fixed" event: the target is fixed at or above it; below, it closes the open range.</summary>
-    private static (bool Affected, SemanticVersion? Fix) AfterFixed((bool Affected, SemanticVersion? Fix) state, SemanticVersion version, int compared)
+    private static (bool Affected, EcosystemVersion? Fix) AfterFixed((bool Affected, EcosystemVersion? Fix) state, EcosystemVersion version, int compared)
     {
         if (compared >= 0)
         {
@@ -143,7 +142,7 @@ public static class AffectedVersionMatcher
     }
 
     /// <summary>A "last_affected" (target above it) or "limit" (target at or above it) event ends the range.</summary>
-    private static (bool Affected, SemanticVersion? Fix) AfterLimit((bool Affected, SemanticVersion? Fix) state, OsvEvent evt, int compared)
+    private static (bool Affected, EcosystemVersion? Fix) AfterLimit((bool Affected, EcosystemVersion? Fix) state, OsvEvent evt, int compared)
     {
         if (evt.LastAffected is not null)
         {

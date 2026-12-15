@@ -13,6 +13,9 @@ public sealed class PackageMetadataOptions
     /// <summary>Base URL of the NuGet flat container (<c>/{id}/{version}/{id}.nuspec</c>).</summary>
     public Uri NuGetFlatContainerUrl { get; set; } = new("https://api.nuget.org/v3-flatcontainer/");
 
+    /// <summary>Base URL of a Maven repository (<c>/{group/path}/{artifact}/{version}/{artifact}-{version}.pom</c>).</summary>
+    public Uri MavenRepositoryUrl { get; set; } = new("https://repo1.maven.org/maven2/");
+
     public int MaxParallelFetches { get; set; } = 8;
 
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromHours(1);

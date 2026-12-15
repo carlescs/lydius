@@ -2,6 +2,7 @@ using Lydius.Analyzers.CSharp;
 using Lydius.Analyzers.CSharp.Loading;
 using Lydius.Analyzers.ESLint;
 using Lydius.Analyzers.Trivy;
+using Lydius.Analyzers.Java;
 using Lydius.Analyzers.TypeScript;
 using Lydius.Analyzers.Web;
 using Lydius.Analyzers.Sca;
@@ -62,6 +63,27 @@ internal static class ScanReport
         }
 
         output.WriteLine($"Analyzed {result.FileCount} TypeScript/JavaScript file(s)" + (notes.Count > 0 ? $" ({string.Join("; ", notes)})." : "."));
+    }
+
+    public static void WriteJavaScan(TextWriter output, JavaResult result)
+    {
+        if (result.FileCount == 0 && result.Skipped == 0)
+        {
+            return;
+        }
+
+        var notes = new List<string>();
+        if (result.Skipped > 0)
+        {
+            notes.Add($"{result.Skipped} generated file(s) skipped");
+        }
+
+        if (result.Allowed > 0)
+        {
+            notes.Add($"{result.Allowed} finding(s) allowed by {JavaAnalyzer.AllowMarker}");
+        }
+
+        output.WriteLine($"Analyzed {result.FileCount} Java file(s)" + (notes.Count > 0 ? $" ({string.Join("; ", notes)})." : "."));
     }
 
     public static void WriteWebScan(TextWriter output, WebResult result)
