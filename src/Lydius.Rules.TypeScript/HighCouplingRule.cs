@@ -7,15 +7,19 @@ using Lydius.Plugins;
 namespace Lydius.Rules.TypeScript;
 
 /// <summary>
-/// Classes and interfaces whose efferent coupling (distinct imported or referenced types) exceeds the project's
-/// maximum (<c>max</c>, 25 by default): they depend on too many collaborators and are harder to change and test.
+/// Classes and interfaces whose efferent coupling (Ce) exceeds the project's maximum (<c>max</c>, 25 by default): they
+/// depend on too many collaborators and are harder to change and test. Without type information, Ce counts the distinct
+/// imported names the declaration uses (types, but also functions, constants and decorators such as <c>inject</c> or
+/// <c>Component</c>), the other type names it mentions (local and global types such as <c>HTMLElement</c>) and the
+/// classes it constructs with <c>new</c>; common built-ins (<c>Promise</c>, <c>Map</c>, <c>Partial</c>, ...), type
+/// parameters and the type itself are left out.
 /// </summary>
 [LydiusRule(
     RuleId,
     FindingKind.Sast,
     "High efferent coupling",
     Severity.Low,
-    "Classes and interfaces that depend on too many other types (efferent coupling above the maximum) are harder to change and test.",
+    "Classes and interfaces that use too many distinct imports and types: efferent coupling (Ce) above the project's maximum (25 unless the project sets another). Imported functions and decorators count too.",
     HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
     Group = "Architecture")]
 [RuleParameter(
@@ -60,7 +64,7 @@ public sealed class HighCouplingRule(int maximum = HighCouplingRule.DefaultMaxim
             {
                 yield return new TsRuleMatch(
                     nameNode,
-                    $"'{nameNode.Text}' has an efferent coupling (Ce) of {result.EfferentCoupling}, above the maximum of {Maximum}. Split responsibilities or depend on fewer abstractions.",
+                    $"'{nameNode.Text}' has an efferent coupling (Ce) of {result.EfferentCoupling}, above the maximum of {Maximum}. Split it into smaller types, or put related collaborators behind one type.",
                     SnippetNode: node);
             }
         }

@@ -8,15 +8,20 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Lydius.Rules.CSharp;
 
 /// <summary>
-/// Types whose efferent coupling (distinct non-primitive types referenced) exceeds the project's maximum
-/// (<c>max</c>, 20 by default): they depend on too many collaborators and are harder to change and test.
+/// Types whose efferent coupling (Ce: distinct types the type uses) exceeds the project's maximum (<c>max</c>, 25 by
+/// default): they depend on too many collaborators and are harder to change and test. Ce counts every type named in
+/// the declaration (base types, attributes, fields, signatures, locals, <c>new</c>, static members and extension-method
+/// classes such as <c>Enumerable</c>), framework types included. Keyword types (<c>string</c>, <c>int</c>,
+/// <c>object</c>), type parameters and the type itself are left out, and so is what nested types use in their own
+/// bodies. A generic type counts its definition and its arguments: <c>List&lt;Order&gt;</c> is <c>List&lt;T&gt;</c>
+/// and <c>Order</c>.
 /// </summary>
 [LydiusRule(
     RuleId,
     FindingKind.Sast,
     "High efferent coupling",
     Severity.Low,
-    "Types that depend on too many other types (efferent coupling above the maximum) are harder to change and test.",
+    "Classes, structs, records and interfaces that use too many distinct types: efferent coupling (Ce) above the project's maximum (25 unless the project sets another). Framework types count; keyword types such as string and int do not.",
     HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
     Group = "Architecture")]
 [RuleParameter(
@@ -50,7 +55,7 @@ public sealed class HighCouplingRule(int maximum = HighCouplingRule.DefaultMaxim
             {
                 yield return new RuleMatch(
                     type,
-                    $"'{type.Identifier.ValueText}' has an efferent coupling (Ce) of {result.EfferentCoupling}, above the maximum of {Maximum}. Split responsibilities or depend on fewer abstractions.",
+                    $"'{type.Identifier.ValueText}' has an efferent coupling (Ce) of {result.EfferentCoupling}, above the maximum of {Maximum}. Split it into smaller types, or put related collaborators behind one type.",
                     Span: type.Identifier.Span,
                     SnippetNode: type);
             }
