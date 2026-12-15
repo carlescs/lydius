@@ -327,6 +327,54 @@ describe('ArchitectureGraphCanvasComponent', () => {
     expect(drawnLabels).toContain('…features/orders/api');
   });
 
+  function redrawAt(
+    fixture: ComponentFixture<ArchitectureGraphCanvasComponent>,
+    k: number,
+    place?: (nodes: { x: number; y: number }[]) => void,
+  ): { label: string; screenPx: number }[] {
+    const comp = fixture.componentInstance as unknown as {
+      nodes: { x: number; y: number }[];
+      transform: { x: number; y: number; k: number };
+      draw(): void;
+    };
+    comp.transform = { x: 0, y: 0, k } as typeof comp.transform;
+    place?.(comp.nodes);
+    const drawn: { label: string; screenPx: number }[] = [];
+    mockCtx.fillText.mockReset();
+    mockCtx.fillText.mockImplementation((label: string) => {
+      const px = Number(/([\d.]+)px/.exec(mockCtx.font)?.[1]);
+      drawn.push({ label, screenPx: px * k });
+    });
+    comp.draw();
+    return drawn;
+  }
+
+  it('keeps labels a readable size on screen however far the graph is zoomed in', () => {
+    const fixture = createComponent();
+    for (const k of [1, 2, 4, 8]) {
+      const drawn = redrawAt(fixture, k);
+      expect(drawn.length).toBe(3);
+      for (const { screenPx } of drawn) {
+        expect(screenPx).toBeGreaterThanOrEqual(9);
+        expect(screenPx).toBeLessThanOrEqual(13);
+      }
+    }
+  });
+
+  it('skips automatic labels that would overlap, but draws them all when asked to', () => {
+    const stack = (nodes: { x: number; y: number }[]) =>
+      nodes.forEach((n) => {
+        n.x = 0;
+        n.y = 0;
+      });
+
+    const auto = redrawAt(createComponent(), 1, stack);
+    expect(auto.length).toBe(1);
+
+    const all = redrawAt(createComponent({ showAllLabels: true }), 1, stack);
+    expect(all.length).toBe(3);
+  });
+
   it('shows empty state and no-edges banner when modules and edges are empty', () => {
     const fixture = createComponent({ modules: [], moduleEdges: [] });
     const el = fixture.nativeElement as HTMLElement;

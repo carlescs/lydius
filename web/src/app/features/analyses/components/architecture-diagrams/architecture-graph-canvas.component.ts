@@ -118,6 +118,8 @@ const DEFAULT_WIDTH = 900;
 const DEFAULT_HEIGHT = 560;
 const MAX_ZOOM_SCALE = 8;
 const MIN_ZOOM_SCALE = 0.08;
+/** Largest label size on screen, whatever the zoom. */
+const LABEL_MAX_SCREEN_PX = 13;
 const MAX_TYPE_NODES = 600;
 const MAX_NEIGHBOURS = 8;
 /** The inspector's width and margin, which the selected node is kept clear of. */
@@ -930,7 +932,7 @@ export class ArchitectureGraphCanvasComponent {
     // Draw nodes.
     const showAll = this.showAllLabels();
     const autoLabels = this.nodes.length <= 40 || k >= 0.85;
-    const labelsToDraw: { node: ArchGraphNode; emphasized: boolean }[] = [];
+    const labelsToDraw: { node: ArchGraphNode; emphasized: boolean; required: boolean }[] = [];
 
     for (const n of this.nodes) {
       const isActive = active?.id === n.id;
@@ -984,20 +986,52 @@ export class ArchitectureGraphCanvasComponent {
       ctx.restore();
 
       if (showAll || autoLabels || isActive || isNeighbor || isMatch) {
-        labelsToDraw.push({ node: n, emphasized: isActive || isMatch });
+        labelsToDraw.push({
+          node: n,
+          emphasized: isActive || isMatch,
+          required: showAll || isActive || isNeighbor || isMatch,
+        });
       }
     }
 
-    // Draw labels on top with subtle halo for legibility.
+    // Draw labels on top with subtle halo for legibility. Sizes are in screen pixels, divided by
+    // the zoom: zooming in spreads the nodes apart but keeps the text at a readable size, instead
+    // of growing it until it covers the graph.
     if (labelsToDraw.length > 0) {
-      const fontPx = Math.max(9, Math.min(14, 11.5 / Math.pow(Math.max(0.25, k), 0.45)));
+      const screenPx = Math.min(LABEL_MAX_SCREEN_PX, 11.5 * Math.pow(Math.max(0.25, k), 0.55));
+      const fontPx = screenPx / k;
+      const gap = 3 / k;
+      // Labels the user asked for (active, its neighbours, matches, "show all") come first and are
+      // always drawn; the rest are drawn biggest node first, skipping any that would overlap.
+      labelsToDraw.sort(
+        (a, b) =>
+          Number(b.emphasized) - Number(a.emphasized) ||
+          Number(b.required) - Number(a.required) ||
+          b.node.radius - a.node.radius,
+      );
+      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      for (const { node, emphasized } of labelsToDraw) {
+      for (const { node, emphasized, required } of labelsToDraw) {
         ctx.save();
         ctx.font = `${emphasized ? '600' : '500'} ${fontPx}px system-ui, -apple-system, sans-serif`;
-        const ly = node.y + node.radius + 3 / Math.max(0.5, k);
-        ctx.lineWidth = 3 / Math.max(0.5, k);
+        const ly = node.y + node.radius + gap;
+        const width = ctx.measureText?.(node.label)?.width ?? node.label.length * fontPx * 0.6;
+        const box = {
+          x0: node.x - width / 2 - gap,
+          y0: ly - gap,
+          x1: node.x + width / 2 + gap,
+          y1: ly + fontPx * 1.2 + gap,
+        };
+        const overlaps = placed.some(
+          (b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0,
+        );
+        if (!required && overlaps) {
+          ctx.restore();
+          continue;
+        }
+        placed.push(box);
+        ctx.lineWidth = 3 / k;
         ctx.strokeStyle = p.surface;
         ctx.strokeText(node.label, node.x, ly);
         ctx.fillStyle = emphasized ? p.primary : p.fg;
