@@ -63,7 +63,12 @@ internal static class FindingRepeats
     /// <summary>A short key, the same on every page, that tells repeats apart without sending the message again.</summary>
     private static string KeyOf(RepeatKey key, string ruleId, Severity severity, string message, bool isNew)
     {
-        var newness = key == RepeatKey.NewnessRuleSeverityAndMessage ? (isNew ? "new" : "old") : "";
+        var newness = (key, isNew) switch
+        {
+            (RepeatKey.NewnessRuleSeverityAndMessage, true) => "new",
+            (RepeatKey.NewnessRuleSeverityAndMessage, false) => "old",
+            _ => "",
+        };
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{newness}\n{severity}\n{ruleId}\n{message}"));
         return Convert.ToHexStringLower(bytes)[..16];
     }
