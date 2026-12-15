@@ -7,7 +7,7 @@
     <p class="message">This analysis has no architecture metrics.</p>
   } @else {
     @if (d.summary; as s) {
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         <div class="metric-tile">
           <span class="metric-label">Modules</span>
           <span class="metric-value">{{ s.moduleCount }}</span>
@@ -32,10 +32,33 @@
           <span class="metric-label">Low cohesion types</span>
           <span class="metric-value">{{ s.lowCohesionTypes }}</span>
         </div>
+        <div
+          class="metric-tile"
+          title="Groups of modules that depend on each other, directly or through one another"
+        >
+          <span class="metric-label">Module cycles</span>
+          <span class="metric-value">{{ cycleCounts().cycles }}</span>
+          @if (cycleCounts().cycles > 0) {
+            <button
+              type="button"
+              class="cursor-pointer text-left text-xs text-primary hover:underline"
+              (click)="
+                filterChange.emit({
+                  view: 'graph',
+                  level: 'modules',
+                  cycles: true,
+                  node: undefined,
+                })
+              "
+            >
+              {{ cycleCounts().modules }} modules · show
+            </button>
+          } @else if (cycleCounts().typeCycles > 0) {
+            <span class="text-xs text-fg-muted">{{ cycleCounts().typeCycles }} between types</span>
+          }
+        </div>
       </div>
     }
-
-    <app-architecture-diagrams [analysisId]="analysisId()" [language]="filter().language" />
 
     <div class="flex flex-wrap items-center gap-3">
       <input
@@ -68,6 +91,13 @@
       </select>
     </div>
 
+    <app-architecture-diagrams
+      [analysisId]="analysisId()"
+      [projectId]="projectId()"
+      [filter]="filter()"
+      (filterChange)="filterChange.emit($event)"
+    />
+
     @if (d.modules.length > 0) {
       <section class="flex flex-col gap-2">
         <h2 class="text-sm font-semibold text-fg-muted">Modules ({{ d.modules.length }})</h2>
@@ -89,7 +119,16 @@
             <tbody>
               @for (m of d.modules; track m.language + ':' + m.name) {
                 <tr>
-                  <td class="font-mono text-xs">{{ m.name }}</td>
+                  <td class="font-mono text-xs">
+                    {{ m.name }}
+                    @if (moduleCycle(m); as c) {
+                      <span
+                        class="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed border-chart-over px-1.5 font-sans text-[11px] text-fg"
+                        title="Depends on modules that depend on it"
+                        >cycle {{ c }}</span
+                      >
+                    }
+                  </td>
                   <td class="text-xs text-fg-muted">{{ m.language }}</td>
                   <td class="text-right tabular-nums">{{ m.typeCount }}</td>
                   <td class="text-right tabular-nums">{{ m.abstractTypeCount }}</td>
@@ -97,10 +136,14 @@
                   <td class="text-right tabular-nums">{{ m.efferentCoupling }}</td>
                   <td class="text-right tabular-nums">{{ m.instability.toFixed(2) }}</td>
                   <td class="text-right tabular-nums">{{ m.abstractness.toFixed(2) }}</td>
-                  <td
-                    class="text-right font-medium tabular-nums"
-                    [class.text-amber-600]="m.distance >= 0.5"
-                  >
+                  <td class="text-right font-medium tabular-nums">
+                    @if (distanceColor(m); as c) {
+                      <span
+                        class="mr-1 inline-block size-2 rounded-full"
+                        [style.background]="c"
+                        aria-hidden="true"
+                      ></span>
+                    }
                     {{ m.distance.toFixed(2) }}
                   </td>
                 </tr>
@@ -163,7 +206,16 @@
               @for (t of d.types; track t.filePath + ':' + t.line + ':' + t.name) {
                 <tr>
                   <td>
-                    <div class="font-mono text-xs font-medium">{{ t.name }}</div>
+                    <div class="font-mono text-xs font-medium">
+                      {{ t.name }}
+                      @if (typeCycle(t); as c) {
+                        <span
+                          class="ml-1 inline-flex items-center rounded-full border border-dashed border-chart-over px-1.5 font-sans text-[11px] font-normal text-fg"
+                          title="Depends on types that depend on it"
+                          >cycle {{ c }}</span
+                        >
+                      }
+                    </div>
                     <div class="text-xs text-fg-muted">{{ t.filePath }}:{{ t.line }}</div>
                   </td>
                   <td class="font-mono text-xs text-fg-muted">{{ t.namespace }}</td>
@@ -171,12 +223,25 @@
                   <td class="text-right tabular-nums">{{ t.methodCount }}</td>
                   <td class="text-right tabular-nums">{{ t.fieldCount }}</td>
                   <td class="text-right tabular-nums">{{ t.afferentCoupling }}</td>
-                  <td class="text-right font-medium tabular-nums">{{ t.efferentCoupling }}</td>
+                  <td class="text-right font-medium tabular-nums">
+                    @if (couplingColor(t); as c) {
+                      <span
+                        class="mr-1 inline-block size-2 rounded-full"
+                        [style.background]="c"
+                        aria-hidden="true"
+                      ></span>
+                    }
+                    {{ t.efferentCoupling }}
+                  </td>
                   <td class="text-right tabular-nums">{{ t.instability.toFixed(2) }}</td>
-                  <td
-                    class="text-right font-medium tabular-nums"
-                    [class.text-amber-600]="t.lcom4 > 1"
-                  >
+                  <td class="text-right font-medium tabular-nums">
+                    @if (cohesionColor(t); as c) {
+                      <span
+                        class="mr-1 inline-block size-2 rounded-full"
+                        [style.background]="c"
+                        aria-hidden="true"
+                      ></span>
+                    }
                     {{ t.lcom4 }}
                   </td>
                 </tr>
@@ -184,6 +249,11 @@
             </tbody>
           </table>
         </div>
+        <p class="text-xs text-fg-muted">
+          A dot marks a value near (amber) or over (red) the project's limits:
+          {{ limitNote() }}, from the high-coupling and low-cohesion rules. In the modules table, a
+          distance (D) from 0.35 is drifting from the main sequence and from 0.6 is far from it.
+        </p>
       }
     </section>
   }

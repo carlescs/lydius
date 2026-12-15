@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import {
   ArchitectureFilter,
   ArchitectureGraphResponse,
@@ -67,6 +68,12 @@ describe('ArchitectureTabComponent', () => {
     totalTypes: 55,
     page: 1,
     pageSize: 50,
+    moduleCycles: [],
+    typeCycles: [],
+    limits: [
+      { language: 'csharp', maxCoupling: 25, maxLcom4: 1 },
+      { language: 'typescript', maxCoupling: 25, maxLcom4: 1 },
+    ],
   };
 
   const graphResponse: ArchitectureGraphResponse = {
@@ -75,6 +82,9 @@ describe('ArchitectureTabComponent', () => {
     types: metricsResponse.types,
     moduleEdges: [],
     typeEdges: [],
+    moduleCycles: [],
+    typeCycles: [],
+    limits: metricsResponse.limits,
   };
 
   beforeEach(() => {
@@ -88,7 +98,7 @@ describe('ArchitectureTabComponent', () => {
 
     TestBed.configureTestingModule({
       imports: [ArchitectureTabComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -154,9 +164,54 @@ describe('ArchitectureTabComponent', () => {
     ]);
   });
 
+  it('counts module cycles, marks their members and what is over the limits', async () => {
+    const fixture = await render({
+      ...metricsResponse,
+      moduleCycles: [{ language: 'csharp', members: ['App.Core', 'App.Api'] }],
+      limits: [{ language: 'csharp', maxCoupling: 2, maxLcom4: 1 }],
+    });
+    const emitted: Partial<ArchitectureFilter>[] = [];
+    fixture.componentInstance.filterChange.subscribe((f) => emitted.push(f));
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Module cycles');
+    expect(el.textContent).toContain('cycle 1');
+    expect(el.textContent).toContain('Ce up to 2, LCOM4 up to 1');
+    // Ce 3 is over 2 and LCOM4 2 is over 1.
+    expect(el.querySelectorAll('td span[style*="--color-chart-over"]').length).toBe(2);
+
+    const show = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('2 modules · show'),
+    );
+    show?.click();
+    expect(emitted).toEqual([{ view: 'graph', level: 'modules', cycles: true, node: undefined }]);
+  });
+
+  it('does not reload the tables when only the diagrams change', async () => {
+    const fixture = await render();
+    fixture.componentRef.setInput('filter', {
+      ...defaultFilter,
+      view: 'treemap',
+      node: 'App.Core',
+    });
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectNone('/api/analyses/a1/architecture?sort=Coupling&page=1&pageSize=50');
+  });
+
   it('shows empty state when analysis has no architecture metrics', async () => {
     const fixture = await render(
-      { summary: null, modules: [], types: [], totalTypes: 0, page: 1, pageSize: 50 },
+      {
+        summary: null,
+        modules: [],
+        types: [],
+        totalTypes: 0,
+        page: 1,
+        pageSize: 50,
+        moduleCycles: [],
+        typeCycles: [],
+        limits: [],
+      },
       false,
     );
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(

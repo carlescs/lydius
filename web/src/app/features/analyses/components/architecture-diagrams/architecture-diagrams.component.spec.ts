@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ArchitectureGraphResponse } from '../../models/architecture.model';
+import { provideRouter } from '@angular/router';
+import { ArchitectureFilter, ArchitectureGraphResponse } from '../../models/architecture.model';
 import { ArchitectureDiagramsComponent } from './architecture-diagrams.component';
 
 describe('ArchitectureDiagramsComponent', () => {
@@ -81,6 +82,9 @@ describe('ArchitectureDiagramsComponent', () => {
         weight: 1,
       },
     ],
+    moduleCycles: [],
+    typeCycles: [],
+    limits: [{ language: 'csharp', maxCoupling: 25, maxLcom4: 1 }],
   };
 
   beforeEach(() => {
@@ -94,39 +98,79 @@ describe('ArchitectureDiagramsComponent', () => {
 
     TestBed.configureTestingModule({
       imports: [ArchitectureDiagramsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
 
-  async function render(): Promise<ComponentFixture<ArchitectureDiagramsComponent>> {
+  async function render(
+    filter: ArchitectureFilter = { sort: 'Coupling', page: 1 },
+    response: ArchitectureGraphResponse = graphResponse,
+  ): Promise<ComponentFixture<ArchitectureDiagramsComponent>> {
     const fixture = TestBed.createComponent(ArchitectureDiagramsComponent);
     fixture.componentRef.setInput('analysisId', 'a1');
+    fixture.componentRef.setInput('filter', filter);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/analyses/a1/architecture/graph').flush(graphResponse);
+    const query = filter.language ? `?language=${filter.language}` : '';
+    http.expectOne(`/api/analyses/a1/architecture/graph${query}`).flush(response);
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     return fixture;
   }
 
-  it('renders the dependency graph canvas by default and switches between D3 diagrams', async () => {
+  it('renders the dependency graph canvas by default and asks for other diagrams', async () => {
     const fixture = await render();
+    const emitted: Partial<ArchitectureFilter>[] = [];
+    fixture.componentInstance.filterChange.subscribe((f) => emitted.push(f));
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('canvas[aria-label="Architecture dependency graph"]')).toBeTruthy();
 
     const buttons = [...el.querySelectorAll('button')];
-    const msBtn = buttons.find((b) => b.textContent?.trim() === 'Main sequence');
-    msBtn?.click();
-    fixture.detectChanges();
+    buttons.find((b) => b.textContent?.trim() === 'Main sequence')?.click();
+    buttons.find((b) => b.textContent?.trim() === 'Treemap')?.click();
+    buttons.find((b) => b.textContent?.trim().startsWith('Types'))?.click();
+    buttons.find((b) => b.textContent?.trim() === 'Dependency graph')?.click();
+
+    expect(emitted).toEqual([
+      { view: 'main-sequence', node: undefined },
+      { view: 'treemap', node: undefined },
+      { level: 'types', node: undefined },
+    ]);
+  });
+
+  it('shows the diagram the query string names', async () => {
+    const fixture = await render({ sort: 'Coupling', page: 1, view: 'main-sequence' });
+    const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('svg[aria-label="Main sequence diagram"]')).toBeTruthy();
 
-    const tmBtn = buttons.find((b) => b.textContent?.trim() === 'Treemap');
-    tmBtn?.click();
+    fixture.componentRef.setInput('filter', { sort: 'Coupling', page: 1, view: 'treemap' });
     fixture.detectChanges();
     expect(el.querySelector('svg[aria-label="Architecture treemap"]')).toBeTruthy();
+  });
+
+  it('loads the graph of the language filtered on and offers only the cycles', async () => {
+    const fixture = await render(
+      { sort: 'Coupling', page: 1, language: 'csharp' },
+      {
+        ...graphResponse,
+        moduleCycles: [{ language: 'csharp', members: ['App.Api', 'App.Core'] }],
+      },
+    );
+    const emitted: Partial<ArchitectureFilter>[] = [];
+    fixture.componentInstance.filterChange.subscribe((f) => emitted.push(f));
+    const el = fixture.nativeElement as HTMLElement;
+
+    const cycles = [...el.querySelectorAll('label')].find((l) =>
+      l.textContent?.includes('Only cycles (1)'),
+    );
+    const checkbox = cycles?.querySelector('input') as HTMLInputElement;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+
+    expect(emitted).toEqual([{ cycles: true, node: undefined }]);
   });
 });

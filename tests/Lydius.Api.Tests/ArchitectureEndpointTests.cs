@@ -153,4 +153,61 @@ public sealed class ArchitectureEndpointTests(LydiusTestServer server) : IClassF
         Assert.Empty(csGraph.ModuleEdges);
         Assert.Single(csGraph.TypeEdges);
     }
+
+    [Fact]
+    public async Task Reports_dependency_cycles_and_the_projects_limits()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var settings = await admin.PatchAsJsonAsync(
+            $"/api/admin/projects/{projectId}",
+            new { ruleSettings = new Dictionary<string, Dictionary<string, object>> { ["csharp/high-coupling"] = new() { ["max"] = 12 } } },
+            Ct);
+        settings.EnsureSuccessStatusCode();
+
+        using var uploader = server.CreateClient(token);
+        var upload = await uploader.PostAsJsonAsync("/api/analyses", new AnalysisUploadRequest(
+            "main",
+            "3333333333333333333333333333333333333333",
+            [],
+            [],
+            ArchitectureMetrics: new UploadedArchitectureMetrics(
+                [
+                    new UploadedModuleMetrics("App.Api", "csharp", 1, 0, 1, 1, 0.5, 0.0, 0.5),
+                    new UploadedModuleMetrics("App.Core", "csharp", 1, 0, 1, 1, 0.5, 0.0, 0.5),
+                    new UploadedModuleMetrics("App.Data", "csharp", 1, 0, 0, 1, 1.0, 0.0, 0.0),
+                ],
+                [
+                    new UploadedTypeMetrics("Controller", "App.Api", "src/Api/Controller.cs", 1, "csharp", "class", 1, 1, 1, 1, 0.5, 1),
+                    new UploadedTypeMetrics("Service", "App.Core", "src/Core/Service.cs", 1, "csharp", "class", 1, 1, 1, 1, 0.5, 1),
+                ],
+                [
+                    new UploadedArchitectureEdge("App.Api", "App.Core", "csharp", 1),
+                    new UploadedArchitectureEdge("App.Core", "App.Api", "csharp", 1),
+                    new UploadedArchitectureEdge("App.Data", "App.Core", "csharp", 1),
+                ],
+                [
+                    new UploadedArchitectureEdge("App.Api::Controller", "App.Core::Service", "csharp", 1),
+                ])), Ct);
+        upload.EnsureSuccessStatusCode();
+        var result = (await upload.Content.ReadFromJsonAsync<AnalysisUploadResponse>(Ct))!;
+
+        var graph = (await admin.GetFromJsonAsync<ArchitectureGraphResponse>(
+            $"/api/analyses/{result.AnalysisId}/architecture/graph", Ct))!;
+        var cycle = Assert.Single(graph.ModuleCycles);
+        Assert.Equal(["App.Api", "App.Core"], cycle.Members);
+        Assert.Empty(graph.TypeCycles);
+        Assert.Contains(new ArchitectureLimits("csharp", 12, 1), graph.Limits);
+        Assert.Contains(new ArchitectureLimits("typescript", 25, 1), graph.Limits);
+
+        // Cycles do not depend on the search, only on the language.
+        var metrics = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
+            $"/api/analyses/{result.AnalysisId}/architecture?q=Data", Ct))!;
+        Assert.Single(metrics.ModuleCycles);
+        Assert.Contains(new ArchitectureLimits("csharp", 12, 1), metrics.Limits);
+
+        var typescript = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
+            $"/api/analyses/{result.AnalysisId}/architecture?language=typescript", Ct))!;
+        Assert.Empty(typescript.ModuleCycles);
+    }
 }

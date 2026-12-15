@@ -23,10 +23,21 @@ import {
   ZoomTransform,
 } from 'd3';
 import { IconComponent } from '../../../../components/icon/icon.component';
-import { TypeMetrics } from '../../models/architecture.model';
+import {
+  ArchitectureHealth,
+  cohesionHealth,
+  couplingHealth,
+  HEALTH_COLORS,
+  languageLabel,
+  limitsFor,
+  nearCoupling,
+  typeHealth,
+} from '../../models/architecture-health';
+import { ArchitectureLimits, TypeMetrics } from '../../models/architecture.model';
 
 export type TreemapSizeMetric = 'ce' | 'ca' | 'methods';
-export type TreemapColorMetric = 'lcom4' | 'instability';
+/** Colour by both limits (`health`), or by one of them. Instability is not a colour: high is fine for leaf code. */
+export type TreemapColorMetric = 'health' | 'coupling' | 'cohesion';
 
 interface TreeDatum {
   readonly name: string;
@@ -39,17 +50,22 @@ interface TreeDatum {
 const DEFAULT_WIDTH = 860;
 const DEFAULT_HEIGHT = 500;
 
-function colorForType(t: TypeMetrics, mode: TreemapColorMetric): string {
-  if (mode === 'lcom4') {
-    if (t.lcom4 === 0) return 'var(--color-surface-muted)';
-    if (t.lcom4 === 1) return 'var(--color-success)';
-    if (t.lcom4 === 2) return 'var(--color-severity-high)';
-    return 'var(--color-severity-critical)';
-  }
-  if (t.instability >= 0.75) return 'var(--color-severity-critical)';
-  if (t.instability >= 0.45) return 'var(--color-severity-high)';
-  return 'var(--color-success)';
+export function treemapHealth(
+  t: TypeMetrics,
+  mode: TreemapColorMetric,
+  limits: ArchitectureLimits,
+): ArchitectureHealth {
+  if (mode === 'coupling') return couplingHealth(t, limits);
+  if (mode === 'cohesion') return cohesionHealth(t, limits);
+  return typeHealth(t, limits);
 }
+
+/** Text on a fill: dark on amber, white on blue and red. */
+const LABEL_COLORS: Readonly<Record<ArchitectureHealth, string>> = {
+  within: '#ffffff',
+  near: '#0b0b0b',
+  over: '#ffffff',
+};
 
 function sizeValue(t: TypeMetrics, metric: TreemapSizeMetric): number {
   const raw =
@@ -58,8 +74,8 @@ function sizeValue(t: TypeMetrics, metric: TreemapSizeMetric): number {
 }
 
 /**
- * Interactive, zoomable D3 Treemap of Modules -> Types.
- * Click a module to drill down into its types; use wheel/drag to pan & zoom.
+ * Interactive, zoomable D3 treemap of modules and their types, coloured against the project's coupling and cohesion
+ * maximums (ADR 0071). Click a module to drill down into its types; use wheel/drag to pan and zoom.
  */
 @Component({
   selector: 'app-architecture-treemap',
@@ -72,9 +88,10 @@ export class ArchitectureTreemapComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly types = input.required<readonly TypeMetrics[]>();
+  readonly limits = input<readonly ArchitectureLimits[]>([]);
   readonly searchQuery = input('');
-  readonly sizeBy = input<TreemapSizeMetric>('ce');
-  readonly colorBy = input<TreemapColorMetric>('lcom4');
+  readonly sizeBy = input<TreemapSizeMetric>('methods');
+  readonly colorBy = input<TreemapColorMetric>('health');
 
   private readonly containerRef = viewChild<ElementRef<HTMLDivElement>>('treemapContainer');
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('treemapSvg');
@@ -89,6 +106,44 @@ export class ArchitectureTreemapComponent {
   private zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private rafId: number | null = null;
+
+  /** The legend: what each colour means for the colour metric and the project's limits. */
+  protected readonly legend = computed(() => {
+    const mode = this.colorBy();
+    const languages = [...new Set(this.types().map((t) => t.language))].sort();
+    const limits = languages.map((l) => limitsFor(this.limits(), l));
+    const describe = (f: (l: ArchitectureLimits) => string) => {
+      const texts = limits.map(f);
+      return texts.every((t) => t === texts[0])
+        ? (texts[0] ?? '')
+        : limits.map((l, i) => `${languageLabel(l.language)} ${texts[i]}`).join(' · ');
+    };
+    const entries: { health: ArchitectureHealth; label: string }[] = [
+      { health: 'within', label: 'Within limits' },
+    ];
+    if (mode !== 'cohesion') {
+      entries.push({
+        health: 'near',
+        label: describe((l) => `Ce ≥ ${nearCoupling(l.maxCoupling)}`),
+      });
+    }
+    entries.push({
+      health: 'over',
+      label: describe((l) =>
+        mode === 'coupling'
+          ? `Ce > ${l.maxCoupling}`
+          : mode === 'cohesion'
+            ? `LCOM4 > ${l.maxLcom4}`
+            : `Ce > ${l.maxCoupling} or LCOM4 > ${l.maxLcom4}`,
+      ),
+    });
+    return entries.map((e) => ({ ...e, color: HEALTH_COLORS[e.health] }));
+  });
+
+  protected readonly hoveredHealth = computed(() => {
+    const t = this.hoveredType();
+    return t ? treemapHealth(t, this.colorBy(), limitsFor(this.limits(), t.language)) : null;
+  });
 
   protected readonly visibleTypes = computed(() => {
     const mod = this.focusedModule();
@@ -150,6 +205,7 @@ export class ArchitectureTreemapComponent {
       this.visibleTypes();
       this.sizeBy();
       this.colorBy();
+      this.limits();
       this.focusedModule();
       untracked(() => this.scheduleRender());
     });
@@ -196,6 +252,9 @@ export class ArchitectureTreemapComponent {
     const focused = this.focusedModule();
     const sizeMetric = this.sizeBy();
     const colorMetric = this.colorBy();
+    const allLimits = this.limits();
+    const healthOf = (t: TypeMetrics) =>
+      treemapHealth(t, colorMetric, limitsFor(allLimits, t.language));
 
     // Group types by namespace/module (cap at top 800 types if huge so treemap stays fast).
     const capped =
@@ -322,21 +381,22 @@ export class ArchitectureTreemapComponent {
       .attr('height', (d) => Math.max(0, d.y1 - d.y0))
       .attr('rx', 2)
       .attr('fill', (d) =>
-        d.data.type ? colorForType(d.data.type, colorMetric) : 'var(--color-line)',
+        d.data.type ? HEALTH_COLORS[healthOf(d.data.type)] : 'var(--color-line)',
       )
-      .attr('fill-opacity', (d) => (d.data.type?.lcom4 === 0 && colorMetric === 'lcom4' ? 1 : 0.82))
-      .attr('stroke', 'var(--color-surface)')
-      .attr('stroke-width', 1);
+      .attr('fill-opacity', 0.9)
+      // Over a limit: an outline in the text colour, so it does not rest on colour alone.
+      .attr('stroke', (d) =>
+        d.data.type && healthOf(d.data.type) === 'over'
+          ? 'var(--color-fg)'
+          : 'var(--color-surface)',
+      )
+      .attr('stroke-width', (d) => (d.data.type && healthOf(d.data.type) === 'over' ? 1.5 : 1));
 
     leafGroups
       .select<SVGTextElement>('text.tm-leaf-label')
       .attr('x', 4)
       .attr('y', 13)
-      .attr('fill', (d) =>
-        d.data.type?.lcom4 === 0 && colorMetric === 'lcom4'
-          ? 'var(--color-fg)'
-          : 'var(--color-on-primary)',
-      )
+      .attr('fill', (d) => (d.data.type ? LABEL_COLORS[healthOf(d.data.type)] : '#ffffff'))
       .attr('font-size', '10px')
       .attr('font-weight', '500')
       .style('pointer-events', 'none')

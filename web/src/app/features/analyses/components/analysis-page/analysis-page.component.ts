@@ -40,7 +40,12 @@ import {
   ARCHITECTURE_SORTS,
   ArchitectureTabComponent,
 } from '../architecture-tab/architecture-tab.component';
-import { ArchitectureFilter, ArchitectureTypeSort } from '../../models/architecture.model';
+import {
+  ArchitectureFilter,
+  ArchitectureLevel,
+  ArchitectureTypeSort,
+  ArchitectureView,
+} from '../../models/architecture.model';
 import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
@@ -63,6 +68,10 @@ const toCoverageSort = (value: unknown): CoverageSort =>
   COVERAGE_SORTS.find((s) => s.value === value)?.value ?? 'Uncovered';
 const toArchitectureSort = (value: unknown): ArchitectureTypeSort =>
   ARCHITECTURE_SORTS.find((s) => s.value === value)?.value ?? 'Coupling';
+const toArchitectureView = (value: unknown): ArchitectureView | undefined =>
+  value === 'main-sequence' || value === 'treemap' ? value : undefined;
+const toArchitectureLevel = (value: unknown): ArchitectureLevel | undefined =>
+  value === 'types' ? value : undefined;
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
@@ -131,6 +140,11 @@ export class AnalysisPageComponent {
   readonly sort = input('Uncovered', { transform: toCoverageSort });
   readonly language = input<string | undefined>();
   readonly archSort = input('Coupling', { transform: toArchitectureSort });
+  /** The architecture diagrams' state (ADR 0071): diagram, graph level, selected node, only cycles. */
+  readonly view = input(undefined, { transform: toArchitectureView });
+  readonly level = input(undefined, { transform: toArchitectureLevel });
+  readonly node = input<string | undefined>();
+  readonly cycles = input(false, { transform: booleanAttribute });
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'findings', label: 'Findings' },
@@ -175,6 +189,10 @@ export class AnalysisPageComponent {
     language: this.language() || undefined,
     sort: this.archSort(),
     page: this.page(),
+    view: this.view(),
+    level: this.level(),
+    node: this.node() || undefined,
+    cycles: this.cycles() || undefined,
   }));
 
   /** The analysis, once loaded. */
@@ -366,7 +384,13 @@ export class AnalysisPageComponent {
         language: next.language ?? null,
         archSort: next.sort === 'Coupling' ? null : next.sort,
         page: next.page > 1 ? next.page : null,
+        view: next.view && next.view !== 'graph' ? next.view : null,
+        level: next.level && next.level !== 'modules' ? next.level : null,
+        node: next.node ?? null,
+        cycles: next.cycles ? true : null,
       },
+      // Selecting nodes one after another should not fill the history.
+      replaceUrl: Object.keys(change).every((key) => key === 'node'),
     });
   }
 
