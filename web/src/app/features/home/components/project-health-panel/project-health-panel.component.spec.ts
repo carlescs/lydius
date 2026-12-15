@@ -55,9 +55,14 @@ describe('ProjectHealthPanelComponent', () => {
 
     expect(rows()).toEqual([
       'project 1 , quality gate Failing Code issues 7 1 critical · 2 high Dependency advisories 3 3 medium',
-      'project 2 Code issues 0 ✓ Nothing open Dependency advisories 0 ✓ Nothing open',
+      'project 2 Code issues 0 Nothing open Dependency advisories 0 Nothing open',
       'project 3 not analyzed Code issues – Not analyzed Dependency advisories – Not analyzed',
     ]);
+    // Only the figures with nothing open get a check mark.
+    const checks = [...element.querySelectorAll('li[role=row]')].map(
+      (r) => r.querySelectorAll('app-icon[name="check"]').length,
+    );
+    expect(checks).toEqual([0, 2, 0]);
     const links = [...element.querySelectorAll('li[role=row]:first-child a')].map((a) =>
       a.getAttribute('href'),
     );

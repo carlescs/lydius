@@ -6,6 +6,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { IconComponent } from '../../../../components/icon/icon.component';
 import { RouterLink } from '@angular/router';
 import { compactNumber } from '../../../../components/charts/chart-scale';
 import { DotPagerComponent } from '../../../../components/dot-pager/dot-pager.component';
@@ -43,6 +44,8 @@ export interface HealthFigure {
   readonly value: string;
   readonly tone: string;
   readonly detail: string;
+  /** Analyzed with nothing open: the detail gets a check mark. */
+  readonly clear: boolean;
   readonly severe: number;
   readonly parts: readonly BarPart[];
 }
@@ -83,7 +86,8 @@ function figure(counts: readonly SeverityCount[], analyzed: boolean): HealthFigu
             .slice(0, 2)
             .map((s) => `${compactNumber(s.count)} ${s.severity.toLowerCase()}`)
             .join(' · ')
-        : '✓ Nothing open',
+        : 'Nothing open',
+    clear: analyzed && shown.length === 0,
     severe: counts
       .filter((s) => s.severity === 'Critical' || s.severity === 'High')
       .reduce((sum, s) => sum + s.count, 0),
@@ -126,7 +130,7 @@ function byFigure(key: 'issues' | 'advisories') {
  */
 @Component({
   selector: 'app-project-health-panel',
-  imports: [RouterLink, DotPagerComponent, SegmentedBarComponent],
+  imports: [RouterLink, DotPagerComponent, IconComponent, SegmentedBarComponent],
   templateUrl: './project-health-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-3' },
