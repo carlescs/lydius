@@ -12,7 +12,7 @@
     [attr.aria-label]="content === 'location' ? f.message + ', ' + location(f) : null"
   >
     @if (content === 'location') {
-      <code class="[overflow-wrap:anywhere]">{{ location(f) }}</code>
+      <code class="break-all">{{ location(f) }}</code>
     } @else {
       {{ f.message }}
     }
@@ -44,6 +44,22 @@
     } @else {
       {{ f.ruleId }}
     }
+  }
+</ng-template>
+
+<ng-template #place let-row>
+  <div class="text-[0.8125rem]">
+    <ng-container
+      [ngTemplateOutlet]="badges"
+      [ngTemplateOutletContext]="{ $implicit: row.finding }"
+    />
+    <ng-container
+      [ngTemplateOutlet]="findingLink"
+      [ngTemplateOutletContext]="{ $implicit: row.finding, index: row.index, content: 'location' }"
+    />
+  </div>
+  @if (row.finding.dismissal?.comment; as comment) {
+    <p class="mt-1 text-[0.8125rem] text-fg-muted">“{{ comment }}”</p>
   }
 </ng-template>
 
@@ -95,28 +111,17 @@
       </td>
     </tr>
   } @else if (row.nested) {
-    <!-- A place of a repeated issue: the location is the link, the message is in the header above. -->
+    <!-- A place of a repeated issue: the location is the link, the message is in the header above. Its badges and
+         dismissal comment go with the location, in the Location column (under the message on phones). -->
     <tr class="bg-surface-muted/40">
       <td></td>
       <td class="min-w-48">
-        <div class="pl-6">
-          <ng-container [ngTemplateOutlet]="badges" [ngTemplateOutletContext]="{ $implicit: f }" />
-          <span class="text-[0.8125rem] md:hidden">
-            <ng-container
-              [ngTemplateOutlet]="findingLink"
-              [ngTemplateOutletContext]="{ $implicit: f, index: row.index, content: 'location' }"
-            />
-          </span>
+        <div class="pl-6 md:hidden">
+          <ng-container [ngTemplateOutlet]="place" [ngTemplateOutletContext]="{ $implicit: row }" />
         </div>
-        @if (f.dismissal?.comment; as comment) {
-          <p class="mt-1 pl-6 text-[0.8125rem] text-fg-muted">“{{ comment }}”</p>
-        }
       </td>
       <td class="hidden md:table-cell">
-        <ng-container
-          [ngTemplateOutlet]="findingLink"
-          [ngTemplateOutletContext]="{ $implicit: f, index: row.index, content: 'location' }"
-        />
+        <ng-container [ngTemplateOutlet]="place" [ngTemplateOutletContext]="{ $implicit: row }" />
       </td>
     </tr>
   } @else {
