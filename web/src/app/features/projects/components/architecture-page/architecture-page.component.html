@@ -21,6 +21,7 @@
 
       <app-architecture-tab
         [analysisId]="a.id"
+        [projectId]="projectId()"
         [filter]="filter()"
         (filterChange)="updateFilter($event)"
       />

@@ -1,6 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ArchitectureEdge, ModuleMetrics, TypeMetrics } from '../../models/architecture.model';
+import {
+  ArchitectureEdge,
+  ArchitectureLimits,
+  DependencyCycle,
+  ModuleMetrics,
+  TypeMetrics,
+} from '../../models/architecture.model';
 import {
   ArchitectureGraphCanvasComponent,
   ArchitectureGraphGranularity,
@@ -29,6 +36,7 @@ interface MockCanvasContext {
   arc: ReturnType<typeof vi.fn>;
   strokeText: ReturnType<typeof vi.fn>;
   fillText: ReturnType<typeof vi.fn>;
+  setLineDash: ReturnType<typeof vi.fn>;
 }
 
 function createMockContext(): MockCanvasContext {
@@ -55,6 +63,7 @@ function createMockContext(): MockCanvasContext {
     arc: vi.fn(),
     strokeText: vi.fn(),
     fillText: vi.fn(),
+    setLineDash: vi.fn(),
   };
 }
 
@@ -221,6 +230,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
 
     TestBed.configureTestingModule({
       imports: [ArchitectureGraphCanvasComponent],
+      providers: [provideRouter([])],
     });
   });
 
@@ -245,6 +255,13 @@ describe('ArchitectureGraphCanvasComponent', () => {
     filterToMatches?: boolean;
     showAllLabels?: boolean;
     isFullscreen?: boolean;
+    moduleCycles?: readonly DependencyCycle[];
+    typeCycles?: readonly DependencyCycle[];
+    limits?: readonly ArchitectureLimits[];
+    cyclesOnly?: boolean;
+    selectedId?: string | null;
+    projectId?: string;
+    analysisId?: string;
   }): ComponentFixture<ArchitectureGraphCanvasComponent> {
     const fixture = TestBed.createComponent(ArchitectureGraphCanvasComponent);
     fixture.componentRef.setInput('modules', options?.modules ?? sampleModules);
@@ -265,6 +282,17 @@ describe('ArchitectureGraphCanvasComponent', () => {
     }
     if (options?.isFullscreen !== undefined) {
       fixture.componentRef.setInput('isFullscreen', options.isFullscreen);
+    }
+    for (const name of [
+      'moduleCycles',
+      'typeCycles',
+      'limits',
+      'cyclesOnly',
+      'selectedId',
+      'projectId',
+      'analysisId',
+    ] as const) {
+      if (options?.[name] !== undefined) fixture.componentRef.setInput(name, options[name]);
     }
     fixture.detectChanges();
     vi.advanceTimersByTime(30);
@@ -290,12 +318,13 @@ describe('ArchitectureGraphCanvasComponent', () => {
 
     expect(el.querySelector('canvas[aria-label="Architecture dependency graph"]')).toBeTruthy();
     expect(mockCtx.fillRect).toHaveBeenCalled();
-    expect(mockCtx.arc).toHaveBeenCalledTimes(3);
+    // Three nodes, and a second ring around the one far from the main sequence (D 0.75).
+    expect(mockCtx.arc).toHaveBeenCalledTimes(4);
 
     const drawnLabels = mockCtx.fillText.mock.calls.map((c) => c[0]);
     expect(drawnLabels).toContain('App.Core');
-    expect(drawnLabels).toContain('…/App.Services');
-    expect(drawnLabels).toContain('…/orders.api');
+    expect(drawnLabels).toContain('…Product.App.Services');
+    expect(drawnLabels).toContain('…features/orders/api');
   });
 
   it('shows empty state and no-edges banner when modules and edges are empty', () => {
@@ -488,5 +517,128 @@ describe('ArchitectureGraphCanvasComponent', () => {
     fixture.componentRef.setInput('searchQuery', 'App');
     fixture.detectChanges();
     fixture.destroy();
+  });
+
+  describe('cycles, limits and the inspector', () => {
+    const cycleModules: ModuleMetrics[] = [
+      makeModule({ name: 'App.Api' }),
+      makeModule({ name: 'App.Core' }),
+      makeModule({ name: 'App.Data' }),
+    ];
+    const cycleEdges: ArchitectureEdge[] = [
+      { source: 'App.Api', target: 'App.Core', language: 'csharp', weight: 1 },
+      { source: 'App.Core', target: 'App.Api', language: 'csharp', weight: 1 },
+      { source: 'App.Data', target: 'App.Core', language: 'csharp', weight: 1 },
+    ];
+    const cycles: DependencyCycle[] = [{ language: 'csharp', members: ['App.Api', 'App.Core'] }];
+
+    type Internals = {
+      nodes: { id: string; cycle?: number; health: string }[];
+      links: { inCycle: boolean }[];
+    };
+
+    it('marks cycle members and draws the edges that close a cycle dashed', () => {
+      const fixture = createComponent({
+        modules: cycleModules,
+        moduleEdges: cycleEdges,
+        moduleCycles: cycles,
+      });
+      const comp = fixture.componentInstance as unknown as Internals;
+
+      expect(comp.nodes.filter((n) => n.cycle === 1).map((n) => n.id)).toEqual([
+        'App.Api',
+        'App.Core',
+      ]);
+      expect(comp.links.filter((l) => l.inCycle).length).toBe(2);
+      expect(mockCtx.setLineDash).toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('In a dependency cycle');
+    });
+
+    it('shows only the cycles when asked', () => {
+      const fixture = createComponent({
+        modules: cycleModules,
+        moduleEdges: cycleEdges,
+        moduleCycles: cycles,
+        cyclesOnly: true,
+      });
+      const comp = fixture.componentInstance as unknown as Internals;
+
+      expect(comp.nodes.map((n) => n.id)).toEqual(['App.Api', 'App.Core']);
+    });
+
+    it("colours types by the project's limits", () => {
+      const fixture = createComponent({
+        granularity: 'types',
+        limits: [{ language: 'csharp', maxCoupling: 10, maxLcom4: 3 }],
+      });
+      const comp = fixture.componentInstance as unknown as Internals;
+      const health = Object.fromEntries(comp.nodes.map((n) => [n.id, n.health]));
+
+      // Ce 15 is over 10 (LCOM4 2 is within 3); Ce 30 is over; Ce 0 is within.
+      expect(health).toEqual({
+        'App.Core::IService': 'within',
+        'App.Services::OrderService': 'over',
+        'App.Api::GodController': 'over',
+      });
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ce > 10 or LCOM4 > 3');
+    });
+
+    it('selects the node the page names and lists what it depends on and what uses it', () => {
+      const fixture = createComponent({
+        modules: cycleModules,
+        moduleEdges: cycleEdges,
+        moduleCycles: cycles,
+        selectedId: 'App.Core',
+      });
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const inspector = el.querySelector('[aria-label="Selected node"]') as HTMLElement;
+
+      expect(inspector.textContent).toContain('Depends on (1)');
+      expect(inspector.textContent).toContain('Used by (2)');
+      expect(inspector.textContent).toContain('In dependency cycle 1, with 1 other module');
+
+      const selected: (string | null)[] = [];
+      fixture.componentInstance.selectedIdChange.subscribe((id) => selected.push(id));
+      const searched: string[] = [];
+      fixture.componentInstance.searchFor.subscribe((q) => searched.push(q));
+
+      const neighbour = [...inspector.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'App.Data',
+      );
+      neighbour?.click();
+      fixture.detectChanges();
+      expect(selected).toEqual(['App.Data']);
+
+      const show = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Show in the tables',
+      );
+      show?.click();
+      expect(searched).toEqual(['App.Data']);
+
+      fixture.componentRef.setInput('selectedId', null);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(30);
+      fixture.detectChanges();
+      expect(el.querySelector('[aria-label="Selected node"]')).toBeNull();
+    });
+
+    it('links a type to the findings in its file', () => {
+      const fixture = createComponent({
+        granularity: 'types',
+        selectedId: 'App.Services::OrderService',
+        projectId: 'p1',
+        analysisId: 'a1',
+      });
+      fixture.detectChanges();
+      const link = (fixture.nativeElement as HTMLElement).querySelector(
+        '[aria-label="Selected node"] a',
+      ) as HTMLAnchorElement;
+
+      expect(link.textContent).toContain('Findings in OrderService.cs');
+      expect(link.getAttribute('href')).toBe(
+        '/projects/p1/analyses/a1?tab=findings&q=src%2FOrderService.cs',
+      );
+    });
   });
 });

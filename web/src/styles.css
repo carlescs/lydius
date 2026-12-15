@@ -33,6 +33,16 @@
   --color-severity-medium: #f2c037;
   --color-severity-low: #2f6bc7;
   --color-severity-info: #6b7280;
+  /*
+   * Architecture charts (ADR 0071). Within/near/over a limit is blue/amber/red, never red against green, and always
+   * comes with a second cue (a ring, a label, the tables); the languages are violet and aqua. Checked for colour-vision
+   * deficiencies against both surfaces with the dataviz palette validator.
+   */
+  --color-chart-within: #257de0;
+  --color-chart-near: #f2a600;
+  --color-chart-over: #dc3c3d;
+  --color-chart-csharp: #6a4ce2;
+  --color-chart-typescript: #00b894;
 
   --animate-fade-in: fade-in 150ms ease-out;
   /* Shows something only once a wait is long enough to notice. */
@@ -109,6 +119,11 @@
     --color-success-soft: #12301f;
     --color-danger: #ff6b60;
     --color-danger-soft: #3a1513;
+    --color-chart-within: #338ced;
+    --color-chart-near: #d28e05;
+    --color-chart-over: #dc3c3d;
+    --color-chart-csharp: #9887ef;
+    --color-chart-typescript: #00a888;
   }
 
   body {

@@ -20,61 +20,28 @@
         role="toolbar"
         aria-label="Architecture diagram toolbar"
       >
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- Diagram kind switcher -->
-          <div
-            class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
-            role="group"
-            aria-label="Diagram type"
-          >
+        <div
+          class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
+          role="group"
+          aria-label="Diagram type"
+        >
+          @for (option of views; track option.id) {
             <button
               type="button"
               class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
               [class]="
-                diagram() === 'graph' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
+                view() === option.id ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
               "
-              (click)="diagram.set('graph')"
+              [attr.aria-pressed]="view() === option.id"
+              (click)="setView(option.id)"
             >
-              Dependency graph
+              {{ option.label }}
             </button>
-            <button
-              type="button"
-              class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
-              [class]="
-                diagram() === 'main-sequence'
-                  ? 'bg-primary text-on-primary'
-                  : 'text-fg-muted hover:text-fg'
-              "
-              (click)="diagram.set('main-sequence')"
-            >
-              Main sequence
-            </button>
-            <button
-              type="button"
-              class="h-full cursor-pointer rounded px-2.5 text-xs font-medium transition-colors"
-              [class]="
-                diagram() === 'treemap'
-                  ? 'bg-primary text-on-primary'
-                  : 'text-fg-muted hover:text-fg'
-              "
-              (click)="diagram.set('treemap')"
-            >
-              Treemap
-            </button>
-          </div>
-
-          <input
-            type="search"
-            class="input h-8 w-48 text-xs sm:w-56"
-            placeholder="Search modules or types…"
-            aria-label="Search modules or types"
-            [value]="searchQuery()"
-            (input)="searchQuery.set($any($event.target).value)"
-          />
+          }
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          @if (diagram() === 'graph') {
+          @if (view() === 'graph') {
             <div
               class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
               role="group"
@@ -84,11 +51,12 @@
                 type="button"
                 class="h-full cursor-pointer rounded px-2 text-xs font-medium transition-colors"
                 [class]="
-                  granularity() === 'modules'
+                  level() === 'modules'
                     ? 'bg-primary text-on-primary'
                     : 'text-fg-muted hover:text-fg'
                 "
-                (click)="granularity.set('modules')"
+                [attr.aria-pressed]="level() === 'modules'"
+                (click)="setLevel('modules')"
               >
                 Modules ({{ d.modules.length }})
               </button>
@@ -96,15 +64,26 @@
                 type="button"
                 class="h-full cursor-pointer rounded px-2 text-xs font-medium transition-colors"
                 [class]="
-                  granularity() === 'types'
-                    ? 'bg-primary text-on-primary'
-                    : 'text-fg-muted hover:text-fg'
+                  level() === 'types' ? 'bg-primary text-on-primary' : 'text-fg-muted hover:text-fg'
                 "
-                (click)="granularity.set('types')"
+                [attr.aria-pressed]="level() === 'types'"
+                (click)="setLevel('types')"
               >
                 Types ({{ d.types.length }})
               </button>
             </div>
+
+            @if (cycleCount() > 0 || cyclesOnly()) {
+              <label class="checkbox text-xs text-fg-muted">
+                <input
+                  type="checkbox"
+                  class="size-3.5 accent-primary"
+                  [checked]="cyclesOnly()"
+                  (change)="setCyclesOnly($any($event.target).checked)"
+                />
+                Only cycles ({{ cycleCount() }})
+              </label>
+            }
 
             @if (searchQuery().trim()) {
               <label class="checkbox text-xs text-fg-muted">
@@ -114,7 +93,7 @@
                   [checked]="filterToMatches()"
                   (change)="filterToMatches.set($any($event.target).checked)"
                 />
-                Filter matches
+                Only matches and neighbours
               </label>
             }
 
@@ -125,9 +104,9 @@
                 [checked]="showAllLabels()"
                 (change)="showAllLabels.set($any($event.target).checked)"
               />
-              Labels
+              All labels
             </label>
-          } @else if (diagram() === 'treemap') {
+          } @else if (view() === 'treemap') {
             <label class="flex items-center gap-1.5 text-xs text-fg-muted">
               Size
               <select
@@ -136,48 +115,66 @@
                 [value]="treemapSizeBy()"
                 (change)="treemapSizeBy.set($any($event.target).value)"
               >
-                <option value="ce">Coupling (Ce)</option>
-                <option value="ca">Afferent (Ca)</option>
                 <option value="methods">Methods</option>
+                <option value="ce">Efferent coupling (Ce)</option>
+                <option value="ca">Afferent coupling (Ca)</option>
               </select>
             </label>
             <label class="flex items-center gap-1.5 text-xs text-fg-muted">
-              Color
+              Colour
               <select
                 class="input h-8 w-auto text-xs"
                 aria-label="Treemap color metric"
                 [value]="treemapColorBy()"
                 (change)="treemapColorBy.set($any($event.target).value)"
               >
-                <option value="lcom4">Cohesion (LCOM4)</option>
-                <option value="instability">Instability (I)</option>
+                <option value="health">Coupling and cohesion limits</option>
+                <option value="coupling">Coupling limit (Ce)</option>
+                <option value="cohesion">Cohesion limit (LCOM4)</option>
               </select>
             </label>
           }
         </div>
       </div>
 
-      @switch (diagram()) {
+      @switch (view()) {
         @case ('graph') {
           <app-architecture-graph-canvas
             [modules]="d.modules"
             [types]="d.types"
             [moduleEdges]="d.moduleEdges"
             [typeEdges]="d.typeEdges"
-            [granularity]="granularity()"
+            [moduleCycles]="d.moduleCycles"
+            [typeCycles]="d.typeCycles"
+            [limits]="d.limits"
+            [granularity]="level()"
             [searchQuery]="searchQuery()"
             [filterToMatches]="filterToMatches()"
+            [cyclesOnly]="cyclesOnly()"
             [showAllLabels]="showAllLabels()"
             [isFullscreen]="isFullscreen()"
+            [selectedId]="selectedId()"
+            [projectId]="projectId()"
+            [analysisId]="analysisId()"
+            (selectedIdChange)="select($event)"
+            (searchFor)="search($event)"
             (toggleFullscreen)="toggleFullscreen()"
           />
         }
         @case ('main-sequence') {
-          <app-architecture-main-sequence [modules]="d.modules" [searchQuery]="searchQuery()" />
+          <app-architecture-main-sequence
+            [modules]="d.modules"
+            [cycles]="d.moduleCycles"
+            [searchQuery]="searchQuery()"
+            [selectedId]="selectedId()"
+            (selectedIdChange)="select($event)"
+            (showInGraph)="showInGraph($event)"
+          />
         }
         @case ('treemap') {
           <app-architecture-treemap
             [types]="d.types"
+            [limits]="d.limits"
             [searchQuery]="searchQuery()"
             [sizeBy]="treemapSizeBy()"
             [colorBy]="treemapColorBy()"

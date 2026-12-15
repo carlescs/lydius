@@ -771,4 +771,40 @@ describe('AnalysisPageComponent', () => {
       queryParams: expect.objectContaining({ severity: null }),
     });
   });
+
+  it("keeps the architecture diagrams' state in the query string", () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('view', 'treemap');
+    fixture.componentRef.setInput('cycles', 'true');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const page = fixture.componentInstance as unknown as {
+      architectureFilter(): Record<string, unknown>;
+      applyArchitectureFilter(change: Record<string, unknown>): void;
+    };
+
+    expect(page.architectureFilter()).toEqual(
+      expect.objectContaining({ view: 'treemap', cycles: true, level: undefined }),
+    );
+
+    page.applyArchitectureFilter({ node: 'App.Core' });
+    page.applyArchitectureFilter({ view: 'graph', level: 'types', node: undefined });
+
+    const [first, second] = navigate.mock.calls.map(([, extras]) => extras);
+    expect(first?.queryParams).toEqual(
+      expect.objectContaining({
+        tab: 'architecture',
+        view: 'treemap',
+        node: 'App.Core',
+        cycles: true,
+      }),
+    );
+    expect(first?.replaceUrl).toBe(true);
+    expect(second?.queryParams).toEqual(
+      expect.objectContaining({ view: null, level: 'types', node: null, cycles: true }),
+    );
+    expect(second?.replaceUrl).toBe(false);
+    http.match(() => true);
+  });
 });
