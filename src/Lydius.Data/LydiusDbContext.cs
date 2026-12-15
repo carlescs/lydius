@@ -142,6 +142,16 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             analysis.Property(a => a.CommitSha).HasMaxLength(64);
             analysis.Property(a => a.GateStatus).HasConversion<short>();
             analysis.Property(a => a.GateReason).HasMaxLength(500);
+            analysis.Property(a => a.GateFailures)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb")
+                .HasConversion(
+                    failures => GateFailuresJson.Serialize(failures),
+                    json => GateFailuresJson.Deserialize(json),
+                    new ValueComparer<IReadOnlyList<GateFailure>>(
+                        (a, b) => GateFailuresJson.Serialize(a) == GateFailuresJson.Serialize(b),
+                        failures => GateFailuresJson.Serialize(failures).GetHashCode(StringComparison.Ordinal),
+                        failures => GateFailuresJson.Deserialize(GateFailuresJson.Serialize(failures))));
             analysis.Property(a => a.MergeRequestId).HasMaxLength(MergeRequestRef.MaxIdLength);
             analysis.Property(a => a.TargetBranch).HasMaxLength(255);
             analysis.Property(a => a.MergeRequestTitle).HasMaxLength(MergeRequestRef.MaxTitleLength);

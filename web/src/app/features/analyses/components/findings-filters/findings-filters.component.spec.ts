@@ -109,8 +109,25 @@ describe('FindingsFiltersComponent', () => {
         ruleId: undefined,
         newOnly: false,
         dismissed: undefined,
+        blocking: false,
       },
     ]);
+  });
+
+  it('shows the blocking issues as a chip that turns them off', () => {
+    const emitted: Partial<FindingFilter>[] = [];
+    const fixture = TestBed.createComponent(FindingsFiltersComponent);
+    fixture.componentRef.setInput('facets', facets);
+    fixture.componentRef.setInput('filter', { newOnly: false, page: 1, blocking: true });
+    fixture.componentInstance.filterChange.subscribe((c) => emitted.push(c));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Failing the gate');
+    element
+      .querySelector<HTMLButtonElement>('[aria-label="Remove filter: Failing the gate"]')!
+      .click();
+    expect(emitted).toEqual([{ blocking: false }]);
   });
 
   it('counts the findings that match among the open ones', () => {

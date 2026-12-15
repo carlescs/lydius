@@ -1,0 +1,58 @@
+<div class="flex flex-col gap-2">
+  <h2 id="exclude-paths-title">Leave folders out of the analysis</h2>
+  <p class="text-sm text-fg-muted">
+    Vendored or generated code fills the list without being yours to fix. Folders you pick are added
+    to the project's analysis exclusions: from the next scan they are not scanned, and their
+    findings are neither new nor fixed. This analysis stays as it is.
+  </p>
+</div>
+
+@if (loading()) {
+  <p class="message">Finding the folders of these findings…</p>
+} @else if (folders().length === 0 && !error()) {
+  <p class="message">No folder holds more than one of these findings.</p>
+} @else if (folders().length > 0) {
+  <fieldset class="flex flex-col gap-1">
+    <legend class="field-label mb-2">Folders with most findings</legend>
+    @for (folder of folders(); track folder.pattern) {
+      <label class="checkbox justify-between rounded-md px-2 py-1.5 hover:bg-surface-muted">
+        <span class="flex min-w-0 items-center gap-2">
+          <input
+            #box
+            type="checkbox"
+            class="size-4 shrink-0 accent-primary"
+            [checked]="selected().has(folder.pattern)"
+            (change)="toggle(folder.pattern, box.checked)"
+          />
+          <code class="[overflow-wrap:anywhere]">{{ folder.pattern }}</code>
+        </span>
+        <span class="shrink-0 text-[0.8125rem] text-fg-muted tabular-nums"
+          >{{ folder.count }} {{ folder.count === 1 ? 'finding' : 'findings' }}</span
+        >
+      </label>
+    }
+  </fieldset>
+}
+
+@if (error(); as message) {
+  <p class="message-error" role="alert">{{ message }}</p>
+}
+
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+  <button type="button" class="btn" (click)="ref.close()" [disabled]="saving()">Cancel</button>
+  <button
+    type="button"
+    class="btn btn-primary"
+    [disabled]="saving() || selected().size === 0"
+    (click)="save()"
+  >
+    @if (selected().size === 0) {
+      Exclude folders
+    } @else {
+      Exclude {{ selected().size }} {{ selected().size === 1 ? 'folder' : 'folders' }} ({{
+        selectedCount()
+      }}
+      findings)
+    }
+  </button>
+</div>

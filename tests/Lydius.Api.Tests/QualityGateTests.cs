@@ -43,7 +43,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
             {
                 var afterChange = await UploadAsync(token, "main", "c3c3c3c", MediumD, MediumE);
                 Assert.Equal(GateStatus.Failed, afterChange.Gate);
-                Assert.Equal("1 new medium or higher issue(s).", afterChange.GateReason);
+                Assert.Equal("1 new medium or higher issue.", afterChange.GateReason);
 
                 using var admin = server.CreateClient(LydiusTestServer.AdminKey);
                 var historical = await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{beforeChange.AnalysisId}", Ct);
@@ -72,14 +72,62 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         // A new high code issue fails the code condition; the advisory stays within its limit.
         var withCode = await UploadAsync(token, "main", "c3c3c3c", HighB, CodeG);
         Assert.Equal(GateStatus.Failed, withCode.Gate);
-        Assert.Equal("1 new critical or high code issue(s).", withCode.GateReason);
+        Assert.Equal("1 new critical or high code issue.", withCode.GateReason);
         Assert.Equal((1, 0), (withCode.NewIssues, withCode.AdvisoryNewIssues));
         Assert.Equal((1, 1), (withCode.ExistingIssues, withCode.AdvisoryExistingIssues));
 
         // Two new high advisories exceed the advisory limit.
         var twoAdvisories = await UploadAsync(token, "main", "d4d4d4d", HighB, HighC, Finding("H", Severity.High));
         Assert.Equal(GateStatus.Failed, twoAdvisories.Gate);
-        Assert.Equal("2 new critical or high dependency advisory(ies) (max 1).", twoAdvisories.GateReason);
+        Assert.Equal("2 new critical or high dependency advisories (max 1).", twoAdvisories.GateReason);
+    }
+
+    [Fact]
+    public async Task Lists_the_blocking_issues_of_the_conditions_an_analysis_failed()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        await SetProjectGateAsync(
+            projectId,
+            new QualityGatePolicy(
+            [
+                new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
+                new(QualityGateScope.Open, Severity.Critical, QualityGateSeverityMatch.Exact, 0, QualityGateCategory.Advisories),
+                new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.Exact, 5),
+            ]));
+        await UploadAsync(token, "main", "a1a1a1a", CriticalA, MediumD);
+
+        // The new high code issue and the existing critical advisory block; the new medium advisory is within its limit.
+        var failed = await UploadAsync(token, "main", "b2b2b2b", CriticalA, MediumD, MediumE, CodeG);
+        Assert.Equal(GateStatus.Failed, failed.Gate);
+
+        using var reader = server.CreateClient(LydiusTestServer.AdminKey);
+        var detail = (await reader.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{failed.AnalysisId}", Ct))!;
+        Assert.Collection(
+            detail.Analysis.GateFailures!,
+            code =>
+            {
+                Assert.Equal((QualityGateScope.New, QualityGateCategory.Code, 1, 0), (code.Scope, code.Category, code.Count, code.MaxIssues));
+                Assert.Equal([Severity.Critical, Severity.High], code.Severities);
+            },
+            advisory =>
+            {
+                Assert.Equal((QualityGateScope.Open, QualityGateCategory.Advisories, 1), (advisory.Scope, advisory.Category, advisory.Count));
+                Assert.Equal([Severity.Critical], advisory.Severities);
+            });
+
+        var blocking = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{failed.AnalysisId}/findings?blocking=true", Ct))!;
+        Assert.Equal(["A", "csharp/sql-injection"], blocking.Items.Select(f => f.RuleId).Order(StringComparer.Ordinal));
+        Assert.Equal(2, blocking.Total);
+
+        // With the code kinds only, as on the dashboard's findings tab.
+        var code = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{failed.AnalysisId}/findings?blocking=true&kind=Sast&kind=Secret", Ct))!;
+        Assert.Equal(["csharp/sql-injection"], code.Items.Select(f => f.RuleId));
+
+        // A passing analysis has no blocking issues.
+        var passed = await UploadAsync(token, "main", "c3c3c3c", MediumD);
+        var none = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{passed.AnalysisId}/findings?blocking=true", Ct))!;
+        Assert.Equal(GateStatus.Passed, passed.Gate);
+        Assert.Empty(none.Items);
     }
 
     [Fact]
@@ -113,14 +161,14 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
 
                 var overridden = await UploadAsync(token, "main", "b2b2b2b", LowF, HighB);
                 Assert.Equal(GateStatus.Passed, overridden.Gate);
-                Assert.Equal("Within limit: max 1 new high issue(s).", overridden.GateReason);
+                Assert.Equal("Within limit: max 1 new high issue.", overridden.GateReason);
 
                 // Clear override -> inherits global (fail on low or higher).
                 await ClearProjectGateAsync(projectId);
 
                 var reverted = await UploadAsync(token, "main", "c3c3c3c", LowF, HighB, MediumD);
                 Assert.Equal(GateStatus.Failed, reverted.Gate);
-                Assert.Equal("1 new low or higher issue(s).", reverted.GateReason);
+                Assert.Equal("1 new low or higher issue.", reverted.GateReason);
             });
     }
 
@@ -145,7 +193,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         // Second scan: 1 existing High + 1 new High = 2 open High (max 1), 2 new Medium (max 1) -> fails both.
         var failed = await UploadAsync(token, "main", "b2b2b2b", HighB, HighC, MediumD, MediumE);
         Assert.Equal(GateStatus.Failed, failed.Gate);
-        Assert.Equal("2 open high issue(s) (max 1); 2 new medium issue(s) (max 1).", failed.GateReason);
+        Assert.Equal("2 open high issues (max 1); 2 new medium issues (max 1).", failed.GateReason);
 
         // Third scan: remove HighC and MediumE, add nothing new -> 1 open High, 0 new Critical, 0 new Medium -> passes.
         var passed = await UploadAsync(token, "main", "c3c3c3c", HighB, MediumD);
@@ -177,7 +225,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         var first = await UploadAsync(token, "main", "a1a1a1a", CriticalA);
 
         Assert.Equal(GateStatus.Failed, first.Gate);
-        Assert.Equal("1 open critical issue(s).", first.GateReason);
+        Assert.Equal("1 open critical issue.", first.GateReason);
     }
 
     [Fact]
@@ -202,7 +250,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         await admin.DeleteAsync(new Uri($"/api/analyses/{first.AnalysisId}/findings/{findingId}/dismissal", UriKind.Relative), Ct);
         var reopened = await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{first.AnalysisId}", Ct);
         Assert.Equal(GateStatus.Failed, reopened!.Analysis.Gate);
-        Assert.Equal("1 open medium or higher issue(s).", reopened.Analysis.GateReason);
+        Assert.Equal("1 open medium or higher issue.", reopened.Analysis.GateReason);
     }
 
     private async Task WithGlobalGateAsync(QualityGatePolicy policy, Func<Task> action)

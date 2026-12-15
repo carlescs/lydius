@@ -13,12 +13,13 @@ internal static class QualityGate
     /// <param name="counts">Non-dismissed issue counts by scope and severity.</param>
     /// <param name="coverage">The analysis's coverage; null when it uploaded none (ADR 0051).</param>
     /// <param name="policy">Effective quality gate policy (project override or global server setting).</param>
-    public static (GateStatus Status, string Reason) Evaluate(
+    /// <returns>The verdict, its reason, and the issue conditions that failed (ADR 0070).</returns>
+    public static (GateStatus Status, string Reason, IReadOnlyList<GateFailure> Failures) Evaluate(
         bool hasBaseline, IssueCounts counts, CoverageTotals? coverage, QualityGatePolicy policy)
     {
         if (policy.Conditions.Count == 0 && policy.CoverageConditions.Count == 0)
         {
-            return (GateStatus.Passed, "No quality gate conditions configured.");
+            return (GateStatus.Passed, "No quality gate conditions configured.", []);
         }
 
         var evaluatedConditions = hasBaseline
@@ -26,34 +27,36 @@ internal static class QualityGate
             : [.. policy.Conditions.Where(c => c.Scope == QualityGateScope.Open)];
 
         var failures = new List<string>();
+        var failed = new List<GateFailure>();
         foreach (var condition in evaluatedConditions)
         {
             var actual = counts.Count(condition);
             if (actual > condition.MaxIssues)
             {
                 failures.Add(FormatFailureClause(condition, actual));
+                failed.Add(GateFailure.Of(condition, actual));
             }
         }
 
         var measured = CheckCoverage(coverage, policy.CoverageConditions, failures);
         if (failures.Count > 0)
         {
-            return (GateStatus.Failed, Truncate(string.Join("; ", failures) + "."));
+            return (GateStatus.Failed, Truncate(string.Join("; ", failures) + "."), failed);
         }
 
         if (policy.CoverageConditions.Count > 0)
         {
-            return (GateStatus.Passed, FormatCoveragePass(evaluatedConditions.Count, measured, policy.CoverageConditions.Count, coverage));
+            return (GateStatus.Passed, FormatCoveragePass(evaluatedConditions.Count, measured, policy.CoverageConditions.Count, coverage), []);
         }
 
         if (hasBaseline)
         {
-            return (GateStatus.Passed, FormatPass(policy.Conditions));
+            return (GateStatus.Passed, FormatPass(policy.Conditions), []);
         }
 
         return evaluatedConditions.Count == 0
-            ? (GateStatus.Passed, "First analysis: baseline established, no issues are new.")
-            : (GateStatus.Passed, "First analysis: baseline established, all open-issue conditions passed.");
+            ? (GateStatus.Passed, "First analysis: baseline established, no issues are new.", [])
+            : (GateStatus.Passed, "First analysis: baseline established, all open-issue conditions passed.", []);
     }
 
     /// <summary>
@@ -87,7 +90,9 @@ internal static class QualityGate
         var passed = issueConditions + measured;
         var reason = passed == 0
             ? "No quality gate condition applied."
-            : string.Create(CultureInfo.InvariantCulture, $"All {passed} quality gate condition(s) passed.");
+            : passed == 1
+                ? "The quality gate condition passed."
+                : string.Create(CultureInfo.InvariantCulture, $"All {passed} quality gate conditions passed.");
         var unmeasured = coverageConditions - measured;
         if (unmeasured == 0)
         {
@@ -96,7 +101,9 @@ internal static class QualityGate
 
         return Truncate(reason + (coverage is null
             ? " Coverage not measured: no coverage report."
-            : string.Create(CultureInfo.InvariantCulture, $" {unmeasured} coverage condition(s) had nothing to measure.")));
+            : unmeasured == 1
+                ? " 1 coverage condition had nothing to measure."
+                : string.Create(CultureInfo.InvariantCulture, $" {unmeasured} coverage conditions had nothing to measure.")));
     }
 
     /// <summary>The coverage a condition looks at, in percent; null when there is none to measure.</summary>
@@ -120,8 +127,8 @@ internal static class QualityGate
         var scope = ScopeLabel(condition.Scope);
         var severity = SeverityLabel(condition.Severity, condition.Match);
         return condition.MaxIssues == 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} {Noun(condition.Category)}")
-            : string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} {Noun(condition.Category)} (max {condition.MaxIssues})");
+            ? string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} {Noun(condition.Category, actual)}")
+            : string.Create(CultureInfo.InvariantCulture, $"{actual} {scope} {severity} {Noun(condition.Category, actual)} (max {condition.MaxIssues})");
     }
 
     private static string FormatPass(IReadOnlyList<QualityGateCondition> conditions)
@@ -135,18 +142,21 @@ internal static class QualityGate
             var noun = condition.Category == QualityGateCategory.Code ? "code issues" : plural;
             return condition.MaxIssues == 0
                 ? $"No {scope} {severity} {noun}."
-                : string.Create(CultureInfo.InvariantCulture, $"Within limit: max {condition.MaxIssues} {scope} {severity} {Noun(condition.Category)}.");
+                : string.Create(CultureInfo.InvariantCulture, $"Within limit: max {condition.MaxIssues} {scope} {severity} {Noun(condition.Category, condition.MaxIssues)}.");
         }
 
         return string.Create(CultureInfo.InvariantCulture, $"All {conditions.Count} quality gate conditions passed.");
     }
 
-    /// <summary>What a condition counts, for the gate's reason (ADR 0057).</summary>
-    private static string Noun(QualityGateCategory category) => category switch
+    /// <summary>What a condition counts, for the gate's reason (ADR 0057), singular when <paramref name="count"/> is 1.</summary>
+    private static string Noun(QualityGateCategory category, int count) => (category, count == 1) switch
     {
-        QualityGateCategory.Code => "code issue(s)",
-        QualityGateCategory.Advisories => "dependency advisory(ies)",
-        _ => "issue(s)",
+        (QualityGateCategory.Code, true) => "code issue",
+        (QualityGateCategory.Code, false) => "code issues",
+        (QualityGateCategory.Advisories, true) => "dependency advisory",
+        (QualityGateCategory.Advisories, false) => "dependency advisories",
+        (_, true) => "issue",
+        _ => "issues",
     };
 
     private static string ScopeLabel(QualityGateScope scope) => scope switch

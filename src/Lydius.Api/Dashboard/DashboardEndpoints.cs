@@ -30,7 +30,8 @@ internal static class DashboardEndpoints
         a.MergeRequestTitle, a.MergeRequestUrl,
         AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
         a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-        AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }));
+        AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
+        a.GateFailures);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -412,7 +413,8 @@ internal static class DashboardEndpoints
                     a.MergeRequestTitle, a.MergeRequestUrl,
                     AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
                     a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes })),
+                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
+                    a.GateFailures),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
                 Baseline = db.Analyses
@@ -435,10 +437,13 @@ internal static class DashboardEndpoints
         IRuleRegistry rules,
         CancellationToken ct)
     {
-        if (await db.Analyses.Where(a => a.Id == id).Select(a => (Guid?)a.BranchId).SingleOrDefaultAsync(ct) is not { } branchId)
+        var analysis = await db.Analyses.Where(a => a.Id == id).Select(a => new { a.BranchId, a.GateFailures }).SingleOrDefaultAsync(ct);
+        if (analysis is null)
         {
             return Results.NotFound();
         }
+
+        var branchId = analysis.BranchId;
 
         // The analysis's findings that count, and the dismissed findings it lists (ADR 0045).
         var dismissedIssues = db.Issues.Where(i => i.BranchId == branchId && Dismissed.Contains(i.Status));
@@ -453,12 +458,15 @@ internal static class DashboardEndpoints
             dismissed = dismissed.Where(f => kinds.Contains(f.Kind));
         }
 
-        var listed = filter.Dismissed switch
-        {
-            true => dismissed,
-            false => counted,
-            null => counted.Concat(dismissed),
-        };
+        // Blocking issues (ADR 0070): those the failed gate conditions counted. Dismissed ones never count.
+        var listed = filter.Blocking == true
+            ? Blocking(counted, id, analysis.GateFailures)
+            : filter.Dismissed switch
+            {
+                true => dismissed,
+                false => counted,
+                null => counted.Concat(dismissed),
+            };
 
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed
@@ -789,6 +797,35 @@ internal static class DashboardEndpoints
         return items;
     }
 
+    /// <summary>
+    /// The findings of <paramref name="analysisId"/> that its failed gate conditions counted: what blocks the gate
+    /// (ADR 0070). None when it passed.
+    /// </summary>
+    private static IQueryable<FindingRecord> Blocking(
+        IQueryable<FindingRecord> counted, Guid analysisId, IReadOnlyList<GateFailure> failures)
+    {
+        IQueryable<FindingRecord>? blocking = null;
+        foreach (var failure in failures)
+        {
+            var severities = failure.Severities.ToArray();
+            var matching = counted.Where(f => severities.Contains(f.Severity));
+            if (failure.Scope == QualityGateScope.New)
+            {
+                matching = matching.Where(f => f.IsNew && f.AnalysisId == analysisId);
+            }
+
+            matching = failure.Category switch
+            {
+                QualityGateCategory.Code => matching.Where(f => f.Kind != FindingKind.Sca),
+                QualityGateCategory.Advisories => matching.Where(f => f.Kind == FindingKind.Sca),
+                _ => matching,
+            };
+            blocking = blocking is null ? matching : blocking.Union(matching);
+        }
+
+        return blocking ?? counted.Where(_ => false);
+    }
+
     private static (int Page, int PageSize) Paging(int? page, int? pageSize) =>
         FindingQueries.Paging(page, pageSize, DefaultPageSize, MaxPageSize);
 }
@@ -797,7 +834,8 @@ internal static class DashboardEndpoints
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
 /// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
 /// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues (ADR 0057).</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null);
+/// <param name="Blocking">True for the blocking issues only: those the quality gate conditions the analysis failed counted (ADR 0070).</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null, bool? Blocking = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

@@ -30,6 +30,8 @@ export class ListToolbarComponent implements OnDestroy {
   readonly searchLabel = input<string | null>(null);
   readonly search = input('');
   readonly sortOptions = input<readonly ToolbarOption[]>([]);
+  /** Set when the table's headers sort the list: the sort control then shows only below `md`, where they are hidden. */
+  readonly sortInHeaders = input(false);
   readonly sort = input('');
   readonly groupOptions = input<readonly ToolbarOption[]>([]);
   readonly groupBy = input('');

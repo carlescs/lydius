@@ -79,6 +79,16 @@
   }
 }
 
+/* The fade at the end of a phone's tab strip (`.tabs-scroll`) slides out of the strip as it scrolls to its end. */
+@keyframes tabs-fade {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -164,7 +174,7 @@
 
   /* Form controls. */
   .input {
-    @apply w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-base text-fg placeholder:text-fg-muted/70 focus:border-primary focus:outline-none focus-visible:outline-none sm:text-sm;
+    @apply w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-base text-fg placeholder:text-fg-muted focus:border-primary focus:outline-none focus-visible:outline-none sm:text-sm;
   }
 
   .field {
@@ -196,8 +206,24 @@
   }
 
   /* Tabs: a nav > ul.tabs > li > a.tab; mark the current one with `.tab-active` (routerLinkActive). */
+  /*
+   * On phones a strip of tabs wider than the screen fades at its right edge, so the tabs past it read as there to
+   * scroll to. The mask is wider than the strip by the fade: at rest the fade sits past the edge (no fade), the scroll
+   * timeline slides it in while there is more to scroll. Without scroll timelines, or tabs that fit, there is none.
+   */
   .tabs-scroll {
     @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+
+    @variant max-sm {
+      @supports (animation-timeline: scroll()) {
+        mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+        mask-size: calc(100% + 2.5rem) 100%;
+        mask-repeat: no-repeat;
+        mask-position: 0 0;
+        animation: tabs-fade linear both;
+        animation-timeline: scroll(self inline);
+      }
+    }
   }
 
   .tabs {

@@ -145,7 +145,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
-        (analysis.GateStatus, analysis.GateReason) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
+        (analysis.GateStatus, analysis.GateReason, analysis.GateFailures) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
         var counted = newFingerprints.Where(fp => !dismissed.Contains(fp)).ToHashSet(StringComparer.Ordinal);
 
         IReadOnlyList<SummaryIssue> topFixed = [];

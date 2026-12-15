@@ -22,10 +22,12 @@
       @if (selectable()) {
         <button
           type="button"
-          class="flex h-full min-w-1 basis-0 cursor-pointer items-center overflow-hidden rounded text-[0.8125rem] font-semibold tabular-nums transition-[filter] hover:brightness-110 focus-visible:brightness-110"
+          class="flex h-full min-w-6 basis-0 cursor-pointer items-center overflow-hidden rounded text-[0.8125rem] font-semibold tabular-nums transition-[filter,opacity] hover:brightness-110 focus-visible:brightness-110"
           [class]="p.part.fill + ' ' + p.part.ink"
+          [class.opacity-35]="selected() !== undefined && selected() !== p.part.key"
           [style.flex-grow]="p.part.value"
           [attr.aria-label]="name"
+          [attr.aria-pressed]="selected() === p.part.key"
           (pointerenter)="active.set(p.part.key)"
           (pointerleave)="active.set(undefined)"
           (focus)="active.set(p.part.key)"

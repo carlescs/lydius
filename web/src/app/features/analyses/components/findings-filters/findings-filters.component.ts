@@ -45,6 +45,11 @@ export class FindingsFiltersComponent {
   readonly total = input<number>();
   /** The grouping in effect (the page resolves `auto`). Omit to leave out the group control. */
   readonly groupBy = input<FindingGroupBy | null>(null);
+  /**
+   * Set where the page sorts by the table's headers and filters severities with the severity bar: the toolbar's own
+   * sort and severity controls then show only on narrow screens, where those are not at hand.
+   */
+  readonly controlsElsewhere = input(false);
   /** Emits the changed part of the filter; the page resets to 1. */
   readonly filterChange = output<Partial<FindingFilter>>();
 
@@ -77,6 +82,7 @@ export class FindingsFiltersComponent {
   protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => {
     const f = this.filter();
     const chips: ActiveFilter[] = [];
+    if (f.blocking) chips.push({ key: 'blocking', label: 'Failing the gate' });
     if (f.q) chips.push({ key: 'q', label: `“${f.q}”` });
     if (f.severity) chips.push({ key: 'severity', label: f.severity });
     if (f.ruleId) chips.push({ key: 'ruleId', label: f.ruleId });
@@ -133,6 +139,8 @@ export class FindingsFiltersComponent {
         return this.setRule('');
       case 'newOnly':
         return this.setNewOnly(false);
+      case 'blocking':
+        return this.filterChange.emit({ blocking: false });
       default:
         return this.setDismissed('');
     }
@@ -145,6 +153,7 @@ export class FindingsFiltersComponent {
       ruleId: undefined,
       newOnly: false,
       dismissed: undefined,
+      blocking: false,
     });
   }
 }
