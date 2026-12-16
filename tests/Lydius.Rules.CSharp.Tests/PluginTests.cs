@@ -17,7 +17,7 @@ public sealed class PluginTests : PluginContractTests
         "csharp/async-void", "csharp/binary-formatter", "csharp/code-injection", "csharp/cognitive-complexity",
         "csharp/command-injection", "csharp/csrf-disabled", "csharp/cyclomatic-complexity", "csharp/disposed-object-returned", "csharp/empty-catch",
         "csharp/hardcoded-credential", "csharp/high-coupling", "csharp/input-validation-disabled", "csharp/insecure-cookie",
-        "csharp/insecure-random", "csharp/jwt-validation-disabled", "csharp/low-cohesion", "csharp/missing-authorization", "csharp/missing-base-dispose",
+        "csharp/insecure-random", "csharp/jwt-validation-disabled", "csharp/lock-on-this", "csharp/low-cohesion", "csharp/missing-authorization", "csharp/missing-base-dispose",
         "csharp/missing-namespace", "csharp/missing-suppress-finalize", "csharp/nested-ternary",
         "csharp/null-dereference", "csharp/open-redirect", "csharp/path-traversal", "csharp/permissive-cors", "csharp/prefer-async", "csharp/regex-dos",
         "csharp/request-size-limit-disabled", "csharp/sensitive-data-exposure", "csharp/sql-injection", "csharp/ssrf",

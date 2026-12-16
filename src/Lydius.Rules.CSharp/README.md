@@ -51,3 +51,4 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/todo-comment` | Info | Comments whose line starts with `TODO`, `FIXME` or `HACK` (not XML documentation comments) |
 | `csharp/missing-namespace` | Low | Classes, records, structs, interfaces, enums and delegates declared in the global namespace (`partial class Program` left out) |
 | `csharp/prefer-async` | Low | Synchronous calls inside an `async` function when a compatible `*Async` counterpart exists on the same type |
+| `csharp/lock-on-this` | Low | `lock (this)` and `Monitor.Enter`/`TryEnter(this)`, which let code outside the class take the same lock |
