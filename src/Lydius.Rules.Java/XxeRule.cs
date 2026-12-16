@@ -40,7 +40,7 @@ public sealed class XxeRule : IJavaRule
     [
         "disallow-doctype-decl", "external-general-entities", "external-parameter-entities", "load-external-dtd", "ACCESS_EXTERNAL_DTD",
         "ACCESS_EXTERNAL_SCHEMA", "ACCESS_EXTERNAL_STYLESHEET", "FEATURE_SECURE_PROCESSING", "SUPPORT_DTD", "IS_SUPPORTING_EXTERNAL_ENTITIES",
-        "javax.xml.stream.supportDTD", "javax.xml.stream.isSupportingExternalEntities", "http://javax.xml.XMLConstants/feature/secure-processing",
+        "javax.xml.stream.supportDTD", "javax.xml.stream.isSupportingExternalEntities", "javax.xml.XMLConstants/feature/secure-processing",
     ];
 
     public IEnumerable<JavaRuleMatch> Analyze(JavaSyntaxTree tree, CancellationToken ct)

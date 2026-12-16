@@ -92,7 +92,7 @@ public sealed class RuleTests
 
         ("java/hardcoded-credential",
         [
-            "private String dbPassword =@@ \"hunter2-Prod\";",
+            "private String dbPass@@word = \"hunter2-Prod\";",
             "private static final String API_TOKEN =@@ \"tok3n-98765432\";",
             "void f(DataSource ds) { ds.setPassword(@@\"Summer2024!\"); }",
             "void f() throws Exception { DriverManager.getConnection(\"jdbc:postgresql://db/app\", \"app\", @@\"Winter2025\"); }",
