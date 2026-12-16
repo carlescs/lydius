@@ -83,7 +83,7 @@ public sealed class LockOnThisRule : ICSharpRule
         } && receiver switch
         {
             IdentifierNameSyntax id => id.Identifier.ValueText == "Monitor",
-            QualifiedNameSyntax or MemberAccessExpressionSyntax => receiver.ToString().EndsWith(".Monitor", StringComparison.Ordinal),
+            MemberAccessExpressionSyntax member => member.Name.Identifier.ValueText == "Monitor",
             _ => false,
         };
     }

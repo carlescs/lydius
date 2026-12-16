@@ -307,6 +307,10 @@ public sealed class RuleTests
         { "csharp/lock-on-this", """class C { int n; void M() { lock ((object)this) { n++; } } }""" },
         { "csharp/lock-on-this", """using System.Threading; class C { void M() { Monitor.Enter(this); try { } finally { Monitor.Exit(this); } } }""" },
         { "csharp/lock-on-this", """class C { bool M() { var taken = false; System.Threading.Monitor.TryEnter(this, 100, ref taken); return taken; } }""" },
+        { "csharp/lock-on-this", """class C { int n; void M() { lock ((this)) { n++; } } }""" },
+        { "csharp/lock-on-this", """class C { int n; void M() { lock (this as object) { n++; } } }""" },
+        { "csharp/lock-on-this", """using System.Threading; class C { void M() { Monitor.Enter(this, Missing.Timeout); } }""" },
+        { "csharp/lock-on-this", """class C { void M() { System.Threading.Monitor.TryEnter(this, Missing.Timeout); } }""" },
 
         // Architecture: high efferent coupling and low cohesion (LCOM4)
         { "csharp/high-coupling", """namespace N { class T1{} class T2{} class T3{} class T4{} class T5{} class T6{} class T7{} class T8{} class T9{} class T10{} class T11{} class T12{} class T13{} class T14{} class T15{} class T16{} class T17{} class T18{} class T19{} class T20{} class T21{} class T22{} class T23{} class T24{} class T25{} class T26{} class C { T1? a; T2? b; T3? c; T4? d; T5? e; T6? f; T7? g; T8? h; T9? i; T10? j; T11? k; T12? l; T13? m; T14? n; T15? o; T16? p; T17? q; T18? r; T19? s; T20? t; T21? u; T22? v; T23? w; T24? x; T25? y; T26? z; } }""" },
@@ -621,6 +625,8 @@ public sealed class RuleTests
         { "csharp/lock-on-this", """class C { private readonly System.Threading.Lock gate = new(); int n; void M() { lock (gate) { n++; } } }""" },
         { "csharp/lock-on-this", """using System.Threading; class C { private readonly object gate = new(); void M() { Monitor.Enter(gate); try { } finally { Monitor.Exit(this); } } }""" },
         { "csharp/lock-on-this", """class Monitor { public static void Enter(object o) { } } class C { void M() => Monitor.Enter(this); }""" },
+        { "csharp/lock-on-this", """class C { void M(Gate g) { g.Enter(this, Missing.Timeout); } }""" },
+        { "csharp/lock-on-this", """class C { void M() { Gates.Get().Enter(this, Missing.Timeout); } }""" },
 
         // Architecture: low coupling, cohesive methods sharing a field or calling each other
         { "csharp/high-coupling", """namespace N { class A {} class B {} class C { A? _a; B? _b; string _s = ""; int _n; } }""" },
