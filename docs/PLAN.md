@@ -244,9 +244,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rules: SQL and command injection, weak hashes and ciphers, insecure random values for secrets, unsafe deserialization, XXE, disabled TLS validation, hard-coded credentials, empty catches; checked against the sources of large libraries for false positives (ADR 0073)
 - [x] Maven ecosystem: OSV's `Maven` advisories synced by the worker, versions compared as Maven's `ComparableVersion`, descriptions from Maven Central (ADR 0073)
 - [x] `dependency-tree.txt` (`mvn dependency:tree`) for the resolved graph, else `pom.xml` direct dependencies with parent properties and `dependencyManagement`; `gradle.lockfile`, direct dependencies taken from the build script (ADR 0073)
-- [ ] More rules: path traversal, SSRF, open redirects, Spring Security settings (CSRF off, `permitAll`), cookies
-- [ ] Architecture metrics (coupling, cohesion) for Java
-- [ ] Kotlin; Gradle without a lockfile; CycloneDX SBOMs
+- [ ] More rules: path traversal, SSRF, open redirects (#149); Spring Security settings (CSRF off, `permitAll`), cookies (#150)
+- [ ] Architecture metrics (coupling, cohesion) for Java (#151)
+- [ ] Kotlin (#152); Gradle without a lockfile (#153); CycloneDX SBOMs (#154)
 
 ### Dashboard polish: lists
 - [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)
