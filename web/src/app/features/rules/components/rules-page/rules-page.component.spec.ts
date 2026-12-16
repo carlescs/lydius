@@ -55,9 +55,16 @@ describe('RulesPageComponent', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
+    // Both cards start collapsed; most tests look inside them.
+    localStorage.setItem('lydius.rules.pluginsCollapsed', 'false');
+    localStorage.setItem('lydius.rules.defaultsCollapsed', 'false');
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    localStorage.removeItem('lydius.rules.pluginsCollapsed');
+    localStorage.removeItem('lydius.rules.defaultsCollapsed');
+    http.verify();
+  });
 
   async function render(
     response: object | null,
@@ -199,33 +206,54 @@ describe('RulesPageComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('plugin API 2');
   });
 
-  it('collapses the plugins list and remembers it, but keeps the plugins left out', async () => {
+  it('starts with the plugins list collapsed, but keeps the plugins left out', async () => {
     localStorage.removeItem('lydius.rules.pluginsCollapsed');
-    try {
-      const element = await render(ruleDefinitions());
-      const toggle = element.querySelector<HTMLButtonElement>('[data-test="plugins-toggle"]')!;
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(element.querySelector('[data-test="plugins-count"]')?.textContent).toContain(
-        '2 loaded',
-      );
+    const element = await render(ruleDefinitions());
+    const toggle = element.querySelector<HTMLButtonElement>('[data-test="plugins-toggle"]')!;
 
-      toggle.click();
-      await fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(element.querySelector('[data-test="plugins"]')).toBeNull();
+    expect(element.querySelector('[data-test="plugins-count"]')?.textContent).toContain('2 loaded');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('plugin API 2');
 
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(element.querySelector('[data-test="plugins"]')).toBeNull();
-      expect(element.textContent).not.toContain('/app/plugins/Lydius');
-      expect(element.querySelector('[role="alert"]')?.textContent).toContain('plugin API 2');
-      expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('true');
+    toggle.click();
+    await fixture.whenStable();
 
-      toggle.click();
-      await fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(element.querySelectorAll('[data-test="plugins"] li').length).toBe(2);
+    expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('false');
 
-      expect(element.querySelectorAll('[data-test="plugins"] li').length).toBe(2);
-      expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('false');
-    } finally {
-      localStorage.removeItem('lydius.rules.pluginsCollapsed');
-    }
+    toggle.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[data-test="plugins"]')).toBeNull();
+    expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('true');
+  });
+
+  it('starts with the defaults collapsed, but keeps saving reachable', async () => {
+    localStorage.removeItem('lydius.rules.defaultsCollapsed');
+    const element = await render(
+      ruleDefinitions(),
+      200,
+      serverSettings({ ruleStates: { 'csharp/weak-hash': 'Disabled' } }),
+    );
+    const toggle = element.querySelector<HTMLButtonElement>('[data-test="defaults-toggle"]')!;
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(element.querySelector('[data-test="reset-defaults"]')).toBeNull();
+    expect(element.textContent).not.toContain('turned on or off for every project');
+    expect(element.querySelector('[data-test="defaults-count"]')?.textContent).toContain(
+      '1 changed',
+    );
+    expect(element.querySelector('[data-test="save-defaults"]')).not.toBeNull();
+
+    toggle.click();
+    await fixture.whenStable();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(element.querySelector('[data-test="reset-defaults"]')).not.toBeNull();
+    expect(element.textContent).toContain('1 rule(s) turned on or off for every project');
+    expect(localStorage.getItem('lydius.rules.defaultsCollapsed')).toBe('false');
   });
 
   it('reloads the plugins, then the rules', async () => {

@@ -27,8 +27,9 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 
-/** Remembers whether the plugins list is collapsed, on this browser. */
+/** Remember, on this browser, whether the plugins list and the defaults card are collapsed. */
 const PLUGINS_COLLAPSED_KEY = 'lydius.rules.pluginsCollapsed';
+const DEFAULTS_COLLAPSED_KEY = 'lydius.rules.defaultsCollapsed';
 
 /**
  * `/settings/rules`: the rule plugins the server loaded (with the ones it left out, and a reload), and every
@@ -118,7 +119,9 @@ export class RulesPageComponent {
     () => this.rules.value().filter((rule) => rule.id in this.editor.overrides()).length,
   );
   /** Whether the plugins list is shown; plugins left out stay shown either way. */
-  protected readonly pluginsOpen = signal(!readPluginsCollapsed());
+  protected readonly pluginsOpen = signal(!readCollapsed(PLUGINS_COLLAPSED_KEY));
+  /** Whether the defaults card shows its explanation and reset; saving stays reachable either way. */
+  protected readonly defaultsOpen = signal(!readCollapsed(DEFAULTS_COLLAPSED_KEY));
   protected readonly reloading = signal(false);
   protected readonly reloadError = signal<string | null>(null);
 
@@ -143,7 +146,12 @@ export class RulesPageComponent {
 
   protected togglePlugins(): void {
     this.pluginsOpen.update((open) => !open);
-    writePluginsCollapsed(!this.pluginsOpen());
+    writeCollapsed(PLUGINS_COLLAPSED_KEY, !this.pluginsOpen());
+  }
+
+  protected toggleDefaults(): void {
+    this.defaultsOpen.update((open) => !open);
+    writeCollapsed(DEFAULTS_COLLAPSED_KEY, !this.defaultsOpen());
   }
 
   /** Reads the server's plugins folder again, then the rules. */
@@ -174,17 +182,18 @@ export class RulesPageComponent {
   }
 }
 
-function readPluginsCollapsed(): boolean {
+/** Whether a card is collapsed on this browser; cards start collapsed until opened. */
+function readCollapsed(key: string): boolean {
   try {
-    return localStorage.getItem(PLUGINS_COLLAPSED_KEY) === 'true';
+    return localStorage.getItem(key) !== 'false';
   } catch {
-    return false; // storage blocked
+    return true; // storage blocked
   }
 }
 
-function writePluginsCollapsed(value: boolean): void {
+function writeCollapsed(key: string, value: boolean): void {
   try {
-    localStorage.setItem(PLUGINS_COLLAPSED_KEY, String(value));
+    localStorage.setItem(key, String(value));
   } catch {
     // storage blocked: the choice lasts until the page is reloaded
   }
