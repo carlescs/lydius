@@ -24,7 +24,32 @@ public static partial class MavenPomParser
     public static ParsedLockfile Read(string xml, string manifestPath, string path, Func<string, string?> readFile)
     {
         ArgumentNullException.ThrowIfNull(readFile);
-        var chain = new List<XElement> { Load(xml, manifestPath) };
+        var chain = Chain(Load(xml, manifestPath), path, readFile);
+        var properties = Properties(chain);
+        var managed = Managed(chain, properties);
+
+        var graph = new DependencyGraph();
+        var dependencies = new List<Dependency>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var dependency in chain.SelectMany(Dependencies))
+        {
+            if (Coordinates(dependency, properties) is not { } name || !seen.Add(name)
+                || Resolve(Text(dependency, "version") ?? managed.GetValueOrDefault(name), properties) is not { } version)
+            {
+                continue;
+            }
+
+            graph.AddNode(Ecosystem.Maven, name, version, isRoot: true);
+            dependencies.Add(new Dependency(Ecosystem.Maven, name, version, IsDirect: true, manifestPath));
+        }
+
+        return new ParsedLockfile(graph.Link([.. dependencies.OrderBy(d => d.Name, StringComparer.Ordinal)]), graph);
+    }
+
+    /// <summary>The POM and its parents inside the workspace, nearest first.</summary>
+    private static List<XElement> Chain(XElement pom, string path, Func<string, string?> readFile)
+    {
+        var chain = new List<XElement> { pom };
         var current = path;
         while (chain.Count <= MaxParents && Parent(chain[^1], current) is { } parentPath && readFile(parentPath) is { } parentXml)
         {
@@ -40,38 +65,23 @@ public static partial class MavenPomParser
             current = parentPath;
         }
 
-        var properties = Properties(chain);
+        return chain;
+    }
+
+    /// <summary>Versions from <c>dependencyManagement</c>, the POM's own over its parents'; BOM imports are skipped.</summary>
+    private static Dictionary<string, string> Managed(List<XElement> chain, Dictionary<string, string> properties)
+    {
         var managed = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var pom in Enumerable.Reverse(chain))
+        var entries = Enumerable.Reverse(chain).SelectMany(pom => Dependencies(Child(pom, "dependencyManagement")));
+        foreach (var dependency in entries)
         {
-            foreach (var dependency in Dependencies(Child(pom, "dependencyManagement")))
+            if (Coordinates(dependency, properties) is { } name && Text(dependency, "version") is { } version && Text(dependency, "scope") != "import")
             {
-                if (Coordinates(dependency, properties) is { } name && Text(dependency, "version") is { } version && Text(dependency, "scope") != "import")
-                {
-                    managed[name] = version;
-                }
+                managed[name] = version;
             }
         }
 
-        var graph = new DependencyGraph();
-        var dependencies = new List<Dependency>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pom in chain)
-        {
-            foreach (var dependency in Dependencies(pom))
-            {
-                if (Coordinates(dependency, properties) is not { } name || !seen.Add(name)
-                    || Resolve(Text(dependency, "version") ?? managed.GetValueOrDefault(name), properties) is not { } version)
-                {
-                    continue;
-                }
-
-                graph.AddNode(Ecosystem.Maven, name, version, isRoot: true);
-                dependencies.Add(new Dependency(Ecosystem.Maven, name, version, IsDirect: true, manifestPath));
-            }
-        }
-
-        return new ParsedLockfile(graph.Link([.. dependencies.OrderBy(d => d.Name, StringComparer.Ordinal)]), graph);
+        return managed;
     }
 
     private static XElement Load(string xml, string manifestPath)

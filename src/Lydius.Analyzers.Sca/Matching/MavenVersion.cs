@@ -48,72 +48,72 @@ internal sealed class MavenVersion : IComparable<MavenVersion>
 
     public override string ToString() => Text;
 
-    private static ListItem Parse(string version)
-    {
-        var root = new ListItem();
-        var list = root;
-        var stack = new Stack<ListItem>();
-        stack.Push(list);
-        var isDigit = false;
-        var start = 0;
+    private static ListItem Parse(string version) => new VersionParser(version).Parse();
 
-        void Sublist()
+    /// <summary>Splits a version into items the way <c>ComparableVersion</c> does: on <c>.</c>, <c>-</c> and digit/letter changes.</summary>
+    private sealed class VersionParser(string version)
+    {
+        private readonly ListItem root = new();
+        private readonly Stack<ListItem> stack = new();
+        private ListItem list = null!;
+        private bool isDigit;
+        private int start;
+
+        public ListItem Parse()
+        {
+            list = root;
+            stack.Push(list);
+            for (var i = 0; i < version.Length; i++)
+            {
+                Read(i, version[i]);
+            }
+
+            if (version.Length > start)
+            {
+                list.Add(ParseItem(isDigit, version[start..]));
+            }
+
+            while (stack.Count > 0)
+            {
+                stack.Pop().Normalize();
+            }
+
+            return root;
+        }
+
+        private void Read(int i, char c)
+        {
+            if (c is '.' or '-')
+            {
+                list.Add(i == start ? IntItem.Zero : ParseItem(isDigit, version[start..i]));
+                start = i + 1;
+                if (c == '-')
+                {
+                    Sublist();
+                }
+
+                return;
+            }
+
+            var digit = char.IsAsciiDigit(c);
+            if (digit != isDigit && i > start)
+            {
+                // a change between letters and digits starts a sublist
+                list.Add(isDigit ? ParseItem(true, version[start..i]) : new StringItem(version[start..i], followedByDigit: true));
+                start = i;
+                Sublist();
+            }
+
+            isDigit = digit;
+        }
+
+        private void Sublist()
         {
             var sub = new ListItem();
             list.Add(sub);
             list = sub;
             stack.Push(list);
         }
-
-        for (var i = 0; i < version.Length; i++)
-        {
-            var c = version[i];
-            if (c == '.')
-            {
-                list.Add(i == start ? IntItem.Zero : ParseItem(isDigit, version[start..i]));
-                start = i + 1;
-            }
-            else if (c == '-')
-            {
-                list.Add(i == start ? IntItem.Zero : ParseItem(isDigit, version[start..i]));
-                start = i + 1;
-                Sublist();
-            }
-            else if (char.IsAsciiDigit(c))
-            {
-                if (!isDigit && i > start)
-                {
-                    list.Add(new StringItem(version[start..i], followedByDigit: true));
-                    start = i;
-                    Sublist();
-                }
-
-                isDigit = true;
-            }
-            else
-            {
-                if (isDigit && i > start)
-                {
-                    list.Add(ParseItem(true, version[start..i]));
-                    start = i;
-                    Sublist();
-                }
-
-                isDigit = false;
-            }
-        }
-
-        if (version.Length > start)
-        {
-            list.Add(ParseItem(isDigit, version[start..]));
-        }
-
-        while (stack.Count > 0)
-        {
-            stack.Pop().Normalize();
-        }
-
-        return root;
     }
 
     private static Item ParseItem(bool isDigit, string text) =>
@@ -230,7 +230,7 @@ internal sealed class MavenVersion : IComparable<MavenVersion>
             {
                 var l = i < items.Count ? items[i] : null;
                 var r = i < right.Count ? right[i] : null;
-                var result = l is null ? (r is null ? 0 : -r.CompareTo(null)) : l.CompareTo(r);
+                var result = CompareItems(l, r);
                 if (result != 0)
                 {
                     return result;
@@ -238,6 +238,16 @@ internal sealed class MavenVersion : IComparable<MavenVersion>
             }
 
             return 0;
+        }
+
+        private static int CompareItems(Item? left, Item? right)
+        {
+            if (left is not null)
+            {
+                return left.CompareTo(right);
+            }
+
+            return right is null ? 0 : -right.CompareTo(null);
         }
 
         public override string ToString() => string.Join(".", items.Select(i => i is ListItem ? $"-{i}" : i.ToString()));

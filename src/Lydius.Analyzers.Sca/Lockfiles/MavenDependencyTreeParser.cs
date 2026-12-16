@@ -22,37 +22,45 @@ public static class MavenDependencyTreeParser
     public static ParsedLockfile Read(string text, string manifestPath)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var graph = new DependencyGraph();
-        var packages = new Dictionary<(string Name, string Version), bool>();
-        var nodes = new Dictionary<(string Name, string Version), int>();
-        var parents = new List<int>(); // the node at each depth of the current path; -1 for the module itself
-        var sawRoot = false;
-
+        var tree = new Tree(manifestPath);
         foreach (var raw in text.Split('\n'))
         {
-            var line = raw.TrimEnd('\r');
-            if (line.StartsWith("[INFO]", StringComparison.Ordinal))
-            {
-                line = line[6..].TrimStart(' ');
-            }
-
+            var line = WithoutLogPrefix(raw.TrimEnd('\r'));
             if (string.IsNullOrWhiteSpace(line))
             {
                 continue;
             }
 
             var depth = Depth(line, out var coordinates);
-            if (depth < 0 || Parse(coordinates, isModule: depth == 0) is not var (name, version))
+            if (depth >= 0 && Parse(coordinates, isModule: depth == 0) is var (name, version))
             {
-                continue;
+                tree.Add(depth, name, version);
             }
+        }
 
+        return tree.ToLockfile();
+    }
+
+    private static string WithoutLogPrefix(string line) =>
+        line.StartsWith("[INFO]", StringComparison.Ordinal) ? line[6..].TrimStart(' ') : line;
+
+    /// <summary>The graph built line by line: the node at each depth of the current path, and each package's directness.</summary>
+    private sealed class Tree(string manifestPath)
+    {
+        private readonly DependencyGraph graph = new();
+        private readonly Dictionary<(string Name, string Version), bool> packages = [];
+        private readonly Dictionary<(string Name, string Version), int> nodes = [];
+        private readonly List<int> parents = []; // -1 for the module itself
+        private bool sawRoot;
+
+        public void Add(int depth, string name, string version)
+        {
             if (depth == 0)
             {
                 sawRoot = true;
                 parents.Clear();
                 parents.Add(-1);
-                continue;
+                return;
             }
 
             if (!sawRoot || depth > parents.Count)
@@ -60,18 +68,7 @@ public static class MavenDependencyTreeParser
                 throw new LockfileFormatException($"{manifestPath} is not the output of mvn dependency:tree.");
             }
 
-            var key = (name, version);
-            var isDirect = depth == 1;
-            packages[key] = isDirect || (packages.TryGetValue(key, out var direct) && direct);
-            if (!nodes.TryGetValue(key, out var node))
-            {
-                nodes[key] = node = graph.AddNode(Ecosystem.Maven, name, version, isDirect);
-            }
-            else if (isDirect)
-            {
-                graph.MarkRoot(node);
-            }
-
+            var node = Node((name, version), isDirect: depth == 1);
             parents.RemoveRange(depth, parents.Count - depth);
             if (parents[depth - 1] >= 0)
             {
@@ -81,16 +78,34 @@ public static class MavenDependencyTreeParser
             parents.Add(node);
         }
 
-        if (!sawRoot)
+        private int Node((string Name, string Version) key, bool isDirect)
         {
-            throw new LockfileFormatException($"{manifestPath} holds no dependency tree.");
+            packages[key] = isDirect || (packages.TryGetValue(key, out var direct) && direct);
+            if (!nodes.TryGetValue(key, out var node))
+            {
+                nodes[key] = node = graph.AddNode(Ecosystem.Maven, key.Name, key.Version, isDirect);
+            }
+            else if (isDirect)
+            {
+                graph.MarkRoot(node);
+            }
+
+            return node;
         }
 
-        IReadOnlyList<Dependency> dependencies = [.. packages
-            .Select(p => new Dependency(Ecosystem.Maven, p.Key.Name, p.Key.Version, p.Value, manifestPath))
-            .OrderBy(d => d.Name, StringComparer.Ordinal)
-            .ThenBy(d => d.Version, StringComparer.Ordinal)];
-        return new ParsedLockfile(graph.Link(dependencies), graph);
+        public ParsedLockfile ToLockfile()
+        {
+            if (!sawRoot)
+            {
+                throw new LockfileFormatException($"{manifestPath} holds no dependency tree.");
+            }
+
+            IReadOnlyList<Dependency> dependencies = [.. packages
+                .Select(p => new Dependency(Ecosystem.Maven, p.Key.Name, p.Key.Version, p.Value, manifestPath))
+                .OrderBy(d => d.Name, StringComparer.Ordinal)
+                .ThenBy(d => d.Version, StringComparer.Ordinal)];
+            return new ParsedLockfile(graph.Link(dependencies), graph);
+        }
     }
 
     /// <summary>How deep the line is (0 for the module), from its tree prefix; -1 when it is not a tree line.</summary>

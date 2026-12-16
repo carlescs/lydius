@@ -77,25 +77,34 @@ internal static class Strings
         switch (method)
         {
             case "format" or "join" or "valueOf" when receiver is { Text: "String" }:
-                return arguments.Skip(method == "format" ? 1 : 0).Any(a => !IsConstant(a)) ? $"String.{method}" : null;
+                return StringMethod(method, arguments);
 
             case "formatted" when receiver is not null:
-                return arguments.Any(a => !IsConstant(a)) ? "formatted" : null;
+                return AnyBuilt(arguments) ? "formatted" : null;
 
             case "concat" when receiver is not null:
-                return arguments.Any(a => !IsConstant(a)) || HowBuilt(receiver, depth + 1) is not null ? "concat" : null;
+                return AnyBuilt(arguments) || HowBuilt(receiver, depth + 1) is not null ? "concat" : null;
 
             case "toString" when receiver is not null && Builder(receiver) is { } builder:
-                return Appends(builder, receiver).Any(a => !IsConstant(a)) ? "a StringBuilder" : null;
+                return AnyBuilt(Appends(builder, receiver)) ? "a StringBuilder" : null;
 
             // sb.append(…).append(…).toString() and chained appends on new StringBuilder(…).
             case "append" when receiver is not null:
-                return arguments.Any(a => !IsConstant(a)) ? "a StringBuilder" : HowBuilt(receiver, depth + 1);
+                return AnyBuilt(arguments) ? "a StringBuilder" : HowBuilt(receiver, depth + 1);
 
             default:
                 return null;
         }
     }
+
+    /// <summary><c>String.format</c>, <c>join</c> or <c>valueOf</c> given a value built at run time (the format itself does not count).</summary>
+    private static string? StringMethod(string method, IReadOnlyList<JavaNode> arguments)
+    {
+        var values = method == "format" ? arguments.Skip(1) : arguments;
+        return AnyBuilt(values) ? $"String.{method}" : null;
+    }
+
+    private static bool AnyBuilt(IEnumerable<JavaNode> values) => values.Any(value => !IsConstant(value));
 
     /// <summary>The <c>StringBuilder</c>/<c>StringBuffer</c> local a <c>toString()</c> is called on, as its identifier.</summary>
     private static JavaNode? Builder(JavaNode receiver)
@@ -169,17 +178,11 @@ internal static class Strings
                 break;
 
             case "identifier":
-                foreach (var value in Code.Values(expression))
+                var builder = Builder(expression);
+                var values = builder is null ? Code.Values(expression) : Code.Values(expression).Concat(Appends(builder, expression));
+                foreach (var value in values)
                 {
                     Fragments(value, depth + 1, text);
-                }
-
-                if (Builder(expression) is { } builder)
-                {
-                    foreach (var argument in Appends(builder, expression))
-                    {
-                        Fragments(argument, depth + 1, text);
-                    }
                 }
 
                 break;

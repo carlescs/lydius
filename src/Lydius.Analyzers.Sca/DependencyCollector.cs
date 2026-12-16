@@ -23,14 +23,20 @@ public static class DependencyCollector
     public static async Task<CollectedDependencies> CollectAsync(Workspace workspace, AnalyzerOptions options, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(workspace);
-        var dependencies = new List<Dependency>();
-        var problems = new List<string>();
-        var graphs = new Dictionary<string, DependencyGraph>(StringComparer.Ordinal);
+        var collected = new Collected();
+        await CollectNuGetAsync(workspace, options, collected, ct).ConfigureAwait(false);
+        await CollectNpmAsync(workspace, options, collected, ct).ConfigureAwait(false);
+        await CollectMavenAsync(workspace, options, collected, ct).ConfigureAwait(false);
+        await CollectGradleAsync(workspace, options, collected, ct).ConfigureAwait(false);
+        return new CollectedDependencies(collected.Dependencies, collected.Problems, collected.Graphs);
+    }
 
+    private static async Task CollectNuGetAsync(Workspace workspace, AnalyzerOptions options, Collected collected, CancellationToken ct)
+    {
         foreach (var path in workspace.FindFiles(NuGetLockfileParser.FileName, options))
         {
             var relative = workspace.GetRelativePath(path);
-            await ParseAsync(relative, problems, dependencies, graphs, async () =>
+            await collected.ParseAsync(relative, async () =>
                 NuGetLockfileParser.Read(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false), relative)).ConfigureAwait(false);
         }
 
@@ -44,15 +50,18 @@ public static class DependencyCollector
             }
 
             var relative = workspace.GetRelativePath(project);
-            await ParseAsync(relative, problems, dependencies, graphs, async () =>
+            await collected.ParseAsync(relative, async () =>
                 NuGetAssetsFileParser.Read(await File.ReadAllTextAsync(assets, ct).ConfigureAwait(false), relative)).ConfigureAwait(false);
         }
+    }
 
+    private static async Task CollectNpmAsync(Workspace workspace, AnalyzerOptions options, Collected collected, CancellationToken ct)
+    {
         foreach (var path in workspace.FindFiles(NpmLockfileParser.FileName, options))
         {
             var relative = workspace.GetRelativePath(path);
             var packageJsonPath = Path.Combine(Path.GetDirectoryName(path)!, "package.json");
-            await ParseAsync(relative, problems, dependencies, graphs, async () =>
+            await collected.ParseAsync(relative, async () =>
             {
                 var lockfile = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
                 var packageJson = File.Exists(packageJsonPath)
@@ -61,31 +70,35 @@ public static class DependencyCollector
                 return NpmLockfileParser.Read(lockfile, relative, packageJson);
             }).ConfigureAwait(false);
         }
+    }
 
+    private static async Task CollectMavenAsync(Workspace workspace, AnalyzerOptions options, Collected collected, CancellationToken ct)
+    {
         foreach (var pom in workspace.FindFiles(MavenPomParser.FileName, options))
         {
             var relative = workspace.GetRelativePath(pom);
             var directory = Path.GetDirectoryName(pom)!;
             var tree = new[] { Path.Combine(directory, MavenDependencyTreeParser.FileName), Path.Combine(directory, "target", MavenDependencyTreeParser.FileName) }
                 .FirstOrDefault(File.Exists);
-            await ParseAsync(relative, problems, dependencies, graphs, async () => tree is not null
+            await collected.ParseAsync(relative, async () => tree is not null
                 ? MavenDependencyTreeParser.Read(await File.ReadAllTextAsync(tree, ct).ConfigureAwait(false), relative)
                 : MavenPomParser.Read(await File.ReadAllTextAsync(pom, ct).ConfigureAwait(false), relative, pom, path => ReadInside(workspace, path))).ConfigureAwait(false);
         }
+    }
 
+    private static async Task CollectGradleAsync(Workspace workspace, AnalyzerOptions options, Collected collected, CancellationToken ct)
+    {
         foreach (var path in workspace.FindFiles(GradleLockfileParser.FileName, options))
         {
             var relative = workspace.GetRelativePath(path);
             var buildScript = GradleLockfileParser.BuildScripts
                 .Select(name => Path.Combine(Path.GetDirectoryName(path)!, name))
                 .FirstOrDefault(File.Exists);
-            await ParseAsync(relative, problems, dependencies, graphs, async () => GradleLockfileParser.Read(
+            await collected.ParseAsync(relative, async () => GradleLockfileParser.Read(
                 await File.ReadAllTextAsync(path, ct).ConfigureAwait(false),
                 relative,
                 buildScript is null ? null : await File.ReadAllTextAsync(buildScript, ct).ConfigureAwait(false))).ConfigureAwait(false);
         }
-
-        return new CollectedDependencies(dependencies, problems, graphs);
     }
 
     /// <summary>A parent POM's text, or null when there is none at that path or it is outside the workspace.</summary>
@@ -100,26 +113,31 @@ public static class DependencyCollector
     private static bool IsProjectFile(string path) =>
         ProjectExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    private static async Task ParseAsync(
-        string relativePath,
-        List<string> problems,
-        List<Dependency> dependencies,
-        Dictionary<string, DependencyGraph> graphs,
-        Func<Task<ParsedLockfile>> parse)
+    /// <summary>What the lockfiles found so far, and the problems reading them.</summary>
+    private sealed class Collected
     {
-        try
+        public List<Dependency> Dependencies { get; } = [];
+
+        public List<string> Problems { get; } = [];
+
+        public Dictionary<string, DependencyGraph> Graphs { get; } = new(StringComparer.Ordinal);
+
+        public async Task ParseAsync(string relativePath, Func<Task<ParsedLockfile>> parse)
         {
-            var lockfile = await parse().ConfigureAwait(false);
-            dependencies.AddRange(lockfile.Dependencies);
-            graphs[relativePath] = lockfile.Graph;
-        }
-        catch (LockfileFormatException ex)
-        {
-            problems.Add(ex.Message);
-        }
-        catch (IOException ex)
-        {
-            problems.Add($"{relativePath}: {ex.Message}");
+            try
+            {
+                var lockfile = await parse().ConfigureAwait(false);
+                Dependencies.AddRange(lockfile.Dependencies);
+                Graphs[relativePath] = lockfile.Graph;
+            }
+            catch (LockfileFormatException ex)
+            {
+                Problems.Add(ex.Message);
+            }
+            catch (IOException ex)
+            {
+                Problems.Add($"{relativePath}: {ex.Message}");
+            }
         }
     }
 }

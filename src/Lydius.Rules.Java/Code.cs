@@ -29,37 +29,38 @@ internal static class Code
         var declared = false;
         foreach (var node in scope.Descendants())
         {
-            switch (node.Kind)
+            declared |= node.Kind == "variable_declarator" && node.Field("name")?.Text == name;
+            if (ValueGiven(node, name) is { } value)
             {
-                case "variable_declarator" when node.Field("name")?.Text == name:
-                    declared = true;
-                    if (node.Field("value") is { } value)
-                    {
-                        yield return value;
-                    }
-
-                    break;
-
-                case "assignment_expression" when node.Field("left") is { } left && AssignedName(left) == name && node.Field("right") is { } right:
-                    yield return node.Children.Any(c => c.Kind == "+=") ? node : right;
-                    break;
+                yield return value;
             }
         }
 
         if (!declared && EnclosingType(identifier) is { } type && type != scope)
         {
-            foreach (var field in type.Descendants("field_declaration"))
+            foreach (var value in FieldValues(type, name))
             {
-                foreach (var declarator in field.Fields("declarator"))
-                {
-                    if (declarator.Field("name")?.Text == name && declarator.Field("value") is { } value)
-                    {
-                        yield return value;
-                    }
-                }
+                yield return value;
             }
         }
     }
+
+    /// <summary>The value a declarator or an assignment gives the name (the whole assignment for <c>+=</c>), if it is one.</summary>
+    private static JavaNode? ValueGiven(JavaNode node, string name) => node.Kind switch
+    {
+        "variable_declarator" when node.Field("name")?.Text == name => node.Field("value"),
+        "assignment_expression" when node.Field("left") is { } left && AssignedName(left) == name && node.Field("right") is { } right =>
+            node.Children.Any(c => c.Kind == "+=") ? node : right,
+        _ => null,
+    };
+
+    /// <summary>The initializers of the type's fields named <paramref name="name"/>.</summary>
+    private static IEnumerable<JavaNode> FieldValues(JavaNode type, string name) =>
+        type.Descendants("field_declaration")
+            .SelectMany(field => field.Fields("declarator"))
+            .Where(declarator => declarator.Field("name")?.Text == name)
+            .Select(declarator => declarator.Field("value"))
+            .OfType<JavaNode>();
 
     /// <summary>The declared type of a local variable, parameter or field named like <paramref name="identifier"/>, as seen from it.</summary>
     public static JavaNode? DeclaredType(JavaNode identifier)
