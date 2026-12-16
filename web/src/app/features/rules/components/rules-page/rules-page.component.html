@@ -236,8 +236,8 @@
           {{ group.label }} <span class="muted">({{ group.rules.length }})</span>
         </h3>
         <div class="table-scroll">
-          <table class="table">
-            <thead>
+          <table class="table max-md:block">
+            <thead class="max-md:hidden">
               <tr>
                 <th scope="col">Rule</th>
                 <th scope="col">Status</th>
@@ -246,17 +246,19 @@
               </tr>
             </thead>
             @for (section of group.sections; track section.label) {
-              <tbody [attr.data-section]="section.label">
+              <tbody class="max-md:block" [attr.data-section]="section.label">
                 @if (section.label) {
-                  <tr>
-                    <th scope="colgroup" colspan="4" class="bg-surface-muted">
+                  <tr class="max-md:block">
+                    <th scope="colgroup" colspan="4" class="bg-surface-muted max-md:block">
                       {{ section.label }} <span class="muted">({{ section.rules.length }})</span>
                     </th>
                   </tr>
                 }
                 @for (rule of section.rules; track rule.id) {
-                  <tr>
-                    <td class="min-w-60">
+                  <tr
+                    class="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:border-b max-md:border-line max-md:px-3 max-md:py-3"
+                  >
+                    <td class="min-w-60 max-md:w-full max-md:min-w-0 max-md:border-0 max-md:p-0">
                       @if (rule.helpUri) {
                         <a [href]="rule.helpUri" target="_blank" rel="noopener">{{ rule.name }}</a>
                       } @else {
@@ -266,8 +268,11 @@
                         <code class="break-all">{{ rule.id }}</code>
                       </div>
                       <div class="sub md:hidden">{{ rule.description }}</div>
+                      @for (parameter of rule.parameters; track parameter.name) {
+                        <div class="sub md:hidden">Setting · {{ describe(parameter) }}</div>
+                      }
                     </td>
-                    <td>
+                    <td class="max-md:border-0 max-md:p-0">
                       <select
                         #stateSelect
                         class="input w-auto py-1"
@@ -283,7 +288,7 @@
                         }
                       </select>
                     </td>
-                    <td>
+                    <td class="max-md:border-0 max-md:p-0">
                       @if (rule.severity && editor.settings.hasValue()) {
                         <app-severity-select
                           [ruleId]="rule.id"
