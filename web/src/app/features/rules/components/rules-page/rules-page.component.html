@@ -92,32 +92,58 @@
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-col gap-0.5">
-          <h3 id="defaults-heading" class="text-sm font-semibold">Defaults for every project</h3>
-          <p class="sub">
-            @if (stateCount() === 0) {
-              Every rule runs as its plugin says.
-            } @else {
-              {{ stateCount() }} rule(s) turned on or off for every project.
+          <div class="flex items-center gap-2">
+            <h3 id="defaults-heading" class="text-sm font-semibold">
+              <button
+                type="button"
+                class="flex cursor-pointer items-center gap-1.5 text-left"
+                [attr.aria-expanded]="defaultsOpen()"
+                aria-controls="defaults-body"
+                data-test="defaults-toggle"
+                (click)="toggleDefaults()"
+              >
+                <app-icon
+                  [name]="defaultsOpen() ? 'chevron-down' : 'chevron-right'"
+                  class="size-4 shrink-0"
+                />
+                Defaults for every project
+              </button>
+            </h3>
+            @if (!defaultsOpen() && stateCount() + overrideCount() > 0) {
+              <span class="text-sm text-fg-muted tabular-nums" data-test="defaults-count">
+                {{ stateCount() + overrideCount() }} changed
+              </span>
             }
-            @if (overrideCount() === 0) {
-              Every rule has its own severity.
-            } @else {
-              {{ overrideCount() }} rule(s) have a severity changed for every project.
-            }
-            Projects may still choose for themselves. Changes apply from the next scan; analyses
-            already stored keep theirs.
-          </p>
+          </div>
+          @if (defaultsOpen()) {
+            <p id="defaults-body" class="sub">
+              @if (stateCount() === 0) {
+                Every rule runs as its plugin says.
+              } @else {
+                {{ stateCount() }} rule(s) turned on or off for every project.
+              }
+              @if (overrideCount() === 0) {
+                Every rule has its own severity.
+              } @else {
+                {{ overrideCount() }} rule(s) have a severity changed for every project.
+              }
+              Projects may still choose for themselves. Changes apply from the next scan; analyses
+              already stored keep theirs.
+            </p>
+          }
         </div>
         <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            class="btn"
-            data-test="reset-defaults"
-            (click)="resetAll()"
-            [disabled]="editor.saving() || (overrideCount() === 0 && stateCount() === 0)"
-          >
-            Reset all to defaults
-          </button>
+          @if (defaultsOpen()) {
+            <button
+              type="button"
+              class="btn"
+              data-test="reset-defaults"
+              (click)="resetAll()"
+              [disabled]="editor.saving() || (overrideCount() === 0 && stateCount() === 0)"
+            >
+              Reset all to defaults
+            </button>
+          }
           <button
             type="button"
             class="btn"
