@@ -18,6 +18,12 @@ public sealed class ScaAnalyzerTests
         Assert.Empty(result.Problems);
         Assert.Equal(
             [
+                ("GHSA-jfh8-c2jp-5v3q", "gradle-app/gradle.lockfile", Severity.Critical),
+                ("GHSA-36p3-wjmg-h94x", "maven-app/pom.xml", Severity.Critical), // spring-beans
+                ("GHSA-36p3-wjmg-h94x", "maven-app/pom.xml", Severity.Critical), // spring-webmvc
+                ("GHSA-jfh8-c2jp-5v3q", "maven-app/pom.xml", Severity.Critical),
+                ("GHSA-36p3-wjmg-h94x", "maven-modules/api/pom.xml", Severity.Critical),
+                ("GHSA-jfh8-c2jp-5v3q", "maven-modules/api/pom.xml", Severity.Critical),
                 ("GHSA-xvch-5gv4-984h", "npm-app/package-lock.json", Severity.Critical),
                 ("GHSA-xvch-5gv4-984h", "npm-legacy/package-lock.json", Severity.Critical),
                 ("GHSA-ghhp-997w-qr28", "nuget-app/packages.lock.json", Severity.Critical),
@@ -58,6 +64,24 @@ public sealed class ScaAnalyzerTests
         Assert.Equal(
             [[new PackageRef("Newtonsoft.Json", "12.0.3")], [new PackageRef("Fixture.Shared", null), new PackageRef("Newtonsoft.Json", "12.0.3")]],
             newtonsoft.DependencyPaths);
+    }
+
+    [Fact]
+    public async Task Maven_findings_read_the_dependency_tree_and_show_how_a_transitive_dependency_gets_in()
+    {
+        var analyzer = new ScaAnalyzer(InMemoryAdvisorySource.FromFixtures());
+
+        var result = await analyzer.ScanAsync(new Workspace(TestPaths.Fixture("sca", "maven-app")), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+        Assert.Equal(8, result.Dependencies.Count); // from dependency-tree.txt, not only the POM's three
+        var beans = Assert.Single(result.Findings, f => f.Message.StartsWith("org.springframework:spring-beans", StringComparison.Ordinal));
+        Assert.Equal("GHSA-36p3-wjmg-h94x", beans.RuleId);
+        Assert.EndsWith("Fixed in 5.3.18.", beans.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            [[new PackageRef("org.springframework:spring-webmvc", "5.3.17"), new PackageRef("org.springframework:spring-beans", "5.3.17")]],
+            beans.DependencyPaths);
+        var log4j = Assert.Single(result.Findings, f => f.RuleId == "GHSA-jfh8-c2jp-5v3q");
+        Assert.StartsWith("org.apache.logging.log4j:log4j-core 2.14.1 is affected by GHSA-jfh8-c2jp-5v3q (CVE-2021-44228)", log4j.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -18,9 +18,9 @@ internal readonly record struct PackageLookupResult(string? Description, bool Re
 }
 
 /// <summary>
-/// Fetches package descriptions from public npm and NuGet package registries.
-/// Uses version-specific endpoints (<c>/{pkg}/{version}</c> on npm, <c>/{id}/{ver}/{id}.nuspec</c> on NuGet)
-/// so responses are a few kilobytes instead of multi-megabyte full package manifests.
+/// Fetches package descriptions from public npm, NuGet and Maven package registries.
+/// Uses version-specific endpoints (<c>/{pkg}/{version}</c> on npm, <c>/{id}/{ver}/{id}.nuspec</c> on NuGet, the
+/// version's <c>.pom</c> on Maven) so responses are a few kilobytes instead of multi-megabyte full package manifests.
 /// </summary>
 internal sealed partial class PackageRegistryClient(
     IHttpClientFactory httpClients,
@@ -96,6 +96,7 @@ internal sealed partial class PackageRegistryClient(
     {
         Ecosystem.Npm => await ParseNpmDescriptionAsync(stream, ct),
         Ecosystem.NuGet => await ParseNuGetDescriptionAsync(stream, ct),
+        Ecosystem.Maven => await ParseMavenDescriptionAsync(stream, ct),
         _ => null,
     };
 
@@ -106,6 +107,7 @@ internal sealed partial class PackageRegistryClient(
         {
             Ecosystem.Npm => BuildNpmUrl(opts.NpmRegistryUrl, name, version),
             Ecosystem.NuGet => BuildNuGetUrl(opts.NuGetFlatContainerUrl, name, version),
+            Ecosystem.Maven => BuildMavenUrl(opts.MavenRepositoryUrl, name, version),
             _ => throw new ArgumentOutOfRangeException(nameof(ecosystem), ecosystem, null),
         };
     }
@@ -129,6 +131,21 @@ internal sealed partial class PackageRegistryClient(
         var escapedId = Uri.EscapeDataString(id);
         var escapedVer = Uri.EscapeDataString(ver);
         return new Uri(EnsureTrailingSlash(baseUrl), $"{escapedId}/{escapedVer}/{escapedId}.nuspec");
+    }
+
+    /// <summary>The version's POM: <c>org.slf4j:slf4j-api</c> 2.0.9 is <c>org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.pom</c>.</summary>
+    private static Uri BuildMavenUrl(Uri baseUrl, string name, string version)
+    {
+        var parts = name.Trim().Split(':');
+        if (parts is not [var group, var artifact] || group.Length == 0 || artifact.Length == 0)
+        {
+            throw new UriFormatException($"'{name}' is not a Maven groupId:artifactId.");
+        }
+
+        var groupPath = string.Join('/', group.Split('.').Select(Uri.EscapeDataString));
+        var escapedArtifact = Uri.EscapeDataString(artifact);
+        var escapedVersion = Uri.EscapeDataString(version.Trim());
+        return new Uri(EnsureTrailingSlash(baseUrl), $"{groupPath}/{escapedArtifact}/{escapedVersion}/{escapedArtifact}-{escapedVersion}.pom");
     }
 
     private static Uri EnsureTrailingSlash(Uri uri) =>
@@ -164,6 +181,25 @@ internal sealed partial class PackageRegistryClient(
             ? null
             : normalized;
     }
+
+    /// <summary>The POM's <c>description</c>, else its <c>name</c>; a POM that inherits them from its parent has neither.</summary>
+    private static async Task<string?> ParseMavenDescriptionAsync(Stream stream, CancellationToken ct)
+    {
+        var settings = new XmlReaderSettings
+        {
+            Async = true,
+            DtdProcessing = DtdProcessing.Prohibit,
+            IgnoreComments = true,
+        };
+        using var reader = XmlReader.Create(stream, settings);
+        var doc = await XDocument.LoadAsync(reader, LoadOptions.None, ct);
+        var project = doc.Root;
+        string? Child(string name) => project?.Elements().FirstOrDefault(e => e.Name.LocalName == name)?.Value;
+        return Resolved(NormalizeDescription(Child("description"))) ?? Resolved(NormalizeDescription(Child("name")));
+    }
+
+    /// <summary>The text, unless it still holds a <c>${property}</c> the POM leaves to its parent.</summary>
+    private static string? Resolved(string? text) => text is not null && !text.Contains("${", StringComparison.Ordinal) ? text : null;
 
     internal static string? NormalizeDescription(string? raw)
     {

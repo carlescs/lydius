@@ -31,6 +31,20 @@ test('parses attributes, joined strings, escapes and constant ids', () => {
   assert.equal(rules[1].description, 'Too "complex".');
 });
 
+test('constants of the same name in different classes resolve by class', () => {
+  const constants = parseConstants(`
+public sealed class CSharpAnalyzer { public const string CredentialRuleId = "csharp/hardcoded-credential"; }
+public sealed class JavaAnalyzer { public const string CredentialRuleId = "java/hardcoded-credential"; }
+`);
+  const rules = parseRules(`
+[LydiusRule(CSharpAnalyzer.CredentialRuleId, FindingKind.Sast, "A", Severity.High, "A.")]
+public sealed class A {}
+[LydiusRule(JavaAnalyzer.CredentialRuleId, FindingKind.Sast, "B", Severity.High, "B.")]
+public sealed class B {}
+`, constants);
+  assert.deepEqual(rules.map((r) => r.id), ['csharp/hardcoded-credential', 'java/hardcoded-credential']);
+});
+
 test('fills counts into the index and escapes the rules page', () => {
   const rules = parseRules(source, parseConstants(source));
   assert.equal(renderIndex('{{ruleCount}} / {{count:csharp}}', rules), '2 / 2');

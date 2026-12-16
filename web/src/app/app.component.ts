@@ -58,8 +58,8 @@ export class AppComponent {
   }
 
   protected readonly highlights = [
-    'Static analysis for C#',
-    'Vulnerable npm and NuGet dependencies',
+    'Static analysis for C#, TypeScript and Java',
+    'Vulnerable npm, NuGet and Maven dependencies',
     'Leaked secrets and keys',
     'Quality gates on every pull request',
   ];

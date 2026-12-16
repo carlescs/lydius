@@ -37,6 +37,20 @@ public sealed class AffectedVersionMatcherTests
     [InlineData("GHSA-ghhp-997w-qr28", "NuGet", "System.Text.Encodings.Web", "5.0.0", true, "5.0.1")]
     [InlineData("GHSA-ghhp-997w-qr28", "NuGet", "System.Text.Encodings.Web", "6.0.0", false, "")]
     [InlineData("GHSA-ghhp-997w-qr28", "NuGet", "System.Text.Encodings.Web", "3.9.0", false, "")]
+    // GHSA-jfh8-c2jp-5v3q (Log4Shell): log4j-core [2.13.0, 2.15.0), [2.0-beta9, 2.3.1), [2.4, 2.12.2)
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.14.1", true, "2.15.0")]
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.15.0", false, "")]
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.0-rc1", true, "2.3.1")]
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.0-beta8", false, "")]
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.3.1", false, "")]
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.12.1", true, "2.12.2")]
+    [InlineData("GHSA-jfh8-c2jp-5v3q", "Maven", "org.apache.logging.log4j:log4j-core", "2.12.2", false, "")]
+    // GHSA-36p3-wjmg-h94x (Spring4Shell): spring-beans < 5.2.20.RELEASE, [5.3.0, 5.3.18)
+    [InlineData("GHSA-36p3-wjmg-h94x", "Maven", "org.springframework:spring-beans", "5.2.19.RELEASE", true, "5.2.20.RELEASE")]
+    [InlineData("GHSA-36p3-wjmg-h94x", "Maven", "org.springframework:spring-beans", "5.2.20.RELEASE", false, "")]
+    [InlineData("GHSA-36p3-wjmg-h94x", "Maven", "org.springframework:spring-beans", "5.3.17", true, "5.3.18")]
+    [InlineData("GHSA-36p3-wjmg-h94x", "Maven", "org.springframework:spring-beans", "5.3.18", false, "")]
+    [InlineData("GHSA-36p3-wjmg-h94x", "Maven", "org.springframework:spring-beans", "6.0.0", false, "")]
     // MAL-2026-20765: explicit versions list only
     [InlineData("MAL-2026-20765", "NuGet", "InitializeCustomButton", "1.0.0", true, "")]
     [InlineData("MAL-2026-20765", "NuGet", "InitializeCustomButton", "1.0.1", false, "")]

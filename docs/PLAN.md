@@ -14,10 +14,11 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 
 **In scope**
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
-- SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore) and **npm** (`package-lock.json`), matched against OSV advisories.
+- SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore), **npm** (`package-lock.json`) and **Maven** (`dependency-tree.txt` from `mvn dependency:tree`, else `pom.xml`; `gradle.lockfile`), matched against OSV advisories (see M11).
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 36.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
+- Java SAST using tree-sitter, starting with 10 rules (see M11).
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 21 HTML and 7 CSS.
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
 - ESLint results read from the reports the build writes, tracked as code issues (see M8).
@@ -26,7 +27,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
 
 **Out of scope for now**
-- Languages other than C#, TypeScript, JavaScript, HTML and CSS (SCSS, Less, Vue and Svelte files included); IaC and container scanning.
+- Languages other than C#, TypeScript, JavaScript, Java, HTML and CSS (SCSS, Less, Vue and Svelte files included); IaC and container scanning.
 - Reachability analysis, autofix pull requests.
 - IDE plugin, SSO, multi-tenant billing. (Local users with an admin role came in M7.)
 
@@ -74,6 +75,7 @@ Key rules:
 │  ├─ Lydius.Analyzers.Secrets/  # secrets host: entropy, allow-list, redaction
 │  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
 │  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0043)
+│  ├─ Lydius.Analyzers.Java/     # tree-sitter host for Java rules (ADR 0073)
 │  ├─ Lydius.Analyzers.Web/      # tree-sitter host for HTML and CSS rules (ADR 0047)
 │  ├─ Lydius.Analyzers.ESLint/   # ESLint report reader (ADR 0064)
 │  ├─ Lydius.Analyzers.Trivy/    # Trivy report reader: image vulnerabilities as advisories (ADR 0065)
@@ -81,6 +83,7 @@ Key rules:
 │  ├─ Lydius.Rules.CSharp/       # first-party C# rule plugin
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
 │  ├─ Lydius.Rules.TypeScript/   # first-party TypeScript/JavaScript rule plugin
+│  ├─ Lydius.Rules.Java/         # first-party Java rule plugin
 │  ├─ Lydius.Rules.Web/          # first-party HTML and CSS rule plugin
 │  ├─ Lydius.Coverage/           # Cobertura, LCOV and OpenCover readers, report discovery (ADR 0051)
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
@@ -235,6 +238,15 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] `lydius scan --coverage <path-or-glob>`, or reports found by well-known names; coverage of lines changed since the baseline's merge base (`GET /api/project/baseline`, `git diff -U0`) (ADR 0051)
 - [x] Gate conditions on overall and new-code line and branch coverage, global and per project; coverage in the merge request summary, the CLI output and the dashboard's Coverage tab (ADR 0051)
 - [ ] JaCoCo and Clover reports; coverage trend on the project page
+
+### M11 — Java
+- [x] tree-sitter host for `.java` files, skipping generated sources; types resolved from the file's package and imports (`JavaSyntaxTree.IsType`); the java grammar ships with the CLI (ADR 0073)
+- [x] Rules: SQL and command injection, weak hashes and ciphers, insecure random values for secrets, unsafe deserialization, XXE, disabled TLS validation, hard-coded credentials, empty catches; checked against the sources of large libraries for false positives (ADR 0073)
+- [x] Maven ecosystem: OSV's `Maven` advisories synced by the worker, versions compared as Maven's `ComparableVersion`, descriptions from Maven Central (ADR 0073)
+- [x] `dependency-tree.txt` (`mvn dependency:tree`) for the resolved graph, else `pom.xml` direct dependencies with parent properties and `dependencyManagement`; `gradle.lockfile`, direct dependencies taken from the build script (ADR 0073)
+- [ ] More rules: path traversal, SSRF, open redirects (#149); Spring Security settings (CSRF off, `permitAll`), cookies (#150)
+- [ ] Architecture metrics (coupling, cohesion) for Java (#151)
+- [ ] Kotlin (#152); Gradle without a lockfile (#153); CycloneDX SBOMs (#154)
 
 ### Dashboard polish: lists
 - [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)
