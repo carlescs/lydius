@@ -30,6 +30,16 @@ vulnerable libraries (Log4Shell, Spring4Shell).
   libraries (Guava, Jackson, Netty, Tomcat, Hibernate, Commons, HttpClient) and tightened until what remained was
   real.
 
+- **Request data** (added with `java/path-traversal` and `java/ssrf`, #149): a value comes from the request when it
+  is read from a servlet request or Spring `WebRequest` declared as such (`getParameter`, `getHeader`,
+  `getQueryString`, `getPathInfo`, `getRequestURI`…), or is a handler parameter bound by Spring (`@RequestParam`,
+  `@PathVariable`, `@RequestHeader`, `@CookieValue`, `@RequestBody`…) or JAX-RS (`@QueryParam`, `@PathParam`…). A
+  plain `String` parameter of a `@GetMapping`-style method counts too, since Spring binds it to the request parameter
+  of that name. The value is followed through locals, concatenation, and calls known to keep it (`trim`,
+  `Paths.get`, `resolve`, `new File`, `URI.create`, `String.format`); any other call ends the trail, because it may be
+  the check (`FilenameUtils.getName`, `getFileName()`). As in TypeScript, a URL with a fixed scheme, host and slash in
+  front of the value, or a URI template, is not SSRF.
+
 ### Dependencies
 
 - **A third ecosystem, `Maven`** (OSV's name; stored as the next value of `Ecosystem`, so no migration). Package names
@@ -54,5 +64,5 @@ vulnerable libraries (Log4Shell, Spring4Shell).
   one `mvn dependency:tree` step before the scan, and Gradle projects turn on dependency locking.
 - Rules see syntax only, so a value passed through another method or class is not followed; like the TypeScript rules
   they prefer missing a case to reporting a safe one.
-- Not yet: Kotlin, Gradle without a lockfile, CycloneDX SBOMs, architecture metrics for Java, and more rules (path
-  traversal, SSRF, open redirects, Spring security settings).
+- Not yet: Kotlin, Gradle without a lockfile, CycloneDX SBOMs, architecture metrics for Java, and more rules (open
+  redirects, Spring security settings).

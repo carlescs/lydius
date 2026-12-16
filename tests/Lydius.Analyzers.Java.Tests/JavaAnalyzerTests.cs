@@ -22,6 +22,8 @@ public sealed class JavaAnalyzerTests : IDisposable
         ("src/main/java/com/example/shop/security/Tokens.java", 27, "java/weak-hash", Severity.Medium),
         ("src/main/java/com/example/shop/security/Tokens.java", 35, "java/weak-cipher", Severity.High),
         ("src/main/java/com/example/shop/security/Tokens.java", 39, "java/tls-validation-disabled", Severity.High),
+        ("src/main/java/com/example/shop/web/FileController.java", 17, "java/path-traversal", Severity.High),
+        ("src/main/java/com/example/shop/web/FileController.java", 31, "java/ssrf", Severity.High),
         ("src/main/java/com/example/shop/web/ReportController.java", 11, "java/command-injection", Severity.High),
         ("src/main/java/com/example/shop/web/ReportController.java", 20, "java/unsafe-deserialization", Severity.High),
         ("src/main/java/com/example/shop/web/ReportController.java", 24, "java/xxe", Severity.High),
@@ -39,7 +41,7 @@ public sealed class JavaAnalyzerTests : IDisposable
         Assert.Empty(result.Problems);
         Assert.Equal(Expected, result.Findings.Select(f => (f.Location.FilePath, f.Location.StartLine ?? 0, f.RuleId, f.Severity)));
         Assert.Equal(1, result.Allowed);
-        Assert.Equal(3, result.FileCount);
+        Assert.Equal(4, result.FileCount);
         Assert.Equal(1, result.Skipped); // the @Generated class
         Assert.All(result.Findings, f => Assert.Equal(FindingKind.Sast, f.Kind));
     }
@@ -105,7 +107,7 @@ public sealed class JavaAnalyzerTests : IDisposable
         var result = await new JavaAnalyzer([]).ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Findings);
-        Assert.Equal(3, result.FileCount);
+        Assert.Equal(4, result.FileCount);
     }
 
     public void Dispose() => Directory.Delete(root, recursive: true);

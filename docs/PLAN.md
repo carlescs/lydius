@@ -18,7 +18,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - Secrets detection (regex rules + entropy check).
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 36.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
-- Java SAST using tree-sitter, starting with 10 rules (see M11).
+- Java SAST using tree-sitter, starting with 10 rules (see M11), now 12.
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 21 HTML and 7 CSS.
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
 - ESLint results read from the reports the build writes, tracked as code issues (see M8).
@@ -244,7 +244,8 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rules: SQL and command injection, weak hashes and ciphers, insecure random values for secrets, unsafe deserialization, XXE, disabled TLS validation, hard-coded credentials, empty catches; checked against the sources of large libraries for false positives (ADR 0073)
 - [x] Maven ecosystem: OSV's `Maven` advisories synced by the worker, versions compared as Maven's `ComparableVersion`, descriptions from Maven Central (ADR 0073)
 - [x] `dependency-tree.txt` (`mvn dependency:tree`) for the resolved graph, else `pom.xml` direct dependencies with parent properties and `dependencyManagement`; `gradle.lockfile`, direct dependencies taken from the build script (ADR 0073)
-- [ ] More rules: path traversal, SSRF, open redirects (#149); Spring Security settings (CSRF off, `permitAll`), cookies (#150)
+- [x] Path traversal and SSRF from request data: servlet reads and Spring/JAX-RS bound parameters, followed through locals, `Paths.get`, `new File`, `resolve` and `URI.create` (#149, ADR 0073)
+- [ ] More rules: open redirects (#149); Spring Security settings (CSRF off, `permitAll`), cookies (#150)
 - [ ] Architecture metrics (coupling, cohesion) for Java (#151)
 - [ ] Kotlin (#152); Gradle without a lockfile (#153); CycloneDX SBOMs (#154)
 

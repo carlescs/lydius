@@ -100,6 +100,28 @@ public sealed class RuleTests
             "String conn = \"Server=db.prod;Database=x;User Id=app;Pass@@word=Winter2025;\";",
         ]),
 
+        ("java/path-traversal",
+        [
+            "void f(HttpServletRequest req) throws Exception { new FileInputStream(\"/data/\" + req.getParameter(\"file\")); }",
+            "byte[] f(@RequestParam String name) throws Exception { return Files.readAllBytes(Paths.get(\"/uploads\", name)); }",
+            "File baseDir; void f(@PathVariable(\"id\") String id) { File file = new File(baseDir, id); file.delete(); }",
+            "Path uploads; @GetMapping(\"/download\") FileSystemResource f(String path) { return new FileSystemResource(uploads.resolve(path)); }",
+            "void f(@QueryParam(\"p\") String p) throws Exception { Path target = Path.of(\"/var/data\").resolve(p); Files.writeString(target, \"x\"); }",
+            "void f(HttpServletRequest request) throws Exception { String name = request.getHeader(\"X-File\").trim(); new FileWriter(name); }",
+        ]),
+
+        ("java/ssrf",
+        [
+            "byte[] f(@RequestParam String url) throws Exception { return new URL(url).openStream().readAllBytes(); }",
+            "String f(@RequestParam String target, RestTemplate rest) { return rest.getForObject(target, String.class); }",
+            "void f(HttpServletRequest req) throws Exception { URLConnection c = new URL(\"http://\" + req.getParameter(\"host\") + \"/status\").openConnection(); }",
+            "private final WebClient webClient = WebClient.create(); Object f(@RequestParam String callback) { return webClient.post().uri(callback).retrieve(); }",
+            "void f(@RequestParam String u, CloseableHttpClient client) throws Exception { client.execute(new HttpGet(u)); }",
+            "HttpRequest f(@QueryParam(\"endpoint\") String endpoint) { return HttpRequest.newBuilder(URI.create(endpoint)).build(); }",
+            "Request f(@RequestParam String hook) { return new Request.Builder().url(hook).build(); }",
+            "Document f(@RequestParam String page) throws Exception { return Jsoup.connect(page).get(); }",
+        ]),
+
         ("java/empty-catch",
         [
             "void f() { try { run(); } catch (Exception e) { } }",
@@ -193,6 +215,26 @@ public sealed class RuleTests
             "static final String HEADER_ALLOW_CREDENTIALS = \"Access-Control-Allow-Credentials\";",
         ]),
 
+        ("java/path-traversal",
+        [
+            "void f(HttpServletRequest req) throws Exception { new FileInputStream(\"/data/\" + FilenameUtils.getName(req.getParameter(\"file\"))); }",
+            "Path base; byte[] f(@RequestParam String name) throws Exception { Path p = base.resolve(name).normalize(); if (!p.startsWith(base)) throw new SecurityException(); return Files.readAllBytes(p); }",
+            "byte[] f(String name) throws Exception { return Files.readAllBytes(Paths.get(\"/uploads\", name)); }",
+            "File dir; void f(@RequestParam String name) throws Exception { if (name.contains(\"..\")) throw new IllegalArgumentException(); new FileInputStream(new File(dir, name)); }",
+            "byte[] f(@RequestParam String name) throws Exception { return Files.readAllBytes(Paths.get(\"/uploads\").resolve(Paths.get(name).getFileName())); }",
+            "void f(@RequestHeader String token) throws Exception { cache.get(token); new FileInputStream(CONFIG_PATH); }",
+        ]),
+
+        ("java/ssrf",
+        [
+            "String f(@RequestParam String id, RestTemplate rest) { return rest.getForObject(\"https://api.example.com/users/\" + id, String.class); }",
+            "private final WebClient webClient = WebClient.create(); Object f(@RequestParam String id) { return webClient.get().uri(\"/users/{id}\", id).retrieve(); }",
+            "String f(@RequestParam String url, RestTemplate rest) { if (!ALLOWED.contains(URI.create(url).getHost())) throw new IllegalArgumentException(); return rest.getForObject(url, String.class); }",
+            "String f(String url, RestTemplate rest) { return rest.getForObject(url, String.class); }",
+            "String f(@RequestParam String q, RestTemplate rest) { return rest.getForObject(String.format(\"https://search.example.com/api?q=%s\", q), String.class); }",
+            "void f(@RequestParam String name) throws Exception { new URL(CONFIG_URL).openStream(); }",
+        ]),
+
         ("java/empty-catch",
         [
             "void f() { try { run(); } catch (Exception e) { log.warn(\"run failed\", e); } }",
@@ -280,6 +322,21 @@ public sealed class RuleTests
         import java.sql.*;
         import java.util.*;
         import java.util.concurrent.ThreadLocalRandom;
+        import java.net.*;
+        import java.net.http.HttpRequest;
+        import java.nio.file.*;
+        import javax.servlet.http.HttpServletRequest;
+        import javax.ws.rs.QueryParam;
+        import okhttp3.Request;
+        import org.apache.commons.io.FilenameUtils;
+        import org.apache.http.client.methods.HttpGet;
+        import org.apache.http.impl.client.CloseableHttpClient;
+        import org.jsoup.Jsoup;
+        import org.jsoup.nodes.Document;
+        import org.springframework.core.io.FileSystemResource;
+        import org.springframework.web.bind.annotation.*;
+        import org.springframework.web.client.RestTemplate;
+        import org.springframework.web.reactive.function.client.WebClient;
         import java.security.MessageDigest;
         import java.security.SecureRandom;
         import java.security.cert.X509Certificate;
