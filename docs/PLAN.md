@@ -277,7 +277,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 ## Open questions
 
 - Final product name (shortlist: Lydius, Katharo, Vartija, Cedazo, Pervigil, Quilate).
-- License: open-source core with paid features, or fully proprietary?
+- ~~License: open-source core with paid features, or fully proprietary?~~ AGPL-3.0 server, Apache-2.0 CLI, plugin SDK, analyzers and rules (ADR 0074).
 - Server-side scanning from SCM webhooks: MVP or later?
 - ~~Advisory lookup: CLI asks the API, or downloads an offline snapshot?~~ The CLI asks the API (ADR 0004). An offline snapshot can be added later behind `IAdvisorySource`.
 - Multi-tenant from day one, or single-tenant self-hosted first?

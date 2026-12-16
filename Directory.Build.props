@@ -9,6 +9,10 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Authors>Lydius</Authors>
     <Product>Lydius</Product>
+    <Copyright>Copyright (c) Carles Company Soler and Lydius contributors</Copyright>
+    <!-- See LICENSING.md and ADR 0074: the CLI and what it runs are Apache-2.0, the server is AGPL-3.0. -->
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <PackageLicenseExpression Condition="!$(MSBuildProjectName.EndsWith('.Tests')) And ('$(MSBuildProjectName)' == 'Lydius.Cli' Or '$(MSBuildProjectName)' == 'Lydius.Core' Or '$(MSBuildProjectName)' == 'Lydius.Plugins' Or '$(MSBuildProjectName)' == 'Lydius.Coverage' Or $(MSBuildProjectName.StartsWith('Lydius.Analyzers.')) Or $(MSBuildProjectName.StartsWith('Lydius.Rules.')))">Apache-2.0</PackageLicenseExpression>
     <!-- Real versions come from git tags (vX.Y.Z) and are passed by CI: -p:Version=1.2.3 -->
     <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

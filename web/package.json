@@ -12,6 +12,7 @@
     "prepare": "lefthook install --reset-hooks-path"
   },
   "private": true,
+  "license": "AGPL-3.0-only",
   "packageManager": "npm@10.9.9",
   "dependencies": {
     "@angular/cdk": "^22.3.2",
