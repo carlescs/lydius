@@ -193,3 +193,7 @@ cd web && npm test
 ```
 
 Database tests create and drop their own databases. To use another server, set `LYDIUS_TEST_POSTGRES` to a connection string whose user may create databases.
+
+## License
+
+The CLI, the plugin SDK, the analyzers and the built-in rules are under [Apache-2.0](LICENSE-APACHE). The server, the dashboard and everything else are under [AGPL-3.0](LICENSE). [LICENSING.md](LICENSING.md) lists which paths fall under which license.
