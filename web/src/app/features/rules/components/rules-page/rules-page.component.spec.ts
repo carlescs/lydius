@@ -199,6 +199,35 @@ describe('RulesPageComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('plugin API 2');
   });
 
+  it('collapses the plugins list and remembers it, but keeps the plugins left out', async () => {
+    localStorage.removeItem('lydius.rules.pluginsCollapsed');
+    try {
+      const element = await render(ruleDefinitions());
+      const toggle = element.querySelector<HTMLButtonElement>('[data-test="plugins-toggle"]')!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector('[data-test="plugins-count"]')?.textContent).toContain(
+        '2 loaded',
+      );
+
+      toggle.click();
+      await fixture.whenStable();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(element.querySelector('[data-test="plugins"]')).toBeNull();
+      expect(element.textContent).not.toContain('/app/plugins/Lydius');
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain('plugin API 2');
+      expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('true');
+
+      toggle.click();
+      await fixture.whenStable();
+
+      expect(element.querySelectorAll('[data-test="plugins"] li').length).toBe(2);
+      expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('false');
+    } finally {
+      localStorage.removeItem('lydius.rules.pluginsCollapsed');
+    }
+  });
+
   it('reloads the plugins, then the rules', async () => {
     const element = await render(ruleDefinitions());
 

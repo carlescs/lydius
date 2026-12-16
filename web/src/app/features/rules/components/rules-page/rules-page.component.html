@@ -10,7 +10,29 @@
 
   <div class="card flex flex-col gap-3" aria-labelledby="plugins-heading">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 id="plugins-heading" class="text-sm font-semibold">Plugins</h3>
+      <div class="flex items-center gap-2">
+        <h3 id="plugins-heading" class="text-sm font-semibold">
+          <button
+            type="button"
+            class="flex cursor-pointer items-center gap-1.5 text-left"
+            [attr.aria-expanded]="pluginsOpen()"
+            aria-controls="plugins-body"
+            data-test="plugins-toggle"
+            (click)="togglePlugins()"
+          >
+            <app-icon
+              [name]="pluginsOpen() ? 'chevron-down' : 'chevron-right'"
+              class="size-4 shrink-0"
+            />
+            Plugins
+          </button>
+        </h3>
+        @if (plugins.value(); as list) {
+          <span class="text-sm text-fg-muted tabular-nums" data-test="plugins-count">
+            {{ list.plugins.length }} loaded
+          </span>
+        }
+      </div>
       <button type="button" class="btn" (click)="reload()" [disabled]="reloading()">
         Reload plugins
       </button>
@@ -21,27 +43,31 @@
     @if (plugins.error()) {
       <app-load-error (retry)="plugins.reload()">Could not load the plugins.</app-load-error>
     } @else if (plugins.value(); as list) {
-      <p class="sub">
-        Read from <code class="break-all">{{ list.pluginsPath }}</code>
-      </p>
-      @if (list.plugins.length === 0) {
-        <p class="message">No plugins are loaded: only dependencies are checked.</p>
-      } @else {
-        <ul class="flex flex-col divide-y divide-line" data-test="plugins">
-          @for (plugin of list.plugins; track plugin.id) {
-            <li class="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
-              <span class="text-sm font-medium">
-                {{ plugin.name }}
-                @if (plugin.version) {
-                  <span class="muted">{{ plugin.version }}</span>
-                }
-                <span class="muted">· {{ plugin.ruleCount }} rules</span>
-              </span>
-              <code class="sub break-all">{{ plugin.id }}</code>
-              <span class="sub">{{ plugin.description }}</span>
-            </li>
+      @if (pluginsOpen()) {
+        <div id="plugins-body" class="flex flex-col gap-3">
+          <p class="sub">
+            Read from <code class="break-all">{{ list.pluginsPath }}</code>
+          </p>
+          @if (list.plugins.length === 0) {
+            <p class="message">No plugins are loaded: only dependencies are checked.</p>
+          } @else {
+            <ul class="flex flex-col divide-y divide-line" data-test="plugins">
+              @for (plugin of list.plugins; track plugin.id) {
+                <li class="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
+                  <span class="text-sm font-medium">
+                    {{ plugin.name }}
+                    @if (plugin.version) {
+                      <span class="muted">{{ plugin.version }}</span>
+                    }
+                    <span class="muted">· {{ plugin.ruleCount }} rules</span>
+                  </span>
+                  <code class="sub break-all">{{ plugin.id }}</code>
+                  <span class="sub">{{ plugin.description }}</span>
+                </li>
+              }
+            </ul>
           }
-        </ul>
+        </div>
       }
       @for (problem of list.problems; track problem.path + problem.message) {
         <p class="message-error" role="alert">

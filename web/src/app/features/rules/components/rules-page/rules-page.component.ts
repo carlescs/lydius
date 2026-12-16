@@ -25,6 +25,10 @@ import { RulesService } from '../../services/rules.service';
 import { SeveritySelectComponent } from '../severity-select/severity-select.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { IconComponent } from '../../../../components/icon/icon.component';
+
+/** Remembers whether the plugins list is collapsed, on this browser. */
+const PLUGINS_COLLAPSED_KEY = 'lydius.rules.pluginsCollapsed';
 
 /**
  * `/settings/rules`: the rule plugins the server loaded (with the ones it left out, and a reload), and every
@@ -38,6 +42,7 @@ import { SkeletonComponent } from '../../../../components/skeleton/skeleton.comp
   imports: [
     SkeletonComponent,
     LoadErrorComponent,
+    IconComponent,
     ListToolbarComponent,
     SeverityBadgeComponent,
     SeveritySelectComponent,
@@ -112,6 +117,8 @@ export class RulesPageComponent {
   protected readonly overrideCount = computed(
     () => this.rules.value().filter((rule) => rule.id in this.editor.overrides()).length,
   );
+  /** Whether the plugins list is shown; plugins left out stay shown either way. */
+  protected readonly pluginsOpen = signal(!readPluginsCollapsed());
   protected readonly reloading = signal(false);
   protected readonly reloadError = signal<string | null>(null);
 
@@ -132,6 +139,11 @@ export class RulesPageComponent {
   /** Every listed rule back to its own state and severity (saved with the button next to it). */
   protected resetAll(): void {
     this.editor.reset(new Set(this.rules.value().map((rule) => rule.id)));
+  }
+
+  protected togglePlugins(): void {
+    this.pluginsOpen.update((open) => !open);
+    writePluginsCollapsed(!this.pluginsOpen());
   }
 
   /** Reads the server's plugins folder again, then the rules. */
@@ -159,5 +171,21 @@ export class RulesPageComponent {
           : '';
     const fallback = parameter.default === null ? '' : `: ${String(parameter.default)}`;
     return `${parameter.label}${fallback}${range}`;
+  }
+}
+
+function readPluginsCollapsed(): boolean {
+  try {
+    return localStorage.getItem(PLUGINS_COLLAPSED_KEY) === 'true';
+  } catch {
+    return false; // storage blocked
+  }
+}
+
+function writePluginsCollapsed(value: boolean): void {
+  try {
+    localStorage.setItem(PLUGINS_COLLAPSED_KEY, String(value));
+  } catch {
+    // storage blocked: the choice lasts until the page is reloaded
   }
 }
