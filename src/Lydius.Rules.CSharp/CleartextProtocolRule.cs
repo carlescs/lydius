@@ -18,7 +18,7 @@ namespace Lydius.Rules.CSharp;
     FindingKind.Sast,
     "Clear-text protocol",
     Severity.Medium,
-    "http://, ftp:// and telnet:// URLs used for requests, and EnableSsl = false on SmtpClient and FtpWebRequest.",
+    "Unencrypted HTTP, FTP and Telnet URLs used for requests, and EnableSsl = false on SmtpClient and FtpWebRequest.",
     HelpUri = "https://cwe.mitre.org/data/definitions/319.html",
     Group = "Security configuration")]
 public sealed class CleartextProtocolRule : ICSharpRule

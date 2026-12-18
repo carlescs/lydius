@@ -88,9 +88,9 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/unsafe-lock-object` | Medium | lock on Type objects, strings, non-readonly fields or objects created for the call, which do not exclude other threads reliably |
 | `csharp/useless-increment` | Medium | i = i++ and return i++ on a local, where the increment is lost |
 | `csharp/value-type-reference-equals` | Medium | object.ReferenceEquals called with a struct, enum or other value type, which is always false |
-| `csharp/cleartext-protocol` | Medium | http://, ftp:// and telnet:// URLs used for requests, and EnableSsl = false on SmtpClient and FtpWebRequest |
+| `csharp/cleartext-protocol` | Medium | Unencrypted HTTP, FTP and Telnet URLs used for requests, and EnableSsl = false on SmtpClient and FtpWebRequest |
 | `csharp/custom-crypto` | Medium | Classes deriving from HashAlgorithm, SymmetricAlgorithm, AsymmetricAlgorithm or KeyedHashAlgorithm |
-| `csharp/empty-database-password` | High | Connection strings for a remote server with an empty Password= or Pwd= |
+| `csharp/empty-database-password` | High | Connection strings for a remote server that log in with an empty password |
 | `csharp/hardcoded-signing-key` | High | SymmetricSecurityKey and HMAC keys fixed in the source |
 | `csharp/insecure-temp-file` | Medium | Path.GetTempFileName, whose predictable file names other users can guess or pre-create |
 | `csharp/predictable-iv` | High | Initialization vectors fixed in the source, set on a cipher or passed to CreateEncryptor or EncryptCbc |

@@ -18,7 +18,7 @@ namespace Lydius.Rules.CSharp;
     FindingKind.Sast,
     "Empty database password",
     Severity.High,
-    "Connection strings for a remote server with an empty Password= or Pwd=.",
+    "Connection strings for a remote server that log in with an empty password.",
     HelpUri = "https://cwe.mitre.org/data/definitions/521.html",
     Group = "Authentication and sessions")]
 public sealed partial class EmptyDatabasePasswordRule : ICSharpRule
