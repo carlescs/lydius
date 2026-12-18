@@ -23,12 +23,12 @@ internal static class ConstantBytes
         switch (expression)
         {
             case ArrayCreationExpressionSyntax { Initializer: { } init }:
-                return init.Expressions.Count > 0 && init.Expressions.All(e => model.GetConstantValue(e, ct).HasValue);
+                return AllConstant([.. init.Expressions], model, ct);
             case ImplicitArrayCreationExpressionSyntax { Initializer: var init }:
-                return init.Expressions.Count > 0 && init.Expressions.All(e => model.GetConstantValue(e, ct).HasValue);
+                return AllConstant([.. init.Expressions], model, ct);
             case CollectionExpressionSyntax collection:
-                return collection.Elements.Count > 0
-                    && collection.Elements.All(e => e is ExpressionElementSyntax element && model.GetConstantValue(element.Expression, ct).HasValue);
+                return collection.Elements.All(e => e is ExpressionElementSyntax)
+                    && AllConstant([.. collection.Elements.Cast<ExpressionElementSyntax>().Select(e => e.Expression)], model, ct);
             case LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.Utf8StringLiteralExpression):
                 return true;
             case InvocationExpressionSyntax { ArgumentList.Arguments: [var only] } invocation
@@ -37,16 +37,27 @@ internal static class ConstantBytes
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToArray", Expression: var source } }:
                 return Is(source, model, ct, depth + 1);
             case IdentifierNameSyntax or MemberAccessExpressionSyntax:
-                return model.GetSymbolInfo(expression, ct).Symbol switch
-                {
-                    ILocalSymbol local => Initializer(local, ct) is { } value && Is(value, model, ct, depth + 1),
-                    IFieldSymbol { IsReadOnly: true } or IFieldSymbol { IsConst: true } => Initializer(model.GetSymbolInfo(expression, ct).Symbol!, ct) is { } value
-                        && Is(value, model.Compilation.GetSemanticModel(value.SyntaxTree), ct, depth + 1),
-                    _ => false,
-                };
+                return FromVariable(expression, model, depth, ct);
             default:
                 return false;
         }
+    }
+
+    private static bool AllConstant(IReadOnlyList<ExpressionSyntax> values, SemanticModel model, CancellationToken ct) =>
+        values.Count > 0 && values.All(e => model.GetConstantValue(e, ct).HasValue);
+
+    /// <summary>A local, or a readonly or const field, whose initializer is fixed.</summary>
+    private static bool FromVariable(ExpressionSyntax expression, SemanticModel model, int depth, CancellationToken ct)
+    {
+        var symbol = model.GetSymbolInfo(expression, ct).Symbol;
+        if (symbol is not (ILocalSymbol or IFieldSymbol { IsReadOnly: true } or IFieldSymbol { IsConst: true }) || Initializer(symbol, ct) is not { } value)
+        {
+            return false;
+        }
+
+        // A field may be declared in another file, with its own semantic model.
+        var valueModel = value.SyntaxTree == expression.SyntaxTree ? model : model.Compilation.GetSemanticModel(value.SyntaxTree);
+        return Is(value, valueModel, ct, depth + 1);
     }
 
     private static ExpressionSyntax? Initializer(ISymbol symbol, CancellationToken ct) =>

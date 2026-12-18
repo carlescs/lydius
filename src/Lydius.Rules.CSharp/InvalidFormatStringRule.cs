@@ -111,17 +111,9 @@ public sealed class InvalidFormatStringRule : ICSharpRule
                         return "has a '{' that is never closed (write '{{' for a brace)";
                     }
 
-                    var item = format[(i + 1)..close];
-                    var end = item.IndexOfAny([',', ':']);
-                    var indexText = (end < 0 ? item : item[..end]).Trim();
-                    if (!int.TryParse(indexText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index))
+                    if (CheckItem(format[(i + 1)..close], argumentCount) is { } problem)
                     {
-                        return $"has a placeholder '{{{item}}}' without an argument number";
-                    }
-
-                    if (index >= argumentCount)
-                    {
-                        return $"uses '{{{index}}}' but only {argumentCount} argument{(argumentCount == 1 ? " follows" : "s follow")} it";
+                        return problem;
                     }
 
                     i = close;
@@ -130,5 +122,24 @@ public sealed class InvalidFormatStringRule : ICSharpRule
         }
 
         return null;
+    }
+
+    /// <summary>What is wrong with one format item (the text between its braces), or null.</summary>
+    private static string? CheckItem(string item, int? argumentCount)
+    {
+        var end = item.IndexOfAny([',', ':']);
+        var indexText = (end < 0 ? item : item[..end]).Trim();
+        if (!int.TryParse(indexText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index))
+        {
+            return $"has a placeholder '{{{item}}}' without an argument number";
+        }
+
+        if (index < argumentCount)
+        {
+            return null;
+        }
+
+        var follow = argumentCount == 1 ? "argument follows" : "arguments follow";
+        return argumentCount is null ? null : $"uses '{{{index}}}' but only {argumentCount} {follow} it";
     }
 }

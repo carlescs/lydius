@@ -77,7 +77,12 @@ public sealed class BrokenForLoopRule : ICSharpRule
 
         var onLeft = Expressions.Unwrap(condition.Left) is IdentifierNameSyntax l && l.Identifier.ValueText == counter;
         var onRight = Expressions.Unwrap(condition.Right) is IdentifierNameSyntax r && r.Identifier.ValueText == counter;
-        return onLeft == onRight ? null : onLeft ? lessThan : !lessThan;
+        if (onLeft == onRight)
+        {
+            return null;
+        }
+
+        return onLeft ? lessThan : !lessThan;
     }
 
     private static ExpressionSyntax Other(BinaryExpressionSyntax condition, string counter) =>

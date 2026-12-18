@@ -69,26 +69,32 @@ public sealed class InfiniteRecursionRule : ICSharpRule
                 continue;
             }
 
-            var target = accessor.Keyword.ValueText switch
-            {
-                "get" => first switch
-                {
-                    ReturnStatementSyntax { Expression: { } returned } => returned,
-                    ExpressionSyntax expression => expression,
-                    _ => null,
-                },
-                "set" or "init" => (first is ExpressionStatementSyntax statement ? statement.Expression : first as ExpressionSyntax) switch
-                {
-                    AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) => assignment.Left,
-                    _ => null,
-                },
-                _ => null,
-            };
+            var target = AccessorTarget(accessor.Keyword.ValueText, first);
             if (target is not null && IsSelf(target, symbol, model, ct))
             {
-                yield return Report(target, $"{accessor.Keyword.ValueText}ter of '{symbol.Name}'".Replace("initter", "init accessor", StringComparison.Ordinal));
+                var accessorName = accessor.Keyword.ValueText == "init" ? "init accessor" : accessor.Keyword.ValueText + "ter";
+                yield return Report(target, $"{accessorName} of '{symbol.Name}'");
             }
         }
+    }
+
+    /// <summary>What an accessor's first statement reads (a getter) or assigns (a setter or init accessor).</summary>
+    private static ExpressionSyntax? AccessorTarget(string keyword, SyntaxNode first)
+    {
+        if (keyword == "get")
+        {
+            return first switch
+            {
+                ReturnStatementSyntax { Expression: { } returned } => returned,
+                ExpressionSyntax expression => expression,
+                _ => null,
+            };
+        }
+
+        var expressionOfFirst = first is ExpressionStatementSyntax statement ? statement.Expression : first as ExpressionSyntax;
+        return keyword is "set" or "init" && expressionOfFirst is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+            ? assignment.Left
+            : null;
     }
 
     /// <summary>The property itself, read on this object (<c>Count</c> or <c>this.Count</c>).</summary>

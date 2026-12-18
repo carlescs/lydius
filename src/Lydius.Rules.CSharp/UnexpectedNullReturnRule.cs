@@ -41,24 +41,25 @@ public sealed class UnexpectedNullReturnRule : ICSharpRule
             }
 
             var symbol = function is AnonymousFunctionExpressionSyntax ? model.GetSymbolInfo(function, ct).Symbol : model.GetDeclaredSymbol(function, ct);
-            if (symbol is not IMethodSymbol method)
+            if (symbol is IMethodSymbol method && Problem(method) is { } message)
             {
-                continue;
-            }
-
-            if (!method.IsAsync && AsyncCode.IsAwaitable(method.ReturnType) && method.ReturnType.Name is "Task" or "ValueTask")
-            {
-                yield return new RuleMatch(
-                    returned,
-                    $"Awaiting the null this returns throws a NullReferenceException, as callers expect a task from a method returning {method.ReturnType.Name} (CWE-476). Return {(method.ReturnType is INamedTypeSymbol { IsGenericType: true } ? "Task.FromResult(…)" : "Task.CompletedTask")} instead.");
-            }
-            else if (method is { Name: "ToString", IsOverride: true, Parameters.Length: 0 })
-            {
-                yield return new RuleMatch(
-                    returned,
-                    "ToString() should never return null: string formatting, logging and debuggers call it and expect a string (CWE-476). Return an empty string instead.");
+                yield return new RuleMatch(returned, message);
             }
         }
+    }
+
+    /// <summary>Why null is wrong for this method's callers, or null when it is fine.</summary>
+    private static string? Problem(IMethodSymbol method)
+    {
+        if (!method.IsAsync && AsyncCode.IsAwaitable(method.ReturnType) && method.ReturnType.Name is "Task" or "ValueTask")
+        {
+            var instead = method.ReturnType is INamedTypeSymbol { IsGenericType: true } ? "Task.FromResult(…)" : "Task.CompletedTask";
+            return $"Awaiting the null this returns throws a NullReferenceException, as callers expect a task from a method returning {method.ReturnType.Name} (CWE-476). Return {instead} instead.";
+        }
+
+        return method is { Name: "ToString", IsOverride: true, Parameters.Length: 0 }
+            ? "ToString() should never return null: string formatting, logging and debuggers call it and expect a string (CWE-476). Return an empty string instead."
+            : null;
     }
 
     private static bool IsNull(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)

@@ -47,15 +47,9 @@ public sealed class InvalidRegexRule : ICSharpRule
                 continue;
             }
 
-            var options = RegexOptions.None;
-            if (CallTarget.FindArgument(arguments, method, "options", -1) is { } optionsArgument)
+            if (Options(arguments, method, model, ct) is not { } options)
             {
-                if (model.GetConstantValue(optionsArgument.Expression, ct) is not { HasValue: true, Value: int value })
-                {
-                    continue; // options decide how the pattern parses (IgnorePatternWhitespace, ECMAScript)
-                }
-
-                options = (RegexOptions)value & ~RegexOptions.Compiled & ~RegexOptions.NonBacktracking;
+                continue; // options decide how the pattern parses (IgnorePatternWhitespace, ECMAScript)
             }
 
             if (ParseError(pattern, options) is { } error)
@@ -65,6 +59,19 @@ public sealed class InvalidRegexRule : ICSharpRule
                     $"This regular expression does not parse ({error}), so every use throws an ArgumentException at run time (CWE-185). Fix the pattern.");
             }
         }
+    }
+
+    /// <summary>The constant options of the call (None when it has none), or null when they are not constant.</summary>
+    private static RegexOptions? Options(ArgumentListSyntax? arguments, IMethodSymbol method, SemanticModel model, CancellationToken ct)
+    {
+        if (CallTarget.FindArgument(arguments, method, "options", -1) is not { } optionsArgument)
+        {
+            return RegexOptions.None;
+        }
+
+        return model.GetConstantValue(optionsArgument.Expression, ct) is { HasValue: true, Value: int value }
+            ? (RegexOptions)value & ~RegexOptions.Compiled & ~RegexOptions.NonBacktracking
+            : null;
     }
 
     private static string? ParseError(string pattern, RegexOptions options)

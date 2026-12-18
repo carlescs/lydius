@@ -28,26 +28,7 @@ public sealed class CollectionSizeCheckRule : ICSharpRule
         foreach (var binary in root.DescendantNodes().OfType<BinaryExpressionSyntax>())
         {
             ct.ThrowIfCancellationRequested();
-            bool? always = null;
-            if (IsSize(binary.Left, model, ct) && IsZero(binary.Right, model, ct))
-            {
-                always = binary.Kind() switch
-                {
-                    SyntaxKind.GreaterThanOrEqualExpression => true,
-                    SyntaxKind.LessThanExpression => false,
-                    _ => null,
-                };
-            }
-            else if (IsZero(binary.Left, model, ct) && IsSize(binary.Right, model, ct))
-            {
-                always = binary.Kind() switch
-                {
-                    SyntaxKind.LessThanOrEqualExpression => true,
-                    SyntaxKind.GreaterThanExpression => false,
-                    _ => null,
-                };
-            }
-
+            var always = Always(binary, model, ct);
             if (always is { } value)
             {
                 yield return new RuleMatch(
@@ -56,6 +37,33 @@ public sealed class CollectionSizeCheckRule : ICSharpRule
             }
         }
     }
+
+    /// <summary>The fixed result of comparing a size with zero, or null when the comparison can go either way.</summary>
+    private static bool? Always(BinaryExpressionSyntax binary, SemanticModel model, CancellationToken ct)
+    {
+        // Put the size on the left: 0 <= size reads as size >= 0.
+        var sizeOnLeft = IsSize(binary.Left, model, ct) && IsZero(binary.Right, model, ct);
+        var sizeOnRight = !sizeOnLeft && IsZero(binary.Left, model, ct) && IsSize(binary.Right, model, ct);
+        if (!sizeOnLeft && !sizeOnRight)
+        {
+            return null;
+        }
+
+        var kind = sizeOnLeft ? binary.Kind() : Mirror(binary.Kind());
+        return kind switch
+        {
+            SyntaxKind.GreaterThanOrEqualExpression => true,
+            SyntaxKind.LessThanExpression => false,
+            _ => null,
+        };
+    }
+
+    private static SyntaxKind Mirror(SyntaxKind kind) => kind switch
+    {
+        SyntaxKind.LessThanOrEqualExpression => SyntaxKind.GreaterThanOrEqualExpression,
+        SyntaxKind.GreaterThanExpression => SyntaxKind.LessThanExpression,
+        _ => SyntaxKind.None,
+    };
 
     private static bool IsZero(ExpressionSyntax expression, SemanticModel model, CancellationToken ct) =>
         Expressions.IntegerConstant(expression, model, ct) == 0;

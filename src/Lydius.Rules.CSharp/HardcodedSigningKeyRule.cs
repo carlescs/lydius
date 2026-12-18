@@ -46,9 +46,16 @@ public sealed class HardcodedSigningKeyRule : ICSharpRule
 
     private static bool IsKeyType(ITypeSymbol? type, BaseObjectCreationExpressionSyntax? creation)
     {
-        var types = type is { TypeKind: not TypeKind.Error }
-            ? TypeRef.SelfAndBases(type).ToList()
-            : creation is ObjectCreationExpressionSyntax { Type: var written } && TypeRef.FromSyntax(written) is { } byName ? [byName] : [];
+        List<TypeRef> types = [];
+        if (type is { TypeKind: not TypeKind.Error })
+        {
+            types.AddRange(TypeRef.SelfAndBases(type));
+        }
+        else if (creation is ObjectCreationExpressionSyntax { Type: var written } && TypeRef.FromSyntax(written) is { } byName)
+        {
+            types.Add(byName);
+        }
+
         return types.Any(t => t.Is("Microsoft.IdentityModel.Tokens.SymmetricSecurityKey") || t.Is("System.Security.Cryptography.HMAC")
             || t.Name.StartsWith("HMACSHA", StringComparison.Ordinal) && !t.IsResolved);
     }

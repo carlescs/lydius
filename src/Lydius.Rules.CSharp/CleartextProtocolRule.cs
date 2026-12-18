@@ -23,6 +23,8 @@ namespace Lydius.Rules.CSharp;
     Group = "Security configuration")]
 public sealed class CleartextProtocolRule : ICSharpRule
 {
+    private static readonly string[] LocalSuffixes = [".localhost", ".local", ".example.com", ".test", ".invalid"];
+
     private static readonly string[] Schemes = ["http://", "ftp://", "telnet://"];
 
     private static readonly HashSet<string> RequestMethods =
@@ -65,9 +67,7 @@ public sealed class CleartextProtocolRule : ICSharpRule
 
     private static string? UnsafeUrl(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)
     {
-        var text = model.GetConstantValue(expression, ct) is { HasValue: true, Value: string s }
-            ? s
-            : expression is InterpolatedStringExpressionSyntax { Contents: [InterpolatedStringTextSyntax first, ..] } ? first.TextToken.ValueText : null;
+        var text = LeadingText(expression, model, ct);
         if (text is null || Schemes.FirstOrDefault(p => text.StartsWith(p, StringComparison.OrdinalIgnoreCase)) is not { } scheme)
         {
             return null;
@@ -78,12 +78,24 @@ public sealed class CleartextProtocolRule : ICSharpRule
         var authority = hostEnd < 0 ? rest : rest[..hostEnd];
         var host = authority[(authority.LastIndexOf('@') + 1)..];
         host = host.StartsWith('[') ? host[..(host.IndexOf(']') + 1)] : host.Split(':')[0];
-        host = host.ToLowerInvariant();
-        var local = host.Length == 0 || host is "localhost" or "[::1]" or "0.0.0.0" or "+" or "*" || host.StartsWith("127.", StringComparison.Ordinal)
-            || host.EndsWith(".localhost", StringComparison.Ordinal) || host.EndsWith(".local", StringComparison.Ordinal)
-            || host is "example.com" or "example.org" or "example.net" || host.EndsWith(".example.com", StringComparison.Ordinal)
-            || host.EndsWith(".test", StringComparison.Ordinal) || host.EndsWith(".invalid", StringComparison.Ordinal);
-        return local ? null : text;
+        return IsLocalOrExample(host.ToLowerInvariant()) ? null : text;
+    }
+
+    /// <summary>Local addresses and documentation domains, which never carry real traffic.</summary>
+    private static bool IsLocalOrExample(string host) =>
+        host.Length == 0 || host is "localhost" or "[::1]" or "0.0.0.0" or "+" or "*" or "example.com" or "example.org" or "example.net"
+        || host.StartsWith("127.", StringComparison.Ordinal)
+        || LocalSuffixes.Any(suffix => host.EndsWith(suffix, StringComparison.Ordinal));
+
+    /// <summary>A constant string, or the text an interpolated string starts with.</summary>
+    private static string? LeadingText(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)
+    {
+        if (model.GetConstantValue(expression, ct) is { HasValue: true, Value: string constant })
+        {
+            return constant;
+        }
+
+        return expression is InterpolatedStringExpressionSyntax { Contents: [InterpolatedStringTextSyntax first, ..] } ? first.TextToken.ValueText : null;
     }
 
     private static bool IsRequest(ArgumentSyntax argument, SemanticModel model, CancellationToken ct)
