@@ -40,7 +40,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/rules", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(RuleCatalog.VulnerableDependencyId, rules[0].Id);
-        Assert.Equal(122, rules.Count); // the built-in advisories plus the first-party plugins' 47 C#, 10 Java, 14 secret, 22 TypeScript and 28 HTML/CSS rules
+        Assert.Equal(170, rules.Count); // the built-in advisories plus the first-party plugins' 95 C#, 10 Java, 14 secret, 22 TypeScript and 28 HTML/CSS rules
         var weakHash = rules.Single(r => r.Id == "csharp/weak-hash");
         Assert.Equal((FindingKind.Sast, Severity.Medium, "lydius.csharp"), (weakHash.Kind, weakHash.Severity, weakHash.PluginId));
         foreach (var rule in (string[])[ComplexityRule, CognitiveRule])
@@ -51,7 +51,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     private static readonly string[] OffByDefault =
-        ["csharp/high-coupling", "csharp/low-cohesion", "typescript/high-coupling", "typescript/low-cohesion"];
+        ["csharp/high-coupling", "csharp/low-cohesion", "csharp/unsafe-code", "typescript/high-coupling", "typescript/low-cohesion"];
 
     /// <summary>Rule states as a client sends them.</summary>
     private static Dictionary<string, string> States(params (string Rule, string State)[] states) =>

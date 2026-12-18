@@ -310,7 +310,7 @@ public sealed class ScanCommandTests
                         {
                             for (var i = 0; i < a; i++)
                             {
-                                return i;
+                                a -= i;
                             }
                         }
                     }
