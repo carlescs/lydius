@@ -12,9 +12,23 @@ namespace Lydius.Rules.CSharp.Tests;
 /// Credential-shaped snippets contain <c>@@</c>, removed before analysis, so neither analyzer flags this file
 /// when Lydius scans its own repository.
 /// </summary>
-public sealed class RuleTests
+public sealed partial class RuleTests
 {
-    public static TheoryData<string, string> Positives => new()
+    public static TheoryData<string, string> Positives => WithMore(CorePositives, MorePositives);
+
+    public static TheoryData<string, string> NearMisses => WithMore(CoreNearMisses, MoreNearMisses);
+
+    private static TheoryData<string, string> WithMore(TheoryData<string, string> data, (string RuleId, string Code)[] more)
+    {
+        foreach (var (ruleId, code) in more)
+        {
+            data.Add(ruleId, code);
+        }
+
+        return data;
+    }
+
+    private static TheoryData<string, string> CorePositives => new()
     {
         // SQL injection
         { "csharp/sql-injection", """class C { void M(System.Data.Common.DbCommand c, string n) { c.CommandText = "SELECT * FROM t WHERE n = '" + n + "'"; } }""" },
@@ -319,7 +333,7 @@ public sealed class RuleTests
         { "csharp/low-cohesion", """namespace N { record R(int X, int Y) { int Twice() => X * 2; int Half() => Y / 2; } }""" },
     };
 
-    public static TheoryData<string, string> NearMisses => new()
+    private static TheoryData<string, string> CoreNearMisses => new()
     {
         // Constant SQL, parameters, EF Core's interpolation-safe FromSql, values of unknown origin.
         { "csharp/sql-injection", """class C { const string T = "t"; void M(System.Data.IDbCommand c) { c.CommandText = "SELECT * FROM " + T + " WHERE id = @id"; } }""" },
