@@ -482,8 +482,8 @@ internal static class DashboardEndpoints
 
     private static async Task<CategoryBreakdown> BreakdownOfAsync(
         Analysis a,
-        string? projectRuleStates,
-        string? analysisExclusions,
+        RuleStates projectRuleStates,
+        IReadOnlyList<string> analysisExclusions,
         LydiusDbContext db,
         IRuleRegistry rules,
         CancellationToken ct)
