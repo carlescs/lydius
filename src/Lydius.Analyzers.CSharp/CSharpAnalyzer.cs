@@ -111,6 +111,7 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
                     RuleId = id,
                     Kind = FindingKind.Sast,
                     IsSecurityHotspot = rule.IsSecurityHotspot,
+                    IsCodeSmell = rule.IsCodeSmell,
                     Severity = match.Severity ?? rule.Severity,
                     Message = match.Message,
                     Location = new SourceLocation(path, span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1),

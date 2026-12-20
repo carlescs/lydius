@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Info,
     "Comments starting with TODO, FIXME or HACK, which mark unfinished work.",
     HelpUri = "https://cwe.mitre.org/data/definitions/546.html",
-    Group = "Maintainability")]
+    Group = "Maintainability",
+    IsCodeSmell = true)]
 public sealed partial class TodoCommentRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

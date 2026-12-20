@@ -27,7 +27,11 @@ export interface AnalysisSummary {
   readonly hotspotNewIssues?: number;
   /** Of `existingIssues`, the security hotspots. */
   readonly hotspotExistingIssues?: number;
-  /** New code issues: `newIssues` without advisories and security hotspots. */
+  /** Of `newIssues`, the code smells. */
+  readonly codeSmellNewIssues?: number;
+  /** Of `existingIssues`, the code smells. */
+  readonly codeSmellExistingIssues?: number;
+  /** New code issues: `newIssues` without advisories, security hotspots and code smells. */
   readonly codeNewIssues: number;
   /** Code issues also in the baseline. */
   readonly codeExistingIssues: number;
@@ -59,7 +63,7 @@ export interface GateFailure {
   readonly scope: 'New' | 'Open';
   /** The severities it counted. */
   readonly severities: readonly Severity[];
-  readonly category: 'All' | 'Code' | 'Hotspots' | 'Advisories';
+  readonly category: 'All' | 'Code' | 'CodeSmells' | 'Hotspots' | 'Advisories';
   /** How many issues it counted, and how many it allowed. */
   readonly count: number;
   readonly maxIssues: number;
@@ -76,11 +80,14 @@ export const blockingCount = (a: AnalysisSummary): number | null =>
 export const hasBlockingIssues = (a: AnalysisSummary): boolean =>
   a.gate === 'Failed' && (a.gateFailures?.length ?? 0) > 0;
 
-/** Where the blocking issues are listed: the advisories or hotspots tab when only that category failed (ADR 0057). */
-export const blockingTab = (a: AnalysisSummary): 'findings' | 'hotspots' | 'advisories' => {
+/** Where the blocking issues are listed: the advisories, hotspots or code smells tab when only that category failed (ADR 0057). */
+export const blockingTab = (
+  a: AnalysisSummary,
+): 'findings' | 'code-smells' | 'hotspots' | 'advisories' => {
   if (a.gateFailures?.length) {
     if (a.gateFailures.every((f) => f.category === 'Advisories')) return 'advisories';
     if (a.gateFailures.every((f) => f.category === 'Hotspots')) return 'hotspots';
+    if (a.gateFailures.every((f) => f.category === 'CodeSmells')) return 'code-smells';
   }
   return 'findings';
 };

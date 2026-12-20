@@ -19,7 +19,9 @@
               ? 'dependency advisories'
               : category() === 'hotspots'
                 ? 'security hotspots'
-                : 'issues'
+                : category() === 'code-smells'
+                  ? 'code smells'
+                  : 'issues'
           }}
           of {{ a.branchName }}
         </h2>

@@ -130,6 +130,51 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     [Fact]
+    public async Task Quality_gate_can_gate_code_smells_independently_from_code_issues()
+    {
+        var (projectId, token) = await CreateProjectAsync();
+        await SetProjectGateAsync(
+            projectId,
+            new QualityGatePolicy(
+            [
+                new(QualityGateScope.New, Severity.Low, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
+                new(QualityGateScope.New, Severity.Low, QualityGateSeverityMatch.AtOrAbove, 1, QualityGateCategory.CodeSmells),
+            ]));
+        await UploadAsync(token, "main", "a1a1a1a");
+
+        var fp1 = Fingerprint.Compute("csharp/empty-statement", "src/A.cs", null, ";").Value;
+        var fp2 = Fingerprint.Compute("csharp/useless-catch", "src/B.cs", null, "throw;").Value;
+
+        // A new code smell counts toward CodeSmells (within limit of 1), not Code.
+        var smellOnly = await UploadAsync(
+            token,
+            "main",
+            "b2b2b2b",
+            new UploadedFinding("csharp/empty-statement", FindingKind.Sast, Severity.Low, "Empty statement", "src/A.cs", 1, fp1, null, IsCodeSmell: true));
+        Assert.Equal(GateStatus.Passed, smellOnly.Gate);
+        Assert.Equal((1, 1), (smellOnly.NewIssues, smellOnly.CodeSmellNewIssues));
+
+        // Two new code smells exceed the CodeSmells limit of 1.
+        var twoSmells = await UploadAsync(
+            token,
+            "main",
+            "c3c3c3c",
+            new UploadedFinding("csharp/empty-statement", FindingKind.Sast, Severity.Low, "Empty statement", "src/A.cs", 1, fp1, null, IsCodeSmell: true),
+            new UploadedFinding("csharp/useless-catch", FindingKind.Sast, Severity.Low, "Useless catch", "src/B.cs", 2, fp2, null, IsCodeSmell: true));
+        Assert.Equal(GateStatus.Failed, twoSmells.Gate);
+        Assert.Equal("1 new low or higher code smell (max 1).", twoSmells.GateReason);
+        Assert.Equal((1, 1), (twoSmells.NewIssues, twoSmells.CodeSmellNewIssues));
+        Assert.Equal((1, 1), (twoSmells.ExistingIssues, twoSmells.CodeSmellExistingIssues));
+
+        // Listing code smells vs code issues separates them.
+        using var reader = server.CreateClient(LydiusTestServer.AdminKey);
+        var smellsPage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoSmells.AnalysisId}/findings?kind=Sast&kind=Secret&codeSmell=true", Ct))!;
+        Assert.Equal(2, smellsPage.Total);
+        var codePage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoSmells.AnalysisId}/findings?kind=Sast&kind=Secret&codeSmell=false", Ct))!;
+        Assert.Equal(0, codePage.Total);
+    }
+
+    [Fact]
     public async Task Lists_the_blocking_issues_of_the_conditions_an_analysis_failed()
     {
         var (projectId, token) = await server.CreateProjectAsync();

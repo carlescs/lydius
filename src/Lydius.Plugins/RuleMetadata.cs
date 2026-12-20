@@ -61,6 +61,7 @@ public static class RuleMetadata
             Parameters = [.. data.Where(a => Is<RuleParameterAttribute>(a)).Select(ReadParameter)],
             EnabledByDefault = NamedValue(rule, nameof(LydiusRuleAttribute.EnabledByDefault)) is not false,
             IsSecurityHotspot = NamedValue(rule, nameof(LydiusRuleAttribute.IsSecurityHotspot)) is true,
+            IsCodeSmell = NamedValue(rule, nameof(LydiusRuleAttribute.IsCodeSmell)) is true,
         };
     }
 

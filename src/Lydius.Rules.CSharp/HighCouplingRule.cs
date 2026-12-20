@@ -25,7 +25,8 @@ namespace Lydius.Rules.CSharp;
     "Classes, structs, records and interfaces that use too many distinct types: efferent coupling (Ce) above the project's maximum (25 unless the project sets another). Framework types count; keyword types such as string and int do not.",
     HelpUri = "https://en.wikipedia.org/wiki/Coupling_(computer_programming)",
     Group = "Architecture",
-    EnabledByDefault = false)]
+    EnabledByDefault = false,
+    IsCodeSmell = true)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

@@ -80,6 +80,14 @@
             ><span class="text-fg-muted"> fixed</span></a
           >
         }
+        @if ((a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0) > 0) {
+          <a [routerLink]="[]" [queryParams]="tabParams('code-smells')"
+            ><b class="text-fg">{{
+              (a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0)
+            }}</b
+            ><span class="text-fg-muted"> code smells</span></a
+          >
+        }
         @if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) {
           <a [routerLink]="[]" [queryParams]="tabParams('hotspots')"
             ><b class="text-fg">{{ (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) }}</b
@@ -124,6 +132,19 @@
             <span class="metric-value" [class.text-success]="a.fixedIssues > 0">{{
               a.fixedIssues
             }}</span>
+          </a>
+        }
+        @let codeSmellNew = a.codeSmellNewIssues ?? 0;
+        @let codeSmellTotal = codeSmellNew + (a.codeSmellExistingIssues ?? 0);
+        @if (codeSmellTotal > 0) {
+          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('code-smells')">
+            <span class="metric-label">Code smells</span>
+            <span class="metric-value">{{ codeSmellTotal }}</span>
+            @if (codeSmellNew > 0) {
+              <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
+                >{{ codeSmellNew }} new</span
+              >
+            }
           </a>
         }
         @let hotspotNew = a.hotspotNewIssues ?? 0;
@@ -194,7 +215,9 @@
                         ? a.advisoryNewIssues + a.advisoryExistingIssues
                         : link.id === 'hotspots'
                           ? (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0)
-                          : a.codeNewIssues + a.codeExistingIssues
+                          : link.id === 'code-smells'
+                            ? (a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0)
+                            : a.codeNewIssues + a.codeExistingIssues
                   }}</span>
                 }
               </a>
@@ -258,7 +281,9 @@
               ? 'No vulnerable dependencies. Nothing to update here.'
               : currentTab() === 'hotspots'
                 ? 'No security hotspots. Nothing to review here.'
-                : 'No findings. Nothing to fix here.'
+                : currentTab() === 'code-smells'
+                  ? 'No code smells. Nothing to clean up here.'
+                  : 'No findings. Nothing to fix here.'
           }}
         </p>
       } @else {

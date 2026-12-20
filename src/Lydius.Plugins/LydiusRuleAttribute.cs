@@ -40,4 +40,9 @@ public sealed class LydiusRuleAttribute(string id, FindingKind kind, string name
     /// Whether findings of this rule are security hotspots (security-sensitive code to review) rather than code issues.
     /// </summary>
     public bool IsSecurityHotspot { get; init; }
+
+    /// <summary>
+    /// Whether findings of this rule are code smells (maintainability/design issues) rather than bugs or vulnerabilities.
+    /// </summary>
+    public bool IsCodeSmell { get; init; }
 }

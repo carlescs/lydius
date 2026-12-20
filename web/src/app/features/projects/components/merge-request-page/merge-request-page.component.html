@@ -76,6 +76,16 @@
               ><span class="text-fg-muted"> fixed</span></a
             >
           }
+          @if ((latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0) > 0) {
+            <a
+              [routerLink]="analysisLink"
+              [queryParams]="{ tab: 'code-smells', blocking: blocking }"
+              ><b class="text-fg">{{
+                (latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0)
+              }}</b
+              ><span class="text-fg-muted"> code smells</span></a
+            >
+          }
           @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
             <a [routerLink]="analysisLink" [queryParams]="{ tab: 'hotspots', blocking: blocking }"
               ><b class="text-fg">{{
@@ -122,6 +132,18 @@
               <span class="metric-value" [class.text-success]="latest.fixedIssues > 0">{{
                 latest.fixedIssues
               }}</span>
+            </a>
+          }
+          @let mrCodeSmells =
+            (latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0);
+          @if (mrCodeSmells > 0) {
+            <a
+              class="metric-tile"
+              [routerLink]="analysisLink"
+              [queryParams]="{ tab: 'code-smells', blocking: blocking }"
+            >
+              <span class="metric-label">Code smells</span>
+              <span class="metric-value">{{ mrCodeSmells }}</span>
             </a>
           }
           @let mrHotspots = (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);

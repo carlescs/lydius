@@ -100,3 +100,15 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/weak-password-hashing` | High | PBKDF2 with a salt fixed in the source, under 100,000 iterations or the default iteration count |
 | `csharp/weak-tls-protocol` | High | SslProtocols and SecurityProtocolType values for SSL 2/3 and TLS 1.0/1.1 |
 | `csharp/world-accessible-file` | Medium | Unix file modes for other users and Windows access rules for Everyone |
+| `csharp/empty-statement` | Low | Empty statements (`;`) that do nothing, often left by a stray semicolon |
+| `csharp/redundant-boolean-literal` | Low | Boolean expressions comparing or combining with `true` or `false` unnecessarily |
+| `csharp/collapsible-if` | Low | Nested `if` statements without `else` clauses that can be merged with `&&` |
+| `csharp/inverted-boolean-check` | Low | Negated comparisons or type checks such as `!(a == b)` instead of `a != b` |
+| `csharp/useless-catch` | Low | `catch` clauses that only rethrow the caught exception with `throw;` |
+| `csharp/empty-method` | Low | Non-virtual, non-override methods with an empty body and no comment |
+| `csharp/abstract-public-constructor` | Low | `public` constructors on `abstract` classes, which should be `protected` |
+| `csharp/utility-class-constructor` | Low | Non-static classes with only `static` members and a `public` constructor |
+| `csharp/non-flags-enum-bitwise` | Medium | Bitwise operators used on `enum` types without `[Flags]` |
+| `csharp/redundant-jump` | Low | Redundant `return;` at the end of a `void` method or `continue;` at the end of a loop |
+| `csharp/default-field-initializer` | Low | Non-const, non-readonly fields explicitly initialized to their default value |
+| `csharp/too-many-parameters` | Low | Methods and constructors with more parameters than the project's maximum (7 by default) |

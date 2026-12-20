@@ -73,8 +73,8 @@ internal static class OverviewEndpoints
                 .AsNoTracking()
                 .Where(f => ids.Contains(f.AnalysisId))
                 .NotDismissed(db)
-                .GroupBy(f => new { f.AnalysisId, f.Severity, IsAdvisory = f.Kind == FindingKind.Sca, IsHotspot = f.Kind != FindingKind.Sca && f.IsSecurityHotspot })
-                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.IsAdvisory, g.Key.IsHotspot, Count = g.Count() })
+                .GroupBy(f => new { f.AnalysisId, f.Severity, IsAdvisory = f.Kind == FindingKind.Sca, IsHotspot = f.Kind != FindingKind.Sca && f.IsSecurityHotspot, IsCodeSmell = f.Kind != FindingKind.Sca && !f.IsSecurityHotspot && f.IsCodeSmell })
+                .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.IsAdvisory, g.Key.IsHotspot, g.Key.IsCodeSmell, Count = g.Count() })
                 .ToListAsync(ct))
             .ToLookup(c => c.AnalysisId);
 
@@ -82,9 +82,10 @@ internal static class OverviewEndpoints
         return analyses
             .Select(a => new TrendPoint(
                 a,
-                SeverityCounts(counts[a.Id].Where(c => !c.IsAdvisory && !c.IsHotspot).Select(c => (c.Severity, c.Count))),
+                SeverityCounts(counts[a.Id].Where(c => !c.IsAdvisory && !c.IsHotspot && !c.IsCodeSmell).Select(c => (c.Severity, c.Count))),
                 SeverityCounts(counts[a.Id].Where(c => c.IsAdvisory).Select(c => (c.Severity, c.Count))),
-                SeverityCounts(counts[a.Id].Where(c => c.IsHotspot).Select(c => (c.Severity, c.Count)))))
+                SeverityCounts(counts[a.Id].Where(c => c.IsHotspot).Select(c => (c.Severity, c.Count))),
+                SeverityCounts(counts[a.Id].Where(c => c.IsCodeSmell).Select(c => (c.Severity, c.Count)))))
             .ToList();
     }
 
@@ -206,8 +207,8 @@ internal static class OverviewEndpoints
             .AsNoTracking()
             .Where(f => latestIds.Contains(f.AnalysisId))
             .NotDismissed(db)
-            .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind, f.IsSecurityHotspot })
-            .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, g.Key.IsSecurityHotspot, Count = g.Count() })
+            .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind, f.IsSecurityHotspot, f.IsCodeSmell })
+            .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, g.Key.IsSecurityHotspot, g.Key.IsCodeSmell, Count = g.Count() })
             .ToListAsync(ct);
         var byAnalysis = counts.ToLookup(c => c.AnalysisId);
 
@@ -216,9 +217,10 @@ internal static class OverviewEndpoints
                 p.Id,
                 p.Name,
                 p.Latest,
-                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot && !c.IsCodeSmell).Select(c => (c.Severity, c.Count))),
                 p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
-                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count)))))
+                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+                p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot && c.IsCodeSmell).Select(c => (c.Severity, c.Count)))))
             .ToList();
 
         var trend = await BuildOverviewTrendAsync(db, firstDay, today, dayCount, windowStart, ct);
@@ -239,12 +241,13 @@ internal static class OverviewEndpoints
         return new Overview(
             dayCount,
             health,
-            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot && !c.IsCodeSmell).Select(c => (c.Severity, c.Count))),
             [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
             trend,
             [.. recent.Select(r => new RecentAnalysis(DashboardEndpoints.SummaryOf(r.Analysis, r.BranchName), r.ProjectId, r.ProjectName))],
             SeverityCounts(counts.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
-            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))));
+            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot && c.IsCodeSmell).Select(c => (c.Severity, c.Count))));
     }
 
     private static async Task<List<OverviewDay>> BuildOverviewTrendAsync(
@@ -258,14 +261,14 @@ internal static class OverviewEndpoints
         var mainAnalyses = await db.Analyses
             .AsNoTracking()
             .Where(a => a.Branch!.IsMain && a.CreatedAt >= windowStart)
-            .Select(a => new { a.Branch!.ProjectId, a.CreatedAt, Open = a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues - a.HotspotNewIssues - a.HotspotExistingIssues, Advisories = a.AdvisoryNewIssues + a.AdvisoryExistingIssues, Hotspots = a.HotspotNewIssues + a.HotspotExistingIssues })
+            .Select(a => new { a.Branch!.ProjectId, a.CreatedAt, Open = a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues - a.HotspotNewIssues - a.HotspotExistingIssues - a.CodeSmellNewIssues - a.CodeSmellExistingIssues, Advisories = a.AdvisoryNewIssues + a.AdvisoryExistingIssues, Hotspots = a.HotspotNewIssues + a.HotspotExistingIssues, CodeSmells = a.CodeSmellNewIssues + a.CodeSmellExistingIssues })
             .ToListAsync(ct);
         var before = await db.Projects
             .AsNoTracking()
             .Select(p => db.Analyses
                 .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain && a.CreatedAt < windowStart)
                 .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                .Select(a => new { a.Branch!.ProjectId, Open = a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues - a.HotspotNewIssues - a.HotspotExistingIssues, Advisories = a.AdvisoryNewIssues + a.AdvisoryExistingIssues, Hotspots = a.HotspotNewIssues + a.HotspotExistingIssues })
+                .Select(a => new { a.Branch!.ProjectId, Open = a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues - a.HotspotNewIssues - a.HotspotExistingIssues - a.CodeSmellNewIssues - a.CodeSmellExistingIssues, Advisories = a.AdvisoryNewIssues + a.AdvisoryExistingIssues, Hotspots = a.HotspotNewIssues + a.HotspotExistingIssues, CodeSmells = a.CodeSmellNewIssues + a.CodeSmellExistingIssues })
                 .FirstOrDefault())
             .ToListAsync(ct);
         var gates = await db.Analyses
@@ -277,6 +280,7 @@ internal static class OverviewEndpoints
         var open = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Open);
         var advisories = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Advisories);
         var hotspots = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.Hotspots);
+        var codeSmells = before.Where(b => b is not null).ToDictionary(b => b!.ProjectId, b => b!.CodeSmells);
         var mainByDay = mainAnalyses.OrderBy(a => a.CreatedAt).ToLookup(a => Day(a.CreatedAt));
         var gatesByDay = gates.ToLookup(g => Day(g.CreatedAt));
         var trend = new List<OverviewDay>(dayCount);
@@ -287,6 +291,7 @@ internal static class OverviewEndpoints
                 open[analysis.ProjectId] = analysis.Open;
                 advisories[analysis.ProjectId] = analysis.Advisories;
                 hotspots[analysis.ProjectId] = analysis.Hotspots;
+                codeSmells[analysis.ProjectId] = analysis.CodeSmells;
             }
 
             var dayGates = gatesByDay[day].ToList();
@@ -296,7 +301,8 @@ internal static class OverviewEndpoints
                 dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Passed),
                 dayGates.Count(g => g.GateStatus == Core.Contracts.GateStatus.Failed),
                 advisories.Values.Sum(),
-                hotspots.Values.Sum()));
+                hotspots.Values.Sum(),
+                codeSmells.Values.Sum()));
         }
 
         return trend;

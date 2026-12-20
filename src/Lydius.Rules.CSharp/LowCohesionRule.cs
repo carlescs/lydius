@@ -23,7 +23,8 @@ namespace Lydius.Rules.CSharp;
     "Types whose methods split into groups that share no field and never call each other: LCOM4 (the number of groups) above the project's maximum (1 unless the project sets another). Each group is a candidate for its own type.",
     HelpUri = "https://en.wikipedia.org/wiki/Cohesion_(computer_science)",
     Group = "Architecture",
-    EnabledByDefault = false)]
+    EnabledByDefault = false,
+    IsCodeSmell = true)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

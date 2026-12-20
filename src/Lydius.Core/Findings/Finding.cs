@@ -12,6 +12,9 @@ public sealed record Finding
     /// <summary>True when the finding's rule marks security-sensitive code for review rather than a definite code issue.</summary>
     public bool IsSecurityHotspot { get; init; }
 
+    /// <summary>True when the finding's rule reports a code smell (maintainability/design issue) rather than a bug or vulnerability.</summary>
+    public bool IsCodeSmell { get; init; }
+
     public required Severity Severity { get; init; }
 
     public required string Message { get; init; }

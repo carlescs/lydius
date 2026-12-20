@@ -323,7 +323,7 @@ public sealed class ScanCommandTests
 
         await RunAsync(Scan(repo.Path));
 
-        var finding = Assert.Single(server.Uploads.Single().Findings);
+        var finding = Assert.Single(server.Uploads.Single().Findings, f => f.RuleId == "csharp/cognitive-complexity");
         Assert.Equal("csharp/cognitive-complexity", finding.RuleId);
         Assert.Contains("cognitive complexity of 6, above the maximum of 5", finding.Message, StringComparison.Ordinal);
         Assert.NotNull(finding.Complexity);

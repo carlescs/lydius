@@ -38,4 +38,9 @@ public sealed record RuleDefinition(
     /// Whether findings of this rule are security hotspots (<see cref="LydiusRuleAttribute.IsSecurityHotspot"/>).
     /// </summary>
     public bool IsSecurityHotspot { get; init; }
+
+    /// <summary>
+    /// Whether findings of this rule are code smells (<see cref="LydiusRuleAttribute.IsCodeSmell"/>).
+    /// </summary>
+    public bool IsCodeSmell { get; init; }
 }

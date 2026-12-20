@@ -48,6 +48,8 @@ export interface RuleDefinition {
   readonly enabledByDefault?: boolean;
   /** Whether findings of this rule are security hotspots rather than code issues. */
   readonly isSecurityHotspot?: boolean;
+  /** Whether findings of this rule are code smells rather than bugs or vulnerabilities. */
+  readonly isCodeSmell?: boolean;
 }
 
 /** Whether a rule runs (ADR 0069). */

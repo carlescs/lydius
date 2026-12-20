@@ -17,7 +17,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Low,
     "Methods, constructors and operators with too many paths: cyclomatic complexity above the project's maximum (15 unless the project sets another).",
     HelpUri = "https://en.wikipedia.org/wiki/Cyclomatic_complexity",
-    Group = "Maintainability")]
+    Group = "Maintainability",
+    IsCodeSmell = true)]
 [RuleParameter(
     MaximumParameter,
     RuleParameterType.Integer,

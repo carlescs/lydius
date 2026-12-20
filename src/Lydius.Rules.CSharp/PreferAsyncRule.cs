@@ -23,7 +23,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Low,
     "Synchronous calls inside an async function when a compatible *Async counterpart exists on the same type.",
     HelpUri = "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1849",
-    Group = "Reliability")]
+    Group = "Reliability",
+    IsCodeSmell = true)]
 public sealed class PreferAsyncRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)
