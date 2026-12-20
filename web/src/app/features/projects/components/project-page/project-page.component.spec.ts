@@ -458,6 +458,33 @@ describe('ProjectPageComponent', () => {
     expect(element.querySelector('app-line-chart')).toBeNull();
   });
 
+  it('aggregates code issues, code smells, hotspots and advisories in the trend chart', async () => {
+    const fixture = await render(undefined, [
+      {
+        analysis: analysisSummary({ id: 'a1', commitSha: '1111111' }),
+        severities: [{ severity: 'High', count: 1 }],
+        codeSmellSeverities: [{ severity: 'Low', count: 3 }],
+      },
+      {
+        analysis: analysisSummary({ id: 'a2', commitSha: '2222222' }),
+        severities: [{ severity: 'High', count: 2 }],
+        codeSmellSeverities: [{ severity: 'Low', count: 4 }],
+        hotspotSeverities: [{ severity: 'High', count: 1 }],
+        advisorySeverities: [{ severity: 'Critical', count: 1 }],
+      },
+    ]);
+    flushHistory();
+    await fixture.whenStable();
+
+    const chart = (fixture.nativeElement as HTMLElement).querySelector('app-column-chart')!;
+    const rows = [...chart.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()),
+    );
+    // Columns are Critical, High, Medium, Low, Info, Total
+    expect(rows[0]).toEqual(['0', '1', '0', '3', '0', '4']);
+    expect(rows[1]).toEqual(['1', '3', '0', '4', '0', '8']);
+  });
+
   it('says when the project cannot be loaded and loads it again on request', async () => {
     const fixture = TestBed.createComponent(ProjectPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');

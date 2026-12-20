@@ -166,4 +166,8 @@ export interface TrendPoint {
   readonly severities: readonly { readonly severity: Severity; readonly count: number }[];
   /** The dependency advisories by severity (`severities` are code issues only). */
   readonly advisorySeverities?: readonly { readonly severity: Severity; readonly count: number }[];
+  /** Security hotspots by severity. */
+  readonly hotspotSeverities?: readonly { readonly severity: Severity; readonly count: number }[];
+  /** Code smells by severity. */
+  readonly codeSmellSeverities?: readonly { readonly severity: Severity; readonly count: number }[];
 }
