@@ -97,6 +97,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
 
         var fp1 = Fingerprint.Compute("csharp/weak-hash", "src/A.cs", null, "MD5").Value;
         var fp2 = Fingerprint.Compute("csharp/insecure-random", "src/B.cs", null, "Random").Value;
+        var fp3 = Fingerprint.Compute("csharp/permissive-cors", "src/C.cs", null, "AllowAnyOrigin").Value;
 
         // A new security hotspot counts toward Hotspots (within limit of 1), not Code.
         var hotspotOnly = await UploadAsync(
@@ -107,22 +108,23 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         Assert.Equal(GateStatus.Passed, hotspotOnly.Gate);
         Assert.Equal((1, 1), (hotspotOnly.NewIssues, hotspotOnly.HotspotNewIssues));
 
-        // A second new security hotspot fails the Hotspots condition.
+        // Two new security hotspots exceed the Hotspots limit of 1.
         var twoHotspots = await UploadAsync(
             token,
             "main",
             "c3c3c3c",
             new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, fp1, null, IsSecurityHotspot: true),
-            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, Severity.Medium, "Random", "src/B.cs", 2, fp2, null, IsSecurityHotspot: true));
+            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, Severity.Medium, "Random", "src/B.cs", 2, fp2, null, IsSecurityHotspot: true),
+            new UploadedFinding("csharp/permissive-cors", FindingKind.Sast, Severity.Medium, "AllowAnyOrigin", "src/C.cs", 3, fp3, null, IsSecurityHotspot: true));
         Assert.Equal(GateStatus.Failed, twoHotspots.Gate);
-        Assert.Equal("1 new medium or higher security hotspot (max 1).", twoHotspots.GateReason);
-        Assert.Equal((1, 1), (twoHotspots.NewIssues, twoHotspots.HotspotNewIssues));
+        Assert.Equal("2 new medium or higher security hotspots (max 1).", twoHotspots.GateReason);
+        Assert.Equal((2, 2), (twoHotspots.NewIssues, twoHotspots.HotspotNewIssues));
         Assert.Equal((1, 1), (twoHotspots.ExistingIssues, twoHotspots.HotspotExistingIssues));
 
         // Listing hotspots vs code issues separates them.
         using var reader = server.CreateClient();
         var hotspotsPage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=true", Ct))!;
-        Assert.Equal(2, hotspotsPage.Total);
+        Assert.Equal(3, hotspotsPage.Total);
         var codePage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=false", Ct))!;
         Assert.Equal(0, codePage.Total);
     }
