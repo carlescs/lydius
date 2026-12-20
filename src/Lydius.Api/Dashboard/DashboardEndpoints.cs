@@ -492,24 +492,9 @@ internal static class DashboardEndpoints
             .Where(f => f.AnalysisId == id && !dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint));
         var dismissed = DismissedFindings(db, id, dismissedIssues, filter.Scope ?? FindingScope.Analysis);
 
-        // Code issues, security hotspots and dependency advisories are listed apart (ADR 0057): the counts follow the kinds and hotspot filter asked for.
-        if (filter.Kind is { Length: > 0 } kinds)
-        {
-            counted = counted.Where(f => kinds.Contains(f.Kind));
-            dismissed = dismissed.Where(f => kinds.Contains(f.Kind));
-        }
-
-        if (filter.Hotspot is { } hotspot)
-        {
-            counted = counted.Where(f => f.IsSecurityHotspot == hotspot);
-            dismissed = dismissed.Where(f => f.IsSecurityHotspot == hotspot);
-        }
-
-        if (filter.CodeSmell is { } codeSmell)
-        {
-            counted = counted.Where(f => f.IsCodeSmell == codeSmell);
-            dismissed = dismissed.Where(f => f.IsCodeSmell == codeSmell);
-        }
+        // Code issues, code smells, security hotspots and dependency advisories are listed apart (ADR 0057).
+        counted = counted.Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell);
+        dismissed = dismissed.Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell);
 
         // Blocking issues (ADR 0070): those the failed gate conditions counted. Dismissed ones never count.
         var listed = Listed(filter, counted, dismissed, id, analysis.GateFailures);

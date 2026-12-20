@@ -27,29 +27,20 @@ public sealed class NonFlagsEnumBitwiseRule : ICSharpRule
         foreach (var node in root.DescendantNodes())
         {
             ct.ThrowIfCancellationRequested();
-            if (node is BinaryExpressionSyntax binary && IsBitwiseBinary(binary.Kind()))
+            if (BitwiseOperand(node) is { } operand && NonFlagsEnum(operand, model, ct) is { } enumType)
             {
-                if (NonFlagsEnum(binary.Left, model, ct) is { } enumType)
-                {
-                    yield return Match(binary, enumType);
-                }
-            }
-            else if (node is AssignmentExpressionSyntax assign && IsBitwiseAssignment(assign.Kind()))
-            {
-                if (NonFlagsEnum(assign.Left, model, ct) is { } enumType)
-                {
-                    yield return Match(assign, enumType);
-                }
-            }
-            else if (node is PrefixUnaryExpressionSyntax unary && unary.IsKind(SyntaxKind.BitwiseNotExpression))
-            {
-                if (NonFlagsEnum(unary.Operand, model, ct) is { } enumType)
-                {
-                    yield return Match(unary, enumType);
-                }
+                yield return Match(node, enumType);
             }
         }
     }
+
+    private static ExpressionSyntax? BitwiseOperand(SyntaxNode node) => node switch
+    {
+        BinaryExpressionSyntax b when IsBitwiseBinary(b.Kind()) => b.Left,
+        AssignmentExpressionSyntax a when IsBitwiseAssignment(a.Kind()) => a.Left,
+        PrefixUnaryExpressionSyntax u when u.IsKind(SyntaxKind.BitwiseNotExpression) => u.Operand,
+        _ => null,
+    };
 
     private static RuleMatch Match(SyntaxNode node, INamedTypeSymbol enumType) => new(
         node,
