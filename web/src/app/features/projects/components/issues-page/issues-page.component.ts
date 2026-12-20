@@ -19,6 +19,7 @@ import {
   DismissedFilter,
   FindingCategory,
   FindingFilter,
+  hotspotOf,
   kindsOf,
   listQueryParams,
   toFindingGroupBy,
@@ -33,7 +34,7 @@ import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toCategory = (value: unknown): FindingCategory =>
-  value === 'advisories' ? 'advisories' : 'code';
+  value === 'advisories' ? 'advisories' : value === 'hotspots' ? 'hotspots' : 'code';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
@@ -98,8 +99,34 @@ export class IssuesPageComponent {
 
   protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
 
+  protected readonly categoryTabs = computed(() => {
+    const a = this.analysis();
+    if (!a) return [];
+    return [
+      {
+        id: 'code' as const,
+        param: null,
+        label: 'Code issues',
+        count: a.codeNewIssues + a.codeExistingIssues,
+      },
+      {
+        id: 'hotspots' as const,
+        param: 'hotspots',
+        label: 'Security hotspots',
+        count: (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0),
+      },
+      {
+        id: 'advisories' as const,
+        param: 'advisories',
+        label: 'Advisories',
+        count: a.advisoryNewIssues + a.advisoryExistingIssues,
+      },
+    ];
+  });
+
   protected readonly filter = computed<FindingFilter>(() => ({
     kinds: kindsOf(this.category()),
+    hotspot: hotspotOf(this.category()),
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),

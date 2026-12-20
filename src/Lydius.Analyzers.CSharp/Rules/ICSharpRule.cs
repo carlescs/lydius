@@ -20,6 +20,8 @@ public interface ICSharpRule
     /// <summary>Usually the CWE entry.</summary>
     Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
 
+    bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
+
     IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct);
 }
 

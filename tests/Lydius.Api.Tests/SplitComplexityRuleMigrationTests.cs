@@ -57,7 +57,7 @@ public sealed class SplitComplexityRuleMigrationTests : IAsyncLifetime
             var defaults = await after.LegacyRulesAsync(Defaults, Ct);
             var cognitive = await after.LegacyRulesAsync(Cognitive, Ct);
             var off = await after.LegacyRulesAsync(Off, Ct);
-            var findings = await after.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
+            var findings = await after.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).Select(f => f.RuleId).ToListAsync(Ct);
 
             Assert.Equal(["secret/jwt", "csharp/cognitive-complexity"], defaults.DisabledRules);
             Assert.Equal(["csharp/cyclomatic-complexity"], defaults.RuleSettings.Keys);
@@ -71,7 +71,7 @@ public sealed class SplitComplexityRuleMigrationTests : IAsyncLifetime
             Assert.Equal(["csharp/cyclomatic-complexity", "csharp/cognitive-complexity"], off.DisabledRules);
             Assert.Empty(off.RuleSettings);
 
-            Assert.Equal(["csharp/cyclomatic-complexity", "csharp/cognitive-complexity", "csharp/weak-hash"], findings.Select(f => f.RuleId));
+            Assert.Equal(["csharp/cyclomatic-complexity", "csharp/cognitive-complexity", "csharp/weak-hash"], findings);
 
             await after.GetService<IMigrator>().MigrateAsync(Before, Ct);
         }
@@ -80,7 +80,7 @@ public sealed class SplitComplexityRuleMigrationTests : IAsyncLifetime
         var defaultsAfterDown = await reverted.LegacyRulesAsync(Defaults, Ct);
         var cognitiveAfterDown = await reverted.LegacyRulesAsync(Cognitive, Ct);
         var offAfterDown = await reverted.LegacyRulesAsync(Off, Ct);
-        var findingsAfterDown = await reverted.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
+        var findingsAfterDown = await reverted.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).Select(f => f.RuleId).ToListAsync(Ct);
 
         Assert.Equal(["secret/jwt"], defaultsAfterDown.DisabledRules);
         Assert.Equal(25, defaultsAfterDown.RuleSettings["csharp/complexity"]["max"].GetInt32());
@@ -93,6 +93,6 @@ public sealed class SplitComplexityRuleMigrationTests : IAsyncLifetime
         Assert.Equal(["csharp/complexity"], offAfterDown.DisabledRules);
         Assert.Empty(offAfterDown.RuleSettings);
 
-        Assert.Equal(["csharp/complexity", "csharp/complexity", "csharp/weak-hash"], findingsAfterDown.Select(f => f.RuleId));
+        Assert.Equal(["csharp/complexity", "csharp/complexity", "csharp/weak-hash"], findingsAfterDown);
     }
 }

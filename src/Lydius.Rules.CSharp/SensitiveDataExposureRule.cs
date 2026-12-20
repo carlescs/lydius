@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "UseDeveloperExceptionPage(), EnableSensitiveDataLogging(), HubOptions.EnableDetailedErrors and CircuitOptions.DetailedErrors turned on outside a development environment check.",
     HelpUri = "https://cwe.mitre.org/data/definitions/200.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class SensitiveDataExposureRule : ICSharpRule
 {
     private const string DeveloperPageExtensions = "Microsoft.AspNetCore.Builder.DeveloperExceptionPageExtensions";

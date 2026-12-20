@@ -35,4 +35,9 @@ public sealed class LydiusRuleAttribute(string id, FindingKind kind, string name
     /// projects that turn it on, for checks too opinionated or noisy to impose on every project (ADR 0069).
     /// </summary>
     public bool EnabledByDefault { get; init; } = true;
+
+    /// <summary>
+    /// Whether findings of this rule are security hotspots (security-sensitive code to review) rather than code issues.
+    /// </summary>
+    public bool IsSecurityHotspot { get; init; }
 }

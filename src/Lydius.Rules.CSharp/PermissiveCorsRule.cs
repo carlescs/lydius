@@ -23,7 +23,8 @@ namespace Lydius.Rules.CSharp;
     Severity.High,
     "CorsPolicyBuilder.SetIsOriginAllowed accepting all origins, and AllowAnyOrigin() or [EnableCors(\"*\")] (High with credentials, Medium without).",
     HelpUri = "https://cwe.mitre.org/data/definitions/284.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class PermissiveCorsRule : ICSharpRule
 {
     private const string CorsPolicyBuilder = "Microsoft.AspNetCore.Cors.Infrastructure.CorsPolicyBuilder";

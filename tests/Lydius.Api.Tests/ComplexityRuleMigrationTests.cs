@@ -55,7 +55,7 @@ public sealed class ComplexityRuleMigrationTests : IAsyncLifetime
         {
             var legacy = await after.LegacyRulesAsync(ProjectWithLegacySettings, Ct);
             var both = await after.LegacyRulesAsync(ProjectWithBothIds, Ct);
-            var findings = await after.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
+            var findings = await after.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).Select(f => f.RuleId).ToListAsync(Ct);
 
             Assert.Equal(["csharp/complexity", "secret/jwt"], legacy.DisabledRules);
             Assert.False(legacy.RuleSettings.ContainsKey("csharp/cyclomatic-complexity"));
@@ -65,16 +65,16 @@ public sealed class ComplexityRuleMigrationTests : IAsyncLifetime
             Assert.False(both.RuleSettings.ContainsKey("csharp/cyclomatic-complexity"));
             Assert.Equal(20, both.RuleSettings["csharp/complexity"]["max"].GetInt32());
 
-            Assert.Equal(["csharp/complexity", "csharp/weak-hash"], findings.Select(f => f.RuleId));
+            Assert.Equal(["csharp/complexity", "csharp/weak-hash"], findings);
 
             await after.GetService<IMigrator>().MigrateAsync(Before, Ct);
         }
 
         await using var reverted = database.CreateDbContext();
         var legacyAfterDown = await reverted.LegacyRulesAsync(ProjectWithLegacySettings, Ct);
-        var findingsAfterDown = await reverted.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).ToListAsync(Ct);
+        var findingsAfterDown = await reverted.Findings.Where(f => f.AnalysisId == AnalysisId).OrderBy(f => f.Fingerprint).Select(f => f.RuleId).ToListAsync(Ct);
         Assert.Equal(["csharp/cyclomatic-complexity", "secret/jwt"], legacyAfterDown.DisabledRules);
         Assert.Equal(25, legacyAfterDown.RuleSettings["csharp/cyclomatic-complexity"]["max"].GetInt32());
-        Assert.Equal(["csharp/cyclomatic-complexity", "csharp/weak-hash"], findingsAfterDown.Select(f => f.RuleId));
+        Assert.Equal(["csharp/cyclomatic-complexity", "csharp/weak-hash"], findingsAfterDown);
     }
 }

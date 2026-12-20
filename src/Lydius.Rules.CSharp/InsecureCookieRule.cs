@@ -25,7 +25,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "Cookies set with HttpOnly or Secure turned off, and session or token cookies appended without both flags.",
     HelpUri = "https://cwe.mitre.org/data/definitions/1004.html",
-    Group = "Authentication and sessions")]
+    Group = "Authentication and sessions",
+    IsSecurityHotspot = true)]
 public sealed partial class InsecureCookieRule : ICSharpRule
 {
     private static readonly string[] Flags = ["HttpOnly", "Secure"];

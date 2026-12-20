@@ -104,6 +104,7 @@ public sealed class JavaAnalyzer(IReadOnlyList<IJavaRule> rules) : IAnalyzer
                 {
                     RuleId = id,
                     Kind = FindingKind.Sast,
+                    IsSecurityHotspot = rule.IsSecurityHotspot,
                     Severity = match.Severity ?? rule.Severity,
                     Message = match.Message,
                     Location = new SourceLocation(path, match.Node.StartLine, match.Node.EndLine),

@@ -63,7 +63,8 @@ public sealed record UploadedFinding(
     int? EndLine = null,
     CodeSnippet? Snippet = null,
     IReadOnlyList<IReadOnlyList<PackageRef>>? DependencyPaths = null,
-    ComplexityBreakdown? Complexity = null)
+    ComplexityBreakdown? Complexity = null,
+    bool IsSecurityHotspot = false)
 {
     public static UploadedFinding From(Finding finding) => From(finding, null);
 
@@ -83,7 +84,8 @@ public sealed record UploadedFinding(
             end > start ? end : null,
             snippet,
             finding.DependencyPaths.Count > 0 ? finding.DependencyPaths : null,
-            finding.Complexity);
+            finding.Complexity,
+            finding.IsSecurityHotspot);
     }
 }
 
@@ -139,8 +141,10 @@ public enum GateStatus
 /// (ADR 0041); at most <see cref="FixedFindingCode.MaxFixes"/>. Null from older servers.
 /// </param>
 /// <param name="Coverage">The analysis's coverage counts (ADR 0051); null when it uploaded none, and from older servers.</param>
-/// <param name="AdvisoryNewIssues">Of <paramref name="NewIssues"/>, the dependency advisories (ADR 0057); the rest are code issues.</param>
+/// <param name="AdvisoryNewIssues">Of <paramref name="NewIssues"/>, the dependency advisories (ADR 0057); the rest are code issues and security hotspots.</param>
 /// <param name="AdvisoryExistingIssues">Of <paramref name="ExistingIssues"/>, the dependency advisories.</param>
+/// <param name="HotspotNewIssues">Of <paramref name="NewIssues"/>, the security hotspots.</param>
+/// <param name="HotspotExistingIssues">Of <paramref name="ExistingIssues"/>, the security hotspots.</param>
 public sealed record AnalysisUploadResponse(
     Guid AnalysisId,
     string Project,
@@ -161,4 +165,6 @@ public sealed record AnalysisUploadResponse(
     CoverageTotals? Coverage = null,
     int AdvisoryNewIssues = 0,
     int AdvisoryExistingIssues = 0,
-    ArchitectureMetricsSummary? ArchitectureMetrics = null);
+    ArchitectureMetricsSummary? ArchitectureMetrics = null,
+    int HotspotNewIssues = 0,
+    int HotspotExistingIssues = 0);
