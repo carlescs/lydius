@@ -124,16 +124,15 @@
               }}</span>
             </a>
           }
-          @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
+          @let mrHotspots = (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
+          @if (mrHotspots > 0) {
             <a
               class="metric-tile"
               [routerLink]="analysisLink"
               [queryParams]="{ tab: 'hotspots', blocking: blocking }"
             >
               <span class="metric-label">Security hotspots</span>
-              <span class="metric-value">{{
-                (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0)
-              }}</span>
+              <span class="metric-value">{{ mrHotspots }}</span>
               @if ((latest.hotspotNewIssues ?? 0) > 0) {
                 <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
                   >{{ latest.hotspotNewIssues }} new</span

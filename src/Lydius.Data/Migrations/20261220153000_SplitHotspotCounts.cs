@@ -69,26 +69,28 @@ public partial class _20261220153000_SplitHotspotCounts : Migration
                 'html/missing-noopener'
             );
 
+            WITH hotspot_fingerprints AS (
+                SELECT f."AnalysisId" AS analysis_id, BOOL_OR(f."IsNew") AS is_new
+                FROM findings f
+                JOIN analyses a ON a."Id" = f."AnalysisId"
+                WHERE f."IsSecurityHotspot"
+                  AND NOT EXISTS (
+                      SELECT 1 FROM issues i
+                      WHERE i."BranchId" = a."BranchId" AND i."Fingerprint" = f."Fingerprint" AND i."Status" IN (2, 3))
+                GROUP BY f."AnalysisId", f."Fingerprint"
+            ),
+            hotspot_counts AS (
+                SELECT analysis_id,
+                    COUNT(*) FILTER (WHERE is_new) AS new_count,
+                    COUNT(*) FILTER (WHERE NOT is_new) AS existing_count
+                FROM hotspot_fingerprints
+                GROUP BY analysis_id
+            )
             UPDATE analyses a SET
                 "HotspotNewIssues" = c.new_count,
                 "HotspotExistingIssues" = c.existing_count
-            FROM (
-                SELECT a2."Id" AS id,
-                    COUNT(*) FILTER (WHERE g.is_new) AS new_count,
-                    COUNT(*) FILTER (WHERE NOT g.is_new) AS existing_count
-                FROM analyses a2
-                JOIN LATERAL (
-                    SELECT f."Fingerprint", BOOL_OR(f."IsNew") AS is_new
-                    FROM findings f
-                    WHERE f."AnalysisId" = a2."Id" AND f."IsSecurityHotspot"
-                      AND NOT EXISTS (
-                          SELECT 1 FROM issues i
-                          WHERE i."BranchId" = a2."BranchId" AND i."Fingerprint" = f."Fingerprint" AND i."Status" IN (2, 3))
-                    GROUP BY f."Fingerprint"
-                ) g ON TRUE
-                GROUP BY a2."Id"
-            ) c
-            WHERE a."Id" = c.id;
+            FROM hotspot_counts c
+            WHERE a."Id" = c.analysis_id;
             """);
     }
 
