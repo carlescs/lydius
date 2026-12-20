@@ -235,19 +235,23 @@ describe('ProjectPageComponent', () => {
       .flush({ items: [], total: 0, page: 1, pageSize: 20 });
   }
 
-  it('links the issue panels to the branch issues and the latest analysis fixed ones', async () => {
+  it('links the issue panels to the latest analysis tabs', async () => {
     const fixture = await render('feature/x');
     flushHistory('b-pr');
     await fixture.whenStable();
 
-    const href = (label: string) =>
-      [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')]
-        .find((a) => a.getAttribute('aria-label')?.includes(label.toLowerCase()))
-        ?.getAttribute('href');
-    expect(href('New issues')).toBe('/projects/p1/issues?branch=feature%2Fx&newOnly=true');
-    expect(href('Existing issues')).toBe('/projects/p1/issues?branch=feature%2Fx');
-    expect(href('Fixed issues')).toBe('/projects/p1/analyses/a3?tab=fixed');
-    const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find((a) =>
+    const element = fixture.nativeElement as HTMLElement;
+    const codePanel = element.querySelector('[data-testid="panel-code"]')!;
+    const codeLinks = [...codePanel.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(codeLinks).toEqual([
+      '/projects/p1/analyses/a3?tab=findings',
+      '/projects/p1/analyses/a3?tab=findings',
+      '/projects/p1/analyses/a3?tab=findings&newOnly=true',
+      '/projects/p1/analyses/a3?tab=findings',
+      '/projects/p1/analyses/a3?tab=fixed',
+      '/projects/p1/analyses/a3?tab=findings&dismissed=only',
+    ]);
+    const open = [...element.querySelectorAll('a')].find((a) =>
       a.textContent?.includes('Open analysis'),
     );
     expect(open?.getAttribute('href')).toBe('/projects/p1/analyses/a3');

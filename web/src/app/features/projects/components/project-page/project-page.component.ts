@@ -17,6 +17,7 @@ import { ColumnChartComponent } from '../../../../components/charts/column-chart
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
+import { IssueTypePanelsComponent } from '../../../../components/issue-type-panels/issue-type-panels.component';
 import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
@@ -58,6 +59,7 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
     SegmentedBarComponent,
     GateBadgeComponent,
     GateVerdictComponent,
+    IssueTypePanelsComponent,
     InfiniteScrollFooterComponent,
     InfiniteVirtualScrollDirective,
     ShortShaPipe,
@@ -84,43 +86,6 @@ export class ProjectPageComponent {
   readonly allBranches = input(false, { transform: booleanAttribute });
   /** Query parameter: history page, from 1. */
   readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
-
-  /**
-   * The latest analysis's issue counts. New and existing ones open the project's issues tab (filtered to
-   * match); fixed ones are gone from the branch, so they open the analysis's fixed tab.
-   */
-  protected readonly issuePanels: readonly {
-    readonly label: string;
-    readonly short: string;
-    readonly count: keyof Pick<
-      AnalysisSummary,
-      'codeNewIssues' | 'codeExistingIssues' | 'fixedIssues'
-    >;
-    readonly target: 'issues' | 'analysis';
-    readonly queryParams: Record<string, string | boolean>;
-  }[] = [
-    {
-      label: 'New issues',
-      short: 'New',
-      count: 'codeNewIssues',
-      target: 'issues',
-      queryParams: { newOnly: true },
-    },
-    {
-      label: 'Existing issues',
-      short: 'Existing',
-      count: 'codeExistingIssues',
-      target: 'issues',
-      queryParams: {},
-    },
-    {
-      label: 'Fixed issues',
-      short: 'Fixed',
-      count: 'fixedIssues',
-      target: 'analysis',
-      queryParams: { tab: 'fixed' },
-    },
-  ];
 
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,

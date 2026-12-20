@@ -230,6 +230,7 @@ internal static class DashboardEndpoints
         string? branch,
         bool? includeAllBranches,
         LydiusDbContext db,
+        IRuleRegistry rules,
         TimeProvider time,
         CancellationToken ct)
     {
@@ -269,6 +270,16 @@ internal static class DashboardEndpoints
             .ThenBy(b => b.Name, StringComparer.Ordinal)
             .Select(b => new BranchSummary(b.Id, b.Name, b.IsMain, b.Count, b.Latest))
             .ToList();
+
+        var selected = (!string.IsNullOrEmpty(branch)
+            ? ordered.FirstOrDefault(b => string.Equals(b.Name, branch, StringComparison.Ordinal))
+            : null) ?? ordered.FirstOrDefault();
+        if (selected?.LatestAnalysis is { } latestSummary)
+        {
+            var latestEntity = await db.Analyses.AsNoTracking().SingleAsync(a => a.Id == latestSummary.Id, ct);
+            var breakdown = await BreakdownOfAsync(latestEntity, project.RuleStates, project.AnalysisExclusions, db, rules, ct);
+            ordered[ordered.IndexOf(selected)] = selected with { LatestAnalysis = latestSummary with { Breakdown = breakdown } };
+        }
 
         var totalBranchCount = ordered.Count;
         if (includeAllBranches != true && effectiveWindowDays > 0)
