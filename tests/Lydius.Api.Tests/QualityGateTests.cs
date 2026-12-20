@@ -89,6 +89,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
             Severity.Medium,
             "security hotspots",
             "hotspot",
+            ["csharp/weak-hash", "csharp/insecure-random", "csharp/permissive-cors"],
             isHotspot: true,
             isCodeSmell: false,
             r => (r.HotspotNewIssues, r.HotspotExistingIssues));
@@ -100,6 +101,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
             Severity.Low,
             "code smells",
             "codeSmell",
+            ["csharp/empty-statement", "csharp/useless-catch", "csharp/collapsible-if"],
             isHotspot: false,
             isCodeSmell: true,
             r => (r.CodeSmellNewIssues, r.CodeSmellExistingIssues));
@@ -109,6 +111,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         Severity severity,
         string pluralNoun,
         string queryParam,
+        string[] ruleIds,
         bool isHotspot,
         bool isCodeSmell,
         Func<AnalysisUploadResponse, (int New, int Existing)> categoryCounts)
@@ -123,21 +126,21 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
             ]));
         await UploadAsync(token, "main", "a1a1a1a");
 
-        var fp1 = Fingerprint.Compute("csharp/weak-hash", "src/A.cs", null, "A").Value;
-        var fp2 = Fingerprint.Compute("csharp/insecure-random", "src/B.cs", null, "B").Value;
-        var fp3 = Fingerprint.Compute("csharp/permissive-cors", "src/C.cs", null, "C").Value;
+        var fp1 = Fingerprint.Compute(ruleIds[0], "src/A.cs", null, "A").Value;
+        var fp2 = Fingerprint.Compute(ruleIds[1], "src/B.cs", null, "B").Value;
+        var fp3 = Fingerprint.Compute(ruleIds[2], "src/C.cs", null, "C").Value;
 
         var one = await UploadAsync(
             token, "main", "b2b2b2b",
-            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, severity, "A", "src/A.cs", 1, fp1, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell));
+            new UploadedFinding(ruleIds[0], FindingKind.Sast, severity, "A", "src/A.cs", 1, fp1, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell));
         Assert.Equal(GateStatus.Passed, one.Gate);
         Assert.Equal((1, 1), (one.NewIssues, categoryCounts(one).New));
 
         var three = await UploadAsync(
             token, "main", "c3c3c3c",
-            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, severity, "A", "src/A.cs", 1, fp1, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell),
-            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, severity, "B", "src/B.cs", 2, fp2, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell),
-            new UploadedFinding("csharp/permissive-cors", FindingKind.Sast, severity, "C", "src/C.cs", 3, fp3, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell));
+            new UploadedFinding(ruleIds[0], FindingKind.Sast, severity, "A", "src/A.cs", 1, fp1, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell),
+            new UploadedFinding(ruleIds[1], FindingKind.Sast, severity, "B", "src/B.cs", 2, fp2, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell),
+            new UploadedFinding(ruleIds[2], FindingKind.Sast, severity, "C", "src/C.cs", 3, fp3, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell));
         Assert.Equal(GateStatus.Failed, three.Gate);
         Assert.Equal($"2 new {severity.ToString().ToLowerInvariant()} or higher {pluralNoun} (max 1).", three.GateReason);
         Assert.Equal((2, 2), (three.NewIssues, categoryCounts(three).New));
