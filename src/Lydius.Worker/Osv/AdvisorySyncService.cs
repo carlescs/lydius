@@ -5,14 +5,14 @@ using Microsoft.Extensions.Options;
 namespace Lydius.Worker.Osv;
 
 /// <summary>Summary of one ecosystem's sync.</summary>
-internal sealed record SyncResult(Ecosystem Ecosystem, bool WasFullSync, int AdvisoriesWritten);
+internal sealed record SyncResult(Ecosystem Ecosystem, bool WasFullSync, int AdvisoriesWritten, int ProjectsUpdated = 0, int NewProjectAdvisories = 0);
 
 /// <summary>
 /// Keeps PostgreSQL in step with OSV. The first sync of an ecosystem (or one after a long gap) loads
 /// <c>all.zip</c>; later syncs read <c>modified_id.csv</c> and fetch only advisories that changed.
 /// </summary>
 internal sealed partial class AdvisorySyncService(
-    OsvClient osv, AdvisoryStore store, IOptions<AdvisorySyncOptions> options, ILogger<AdvisorySyncService> logger)
+    OsvClient osv, AdvisoryStore store, ProjectAdvisoryChecker projectChecker, IOptions<AdvisorySyncOptions> options, ILogger<AdvisorySyncService> logger)
 {
     private readonly AdvisorySyncOptions options = options.Value;
 
@@ -74,13 +74,15 @@ internal sealed partial class AdvisorySyncService(
         written += batch.Count;
 
         // Only record progress once everything is stored, so an interrupted sync starts over.
+        var check = ProjectCheckResult.Empty;
         if (written > 0)
         {
             await store.SaveProgressAsync(ecosystem, newest, ct);
+            check = await projectChecker.CheckFullAsync(ecosystem, ct);
         }
 
         LogSyncFinished(logger, ecosystem, "full", written);
-        return new SyncResult(ecosystem, WasFullSync: true, written);
+        return new SyncResult(ecosystem, WasFullSync: true, written, check.ProjectsUpdated, check.NewAdvisories);
     }
 
     private async Task<SyncResult> IncrementalSyncAsync(
@@ -105,16 +107,19 @@ internal sealed partial class AdvisorySyncService(
                 }
             });
 
+        var changedIds = new List<string>();
         foreach (var chunk in downloaded.Chunk(options.BatchSize))
         {
-            await store.UpsertAsync(chunk, ct);
+            changedIds.AddRange(await store.UpsertAsync(chunk, ct));
         }
 
         var newest = changed.Max(c => c.Modified);
         await store.SaveProgressAsync(ecosystem, newest > since ? newest : since, ct);
 
+        var check = await projectChecker.CheckIncrementalAsync(ecosystem, changedIds, ct);
+
         LogSyncFinished(logger, ecosystem, "incremental", downloaded.Count);
-        return new SyncResult(ecosystem, WasFullSync: false, downloaded.Count);
+        return new SyncResult(ecosystem, WasFullSync: false, downloaded.Count, check.ProjectsUpdated, check.NewAdvisories);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Downloading all {Ecosystem} advisories from OSV")]

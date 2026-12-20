@@ -69,6 +69,7 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<LiveUpdates>();
 // The worker's scheduled tasks reach the dashboard through PostgreSQL NOTIFY and the live hub (ADR 0066).
 builder.Services.AddHostedService<ScheduledTaskListener>();
+builder.Services.AddHostedService<Lydius.Api.Advisories.AdvisoryAnalysisListener>();
 builder.Services.AddRateLimiter(options =>
 {
     // Slows password guessing: a few sign-in attempts per minute and client address.

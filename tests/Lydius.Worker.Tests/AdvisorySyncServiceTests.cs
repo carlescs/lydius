@@ -183,7 +183,9 @@ public sealed class AdvisorySyncServiceTests(PostgresDatabase database) : IClass
     private AdvisorySyncService CreateService(FakeOsv osv, int fullSyncThreshold = 2000)
     {
         var options = Options.Create(new AdvisorySyncOptions { BatchSize = 2, FullSyncThreshold = fullSyncThreshold });
-        var store = new AdvisoryStore(database.CreateDbContext(), new FakeTimeProvider(Later));
-        return new AdvisorySyncService(osv.CreateClient(), store, options, NullLogger<AdvisorySyncService>.Instance);
+        var time = new FakeTimeProvider(Later);
+        var store = new AdvisoryStore(database.CreateDbContext(), time);
+        var checker = new ProjectAdvisoryChecker(database.CreateDbContext(), time, NullLogger<ProjectAdvisoryChecker>.Instance);
+        return new AdvisorySyncService(osv.CreateClient(), store, checker, options, NullLogger<AdvisorySyncService>.Instance);
     }
 }

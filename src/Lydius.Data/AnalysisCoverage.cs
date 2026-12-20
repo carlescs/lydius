@@ -2,10 +2,10 @@ using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
 using Lydius.Data.Entities;
 
-namespace Lydius.Api.Analyses;
+namespace Lydius.Data;
 
 /// <summary>Moves an analysis's coverage counts between <see cref="CoverageTotals"/> and its columns (ADR 0051).</summary>
-internal static class AnalysisCoverage
+public static class AnalysisCoverage
 {
     public static void Store(Analysis analysis, CoverageTotals? totals)
     {

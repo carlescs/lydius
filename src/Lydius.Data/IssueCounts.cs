@@ -1,17 +1,15 @@
-using Lydius.Api.Settings;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
-using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Lydius.Api.Analyses;
+namespace Lydius.Data;
 
 /// <summary>One fingerprint an analysis reports: its most severe finding, whether it is new and whether it is dismissed.</summary>
-internal readonly record struct CountedIssue(bool IsNew, Severity Severity, bool Dismissed, bool IsAdvisory = false);
+public readonly record struct CountedIssue(bool IsNew, Severity Severity, bool Dismissed, bool IsAdvisory = false);
 
 /// <summary>Non-dismissed issue counts split by <see cref="Severity"/>.</summary>
-internal readonly record struct SeverityCounts(int Info, int Low, int Medium, int High, int Critical)
+public readonly record struct SeverityCounts(int Info, int Low, int Medium, int High, int Critical)
 {
     public SeverityCounts Add(Severity severity) => severity switch
     {
@@ -56,7 +54,7 @@ internal readonly record struct SeverityCounts(int Info, int Low, int Medium, in
 /// quality gate; they are counted on their own (ADR 0033). The totals include dependency advisories; the
 /// <c>Advisory</c> members are the advisories' part of them (ADR 0057).
 /// </summary>
-internal readonly record struct IssueCounts(
+public readonly record struct IssueCounts(
     int New,
     int Existing,
     int Dismissed,

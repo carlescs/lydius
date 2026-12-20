@@ -33,13 +33,23 @@ public sealed class ScaAnalyzer(IAdvisorySource advisories) : IAnalyzer
             .Distinct()
             .ToList();
         var matches = await advisories.QueryAsync(queries, ct).ConfigureAwait(false);
+        var findings = BuildFindings(collection.Dependencies, collection.Graphs, matches);
 
+        return new ScaResult(collection.Dependencies, findings, collection.Problems);
+    }
+
+    /// <summary>Builds one finding per (lockfile, package, advisory) from matched advisories and dependency graphs.</summary>
+    public static IReadOnlyList<Finding> BuildFindings(
+        IReadOnlyList<Dependency> dependencies,
+        IReadOnlyDictionary<string, DependencyGraph> graphs,
+        IReadOnlyList<AdvisoryMatch> matches)
+    {
         var matchesByPackage = matches.ToLookup(m =>
             new PackageVersion(m.Package.Ecosystem, m.Package.Ecosystem.NormalizePackageName(m.Package.Name), m.Package.Version));
 
         // One finding per (lockfile, package, advisory). A lockfile can hold several versions of a
         // package; they share the fingerprint, so they are reported together.
-        var findings = collection.Dependencies
+        return [.. dependencies
             .GroupBy(d => (d.ManifestPath, d.Ecosystem, Name: d.Ecosystem.NormalizePackageName(d.Name)))
             .SelectMany(group => group
                 .SelectMany(d => matchesByPackage[new PackageVersion(d.Ecosystem, group.Key.Name, d.Version)].Select(m => (Dependency: d, Match: m)))
@@ -47,7 +57,7 @@ public sealed class ScaAnalyzer(IAdvisorySource advisories) : IAnalyzer
                 .Select(byAdvisory =>
                 {
                     List<Dependency> installs = [.. byAdvisory.Select(x => x.Dependency)];
-                    var graph = collection.Graphs.GetValueOrDefault(group.Key.ManifestPath) ?? DependencyGraph.Empty;
+                    var graph = graphs.GetValueOrDefault(group.Key.ManifestPath) ?? DependencyGraph.Empty;
                     return CreateFinding(installs, MergeFixedVersions(byAdvisory.Select(x => x.Match).ToList())) with
                     {
                         DependencyPaths = graph.FindPaths(group.Key.Ecosystem, group.Key.Name, installs.Select(d => d.Version)),
@@ -55,10 +65,7 @@ public sealed class ScaAnalyzer(IAdvisorySource advisories) : IAnalyzer
                 }))
             .OrderByDescending(f => f.Severity)
             .ThenBy(f => f.Location.FilePath, StringComparer.Ordinal)
-            .ThenBy(f => f.RuleId, StringComparer.Ordinal)
-            .ToList();
-
-        return new ScaResult(collection.Dependencies, findings, collection.Problems);
+            .ThenBy(f => f.RuleId, StringComparer.Ordinal)];
     }
 
     /// <summary>Combines the fix versions reported for each installed version of the same package.</summary>
