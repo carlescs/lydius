@@ -182,6 +182,13 @@
                               >+{{ latest.codeNewIssues }} new</span
                             >
                           }
+                          @let hotspotTotal =
+                            (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
+                          @if (hotspotTotal > 0) {
+                            <span class="text-xs font-medium text-fg-muted tabular-nums">
+                              {{ hotspotTotal }} hotspots
+                            </span>
+                          }
                           @if (latest.advisoryNewIssues + latest.advisoryExistingIssues > 0) {
                             <span
                               class="text-xs font-medium text-fg-muted tabular-nums"

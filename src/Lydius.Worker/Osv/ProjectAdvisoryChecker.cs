@@ -291,23 +291,23 @@ internal sealed partial class ProjectAdvisoryChecker(
             .ToList();
 
         // One representative per fingerprint (most severe) for issue lifecycle, counting, and the gate.
-        var current = new Dictionary<string, (Severity Severity, bool IsAdvisory)>(StringComparer.Ordinal);
-        void Track(string fingerprint, Severity severity, bool isAdvisory)
+        var current = new Dictionary<string, (Severity Severity, bool IsAdvisory, bool IsHotspot)>(StringComparer.Ordinal);
+        void Track(string fingerprint, Severity severity, bool isAdvisory, bool isHotspot)
         {
             if (!current.TryGetValue(fingerprint, out var existing) || severity > existing.Severity)
             {
-                current[fingerprint] = (severity, isAdvisory);
+                current[fingerprint] = (severity, isAdvisory, isHotspot);
             }
         }
 
         foreach (var f in carriedFindings)
         {
-            Track(f.Fingerprint, f.Severity, f.Kind == FindingKind.Sca);
+            Track(f.Fingerprint, f.Severity, f.Kind == FindingKind.Sca, f.Kind != FindingKind.Sca && f.IsSecurityHotspot);
         }
 
         foreach (var f in newEcoFindings)
         {
-            Track(f.Fingerprint.Value.ToLowerInvariant(), f.Severity, true);
+            Track(f.Fingerprint.Value.ToLowerInvariant(), f.Severity, true, false);
         }
 
         var currentKeys = current.Keys.ToArray();
@@ -355,11 +355,13 @@ internal sealed partial class ProjectAdvisoryChecker(
         var dismissed = await IssueLifecycle.UpdateAsync(
             db, project.Id, branchId, analysis.Id, current.Keys.ToHashSet(StringComparer.Ordinal),
             gone => ExcludedGoneFingerprintsAsync(gone, exclusions, ct), ct);
-        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.IsAdvisory)));
+        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.IsAdvisory, c.Value.IsHotspot)));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
         analysis.AdvisoryNewIssues = counts.AdvisoryNew;
         analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
+        analysis.HotspotNewIssues = counts.HotspotNew;
+        analysis.HotspotExistingIssues = counts.HotspotExisting;
         analysis.DismissedIssues = counts.Dismissed;
         (analysis.GateStatus, analysis.GateReason, analysis.GateFailures) = QualityGate.Evaluate(
             hasBaseline: true, counts, AnalysisCoverage.Totals(latest), qualityGate);
@@ -373,7 +375,6 @@ internal sealed partial class ProjectAdvisoryChecker(
             .Select(f => f.Fingerprint.Value.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal)
             .Count(fp => newFingerprints.Contains(fp) && !dismissed.Contains(fp));
-
         return (analysis.Id, newEcoAdvisoryCount);
     }
 
@@ -391,6 +392,7 @@ internal sealed partial class ProjectAdvisoryChecker(
                 Fingerprint = f.Fingerprint,
                 RuleId = f.RuleId,
                 Kind = f.Kind,
+                IsSecurityHotspot = f.IsSecurityHotspot,
                 Severity = f.Severity,
                 FilePath = f.FilePath,
                 Line = f.Line,

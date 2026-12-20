@@ -19,7 +19,8 @@ namespace Lydius.Rules.TypeScript;
     Severity.Medium,
     "Math.random() used to make tokens, passwords, keys, salts or codes.",
     HelpUri = "https://cwe.mitre.org/data/definitions/338.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class InsecureRandomRule : ITypeScriptRule
 {
     /// <summary>Calls the random value passes through on its way to where it is stored.</summary>

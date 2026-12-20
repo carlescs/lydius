@@ -13,8 +13,15 @@
     @if (analysis(); as a) {
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 class="mb-0 break-words">
-          Open {{ category() === 'advisories' ? 'dependency advisories' : 'issues' }} of
-          {{ a.branchName }}
+          Open
+          {{
+            category() === 'advisories'
+              ? 'dependency advisories'
+              : category() === 'hotspots'
+                ? 'security hotspots'
+                : 'issues'
+          }}
+          of {{ a.branchName }}
         </h2>
         <p class="text-[0.8125rem] text-fg-muted">
           From the
@@ -26,30 +33,20 @@
 
       <nav class="tabs-scroll" aria-label="Kind of issue">
         <ul class="tabs">
-          <li>
-            <a
-              class="tab"
-              [class.tab-active]="category() === 'code'"
-              [routerLink]="[]"
-              [queryParams]="{ category: null, page: null, severity: null, ruleId: null }"
-              queryParamsHandling="merge"
-              [attr.aria-current]="category() === 'code' ? 'page' : null"
-              >Code issues
-              <span class="tabular-nums">{{ a.codeNewIssues + a.codeExistingIssues }}</span>
-            </a>
-          </li>
-          <li>
-            <a
-              class="tab"
-              [class.tab-active]="category() === 'advisories'"
-              [routerLink]="[]"
-              [queryParams]="{ category: 'advisories', page: null, severity: null, ruleId: null }"
-              queryParamsHandling="merge"
-              [attr.aria-current]="category() === 'advisories' ? 'page' : null"
-              >Advisories
-              <span class="tabular-nums">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
-            </a>
-          </li>
+          @for (tab of categoryTabs(); track tab.id) {
+            <li>
+              <a
+                class="tab"
+                [class.tab-active]="category() === tab.id"
+                [routerLink]="[]"
+                [queryParams]="{ category: tab.param, page: null, severity: null, ruleId: null }"
+                queryParamsHandling="merge"
+                [attr.aria-current]="category() === tab.id ? 'page' : null"
+                >{{ tab.label }}
+                <span class="tabular-nums">{{ tab.count }}</span>
+              </a>
+            </li>
+          }
         </ul>
       </nav>
 

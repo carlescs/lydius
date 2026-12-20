@@ -21,7 +21,8 @@ namespace Lydius.Rules.CSharp;
     "unsafe blocks and members, where pointer code is not bounds-checked.",
     HelpUri = "https://cwe.mitre.org/data/definitions/119.html",
     Group = "Security",
-    EnabledByDefault = false)]
+    EnabledByDefault = false,
+    IsSecurityHotspot = true)]
 public sealed class UnsafeCodeRule : ICSharpRule
 {
     private const string Message =

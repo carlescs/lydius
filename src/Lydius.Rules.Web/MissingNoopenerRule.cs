@@ -18,7 +18,8 @@ namespace Lydius.Rules.Web;
     Severity.Low,
     "Links and forms opening an absolute URL in a new tab without rel=\"noopener\" or rel=\"noreferrer\" (reverse tabnabbing).",
     HelpUri = "https://cwe.mitre.org/data/definitions/1022.html",
-    Group = "Security")]
+    Group = "Security",
+    IsSecurityHotspot = true)]
 public sealed class MissingNoopenerRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

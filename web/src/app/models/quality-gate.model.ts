@@ -6,8 +6,8 @@ export type QualityGateScope = 'New' | 'Open';
 /** How a quality gate condition matches finding severities. */
 export type QualityGateSeverityMatch = 'AtOrAbove' | 'Exact';
 
-/** What a quality gate condition counts: code issues, dependency advisories or both (ADR 0057). */
-export type QualityGateCategory = 'All' | 'Code' | 'Advisories';
+/** What a quality gate condition counts: code issues, security hotspots, dependency advisories or all (ADR 0057). */
+export type QualityGateCategory = 'All' | 'Code' | 'Hotspots' | 'Advisories';
 
 /** One threshold in a {@link QualityGatePolicy}. */
 export interface QualityGateCondition {
@@ -81,8 +81,9 @@ export const QUALITY_GATE_CATEGORIES: readonly {
   readonly label: string;
 }[] = [
   { value: 'Code', label: 'Code issues' },
+  { value: 'Hotspots', label: 'Security hotspots' },
   { value: 'Advisories', label: 'Dependency advisories' },
-  { value: 'All', label: 'Code and advisories' },
+  { value: 'All', label: 'All issues' },
 ];
 
 export const QUALITY_GATE_MATCHES: readonly {
@@ -193,9 +194,11 @@ export function describeQualityGateCondition(condition: QualityGateCondition): s
   const noun =
     condition.category === 'Code'
       ? 'code issues'
-      : condition.category === 'Advisories'
-        ? 'dependency advisories'
-        : 'issues';
+      : condition.category === 'Hotspots'
+        ? 'security hotspots'
+        : condition.category === 'Advisories'
+          ? 'dependency advisories'
+          : 'issues';
   return `${scope} ${severity} ${noun} ≤ ${condition.maxIssues}`;
 }
 
@@ -245,7 +248,7 @@ export function nextAvailableQualityGateCondition(
           maxIssues: 0,
         };
         // Conditions without a category count everything, as before: new ones pick a side.
-        for (const category of ['Code', 'Advisories'] as const) {
+        for (const category of ['Code', 'Hotspots', 'Advisories'] as const) {
           if (!used.has(conditionKey({ ...candidate, category }))) {
             return { ...candidate, category };
           }

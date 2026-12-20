@@ -203,6 +203,12 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                 b.Property<short>("GateStatus")
                     .HasColumnType("smallint");
 
+                b.Property<int>("HotspotExistingIssues")
+                    .HasColumnType("integer");
+
+                b.Property<int>("HotspotNewIssues")
+                    .HasColumnType("integer");
+
                 b.Property<string>("MergeRequestId")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
@@ -359,6 +365,9 @@ partial class LydiusDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(2000)");
 
                 b.Property<bool>("IsNew")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsSecurityHotspot")
                     .HasColumnType("boolean");
 
                 b.Property<short>("Kind")

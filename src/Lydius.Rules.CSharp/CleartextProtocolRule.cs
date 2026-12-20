@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "Unencrypted HTTP, FTP and Telnet URLs used for requests, and EnableSsl = false on SmtpClient and FtpWebRequest.",
     HelpUri = "https://cwe.mitre.org/data/definitions/319.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class CleartextProtocolRule : ICSharpRule
 {
     private static readonly string[] LocalSuffixes = [".localhost", ".local", ".example.com", ".test", ".invalid"];

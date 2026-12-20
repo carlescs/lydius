@@ -17,7 +17,8 @@ namespace Lydius.Rules.Java;
     Severity.Medium,
     "MD5, MD4, MD2 or SHA-1 used through MessageDigest, Commons Codec's DigestUtils or Guava's Hashing.",
     HelpUri = "https://cwe.mitre.org/data/definitions/327.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class WeakHashRule : IJavaRule
 {
     private static readonly HashSet<string> WeakAlgorithms = new(StringComparer.OrdinalIgnoreCase)
