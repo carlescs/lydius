@@ -193,8 +193,8 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         await client.PostAsJsonAsync("/api/auth/push/subscriptions", browser.Subscription("Browser"), ct);
 
         var (projectId, token) = await server.CreateProjectAsync($"advisory-push-{Guid.NewGuid():N}");
-        await UploadAsync(host, token, new AnalysisUploadRequest("1111111", "main", [], []));
-        var second = await UploadAsync(host, token, new AnalysisUploadRequest("2222222", "main", [Critical with { RuleId = "GHSA-xvch-5gv4-984h" }], []));
+        await UploadAsync(host, token, new AnalysisUploadRequest("main", "aaaaaaa1", [], []));
+        var second = await UploadAsync(host, token, new AnalysisUploadRequest("main", "bbbbbbb2", [Critical with { RuleId = "GHSA-xvch-5gv4-984h" }], []));
 
         // Wait for the gate-failed notification from the upload itself, then exercise the advisory-sync notification path.
         await WaitForAsync(push, browser.Endpoint, 1);
@@ -212,7 +212,9 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         var notification = payload.RootElement.GetProperty("notification");
         Assert.StartsWith("New vulnerability · ", notification.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.Contains("GHSA-xvch-5gv4-984h", notification.GetProperty("body").GetString(), StringComparison.Ordinal);
-        Assert.Equal($"/projects/{projectId}/analyses/{second.AnalysisId}", notification.GetProperty("data").GetProperty("url").GetString());
+        Assert.Equal(
+            $"/projects/{projectId}/analyses/{second.AnalysisId}",
+            notification.GetProperty("data").GetProperty("onActionClick").GetProperty("default").GetProperty("url").GetString());
         client.Dispose();
     }
 

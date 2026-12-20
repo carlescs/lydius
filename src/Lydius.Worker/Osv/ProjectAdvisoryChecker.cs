@@ -42,42 +42,36 @@ internal sealed partial class ProjectAdvisoryChecker(
         var serverStates = await ServerSettingsStore.RuleStatesAsync(db, ct);
         var serverGate = await ServerSettingsStore.QualityGateAsync(db, ct);
 
-        var candidates = await db.Projects
+        var branches = await db.Branches
             .AsNoTracking()
-            .Select(p => new
+            .Where(b => b.IsMain)
+            .Select(b => new
             {
-                Project = p,
-                MainBranch = p.Branches
-                    .Where(b => b.IsMain)
-                    .Select(b => new
+                b.Id,
+                b.Name,
+                Project = b.Project!,
+                Latest = db.Analyses
+                    .Where(a => a.BranchId == b.Id)
+                    .OrderByDescending(a => a.CreatedAt)
+                    .ThenByDescending(a => a.Id)
+                    .Select(a => new
                     {
-                        b.Id,
-                        b.Name,
-                        Latest = db.Analyses
-                            .Where(a => a.BranchId == b.Id)
-                            .OrderByDescending(a => a.CreatedAt)
-                            .ThenByDescending(a => a.Id)
-                            .Select(a => new
-                            {
-                                a.Id,
-                                a.DependencySnapshotId,
-                            })
-                            .FirstOrDefault(),
+                        a.Id,
+                        a.DependencySnapshotId,
                     })
                     .FirstOrDefault(),
             })
-            .Where(x => x.MainBranch != null && x.MainBranch.Latest != null && x.MainBranch.Latest.DependencySnapshotId != null)
             .ToListAsync(ct);
 
-        var active = candidates
-            .Where(x => IsScaEnabled(serverStates, x.Project.RuleStates))
+        var active = branches
+            .Where(x => x.Latest?.DependencySnapshotId is not null && IsScaEnabled(serverStates, x.Project.RuleStates))
             .ToList();
         if (active.Count == 0)
         {
             return ProjectCheckResult.Empty;
         }
 
-        var snapshotIds = active.Select(x => x.MainBranch!.Latest!.DependencySnapshotId!.Value).Distinct().ToList();
+        var snapshotIds = active.Select(x => x.Latest!.DependencySnapshotId!.Value).Distinct().ToList();
         var snapshots = await db.DependencySnapshots
             .AsNoTracking()
             .Where(s => snapshotIds.Contains(s.Id))
@@ -88,10 +82,9 @@ internal sealed partial class ProjectAdvisoryChecker(
         var newAdvisories = 0;
         var createdIds = new List<Guid>();
 
-        foreach (var item in active)
+        foreach (var branch in active)
         {
-            var project = item.Project;
-            var branch = item.MainBranch!;
+            var project = branch.Project;
             var latest = branch.Latest!;
             if (!snapshots.TryGetValue(latest.DependencySnapshotId!.Value, out var depsJson))
             {
