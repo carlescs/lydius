@@ -1,0 +1,240 @@
+<div class="relative flex min-h-0 flex-1 flex-col">
+  @if (!hasEdges()) {
+    <div class="border-b border-line bg-surface-muted/60 px-3 py-1.5 text-xs text-fg-muted">
+      No dependency edges recorded for this analysis yet. Re-scan with the latest CLI to populate
+      dependency arrows.
+    </div>
+  }
+  @if (mapStats().truncatedCount > 0) {
+    <div class="border-b border-line bg-surface-muted/60 px-3 py-1.5 text-xs text-fg-muted">
+      Showing top 500 most coupled types ({{ mapStats().truncatedCount }} lower-coupling types
+      omitted for clarity).
+    </div>
+  }
+
+  <div
+    #mapContainer
+    class="relative min-h-[420px] flex-1 overflow-hidden bg-surface select-none"
+    [class.min-h-[540px]]="!isFullscreen()"
+  >
+    <canvas
+      #mapCanvas
+      class="block size-full cursor-grab active:cursor-grabbing"
+      aria-label="Hierarchical architecture map"
+    ></canvas>
+
+    @if (mapStats().leafCount === 0) {
+      <div
+        class="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-sm text-fg-muted"
+      >
+        No matching modules or types to display.
+      </div>
+    }
+
+    <!-- Top-right zoom & fullscreen controls -->
+    <div
+      class="absolute top-3 right-3 flex items-center gap-1 rounded-md border border-line bg-surface/90 p-1 shadow-sm backdrop-blur-xs"
+    >
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Zoom in"
+        aria-label="Zoom in"
+        (click)="zoomIn()"
+      >
+        <app-icon name="plus" class="size-3.5" />
+      </button>
+      <span class="min-w-10 text-center text-xs font-medium text-fg-muted tabular-nums">
+        {{ zoomPercent() }}%
+      </span>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Zoom out"
+        aria-label="Zoom out"
+        (click)="zoomOut()"
+      >
+        <app-icon name="minus" class="size-3.5" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        title="Fit to screen"
+        aria-label="Fit to screen"
+        (click)="fitToScreen()"
+      >
+        <app-icon name="fit" class="size-3.5" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm h-7 px-2"
+        [title]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen'"
+        [attr.aria-label]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen'"
+        (click)="toggleFullscreen.emit()"
+      >
+        <app-icon [name]="isFullscreen() ? 'minimize' : 'maximize'" class="size-3.5" />
+      </button>
+    </div>
+
+    <!-- Bottom-left legend -->
+    <div
+      class="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-md border border-line bg-surface/90 px-2.5 py-1.5 text-xs text-fg-muted backdrop-blur-xs sm:max-w-md"
+      aria-label="Legend"
+    >
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-chart-within"></span> {{ healthLegend().within }}
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-chart-near"></span> {{ healthLegend().near }}
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-chart-over ring-1 ring-fg ring-offset-1"></span>
+          {{ healthLegend().over }}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>Dependencies flow left → right</span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-3 rounded-sm border-[1.5px] border-dashed border-chart-over"></span>
+          In a cycle
+        </span>
+        @if (inspector()) {
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-0.5 w-5 bg-primary"></span> Depends on
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-5 border-t-2 border-dashed border-fg-muted"></span> Used by
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- Selected node / container inspector -->
+    @if (inspector(); as i) {
+      <div
+        class="absolute top-14 right-3 bottom-3 flex w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border border-line bg-surface/95 shadow-md backdrop-blur-xs"
+        role="region"
+        aria-label="Selected component"
+      >
+        <div class="flex items-start justify-between gap-2 border-b border-line p-3">
+          <div class="min-w-0">
+            <div class="truncate text-sm font-semibold" [title]="i.node.fullName">
+              {{ i.node.label }}
+            </div>
+            <div class="truncate text-xs text-fg-muted" [title]="i.node.sublabel">
+              {{ i.node.sublabel }}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm h-6 px-1.5"
+            aria-label="Close inspector"
+            (click)="clearSelection()"
+          >
+            <app-icon name="close" class="size-3.5" />
+          </button>
+        </div>
+
+        <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-xs">
+          <dl class="grid grid-cols-3 gap-2">
+            <div>
+              <dt class="text-fg-muted" title="Afferent coupling: what depends on it">Ca</dt>
+              <dd class="font-semibold tabular-nums">{{ i.node.ca }}</dd>
+            </div>
+            <div>
+              <dt class="text-fg-muted" title="Efferent coupling: what it depends on">Ce</dt>
+              <dd class="font-semibold tabular-nums">{{ i.node.ce }}</dd>
+            </div>
+            <div>
+              <dt class="text-fg-muted">Instability</dt>
+              <dd class="font-semibold tabular-nums">{{ i.node.instability.toFixed(2) }}</dd>
+            </div>
+          </dl>
+
+          @if (i.node.extraLabel && i.node.extraValue) {
+            <div class="text-fg-muted">
+              {{ i.node.extraLabel }}:
+              <span class="font-medium text-fg">{{ i.node.extraValue }}</span>
+            </div>
+          }
+
+          @if (i.node.healthReason) {
+            <p
+              class="rounded border-l-2 px-2 py-1 text-fg"
+              [class.border-chart-over]="i.node.health === 'over'"
+              [class.border-chart-near]="i.node.health === 'near'"
+              [class.border-line]="i.node.health === 'within'"
+            >
+              {{ i.node.healthReason }}
+            </p>
+          }
+
+          @if (i.node.cycle !== undefined) {
+            <p class="rounded border-l-2 border-dashed border-chart-over px-2 py-1 text-fg">
+              In dependency cycle {{ i.node.cycle }}, with {{ i.cycleSize - 1 }} other
+              {{ granularity() === 'modules' ? 'module' : 'type'
+              }}{{ i.cycleSize - 1 === 1 ? '' : 's' }}: they depend on each other.
+            </p>
+          }
+
+          @for (
+            group of [
+              { title: 'Depends on', items: i.dependsOn, more: i.moreDependsOn },
+              { title: 'Used by', items: i.usedBy, more: i.moreUsedBy },
+            ];
+            track group.title
+          ) {
+            <section class="flex flex-col gap-1">
+              <h3 class="text-xs font-semibold text-fg-muted">
+                {{ group.title }} ({{ group.items.length + group.more }})
+              </h3>
+              @if (group.items.length === 0) {
+                <p class="text-fg-muted">Nothing outside this component.</p>
+              } @else {
+                <ul class="flex flex-col">
+                  @for (n of group.items; track n.id) {
+                    <li>
+                      <button
+                        type="button"
+                        class="flex w-full cursor-pointer items-center gap-1.5 truncate rounded px-1 py-0.5 text-left font-mono hover:bg-surface-muted"
+                        [title]="n.id"
+                        (click)="selectById(n.id)"
+                      >
+                        @if (n.inCycle) {
+                          <span
+                            class="size-2 shrink-0 rounded-full border border-dashed border-chart-over"
+                            aria-label="Same cycle"
+                          ></span>
+                        }
+                        <span class="truncate">{{ n.label }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+                @if (group.more > 0) {
+                  <p class="text-fg-muted">and {{ group.more }} more</p>
+                }
+              }
+            </section>
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 border-t border-line p-3 text-xs">
+          <button type="button" class="btn btn-sm" (click)="zoomToNode(i.node)">Zoom to fit</button>
+          <button type="button" class="btn btn-sm" (click)="searchFor.emit(i.node.label)">
+            Show in the tables
+          </button>
+          @if (i.node.filePath && projectId() && analysisId()) {
+            <a
+              [routerLink]="['/projects', projectId(), 'analyses', analysisId()]"
+              [queryParams]="{ tab: 'findings', q: i.node.filePath }"
+              [title]="i.node.filePath + ':' + i.node.line"
+              >Findings in {{ i.node.filePath.split('/').pop() }}</a
+            >
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
