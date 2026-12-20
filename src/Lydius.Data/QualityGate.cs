@@ -141,8 +141,13 @@ public static class QualityGate
             var condition = conditions[0];
             var scope = ScopeLabel(condition.Scope);
             var severity = SeverityLabel(condition.Severity, condition.Match);
-            var plural = condition.Category == QualityGateCategory.Advisories ? "dependency advisories" : "issues";
-            var noun = condition.Category == QualityGateCategory.Code ? "code issues" : plural;
+            var noun = condition.Category switch
+            {
+                QualityGateCategory.Code => "code issues",
+                QualityGateCategory.Advisories => "dependency advisories",
+                QualityGateCategory.Hotspots => "security hotspots",
+                _ => "issues",
+            };
             return condition.MaxIssues == 0
                 ? $"No {scope} {severity} {noun}."
                 : string.Create(CultureInfo.InvariantCulture, $"Within limit: max {condition.MaxIssues} {scope} {severity} {Noun(condition.Category, condition.MaxIssues)}.");
@@ -158,6 +163,8 @@ public static class QualityGate
         (QualityGateCategory.Code, false) => "code issues",
         (QualityGateCategory.Advisories, true) => "dependency advisory",
         (QualityGateCategory.Advisories, false) => "dependency advisories",
+        (QualityGateCategory.Hotspots, true) => "security hotspot",
+        (QualityGateCategory.Hotspots, false) => "security hotspots",
         (_, true) => "issue",
         _ => "issues",
     };

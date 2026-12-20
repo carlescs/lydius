@@ -17,7 +17,8 @@ namespace Lydius.Rules.Web;
     Severity.Low,
     "href, src, action and formaction attributes holding javascript: URLs (inline script, blocked by a strict CSP).",
     HelpUri = "https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/javascript",
-    Group = "Security")]
+    Group = "Security",
+    IsSecurityHotspot = true)]
 public sealed class JavaScriptUrlRule : IHtmlRule
 {
     private static readonly string[] UrlAttributes = ["href", "src", "action", "formaction", "data"];

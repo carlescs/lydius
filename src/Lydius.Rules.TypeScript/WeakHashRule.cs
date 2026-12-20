@@ -16,7 +16,8 @@ namespace Lydius.Rules.TypeScript;
     Severity.Medium,
     "MD5, MD4 or SHA-1 used through crypto.createHash, createHmac or crypto.subtle.digest.",
     HelpUri = "https://cwe.mitre.org/data/definitions/327.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class WeakHashRule : ITypeScriptRule
 {
     private static readonly HashSet<string> WeakAlgorithms = new(StringComparer.OrdinalIgnoreCase)

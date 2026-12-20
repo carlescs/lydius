@@ -19,7 +19,8 @@ namespace Lydius.Rules.Web;
     Severity.Low,
     "Same-origin <iframe>s whose sandbox allows both allow-scripts and allow-same-origin, which lets the frame remove its sandbox.",
     HelpUri = "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox",
-    Group = "Security")]
+    Group = "Security",
+    IsSecurityHotspot = true)]
 public sealed class IneffectiveSandboxRule : IHtmlRule
 {
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)

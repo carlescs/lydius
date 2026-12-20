@@ -60,6 +60,7 @@ public static class RuleMetadata
             Group = Named<string>(rule, nameof(LydiusRuleAttribute.Group)) is { } group && !string.IsNullOrWhiteSpace(group) ? group.Trim() : null,
             Parameters = [.. data.Where(a => Is<RuleParameterAttribute>(a)).Select(ReadParameter)],
             EnabledByDefault = NamedValue(rule, nameof(LydiusRuleAttribute.EnabledByDefault)) is not false,
+            IsSecurityHotspot = NamedValue(rule, nameof(LydiusRuleAttribute.IsSecurityHotspot)) is true,
         };
     }
 

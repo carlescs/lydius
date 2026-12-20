@@ -20,6 +20,7 @@ import {
 import { AnalysesService } from '../../services/analyses.service';
 import { ArchitectureGraphCanvasComponent } from './architecture-graph-canvas.component';
 import { ArchitectureMainSequenceComponent } from './architecture-main-sequence.component';
+import { ArchitectureMapComponent } from './architecture-map.component';
 import {
   ArchitectureTreemapComponent,
   TreemapColorMetric,
@@ -28,6 +29,7 @@ import {
 
 const VIEWS: readonly { readonly id: ArchitectureView; readonly label: string }[] = [
   { id: 'graph', label: 'Dependency graph' },
+  { id: 'map', label: 'Architecture map' },
   { id: 'main-sequence', label: 'Main sequence' },
   { id: 'treemap', label: 'Treemap' },
 ];
@@ -35,6 +37,7 @@ const VIEWS: readonly { readonly id: ArchitectureView; readonly label: string }[
 /**
  * Interactive D3 architecture diagrams for an analysis (ADR 0068, 0071):
  * - the module or type dependency graph, with its dependency cycles;
+ * - a SonarQube-inspired hierarchical architecture map (left-to-right layered containers);
  * - the main sequence (instability against abstractness) of the modules;
  * - a treemap of modules and their types, coloured against the project's limits.
  *
@@ -47,6 +50,7 @@ const VIEWS: readonly { readonly id: ArchitectureView; readonly label: string }[
     SkeletonComponent,
     LoadErrorComponent,
     ArchitectureGraphCanvasComponent,
+    ArchitectureMapComponent,
     ArchitectureMainSequenceComponent,
     ArchitectureTreemapComponent,
   ],
@@ -75,6 +79,7 @@ export class ArchitectureDiagramsComponent {
 
   protected readonly filterToMatches = signal(false);
   protected readonly showAllLabels = signal(false);
+  protected readonly showAllEdges = signal(false);
   protected readonly treemapSizeBy = signal<TreemapSizeMetric>('methods');
   protected readonly treemapColorBy = signal<TreemapColorMetric>('health');
   protected readonly isFullscreen = signal(false);

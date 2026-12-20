@@ -33,4 +33,9 @@ public sealed record RuleDefinition(
     /// false, a project runs it only once it turns it on (ADR 0069).
     /// </summary>
     public bool EnabledByDefault { get; init; } = true;
+
+    /// <summary>
+    /// Whether findings of this rule are security hotspots (<see cref="LydiusRuleAttribute.IsSecurityHotspot"/>).
+    /// </summary>
+    public bool IsSecurityHotspot { get; init; }
 }

@@ -25,18 +25,21 @@ public enum QualityGateSeverityMatch
     Exact = 1,
 }
 
-/// <summary>Which issues a quality gate condition counts: code issues, dependency advisories or both.</summary>
+/// <summary>Which issues a quality gate condition counts: code issues, security hotspots, dependency advisories or all.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<QualityGateCategory>))]
 public enum QualityGateCategory
 {
-    /// <summary>Code issues and dependency advisories together (how conditions worked before the split).</summary>
+    /// <summary>Code issues, security hotspots and dependency advisories together (how conditions worked before the split).</summary>
     All = 0,
 
-    /// <summary>Code issues: findings of the analyzer rules and secrets.</summary>
+    /// <summary>Code issues: findings of the analyzer rules and secrets that are not security hotspots.</summary>
     Code = 1,
 
     /// <summary>Dependency advisories: vulnerable packages found by SCA.</summary>
     Advisories = 2,
+
+    /// <summary>Security hotspots: findings of rules that mark security-sensitive code for review.</summary>
+    Hotspots = 3,
 }
 
 /// <summary>One threshold in a <see cref="QualityGatePolicy"/>.</summary>

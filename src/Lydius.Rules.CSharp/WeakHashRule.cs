@@ -15,7 +15,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "MD5 and SHA-1, which are broken for security purposes.",
     HelpUri = "https://cwe.mitre.org/data/definitions/328.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class WeakHashRule : ICSharpRule
 {
     private const string Crypto = "System.Security.Cryptography.";

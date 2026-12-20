@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "Unix file modes for other users and Windows access rules for Everyone.",
     HelpUri = "https://cwe.mitre.org/data/definitions/732.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class WorldAccessibleFileRule : ICSharpRule
 {
     private static readonly string[] AccessRules =
