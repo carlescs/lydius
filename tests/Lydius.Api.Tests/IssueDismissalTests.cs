@@ -14,7 +14,7 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly UploadedFinding WeakHash = Finding("csharp/weak-hash", Severity.Medium, "src/Hash.cs");
+    private static readonly UploadedFinding WeakHash = Finding("csharp/use-after-dispose", Severity.Medium, "src/Hash.cs");
     private static readonly UploadedFinding SqlInjection = Finding("csharp/sql-injection", Severity.High, "src/Orders.cs");
 
     [Fact]

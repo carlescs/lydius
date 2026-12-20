@@ -95,12 +95,15 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
             ]));
         await UploadAsync(token, "main", "a1a1a1a");
 
+        var fp1 = Fingerprint.Compute("csharp/weak-hash", "src/A.cs", null, "MD5").Value;
+        var fp2 = Fingerprint.Compute("csharp/insecure-random", "src/B.cs", null, "Random").Value;
+
         // A new security hotspot counts toward Hotspots (within limit of 1), not Code.
         var hotspotOnly = await UploadAsync(
             token,
             "main",
             "b2b2b2b",
-            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, "fp-hs-1", null, IsSecurityHotspot: true));
+            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, fp1, null, IsSecurityHotspot: true));
         Assert.Equal(GateStatus.Passed, hotspotOnly.Gate);
         Assert.Equal((1, 1), (hotspotOnly.NewIssues, hotspotOnly.HotspotNewIssues));
 
@@ -109,8 +112,8 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
             token,
             "main",
             "c3c3c3c",
-            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, "fp-hs-1", null, IsSecurityHotspot: true),
-            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, Severity.Medium, "Random", "src/B.cs", 2, "fp-hs-2", null, IsSecurityHotspot: true));
+            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, fp1, null, IsSecurityHotspot: true),
+            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, Severity.Medium, "Random", "src/B.cs", 2, fp2, null, IsSecurityHotspot: true));
         Assert.Equal(GateStatus.Failed, twoHotspots.Gate);
         Assert.Equal("1 new medium or higher security hotspot (max 1).", twoHotspots.GateReason);
         Assert.Equal((1, 1), (twoHotspots.NewIssues, twoHotspots.HotspotNewIssues));
