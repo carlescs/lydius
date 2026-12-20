@@ -15,6 +15,7 @@ import { ColumnChartComponent } from '../../../../components/charts/column-chart
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { IssueTypePanelsComponent } from '../../../../components/issue-type-panels/issue-type-panels.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
@@ -51,6 +52,7 @@ import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
     GateBadgeComponent,
     GateVerdictComponent,
     IconComponent,
+    IssueTypePanelsComponent,
     InfiniteScrollFooterComponent,
     InfiniteVirtualScrollDirective,
     ShortShaPipe,

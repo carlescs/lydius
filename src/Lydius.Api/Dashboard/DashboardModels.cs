@@ -9,6 +9,16 @@ namespace Lydius.Api.Dashboard;
 
 // Read models for the dashboard. They are API-only (the CLI never sees them).
 
+/// <summary>Fixed and dismissed counts for one finding category.</summary>
+public sealed record CategoryCounts(int Fixed, int Dismissed);
+
+/// <summary>Per-category fixed and dismissed counts for an analysis.</summary>
+public sealed record CategoryBreakdown(
+    CategoryCounts Code,
+    CategoryCounts CodeSmells,
+    CategoryCounts Hotspots,
+    CategoryCounts Advisories);
+
 /// <param name="MergeRequestId">The merge (pull) request the scan was for; null for branch scans.</param>
 /// <param name="TargetBranch">That request's target branch.</param>
 /// <param name="NewIssues">New issues, not counting dismissed ones (ADR 0033).</param>
@@ -24,6 +34,7 @@ namespace Lydius.Api.Dashboard;
 /// <param name="HotspotExistingIssues">Of <paramref name="ExistingIssues"/>, the security hotspots.</param>
 /// <param name="CodeSmellNewIssues">Of <paramref name="NewIssues"/>, the code smells.</param>
 /// <param name="CodeSmellExistingIssues">Of <paramref name="ExistingIssues"/>, the code smells.</param>
+/// <param name="Breakdown">Per-category fixed and dismissed counts, populated on detail endpoints.</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -49,7 +60,8 @@ public sealed record AnalysisSummary(
     int HotspotNewIssues = 0,
     int HotspotExistingIssues = 0,
     int CodeSmellNewIssues = 0,
-    int CodeSmellExistingIssues = 0)
+    int CodeSmellExistingIssues = 0,
+    CategoryBreakdown? Breakdown = null)
 {
     /// <summary>Code issues (everything but dependency advisories, security hotspots and code smells) that are new.</summary>
     public int CodeNewIssues => NewIssues - AdvisoryNewIssues - HotspotNewIssues - CodeSmellNewIssues;

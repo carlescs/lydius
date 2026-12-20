@@ -12,6 +12,7 @@ import { Params, Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { IssueTypePanelsComponent } from '../../../../components/issue-type-panels/issue-type-panels.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import {
@@ -96,6 +97,7 @@ type AnalysisTab =
     RouterLink,
     GateVerdictComponent,
     IconComponent,
+    IssueTypePanelsComponent,
     PageHeaderComponent,
     SegmentedBarComponent,
     ShortShaPipe,
@@ -160,7 +162,7 @@ export class AnalysisPageComponent {
    * The tab without `?tab=`: where the blocking issues are when the gate failed, else code smells, hotspots or
    * advisories when there are no code issues.
    */
-  private readonly defaultTab = computed<AnalysisTab>(() => {
+  protected readonly defaultTab = computed<AnalysisTab>(() => {
     const a = this.detail.hasValue() ? this.detail.value().analysis : null;
     if (a && hasBlockingIssues(a)) return blockingTab(a);
     if (a && a.codeNewIssues + a.codeExistingIssues === 0) {

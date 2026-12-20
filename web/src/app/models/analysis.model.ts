@@ -56,6 +56,22 @@ export interface AnalysisSummary {
    * it passed, missing for analyses uploaded before the server kept them.
    */
   readonly gateFailures?: readonly GateFailure[] | null;
+  /** Per-category fixed and dismissed counts, populated on detail endpoints. */
+  readonly breakdown?: CategoryBreakdown | null;
+}
+
+/** Fixed and dismissed counts for one finding category. */
+export interface CategoryCounts {
+  readonly fixed: number;
+  readonly dismissed: number;
+}
+
+/** Per-category fixed and dismissed counts for an analysis. */
+export interface CategoryBreakdown {
+  readonly code: CategoryCounts;
+  readonly codeSmells: CategoryCounts;
+  readonly hotspots: CategoryCounts;
+  readonly advisories: CategoryCounts;
 }
 
 /** An issue condition of the quality gate that an analysis failed. */

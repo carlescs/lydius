@@ -108,7 +108,9 @@ describe('AnalysisPageComponent', () => {
     expect(element.querySelector('h1 + p a')?.getAttribute('href')).toBe(
       '/projects/p1/analyses/a1',
     );
-    expect(element.textContent).not.toContain('Dismissed');
+    expect(element.querySelector('[data-testid="analysis-counts"]')?.textContent).not.toContain(
+      'dismissed',
+    );
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('New');
@@ -119,7 +121,7 @@ describe('AnalysisPageComponent', () => {
     );
   });
 
-  it('counts dismissed issues on their own', async () => {
+  it('counts dismissed issues per category in the panels', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
@@ -127,21 +129,30 @@ describe('AnalysisPageComponent', () => {
     TestBed.tick();
     http.expectOne('/api/analyses/a2').flush({
       ...detail,
-      analysis: { ...detail.analysis, newIssues: 0, dismissedIssues: 2 },
+      analysis: {
+        ...detail.analysis,
+        newIssues: 0,
+        dismissedIssues: 2,
+        breakdown: {
+          code: { fixed: 0, dismissed: 2 },
+          codeSmells: { fixed: 0, dismissed: 0 },
+          hotspots: { fixed: 0, dismissed: 0 },
+          advisories: { fixed: 0, dismissed: 0 },
+        },
+      },
     });
     await settle();
     http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(page);
     await fixture.whenStable();
 
-    const stats = (fixture.nativeElement as HTMLElement).querySelector(
-      '[data-testid="analysis-stats"]',
+    const codePanel = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="panel-code"]',
     )!;
-    const dismissed = [...stats.querySelectorAll('a.metric-tile')].find((t) =>
+    const dismissedLink = [...codePanel.querySelectorAll('a')].find((t) =>
       t.textContent?.includes('Dismissed'),
     );
-    expect(dismissed?.textContent).toContain('2');
-    expect(dismissed?.textContent).toContain('Not counted');
-    expect(dismissed?.getAttribute('href')).toBe('/?dismissed=only');
+    expect(dismissedLink?.textContent).toContain('2');
+    expect(dismissedLink?.getAttribute('href')).toBe('/?dismissed=only');
   });
 
   it('names and links the merge request a scan was for', async () => {
@@ -605,13 +616,10 @@ describe('AnalysisPageComponent', () => {
   it('links each count to the list behind it, and each finding to its page with the filter', async () => {
     const element = (await render({ severity: 'Critical' })).nativeElement as HTMLElement;
 
-    const tiles = [...element.querySelectorAll('[data-testid="analysis-stats"] a.metric-tile')];
-    // Advisories at zero get no tile.
-    expect(tiles.map((t) => t.getAttribute('href'))).toEqual([
-      '/?newOnly=true',
-      '/',
-      '/?tab=fixed',
-    ]);
+    const panels = [...element.querySelectorAll('[data-testid="issue-type-panels"] section')];
+    expect(panels.length).toBe(4);
+    const codeLinks = [...panels[0].querySelectorAll('a')].map((t) => t.getAttribute('href'));
+    expect(codeLinks).toEqual(['/', '/', '/?newOnly=true', '/', '/?tab=fixed', '/?dismissed=only']);
     const finding = element.querySelector('app-findings-table tbody a');
     expect(finding?.getAttribute('href')).toBe(
       '/projects/p1/analyses/a2/findings/1?severity=Critical',

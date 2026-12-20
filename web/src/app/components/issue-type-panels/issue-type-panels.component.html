@@ -1,0 +1,85 @@
+<div class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="issue-type-panels">
+  @for (panel of panels(); track panel.id) {
+    <section
+      class="hover:border-line-strong flex flex-col gap-2.5 rounded-lg border border-line bg-surface-muted px-4 py-3 transition-colors"
+      [attr.data-testid]="'panel-' + panel.id"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <a
+          class="inline-flex items-center gap-2 text-sm font-medium text-fg no-underline transition-colors hover:text-primary hover:no-underline"
+          [routerLink]="baseLink()"
+          [queryParams]="tabParams(panel.tab)"
+        >
+          <app-icon [name]="panel.icon" class="size-4 text-fg-muted" />
+          <span>{{ panel.label }}</span>
+        </a>
+        <a
+          class="text-2xl leading-none font-semibold tabular-nums no-underline hover:underline"
+          [class]="
+            panel.total > 0 ? (panel.newCount > 0 ? 'text-danger' : 'text-fg') : 'text-fg-muted'
+          "
+          [routerLink]="baseLink()"
+          [queryParams]="tabParams(panel.tab)"
+          [attr.aria-label]="panel.label + ' total: ' + panel.total"
+        >
+          {{ panel.total }}
+        </a>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2 border-t border-line/60 pt-2">
+        <a
+          class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
+          [routerLink]="baseLink()"
+          [queryParams]="tabParams(panel.tab, { newOnly: true })"
+        >
+          <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">New</span>
+          <span
+            class="text-sm font-semibold tabular-nums"
+            [class]="panel.newCount > 0 ? 'text-danger' : 'text-fg-muted'"
+          >
+            {{ panel.newCount }}
+          </span>
+        </a>
+        <a
+          class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
+          [routerLink]="baseLink()"
+          [queryParams]="existingParams(panel.tab)"
+        >
+          <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">Existing</span>
+          <span
+            class="text-sm font-semibold tabular-nums"
+            [class]="panel.existingCount > 0 ? 'text-fg' : 'text-fg-muted'"
+          >
+            {{ panel.existingCount }}
+          </span>
+        </a>
+        <a
+          class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
+          [routerLink]="baseLink()"
+          [queryParams]="tabParams('fixed')"
+        >
+          <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">Fixed</span>
+          <span
+            class="text-sm font-semibold tabular-nums"
+            [class]="panel.fixedCount > 0 ? 'text-success' : 'text-fg-muted'"
+          >
+            {{ panel.fixedCount }}
+          </span>
+        </a>
+        <a
+          class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
+          [routerLink]="baseLink()"
+          [queryParams]="tabParams(panel.tab, { dismissed: 'only' })"
+        >
+          <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">Dismissed</span>
+          <span
+            class="text-sm font-semibold tabular-nums"
+            [class]="panel.dismissedCount > 0 ? 'text-fg' : 'text-fg-muted'"
+          >
+            {{ panel.dismissedCount }}
+          </span>
+        </a>
+      </div>
+    </section>
+  }
+</div>

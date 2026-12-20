@@ -124,15 +124,17 @@ describe('MergeRequestPageComponent', () => {
     );
 
     // The other counts open the whole list, not the blocking issues the failed analysis opens on.
-    const tiles = [
-      ...element.querySelectorAll<HTMLAnchorElement>(
-        '[data-testid="merge-request-stats"] a.metric-tile',
-      ),
-    ].map((a) => a.getAttribute('href'));
-    expect(tiles).toEqual([
+    const codePanel = element.querySelector('[data-testid="panel-code"]')!;
+    const codeLinks = [...codePanel.querySelectorAll<HTMLAnchorElement>('a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(codeLinks).toEqual([
+      '/projects/p1/analyses/a2?tab=findings',
+      '/projects/p1/analyses/a2?tab=findings',
       '/projects/p1/analyses/a2?tab=findings&newOnly=true',
       '/projects/p1/analyses/a2?tab=findings&blocking=false',
       '/projects/p1/analyses/a2?tab=fixed',
+      '/projects/p1/analyses/a2?tab=findings&dismissed=only',
     ]);
   });
 
@@ -142,22 +144,30 @@ describe('MergeRequestPageComponent', () => {
       advisoryNewIssues: 2,
       advisoryExistingIssues: 3,
       dismissedIssues: 4,
+      breakdown: {
+        code: { fixed: 0, dismissed: 4 },
+        codeSmells: { fixed: 0, dismissed: 0 },
+        hotspots: { fixed: 0, dismissed: 0 },
+        advisories: { fixed: 0, dismissed: 0 },
+      },
     };
     const fixture = await render([], { ...mr, latestAnalysis: latest });
     const element = fixture.nativeElement as HTMLElement;
 
-    const tiles = [
-      ...element.querySelectorAll<HTMLAnchorElement>(
-        '[data-testid="merge-request-stats"] a.metric-tile',
-      ),
-    ];
-    const advisories = tiles.find((a) => a.textContent?.includes('Dependency advisories'));
-    expect(advisories?.textContent).toContain('5');
-    expect(advisories?.textContent).toContain('2 new');
-    expect(advisories?.getAttribute('href')).toBe(
+    const advisories = element.querySelector('[data-testid="panel-advisories"]')!;
+    expect(advisories.textContent).toContain('Vulnerabilities');
+    expect(advisories.textContent).toContain('5');
+    expect(advisories.textContent).toContain('2');
+    const advExisting = [...advisories.querySelectorAll<HTMLAnchorElement>('a')].find((a) =>
+      a.textContent?.includes('Existing'),
+    );
+    expect(advExisting?.getAttribute('href')).toBe(
       '/projects/p1/analyses/a2?tab=advisories&blocking=false',
     );
-    const dismissed = tiles.find((a) => a.textContent?.includes('Dismissed'));
+    const codePanel = element.querySelector('[data-testid="panel-code"]')!;
+    const dismissed = [...codePanel.querySelectorAll<HTMLAnchorElement>('a')].find((a) =>
+      a.textContent?.includes('Dismissed'),
+    );
     expect(dismissed?.textContent).toContain('4');
     expect(dismissed?.getAttribute('href')).toBe(
       '/projects/p1/analyses/a2?tab=findings&dismissed=only',
