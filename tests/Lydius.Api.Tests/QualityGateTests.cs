@@ -122,7 +122,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         Assert.Equal((1, 1), (twoHotspots.ExistingIssues, twoHotspots.HotspotExistingIssues));
 
         // Listing hotspots vs code issues separates them.
-        using var reader = server.CreateClient();
+        using var reader = server.CreateClient(LydiusTestServer.AdminKey);
         var hotspotsPage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=true", Ct))!;
         Assert.Equal(3, hotspotsPage.Total);
         var codePage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=false", Ct))!;
