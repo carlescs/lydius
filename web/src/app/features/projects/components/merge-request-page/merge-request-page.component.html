@@ -76,6 +76,14 @@
               ><span class="text-fg-muted"> fixed</span></a
             >
           }
+          @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'hotspots', blocking: blocking }"
+              ><b class="text-fg">{{
+                (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0)
+              }}</b
+              ><span class="text-fg-muted"> hotspots</span></a
+            >
+          }
           @if (advisories(latest) > 0) {
             <a [routerLink]="analysisLink" [queryParams]="{ tab: 'advisories', blocking: blocking }"
               ><b class="text-fg">{{ advisories(latest) }}</b
@@ -114,6 +122,23 @@
               <span class="metric-value" [class.text-success]="latest.fixedIssues > 0">{{
                 latest.fixedIssues
               }}</span>
+            </a>
+          }
+          @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
+            <a
+              class="metric-tile"
+              [routerLink]="analysisLink"
+              [queryParams]="{ tab: 'hotspots', blocking: blocking }"
+            >
+              <span class="metric-label">Security hotspots</span>
+              <span class="metric-value">{{
+                (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0)
+              }}</span>
+              @if ((latest.hotspotNewIssues ?? 0) > 0) {
+                <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
+                  >{{ latest.hotspotNewIssues }} new</span
+                >
+              }
             </a>
           }
           @if (advisories(latest) > 0) {

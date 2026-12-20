@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "SuppressModelStateInvalidFilter = true, ModelValidatorProviders.Clear(), [ValidateInput(false)] and [AllowHtml].",
     HelpUri = "https://cwe.mitre.org/data/definitions/20.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class InputValidationDisabledRule : ICSharpRule
 {
     private const string ApiBehaviorOptions = "Microsoft.AspNetCore.Mvc.ApiBehaviorOptions";

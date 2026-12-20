@@ -20,6 +20,8 @@ public interface ISecretRule
     /// <summary>What was found, for messages ("GitHub token"); the rule's title unless it says more.</summary>
     string Subject => RuleMetadata.Of(GetType()).Name;
 
+    bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
+
     Regex Pattern { get; }
 
     /// <summary>Cheap pre-filter: the pattern runs only on files containing one of these (case-insensitive).</summary>
@@ -47,4 +49,5 @@ public sealed record SecretRule(
     Regex Pattern,
     IReadOnlyList<string> Keywords,
     double MinEntropy = 0,
-    bool IsGeneric = false) : ISecretRule;
+    bool IsGeneric = false,
+    bool IsSecurityHotspot = false) : ISecretRule;

@@ -64,6 +64,7 @@ export class AnalysesService {
           blocking,
           page,
           kinds,
+          hotspot,
           q,
           sort,
           groupBy,
@@ -80,6 +81,7 @@ export class AnalysesService {
         if (sort) params['sort'] = sort;
         if (severity) params['severity'] = severity;
         if (kinds?.length) params['kind'] = kinds;
+        if (hotspot !== undefined) params['hotspot'] = hotspot;
         if (ruleId) params['ruleId'] = ruleId;
         if (newOnly) params['newOnly'] = true;
         if (blocking) params['blocking'] = true;

@@ -8,7 +8,7 @@ namespace Lydius.Core.Contracts;
 /// </summary>
 /// <param name="Scope">New issues only, or every open issue.</param>
 /// <param name="Severities">The severities the condition counted, its <see cref="QualityGateSeverityMatch"/> resolved.</param>
-/// <param name="Category">Code issues, dependency advisories or both.</param>
+/// <param name="Category">Code issues, security hotspots, dependency advisories or all.</param>
 /// <param name="Count">How many issues it counted.</param>
 /// <param name="MaxIssues">How many it allowed.</param>
 public sealed record GateFailure(

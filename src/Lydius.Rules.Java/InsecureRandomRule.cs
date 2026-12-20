@@ -20,7 +20,8 @@ namespace Lydius.Rules.Java;
     Severity.Medium,
     "java.util.Random, ThreadLocalRandom, Math.random() or RandomStringUtils used to make tokens, passwords, keys, salts or codes.",
     HelpUri = "https://cwe.mitre.org/data/definitions/338.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class InsecureRandomRule : IJavaRule
 {
     private static readonly HashSet<string> NextMethods = new(StringComparer.Ordinal)

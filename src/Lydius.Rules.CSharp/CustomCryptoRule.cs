@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "Classes deriving from HashAlgorithm, SymmetricAlgorithm, AsymmetricAlgorithm or KeyedHashAlgorithm.",
     HelpUri = "https://cwe.mitre.org/data/definitions/327.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class CustomCryptoRule : ICSharpRule
 {
     private static readonly string[] Algorithms =

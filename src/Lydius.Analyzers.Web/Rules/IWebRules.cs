@@ -21,6 +21,8 @@ public interface IHtmlRule
     /// <summary>Usually the CWE entry, or the WCAG criterion.</summary>
     Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
 
+    bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
+
     IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct);
 }
 
@@ -37,6 +39,8 @@ public interface ICssRule
 
     /// <summary>Usually the CWE entry, or the specification.</summary>
     Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
+
+    bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
 
     IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct);
 }

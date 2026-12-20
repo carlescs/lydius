@@ -80,6 +80,14 @@
             ><span class="text-fg-muted"> fixed</span></a
           >
         }
+        @if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) {
+          <a [routerLink]="[]" [queryParams]="tabParams('hotspots')"
+            ><b class="text-fg">{{
+              (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0)
+            }}</b
+            ><span class="text-fg-muted"> hotspots</span></a
+          >
+        }
         @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
           <a [routerLink]="[]" [queryParams]="tabParams('advisories')"
             ><b class="text-fg">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</b
@@ -118,6 +126,19 @@
             <span class="metric-value" [class.text-success]="a.fixedIssues > 0">{{
               a.fixedIssues
             }}</span>
+          </a>
+        }
+        @if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) {
+          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('hotspots')">
+            <span class="metric-label">Security hotspots</span>
+            <span class="metric-value">{{
+              (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0)
+            }}</span>
+            @if ((a.hotspotNewIssues ?? 0) > 0) {
+              <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
+                >{{ a.hotspotNewIssues }} new</span
+              >
+            }
           </a>
         }
         @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
@@ -173,7 +194,9 @@
                       ? a.fixedIssues
                       : link.id === 'advisories'
                         ? a.advisoryNewIssues + a.advisoryExistingIssues
-                        : a.codeNewIssues + a.codeExistingIssues
+                        : link.id === 'hotspots'
+                          ? (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0)
+                          : a.codeNewIssues + a.codeExistingIssues
                   }}</span>
                 }
               </a>
@@ -235,7 +258,9 @@
           {{
             currentTab() === 'advisories'
               ? 'No vulnerable dependencies. Nothing to update here.'
-              : 'No findings. Nothing to fix here.'
+              : currentTab() === 'hotspots'
+                ? 'No security hotspots. Nothing to review here.'
+                : 'No findings. Nothing to fix here.'
           }}
         </p>
       } @else {

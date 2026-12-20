@@ -84,22 +84,27 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             return hash;
         }
 
-        var findingRecords = findings.Select(f => new FindingRecord
+        var findingRecords = findings.Select(f =>
         {
-            Fingerprint = f.Fingerprint.ToLowerInvariant(),
-            RuleId = f.RuleId,
-            Kind = f.Kind,
-            Severity = f.Severity,
-            FilePath = f.FilePath,
-            Line = f.Line,
-            EndLine = f.EndLine,
-            SnippetStartLine = f.Snippet?.StartLine,
-            SnippetHash = InternBlob(f.Snippet?.Text),
-            DependencyPathsHash = InternBlob(DependencyPathsJson.Serialize(f.DependencyPaths)),
-            ComplexityHash = InternBlob(ComplexityJson.Serialize(f.Complexity)),
-            Message = Truncate(f.Message),
-            HelpUri = StoredHelpUri(f),
-            IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
+            var isHotspot = f.Kind != FindingKind.Sca && (rules.Find(f.RuleId)?.IsSecurityHotspot ?? f.IsSecurityHotspot);
+            return new FindingRecord
+            {
+                Fingerprint = f.Fingerprint.ToLowerInvariant(),
+                RuleId = f.RuleId,
+                Kind = f.Kind,
+                IsSecurityHotspot = isHotspot,
+                Severity = f.Severity,
+                FilePath = f.FilePath,
+                Line = f.Line,
+                EndLine = f.EndLine,
+                SnippetStartLine = f.Snippet?.StartLine,
+                SnippetHash = InternBlob(f.Snippet?.Text),
+                DependencyPathsHash = InternBlob(DependencyPathsJson.Serialize(f.DependencyPaths)),
+                ComplexityHash = InternBlob(ComplexityJson.Serialize(f.Complexity)),
+                Message = Truncate(f.Message),
+                HelpUri = StoredHelpUri(f),
+                IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
+            };
         }).ToList();
 
         var coverageExclusions = new PathExclusions([.. project.AnalysisExclusions, .. project.CoverageExclusions]);
@@ -139,11 +144,18 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
         var dismissed = await IssueLifecycle.UpdateAsync(
             db, project.Id, branch.Id, analysis.Id, current.Keys.ToHashSet(StringComparer.Ordinal), gone => SuspendedAsync(gone, scope, ct), ct);
-        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.Kind == FindingKind.Sca)));
+        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(
+            newFingerprints.Contains(c.Key),
+            c.Value.Severity,
+            dismissed.Contains(c.Key),
+            c.Value.Kind == FindingKind.Sca,
+            c.Value.Kind != FindingKind.Sca && (rules.Find(c.Value.RuleId)?.IsSecurityHotspot ?? c.Value.IsSecurityHotspot))));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
         analysis.AdvisoryNewIssues = counts.AdvisoryNew;
         analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
+        analysis.HotspotNewIssues = counts.HotspotNew;
+        analysis.HotspotExistingIssues = counts.HotspotExisting;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
         (analysis.GateStatus, analysis.GateReason, analysis.GateFailures) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
@@ -200,7 +212,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             coverageTotals,
             analysis.AdvisoryNewIssues,
             analysis.AdvisoryExistingIssues,
-            architectureSummary);
+            architectureSummary,
+            analysis.HotspotNewIssues,
+            analysis.HotspotExistingIssues);
     }
 
     /// <summary>

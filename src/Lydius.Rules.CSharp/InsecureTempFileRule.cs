@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "Path.GetTempFileName, whose predictable file names other users can guess or pre-create.",
     HelpUri = "https://cwe.mitre.org/data/definitions/377.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class InsecureTempFileRule : ICSharpRule
 {
     public IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct)

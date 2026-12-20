@@ -13,8 +13,15 @@
     @if (analysis(); as a) {
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 class="mb-0 break-words">
-          Open {{ category() === 'advisories' ? 'dependency advisories' : 'issues' }} of
-          {{ a.branchName }}
+          Open
+          {{
+            category() === 'advisories'
+              ? 'dependency advisories'
+              : category() === 'hotspots'
+                ? 'security hotspots'
+                : 'issues'
+          }}
+          of {{ a.branchName }}
         </h2>
         <p class="text-[0.8125rem] text-fg-muted">
           From the
@@ -36,6 +43,20 @@
               [attr.aria-current]="category() === 'code' ? 'page' : null"
               >Code issues
               <span class="tabular-nums">{{ a.codeNewIssues + a.codeExistingIssues }}</span>
+            </a>
+          </li>
+          <li>
+            <a
+              class="tab"
+              [class.tab-active]="category() === 'hotspots'"
+              [routerLink]="[]"
+              [queryParams]="{ category: 'hotspots', page: null, severity: null, ruleId: null }"
+              queryParamsHandling="merge"
+              [attr.aria-current]="category() === 'hotspots' ? 'page' : null"
+              >Security hotspots
+              <span class="tabular-nums">{{
+                (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0)
+              }}</span>
             </a>
           </li>
           <li>

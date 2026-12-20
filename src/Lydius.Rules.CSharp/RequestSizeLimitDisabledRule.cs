@@ -19,7 +19,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "[DisableRequestSizeLimit], MaxRequestBodySize = null, [RequestSizeLimit(long.MaxValue)] and unbounded FormOptions.MultipartBodyLengthLimit.",
     HelpUri = "https://cwe.mitre.org/data/definitions/770.html",
-    Group = "Security configuration")]
+    Group = "Security configuration",
+    IsSecurityHotspot = true)]
 public sealed class RequestSizeLimitDisabledRule : ICSharpRule
 {
     private const long UnboundedThreshold = int.MaxValue;

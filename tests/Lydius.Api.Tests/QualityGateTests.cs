@@ -83,6 +83,48 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     [Fact]
+    public async Task Conditions_count_security_hotspots_separately_from_code_issues()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        await SetProjectGateAsync(
+            projectId,
+            new QualityGatePolicy(
+            [
+                new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
+                new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.AtOrAbove, 1, QualityGateCategory.Hotspots),
+            ]));
+        await UploadAsync(token, "main", "a1a1a1a");
+
+        // A new security hotspot counts toward Hotspots (within limit of 1), not Code.
+        var hotspotOnly = await UploadAsync(
+            token,
+            "main",
+            "b2b2b2b",
+            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, "fp-hs-1", null, IsSecurityHotspot: true));
+        Assert.Equal(GateStatus.Passed, hotspotOnly.Gate);
+        Assert.Equal((1, 1), (hotspotOnly.NewIssues, hotspotOnly.HotspotNewIssues));
+
+        // A second new security hotspot fails the Hotspots condition.
+        var twoHotspots = await UploadAsync(
+            token,
+            "main",
+            "c3c3c3c",
+            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, "fp-hs-1", null, IsSecurityHotspot: true),
+            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, Severity.Medium, "Random", "src/B.cs", 2, "fp-hs-2", null, IsSecurityHotspot: true));
+        Assert.Equal(GateStatus.Failed, twoHotspots.Gate);
+        Assert.Equal("1 new medium or higher security hotspot (max 1).", twoHotspots.GateReason);
+        Assert.Equal((1, 1), (twoHotspots.NewIssues, twoHotspots.HotspotNewIssues));
+        Assert.Equal((1, 1), (twoHotspots.ExistingIssues, twoHotspots.HotspotExistingIssues));
+
+        // Listing hotspots vs code issues separates them.
+        using var reader = server.CreateClient();
+        var hotspotsPage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=true", Ct))!;
+        Assert.Equal(2, hotspotsPage.Total);
+        var codePage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=false", Ct))!;
+        Assert.Equal(0, codePage.Total);
+    }
+
+    [Fact]
     public async Task Lists_the_blocking_issues_of_the_conditions_an_analysis_failed()
     {
         var (projectId, token) = await server.CreateProjectAsync();

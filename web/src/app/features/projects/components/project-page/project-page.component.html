@@ -127,6 +127,36 @@
                   />
                 </div>
               }
+              @let hotspots = (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
+              @if (hotspots > 0) {
+                <div class="border-t border-line pt-4">
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3
+                      class="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] font-normal text-fg-muted"
+                    >
+                      Security hotspots
+                      <span class="font-semibold text-fg tabular-nums">{{ hotspots }}</span>
+                      @if ((latest.hotspotNewIssues ?? 0) > 0) {
+                        <span class="font-medium text-danger tabular-nums"
+                          >· {{ latest.hotspotNewIssues }} new</span
+                        >
+                      }
+                      @if ((latest.hotspotExistingIssues ?? 0) > 0) {
+                        <span class="tabular-nums"
+                          >· {{ latest.hotspotExistingIssues }} existing</span
+                        >
+                      }
+                    </h3>
+                    <a
+                      class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+                      [routerLink]="['/projects', detail.id, 'issues']"
+                      [queryParams]="{ branch: branchParam(), category: 'hotspots' }"
+                      >All {{ hotspots }} hotspots
+                      <app-icon name="chevron-right" class="size-4"
+                    /></a>
+                  </div>
+                </div>
+              }
               @let advisories = latest.advisoryNewIssues + latest.advisoryExistingIssues;
               <div class="border-t border-line pt-4">
                 <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

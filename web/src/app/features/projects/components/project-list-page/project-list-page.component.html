@@ -182,6 +182,21 @@
                               >+{{ latest.codeNewIssues }} new</span
                             >
                           }
+                          @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
+                            <span
+                              class="text-xs font-medium text-fg-muted tabular-nums"
+                              [title]="
+                                (latest.hotspotNewIssues ?? 0) +
+                                ' new and ' +
+                                (latest.hotspotExistingIssues ?? 0) +
+                                ' existing security hotspots'
+                              "
+                              >{{
+                                (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0)
+                              }}
+                              hotspots</span
+                            >
+                          }
                           @if (latest.advisoryNewIssues + latest.advisoryExistingIssues > 0) {
                             <span
                               class="text-xs font-medium text-fg-muted tabular-nums"

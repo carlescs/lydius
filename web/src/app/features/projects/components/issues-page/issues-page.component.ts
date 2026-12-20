@@ -19,6 +19,7 @@ import {
   DismissedFilter,
   FindingCategory,
   FindingFilter,
+  hotspotOf,
   kindsOf,
   listQueryParams,
   toFindingGroupBy,
@@ -33,7 +34,7 @@ import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toCategory = (value: unknown): FindingCategory =>
-  value === 'advisories' ? 'advisories' : 'code';
+  value === 'advisories' ? 'advisories' : value === 'hotspots' ? 'hotspots' : 'code';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
@@ -100,6 +101,7 @@ export class IssuesPageComponent {
 
   protected readonly filter = computed<FindingFilter>(() => ({
     kinds: kindsOf(this.category()),
+    hotspot: hotspotOf(this.category()),
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),

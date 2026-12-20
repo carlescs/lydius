@@ -15,6 +15,9 @@ public sealed class FindingRecord
 
     public FindingKind Kind { get; set; }
 
+    /// <summary>True when the finding's rule marks security-sensitive code for review rather than a definite code issue.</summary>
+    public bool IsSecurityHotspot { get; set; }
+
     public Severity Severity { get; set; }
 
     public required string FilePath { get; set; }
