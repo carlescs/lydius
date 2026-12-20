@@ -193,8 +193,8 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         await client.PostAsJsonAsync("/api/auth/push/subscriptions", browser.Subscription("Browser"), ct);
 
         var (projectId, token) = await server.CreateProjectAsync($"advisory-push-{Guid.NewGuid():N}");
-        await UploadAsync(host, token, new AnalysisUploadRequest("1111111", "main", []));
-        var second = await UploadAsync(host, token, new AnalysisUploadRequest("2222222", "main", [Critical with { RuleId = "GHSA-xvch-5gv4-984h" }]));
+        await UploadAsync(host, token, new AnalysisUploadRequest("1111111", "main", [], []));
+        var second = await UploadAsync(host, token, new AnalysisUploadRequest("2222222", "main", [Critical with { RuleId = "GHSA-xvch-5gv4-984h" }], []));
 
         // Wait for the gate-failed notification from the upload itself, then exercise the advisory-sync notification path.
         await WaitForAsync(push, browser.Endpoint, 1);

@@ -143,7 +143,7 @@ internal sealed partial class ProjectAdvisoryChecker(
                 .Select(f => (f.Fingerprint, f.Severity, f.Message))
                 .ToHashSet();
             var newSet = newEcoFindings
-                .Select(f => (f.Fingerprint.ToLowerInvariant(), f.Severity, Truncate(f.Message)))
+                .Select(f => (f.Fingerprint.Value.ToLowerInvariant(), f.Severity, Truncate(f.Message)))
                 .ToHashSet();
             if (existingSet.SetEquals(newSet))
             {
@@ -327,7 +327,7 @@ internal sealed partial class ProjectAdvisoryChecker(
 
         foreach (var f in newEcoFindings)
         {
-            Track(f.Fingerprint.ToLowerInvariant(), f.Severity, true);
+            Track(f.Fingerprint.Value.ToLowerInvariant(), f.Severity, true);
         }
 
         var currentKeys = current.Keys.ToArray();
@@ -379,7 +379,7 @@ internal sealed partial class ProjectAdvisoryChecker(
 
         foreach (var f in newEcoFindings)
         {
-            var fp = f.Fingerprint.ToLowerInvariant();
+            var fp = f.Fingerprint.Value.ToLowerInvariant();
             findingRecords.Add(new FindingRecord
             {
                 Fingerprint = fp,
@@ -438,7 +438,7 @@ internal sealed partial class ProjectAdvisoryChecker(
         db.ChangeTracker.Clear();
 
         var newEcoAdvisoryCount = newEcoFindings
-            .Select(f => f.Fingerprint.ToLowerInvariant())
+            .Select(f => f.Fingerprint.Value.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal)
             .Count(fp => newFingerprints.Contains(fp) && !dismissed.Contains(fp));
 
