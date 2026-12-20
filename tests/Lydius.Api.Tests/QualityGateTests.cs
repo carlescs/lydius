@@ -132,7 +132,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     [Fact]
     public async Task Quality_gate_can_gate_code_smells_independently_from_code_issues()
     {
-        var (projectId, token) = await CreateProjectAsync();
+        var (projectId, token) = await server.CreateProjectAsync();
         await SetProjectGateAsync(
             projectId,
             new QualityGatePolicy(

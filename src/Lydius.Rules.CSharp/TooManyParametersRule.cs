@@ -68,25 +68,9 @@ public sealed class TooManyParametersRule(RuleParameters? parameters = null) : I
             return true;
         }
 
-        if (model.GetDeclaredSymbol(method, ct) is IMethodSymbol symbol && ImplementsInterface(symbol))
+        if (model.GetDeclaredSymbol(method, ct) is IMethodSymbol symbol && MethodSymbols.ImplementsInterface(symbol))
         {
             return true;
-        }
-
-        return false;
-    }
-
-    private static bool ImplementsInterface(IMethodSymbol method)
-    {
-        foreach (var iface in method.ContainingType.AllInterfaces)
-        {
-            foreach (var member in iface.GetMembers().OfType<IMethodSymbol>())
-            {
-                if (SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(member), method))
-                {
-                    return true;
-                }
-            }
         }
 
         return false;
