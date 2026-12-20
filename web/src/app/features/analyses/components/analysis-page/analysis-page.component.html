@@ -50,7 +50,7 @@
 
     <!-- The verdict leads; the counts behind it follow, the ones at zero left out. -->
     <div
-      class="grid items-start gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+      class="grid items-stretch gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
       data-testid="analysis-stats"
     >
       <app-gate-verdict
@@ -107,82 +107,12 @@
           >
         }
       </p>
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 max-sm:hidden">
-        <a
-          class="metric-tile"
-          [routerLink]="[]"
-          [queryParams]="tabParams('findings', { newOnly: true })"
-        >
-          <span class="metric-label">New issues</span>
-          <span class="metric-value" [class.text-danger]="a.codeNewIssues > 0">{{
-            a.codeNewIssues
-          }}</span>
-        </a>
-        <a
-          class="metric-tile"
-          [routerLink]="[]"
-          [queryParams]="tabParams('findings', { blocking: blockingParams() ? false : null })"
-        >
-          <span class="metric-label">Existing issues</span>
-          <span class="metric-value">{{ a.codeExistingIssues }}</span>
-        </a>
-        @if (a.fixedIssues > 0 || a.baselineAnalysisId) {
-          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('fixed')">
-            <span class="metric-label">Fixed</span>
-            <span class="metric-value" [class.text-success]="a.fixedIssues > 0">{{
-              a.fixedIssues
-            }}</span>
-          </a>
-        }
-        @let codeSmellNew = a.codeSmellNewIssues ?? 0;
-        @let codeSmellTotal = codeSmellNew + (a.codeSmellExistingIssues ?? 0);
-        @if (codeSmellTotal > 0) {
-          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('code-smells')">
-            <span class="metric-label">Code smells</span>
-            <span class="metric-value">{{ codeSmellTotal }}</span>
-            @if (codeSmellNew > 0) {
-              <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
-                >{{ codeSmellNew }} new</span
-              >
-            }
-          </a>
-        }
-        @let hotspotNew = a.hotspotNewIssues ?? 0;
-        @let hotspotTotal = hotspotNew + (a.hotspotExistingIssues ?? 0);
-        @if (hotspotTotal > 0) {
-          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('hotspots')">
-            <span class="metric-label">Security hotspots</span>
-            <span class="metric-value">{{ hotspotTotal }}</span>
-            @if (hotspotNew > 0) {
-              <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
-                >{{ hotspotNew }} new</span
-              >
-            }
-          </a>
-        }
-        @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
-          <a class="metric-tile" [routerLink]="[]" [queryParams]="tabParams('advisories')">
-            <span class="metric-label">Dependency advisories</span>
-            <span class="metric-value">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</span>
-            @if (a.advisoryNewIssues > 0) {
-              <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
-                >{{ a.advisoryNewIssues }} new</span
-              >
-            }
-          </a>
-        }
-        @if (a.dismissedIssues > 0) {
-          <a
-            class="metric-tile"
-            [routerLink]="[]"
-            [queryParams]="tabParams('findings', { dismissed: 'only' })"
-          >
-            <span class="metric-label">Dismissed</span>
-            <span class="metric-value">{{ a.dismissedIssues }}</span>
-            <span class="text-[0.8125rem] text-fg-muted">Not counted</span>
-          </a>
-        }
-      </div>
+      <app-issue-type-panels
+        class="max-sm:hidden"
+        [analysis]="a"
+        [defaultTab]="defaultTab()"
+        [blocking]="blockingParams() ? false : null"
+      />
     </div>
 
     <nav class="tabs-scroll mt-2" aria-label="Analysis">

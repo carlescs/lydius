@@ -1,19 +1,28 @@
-<ng-content select="[verdictHeading]" />
-<p
-  class="flex items-center gap-2 text-2xl font-semibold"
-  [class]="passed() ? 'text-success' : 'text-danger'"
->
-  <app-icon [name]="passed() ? 'check-circle' : 'warning'" class="size-6 shrink-0" />
-  Gate {{ passed() ? 'passed' : 'failed' }}
-</p>
-<p class="text-sm text-pretty">{{ analysis().gateReason }}</p>
+<div class="flex flex-col gap-1.5">
+  @if (framed()) {
+    <span class="text-[0.6875rem] font-medium tracking-wider text-fg-muted uppercase"
+      >Quality gate</span
+    >
+  }
+  <ng-content select="[verdictHeading]" />
+  <p
+    class="flex items-center gap-2 text-2xl font-semibold"
+    [class]="passed() ? 'text-success' : 'text-danger'"
+  >
+    <app-icon [name]="passed() ? 'check-circle' : 'warning'" class="size-6 shrink-0" />
+    Gate {{ passed() ? 'passed' : 'failed' }}
+  </p>
+  <p class="text-sm text-pretty text-fg-muted">{{ analysis().gateReason }}</p>
+</div>
 @if (showBlocking()) {
-  <a
-    class="btn btn-danger mt-1 self-start"
-    [routerLink]="analysisLink()"
-    [queryParams]="blockingParams()"
-    data-testid="blocking-link"
-    >{{ blockingLabel() }} <app-icon name="chevron-right" class="-mr-1 size-4"
-  /></a>
+  <div class="mt-auto pt-3">
+    <a
+      class="btn btn-danger"
+      [routerLink]="analysisLink()"
+      [queryParams]="blockingParams()"
+      data-testid="blocking-link"
+      >{{ blockingLabel() }} <app-icon name="chevron-right" class="-mr-1 size-4"
+    /></a>
+  </div>
 }
 <ng-content />

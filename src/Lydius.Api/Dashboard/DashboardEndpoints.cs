@@ -367,6 +367,7 @@ internal static class DashboardEndpoints
         Guid id,
         string mergeRequestId,
         LydiusDbContext db,
+        IRuleRegistry rules,
         CancellationToken ct)
     {
         var runs = await db.Analyses
@@ -381,6 +382,20 @@ internal static class DashboardEndpoints
         }
 
         var latest = runs[0];
+        var latestScope = await db.Analyses
+            .AsNoTracking()
+            .Where(a => a.Id == latest.Id)
+            .Select(a => new
+            {
+                Analysis = a,
+                a.Branch!.Project!.RuleStates,
+                a.Branch.Project.AnalysisExclusions,
+            })
+            .SingleAsync(ct);
+        latest = latest with
+        {
+            Breakdown = await BreakdownOfAsync(latestScope.Analysis, latestScope.RuleStates, latestScope.AnalysisExclusions, db, rules, ct),
+        };
         return Results.Ok(new MergeRequestSummary(
             mergeRequestId,
             latest.BranchName,
@@ -434,7 +449,7 @@ internal static class DashboardEndpoints
         return Results.Ok(new PagedResult<AnalysisSummary>(items, await query.CountAsync(ct), pageNumber, size));
     }
 
-    private static async Task<IResult> GetAnalysisAsync(Guid id, LydiusDbContext db, CancellationToken ct)
+    private static async Task<IResult> GetAnalysisAsync(Guid id, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
     {
         var detail = await db.Analyses
             .AsNoTracking()
@@ -445,6 +460,8 @@ internal static class DashboardEndpoints
                 BranchName = a.Branch!.Name,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
+                a.Branch.Project.RuleStates,
+                a.Branch.Project.AnalysisExclusions,
                 Baseline = db.Analyses
                     .Where(b => b.Id == a.BaselineAnalysisId)
                     .Select(b => new { BranchName = b.Branch!.Name, b.CommitSha })
@@ -452,11 +469,101 @@ internal static class DashboardEndpoints
             })
             .SingleOrDefaultAsync(ct);
 
-        return detail is null
-            ? Results.NotFound()
-            : Results.Ok(new AnalysisDetail(
-                SummaryOf(detail.Analysis, detail.BranchName),
-                detail.ProjectId, detail.ProjectName, detail.Baseline?.BranchName, detail.Baseline?.CommitSha));
+        if (detail is null)
+        {
+            return Results.NotFound();
+        }
+
+        var breakdown = await BreakdownOfAsync(detail.Analysis, detail.RuleStates, detail.AnalysisExclusions, db, rules, ct);
+        return Results.Ok(new AnalysisDetail(
+            SummaryOf(detail.Analysis, detail.BranchName) with { Breakdown = breakdown },
+            detail.ProjectId, detail.ProjectName, detail.Baseline?.BranchName, detail.Baseline?.CommitSha));
+    }
+
+    private static async Task<CategoryBreakdown> BreakdownOfAsync(
+        Analysis a,
+        string? projectRuleStates,
+        string? analysisExclusions,
+        LydiusDbContext db,
+        IRuleRegistry rules,
+        CancellationToken ct)
+    {
+        int codeFixed = 0, codeSmellFixed = 0, hotspotFixed = 0, advisoryFixed = 0;
+        if (a.FixedIssues > 0 && a.BaselineAnalysisId is { } baselineId)
+        {
+            var serverStates = await ServerSettingsStore.RuleStatesAsync(db, ct);
+            var scope = new AnalysisScope(RuleSelection.DisabledRules(rules, serverStates, projectRuleStates), analysisExclusions);
+            var fixedRows = await db.Findings
+                .AsNoTracking()
+                .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == a.Id && c.Fingerprint == f.Fingerprint))
+                .Select(f => new { f.Fingerprint, f.Kind, f.RuleId, f.FilePath, f.IsSecurityHotspot, f.IsCodeSmell })
+                .ToListAsync(ct);
+            foreach (var g in fixedRows
+                .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
+                .GroupBy(f => f.Fingerprint, StringComparer.Ordinal))
+            {
+                if (g.Any(r => r.Kind == FindingKind.Sca))
+                {
+                    advisoryFixed++;
+                }
+                else if (g.Any(r => r.IsSecurityHotspot))
+                {
+                    hotspotFixed++;
+                }
+                else if (g.Any(r => r.IsCodeSmell))
+                {
+                    codeSmellFixed++;
+                }
+                else
+                {
+                    codeFixed++;
+                }
+            }
+        }
+
+        int codeDismissed = 0, codeSmellDismissed = 0, hotspotDismissed = 0, advisoryDismissed = 0;
+        if (a.DismissedIssues > 0)
+        {
+            var dismissedRows = await db.Findings
+                .AsNoTracking()
+                .Where(f => f.AnalysisId == a.Id
+                    && db.Issues.Any(i => i.BranchId == a.BranchId && i.Fingerprint == f.Fingerprint
+                        && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix)))
+                .Select(f => new
+                {
+                    f.Fingerprint,
+                    IsAdvisory = f.Kind == FindingKind.Sca,
+                    IsHotspot = f.Kind != FindingKind.Sca && f.IsSecurityHotspot,
+                    IsCodeSmell = f.Kind != FindingKind.Sca && !f.IsSecurityHotspot && f.IsCodeSmell,
+                })
+                .Distinct()
+                .ToListAsync(ct);
+            foreach (var g in dismissedRows.GroupBy(r => r.Fingerprint, StringComparer.Ordinal))
+            {
+                if (g.Any(r => r.IsAdvisory))
+                {
+                    advisoryDismissed++;
+                }
+                else if (g.Any(r => r.IsHotspot))
+                {
+                    hotspotDismissed++;
+                }
+                else if (g.Any(r => r.IsCodeSmell))
+                {
+                    codeSmellDismissed++;
+                }
+                else
+                {
+                    codeDismissed++;
+                }
+            }
+        }
+
+        return new CategoryBreakdown(
+            new CategoryCounts(codeFixed, codeDismissed),
+            new CategoryCounts(codeSmellFixed, codeSmellDismissed),
+            new CategoryCounts(hotspotFixed, hotspotDismissed),
+            new CategoryCounts(advisoryFixed, advisoryDismissed));
     }
 
     /// <summary>The findings a list shows: the blocking ones, or the counted and dismissed ones the filter asks for.</summary>

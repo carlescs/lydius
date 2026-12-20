@@ -41,7 +41,7 @@
       @let blocking = hasBlocking(latest) ? false : null;
       <!-- The verdict of the latest run leads; the counts behind it follow, the ones at zero left out. -->
       <div
-        class="grid items-start gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+        class="grid items-stretch gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
         data-testid="merge-request-stats"
       >
         <app-gate-verdict [analysis]="latest" [analysisLink]="analysisLink" [framed]="true">
@@ -107,83 +107,12 @@
             >
           }
         </p>
-        <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 max-sm:hidden">
-          <a
-            class="metric-tile"
-            [routerLink]="analysisLink"
-            [queryParams]="{ tab: 'findings', newOnly: true }"
-          >
-            <span class="metric-label">New issues</span>
-            <span class="metric-value" [class.text-danger]="latest.codeNewIssues > 0">{{
-              latest.codeNewIssues
-            }}</span>
-          </a>
-          <a
-            class="metric-tile"
-            [routerLink]="analysisLink"
-            [queryParams]="{ tab: 'findings', blocking: blocking }"
-          >
-            <span class="metric-label">Existing issues</span>
-            <span class="metric-value">{{ latest.codeExistingIssues }}</span>
-          </a>
-          @if (latest.fixedIssues > 0 || latest.baselineAnalysisId) {
-            <a class="metric-tile" [routerLink]="analysisLink" [queryParams]="{ tab: 'fixed' }">
-              <span class="metric-label">Fixed</span>
-              <span class="metric-value" [class.text-success]="latest.fixedIssues > 0">{{
-                latest.fixedIssues
-              }}</span>
-            </a>
-          }
-          @let mrCodeSmells =
-            (latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0);
-          @if (mrCodeSmells > 0) {
-            <a
-              class="metric-tile"
-              [routerLink]="analysisLink"
-              [queryParams]="{ tab: 'code-smells', blocking: blocking }"
-            >
-              <span class="metric-label">Code smells</span>
-              <span class="metric-value">{{ mrCodeSmells }}</span>
-            </a>
-          }
-          @let mrHotspots = (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
-          @if (mrHotspots > 0) {
-            <a
-              class="metric-tile"
-              [routerLink]="analysisLink"
-              [queryParams]="{ tab: 'hotspots', blocking: blocking }"
-            >
-              <span class="metric-label">Security hotspots</span>
-              <span class="metric-value">{{ mrHotspots }}</span>
-            </a>
-          }
-          @if (advisories(latest) > 0) {
-            <a
-              class="metric-tile"
-              [routerLink]="analysisLink"
-              [queryParams]="{ tab: 'advisories', blocking: blocking }"
-            >
-              <span class="metric-label">Dependency advisories</span>
-              <span class="metric-value">{{ advisories(latest) }}</span>
-              @if (latest.advisoryNewIssues > 0) {
-                <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
-                  >{{ latest.advisoryNewIssues }} new</span
-                >
-              }
-            </a>
-          }
-          @if (latest.dismissedIssues > 0) {
-            <a
-              class="metric-tile"
-              [routerLink]="analysisLink"
-              [queryParams]="{ tab: 'findings', dismissed: 'only' }"
-            >
-              <span class="metric-label">Dismissed</span>
-              <span class="metric-value">{{ latest.dismissedIssues }}</span>
-              <span class="text-[0.8125rem] text-fg-muted">Not counted</span>
-            </a>
-          }
-        </div>
+        <app-issue-type-panels
+          class="max-sm:hidden"
+          [analysis]="latest"
+          [baseLink]="analysisLink"
+          [blocking]="blocking"
+        />
       </div>
 
       @if (trend.value(); as points) {
