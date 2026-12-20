@@ -9,14 +9,25 @@ export function trendColumns(
   points: readonly TrendPoint[],
   locale: string,
 ): ColumnDatum[] {
-  return points.map(({ analysis, severities }) => ({
-    key: analysis.id,
-    label: formatDate(analysis.createdAt, 'MMM d', locale),
-    title: `${formatDate(analysis.createdAt, 'medium', locale)} · ${analysis.commitSha.slice(0, 7)}`,
-    note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.codeNewIssues} new, ${analysis.fixedIssues} fixed`,
-    values: Object.fromEntries(severities.map((s) => [s.severity, s.count])),
-    link: ['/projects', projectId, 'analyses', analysis.id],
-  }));
+  return points.map(
+    ({ analysis, severities, advisorySeverities, hotspotSeverities, codeSmellSeverities }) => {
+      const values: Record<string, number> = {};
+      for (const list of [severities, codeSmellSeverities, hotspotSeverities, advisorySeverities]) {
+        if (!list) continue;
+        for (const s of list) {
+          values[s.severity] = (values[s.severity] ?? 0) + s.count;
+        }
+      }
+      return {
+        key: analysis.id,
+        label: formatDate(analysis.createdAt, 'MMM d', locale),
+        title: `${formatDate(analysis.createdAt, 'medium', locale)} · ${analysis.commitSha.slice(0, 7)}`,
+        note: `Quality gate ${analysis.gate === 'Passed' ? '✓ passed' : '✕ failed'} · ${analysis.newIssues} new, ${analysis.fixedIssues} fixed`,
+        values,
+        link: ['/projects', projectId, 'analyses', analysis.id],
+      };
+    },
+  );
 }
 
 /** Points of the line-coverage chart: the analyses of a trend that uploaded coverage. */

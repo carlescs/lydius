@@ -298,40 +298,77 @@
               }
             </p>
           } @else {
-            <ul
-              class="flex flex-col divide-y divide-line border-y border-line"
-              aria-label="Failing projects"
-            >
+            <ul class="flex flex-col gap-3" aria-label="Failing projects">
               @for (row of v.failingProjects; track row.project.id) {
-                <li class="flex items-start justify-between gap-3 py-2.5">
-                  <div class="min-w-0">
-                    <a
-                      class="font-medium break-words"
-                      [routerLink]="['/projects', row.project.id]"
-                      >{{ row.project.name }}</a
-                    >
-                    <!-- The analysis opens on the issues that fail its gate (ADR 0070). -->
-                    <p class="text-sm break-words">
+                <li
+                  class="flex flex-col gap-2.5 rounded-lg border border-line bg-surface-muted/50 p-3.5"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
                       <a
-                        class="text-danger no-underline hover:underline"
-                        [routerLink]="['/projects', row.project.id, 'analyses', row.analysis.id]"
-                        >{{ row.analysis.gateReason || 'Quality gate failed' }}</a
+                        class="font-semibold break-words"
+                        [routerLink]="['/projects', row.project.id]"
+                        >{{ row.project.name }}</a
                       >
-                    </p>
-                    <p class="sub">
-                      {{ row.analysis.createdAt | when }} ·
-                      <code>{{ row.analysis.commitSha | shortSha }}</code>
-                    </p>
+                      <!-- The analysis opens on the issues that fail its gate (ADR 0070). -->
+                      <p class="mt-0.5 text-sm break-words">
+                        <a
+                          class="text-danger no-underline hover:underline"
+                          [routerLink]="['/projects', row.project.id, 'analyses', row.analysis.id]"
+                          >{{ row.analysis.gateReason || 'Quality gate failed' }}</a
+                        >
+                      </p>
+                      <p class="sub mt-0.5">
+                        {{ row.analysis.createdAt | when }} ·
+                        <code>{{ row.analysis.commitSha | shortSha }}</code>
+                      </p>
+                    </div>
+                    <div class="flex w-28 shrink-0 flex-col items-end gap-1">
+                      <span class="text-sm font-semibold tabular-nums"
+                        >{{ format(row.open) }} open</span
+                      >
+                      @if (row.open > 0) {
+                        <app-segmented-bar
+                          class="w-full"
+                          variant="thin"
+                          [parts]="row.parts"
+                          [label]="'Open findings of ' + row.project.name + ' by severity'"
+                        />
+                      }
+                    </div>
                   </div>
-                  <div class="flex w-28 shrink-0 flex-col items-end gap-1">
-                    <span class="text-sm font-semibold tabular-nums">{{ row.open }} open</span>
-                    @if (row.open > 0) {
-                      <app-segmented-bar
-                        class="w-full"
-                        variant="thin"
-                        [parts]="row.parts"
-                        [label]="'Open issues of ' + row.project.name + ' by severity'"
-                      />
+                  <div
+                    class="grid grid-cols-1 gap-1.5 border-t border-line/70 pt-2.5 sm:grid-cols-2"
+                  >
+                    @for (m of row.metrics; track m.id) {
+                      <a
+                        class="flex min-w-0 items-center justify-between gap-1.5 rounded-md bg-surface/60 px-2 py-1.5 no-underline transition-colors hover:bg-surface hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        [routerLink]="['/projects', row.project.id, 'analyses', row.analysis.id]"
+                        [queryParams]="{ tab: m.tab }"
+                      >
+                        <span class="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted">
+                          <app-icon [name]="m.icon" class="size-3.5 shrink-0" />
+                          <span class="truncate">{{ m.label }}</span>
+                        </span>
+                        <span class="flex shrink-0 items-baseline gap-1">
+                          @if (m.newCount > 0) {
+                            <span class="text-[0.6875rem] font-medium text-danger tabular-nums">
+                              +{{ format(m.newCount) }} new
+                            </span>
+                          }
+                          <span
+                            class="min-w-[1.5ch] text-right text-sm font-semibold tabular-nums"
+                            [class.text-fg-muted]="m.open === 0"
+                            [style.color]="
+                              m.open > 0
+                                ? 'color-mix(in srgb, ' + m.tone + ' 65%, var(--color-fg))'
+                                : null
+                            "
+                          >
+                            {{ format(m.open) }}
+                          </span>
+                        </span>
+                      </a>
                     }
                   </div>
                 </li>
