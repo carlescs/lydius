@@ -271,6 +271,11 @@
                             >Security hotspot</span
                           >
                         }
+                        @if (rule.isCodeSmell) {
+                          <span class="badge bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                            >Code smell</span
+                          >
+                        }
                       </div>
                       <div class="sub md:hidden">{{ rule.description }}</div>
                       @for (parameter of rule.parameters; track parameter.name) {

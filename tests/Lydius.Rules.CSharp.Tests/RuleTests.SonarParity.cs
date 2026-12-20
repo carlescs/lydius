@@ -224,6 +224,39 @@ public sealed partial class RuleTests
         // Empty database passwords
         ("csharp/empty-database-password", """class C { string M() => "Server=db.prod.internal;Database=app;User Id=sa;Password=;"; }"""),
         ("csharp/empty-database-password", """class C { string M() => "Data Source=10.0.0.5;Uid=root;Pwd="; }"""),
+
+        // Code smells
+        ("csharp/empty-statement", """class C { void M(bool b) { if (b); System.Console.WriteLine(); } }"""),
+        ("csharp/empty-statement", """class C { void M() { ; } }"""),
+
+        ("csharp/redundant-boolean-literal", """class C { bool M(bool x) => x == true; }"""),
+        ("csharp/redundant-boolean-literal", """class C { bool M(bool x) => x || false; }"""),
+        ("csharp/redundant-boolean-literal", """class C { bool M(bool x) => x ? true : false; }"""),
+
+        ("csharp/collapsible-if", """class C { void M(bool a, bool b) { if (a) { if (b) { System.Console.WriteLine(); } } } }"""),
+        ("csharp/collapsible-if", """class C { void M(bool a, bool b) { if (a) if (b) System.Console.WriteLine(); } }"""),
+
+        ("csharp/inverted-boolean-check", """class C { bool M(int a, int b) => !(a == b); }"""),
+        ("csharp/inverted-boolean-check", """class C { bool M(int a, int b) => !(a < b); }"""),
+        ("csharp/inverted-boolean-check", """class C { bool M(object o) => !(o is string); }"""),
+
+        ("csharp/useless-catch", """class C { void M() { try { System.Console.WriteLine(); } catch { throw; } } }"""),
+
+        ("csharp/empty-method", """class C { void M() { } }"""),
+
+        ("csharp/abstract-public-constructor", """abstract class C { public C() { } }"""),
+
+        ("csharp/utility-class-constructor", """class Helper { public static int Add(int a, int b) => a + b; }"""),
+
+        ("csharp/non-flags-enum-bitwise", """enum Color { Red = 1, Blue = 2 } class C { Color M(Color a, Color b) => a | b; }"""),
+        ("csharp/non-flags-enum-bitwise", """enum Color { Red = 1, Blue = 2 } class C { void M(ref Color a) { a &= Color.Red; } }"""),
+
+        ("csharp/redundant-jump", """class C { void M() { System.Console.WriteLine(); return; } }"""),
+        ("csharp/redundant-jump", """class C { void M(int[] xs) { foreach (var x in xs) { System.Console.WriteLine(x); continue; } } }"""),
+
+        ("csharp/default-field-initializer", """class C { int _count = 0; bool _flag = false; string? _name = null; }"""),
+
+        ("csharp/too-many-parameters", """class C { void M(int a, int b, int c, int d, int e, int f, int g, int h) { } }"""),
     ];
 
     private static readonly (string RuleId, string Code)[] MoreNearMisses =
@@ -428,5 +461,38 @@ public sealed partial class RuleTests
         // Passwords set, local servers, integrated security.
         ("csharp/empty-database-password", """class C { string M() => "Server=localhost;Database=app;User Id=sa;Password=;"; }"""),
         ("csharp/empty-database-password", """class C { string M() => "Server=db.prod.internal;Database=app;Integrated Security=true;Password=;"; }"""),
+
+        // Code smells near-misses
+        ("csharp/empty-statement", """class C { void M(bool b) { if (b) { System.Console.WriteLine(); } } }"""),
+
+        ("csharp/redundant-boolean-literal", """class C { bool M(bool? x) => x == true; }"""),
+        ("csharp/redundant-boolean-literal", """class C { int M(bool x) => x ? 1 : 0; }"""),
+
+        ("csharp/collapsible-if", """class C { void M(bool a, bool b) { if (a) { if (b) { System.Console.WriteLine(); } else { System.Console.WriteLine(); } } } }"""),
+        ("csharp/collapsible-if", """class C { void M(bool a, bool b) { if (a && b) { System.Console.WriteLine(); } } }"""),
+
+        ("csharp/inverted-boolean-check", """class C { bool M(double a, double b) => !(a < b); }"""),
+        ("csharp/inverted-boolean-check", """class C { bool M(bool a, bool b) => !(a && b); }"""),
+
+        ("csharp/useless-catch", """class C { void M() { try { System.Console.WriteLine(); } catch (System.Exception ex) { System.Console.WriteLine(ex); throw; } } }"""),
+        ("csharp/useless-catch", """class C { void M() { try { System.Console.WriteLine(); } catch (System.Exception ex) when (ex.Message.Length > 0) { throw; } } }"""),
+
+        ("csharp/empty-method", """class C { void M() { /* intentionally empty */ } protected virtual void V() { } }"""),
+        ("csharp/empty-method", """interface I { void M(); } class C : I { public void M() { } }"""),
+
+        ("csharp/abstract-public-constructor", """abstract class C { protected C() { } }"""),
+
+        ("csharp/utility-class-constructor", """static class Helper { public static int Add(int a, int b) => a + b; }"""),
+        ("csharp/utility-class-constructor", """class Helper { private Helper() { } public static int Add(int a, int b) => a + b; }"""),
+
+        ("csharp/non-flags-enum-bitwise", """[System.Flags] enum Perms { Read = 1, Write = 2 } class C { Perms M(Perms a, Perms b) => a | b; }"""),
+
+        ("csharp/redundant-jump", """class C { void M(bool b) { if (b) return; System.Console.WriteLine(); } }"""),
+        ("csharp/redundant-jump", """class C { void M(int[] xs) { foreach (var x in xs) { if (x < 0) continue; System.Console.WriteLine(x); } } }"""),
+
+        ("csharp/default-field-initializer", """class C { const int Max = 0; int _count = 1; readonly int _ro = 0; }"""),
+
+        ("csharp/too-many-parameters", """class C { void M(int a, int b, int c, int d, int e, int f, int g) { } }"""),
+        ("csharp/too-many-parameters", """record R(int a, int b, int c, int d, int e, int f, int g, int h);"""),
     ];
 }

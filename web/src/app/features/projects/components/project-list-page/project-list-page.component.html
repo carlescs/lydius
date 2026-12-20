@@ -182,6 +182,14 @@
                               >+{{ latest.codeNewIssues }} new</span
                             >
                           }
+                          @let codeSmellTotal =
+                            (latest.codeSmellNewIssues ?? 0) +
+                            (latest.codeSmellExistingIssues ?? 0);
+                          @if (codeSmellTotal > 0) {
+                            <span class="text-xs font-medium text-fg-muted tabular-nums">
+                              {{ codeSmellTotal }} code smells
+                            </span>
+                          }
                           @let hotspotTotal =
                             (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
                           @if (hotspotTotal > 0) {

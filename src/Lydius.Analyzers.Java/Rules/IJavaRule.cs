@@ -24,6 +24,8 @@ public interface IJavaRule
 
     bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
 
+    bool IsCodeSmell => RuleMetadata.Of(GetType()).IsCodeSmell;
+
     IEnumerable<JavaRuleMatch> Analyze(JavaSyntaxTree tree, CancellationToken ct);
 }
 

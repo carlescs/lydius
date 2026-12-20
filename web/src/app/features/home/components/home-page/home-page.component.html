@@ -367,6 +367,9 @@
                     <app-gate-badge [status]="r.analysis.gate" [reason]="r.analysis.gateReason" />
                     <span class="sub tabular-nums"
                       >{{ r.analysis.codeNewIssues }} new
+                      @if ((r.analysis.codeSmellNewIssues ?? 0) > 0) {
+                        · {{ r.analysis.codeSmellNewIssues }} code smells
+                      }
                       @if ((r.analysis.hotspotNewIssues ?? 0) > 0) {
                         · {{ r.analysis.hotspotNewIssues }} hotspots
                       }

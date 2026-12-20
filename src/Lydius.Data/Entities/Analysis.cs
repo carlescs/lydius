@@ -52,11 +52,17 @@ public sealed class Analysis
     /// <summary>Of <see cref="ExistingIssues"/>, the ones that are dependency advisories.</summary>
     public int AdvisoryExistingIssues { get; set; }
 
-    /// <summary>Of <see cref="NewIssues"/>, the ones that are security hotspots; the rest (besides advisories) are code issues.</summary>
+    /// <summary>Of <see cref="NewIssues"/>, the ones that are security hotspots; the rest (besides advisories and code smells) are code issues.</summary>
     public int HotspotNewIssues { get; set; }
 
     /// <summary>Of <see cref="ExistingIssues"/>, the ones that are security hotspots.</summary>
     public int HotspotExistingIssues { get; set; }
+
+    /// <summary>Of <see cref="NewIssues"/>, the ones that are code smells.</summary>
+    public int CodeSmellNewIssues { get; set; }
+
+    /// <summary>Of <see cref="ExistingIssues"/>, the ones that are code smells.</summary>
+    public int CodeSmellExistingIssues { get; set; }
 
     public int FixedIssues { get; set; }
 

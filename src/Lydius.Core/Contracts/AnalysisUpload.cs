@@ -64,7 +64,8 @@ public sealed record UploadedFinding(
     CodeSnippet? Snippet = null,
     IReadOnlyList<IReadOnlyList<PackageRef>>? DependencyPaths = null,
     ComplexityBreakdown? Complexity = null,
-    bool IsSecurityHotspot = false)
+    bool IsSecurityHotspot = false,
+    bool IsCodeSmell = false)
 {
     public static UploadedFinding From(Finding finding) => From(finding, null);
 
@@ -85,7 +86,8 @@ public sealed record UploadedFinding(
             snippet,
             finding.DependencyPaths.Count > 0 ? finding.DependencyPaths : null,
             finding.Complexity,
-            finding.IsSecurityHotspot);
+            finding.IsSecurityHotspot,
+            finding.IsCodeSmell);
     }
 }
 
@@ -167,4 +169,6 @@ public sealed record AnalysisUploadResponse(
     int AdvisoryExistingIssues = 0,
     ArchitectureMetricsSummary? ArchitectureMetrics = null,
     int HotspotNewIssues = 0,
-    int HotspotExistingIssues = 0);
+    int HotspotExistingIssues = 0,
+    int CodeSmellNewIssues = 0,
+    int CodeSmellExistingIssues = 0);

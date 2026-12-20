@@ -127,6 +127,26 @@
                   />
                 </div>
               }
+              @let codeSmells =
+                (latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0);
+              @if (codeSmells > 0) {
+                <div
+                  class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[0.8125rem] text-fg-muted"
+                >
+                  <span
+                    >Code smells: <strong class="text-fg tabular-nums">{{ codeSmells }}</strong> ({{
+                      latest.codeSmellNewIssues ?? 0
+                    }}
+                    new)</span
+                  >
+                  <a
+                    class="inline-flex items-center gap-0.5 font-medium"
+                    [routerLink]="['/projects', detail.id, 'issues']"
+                    [queryParams]="{ branch: branchParam(), category: 'code-smells' }"
+                    >View code smells <app-icon name="chevron-right" class="size-4"
+                  /></a>
+                </div>
+              }
               @let hotspots = (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
               @if (hotspots > 0) {
                 <div

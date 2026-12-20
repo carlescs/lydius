@@ -22,6 +22,8 @@ public interface ICSharpRule
 
     bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
 
+    bool IsCodeSmell => RuleMetadata.Of(GetType()).IsCodeSmell;
+
     IEnumerable<RuleMatch> Analyze(SyntaxNode root, SemanticModel model, CancellationToken ct);
 }
 

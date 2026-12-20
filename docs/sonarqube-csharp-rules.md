@@ -156,12 +156,31 @@ Lydius also has rules SonarQube's C# analyzer does not ship: taint-style checks 
 
 Rules SonarQube has deprecated (S3884, S4212, S5042 and others) are not listed.
 
-## Code smells (future work)
+## Code smells
 
 SonarQube has 343 C# code-smell rules (naming, unused code, redundant syntax, design guidelines and the like). Lydius
-covers a few of them: cognitive and cyclomatic complexity (S3776, S1541: `csharp/cognitive-complexity`,
-`csharp/cyclomatic-complexity`), nested ternaries (S3358: `csharp/nested-ternary`), TODO and FIXME comments (S1135, S1134:
-`csharp/todo-comment`), empty catch blocks (S2486, S108 in part: `csharp/empty-catch`), blocking on async code (S4462:
-`csharp/sync-over-async`), synchronous calls with async counterparts (S6966: `csharp/prefer-async`) and class coupling
-(S1200: `csharp/high-coupling`). The rest have not been compared rule by rule yet; many duplicate what the .NET SDK's own
-analyzers (`IDE*`, `CA*`) already report in the build.
+classifies code smells with `IsCodeSmell = true` so they can be listed and gated apart from code issues (`CodeSmells`
+quality gate category). Covered rules include:
+
+| SonarQube | Lydius |
+| --- | --- |
+| S107 | `csharp/too-many-parameters` |
+| S1066 | `csharp/collapsible-if` |
+| S1116 | `csharp/empty-statement` |
+| S1118 | `csharp/utility-class-constructor` |
+| S1125 | `csharp/redundant-boolean-literal` |
+| S1134, S1135 | `csharp/todo-comment` |
+| S1186 | `csharp/empty-method` |
+| S1200 | `csharp/high-coupling` |
+| S1541 | `csharp/cyclomatic-complexity` |
+| S1940 | `csharp/inverted-boolean-check` |
+| S2486, S108 | `csharp/empty-catch` |
+| S2737 | `csharp/useless-catch` |
+| S3052 | `csharp/default-field-initializer` |
+| S3265 | `csharp/non-flags-enum-bitwise` |
+| S3358 | `csharp/nested-ternary` |
+| S3442 | `csharp/abstract-public-constructor` |
+| S3626 | `csharp/redundant-jump` |
+| S3776 | `csharp/cognitive-complexity` |
+| S4462 | `csharp/sync-over-async` |
+| S6966 | `csharp/prefer-async` |

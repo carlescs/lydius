@@ -32,7 +32,8 @@ internal static class DashboardEndpoints
         a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
         AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
         a.GateFailures,
-        a.HotspotNewIssues, a.HotspotExistingIssues);
+        a.HotspotNewIssues, a.HotspotExistingIssues,
+        a.CodeSmellNewIssues, a.CodeSmellExistingIssues);
 
     internal static AnalysisSummary SummaryOf(Analysis a, string branchName) => new(
         a.Id, a.BranchId, branchName, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
@@ -52,7 +53,8 @@ internal static class DashboardEndpoints
             LowCohesionTypes = a.ArchitectureLowCohesionTypes,
         }),
         a.GateFailures,
-        a.HotspotNewIssues, a.HotspotExistingIssues);
+        a.HotspotNewIssues, a.HotspotExistingIssues,
+        a.CodeSmellNewIssues, a.CodeSmellExistingIssues);
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -130,11 +132,12 @@ internal static class DashboardEndpoints
                         a.Id,
                         a.CreatedAt,
                         a.GateStatus,
-                        a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues - a.HotspotNewIssues - a.HotspotExistingIssues,
-                        a.NewIssues - a.AdvisoryNewIssues - a.HotspotNewIssues,
+                        a.NewIssues + a.ExistingIssues - a.AdvisoryNewIssues - a.AdvisoryExistingIssues - a.HotspotNewIssues - a.HotspotExistingIssues - a.CodeSmellNewIssues - a.CodeSmellExistingIssues,
+                        a.NewIssues - a.AdvisoryNewIssues - a.HotspotNewIssues - a.CodeSmellNewIssues,
                         a.FixedIssues,
                         a.AdvisoryNewIssues + a.AdvisoryExistingIssues,
-                        a.HotspotNewIssues + a.HotspotExistingIssues))
+                        a.HotspotNewIssues + a.HotspotExistingIssues,
+                        a.CodeSmellNewIssues + a.CodeSmellExistingIssues))
                     .ToList(),
                 BranchActivity = p.Branches.Select(b => new
                 {
@@ -153,8 +156,8 @@ internal static class DashboardEndpoints
             .AsNoTracking()
             .Where(f => latestIds.Contains(f.AnalysisId))
             .NotDismissed(db)
-            .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind, f.IsSecurityHotspot })
-            .Select(g => new ProjectFindingCount(g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, g.Key.IsSecurityHotspot, g.Count()))
+            .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind, f.IsSecurityHotspot, f.IsCodeSmell })
+            .Select(g => new ProjectFindingCount(g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, g.Key.IsSecurityHotspot, g.Key.IsCodeSmell, g.Count()))
             .ToListAsync(ct);
         var findingsByAnalysis = findingCounts.ToLookup(c => c.AnalysisId);
 
@@ -175,7 +178,7 @@ internal static class DashboardEndpoints
             var activeMrCount = windowDays <= 0
                 ? mrByProject[p.Id].Count()
                 : mrByProject[p.Id].Count(m => m.LatestAt >= now.AddDays(-windowDays));
-            var (severities, advisorySeverities, hotspotSeverities, kinds) = SummarizeFindings(p.LatestMain?.Id, findingsByAnalysis);
+            var (severities, advisorySeverities, hotspotSeverities, codeSmellSeverities, kinds) = SummarizeFindings(p.LatestMain?.Id, findingsByAnalysis);
             return new ProjectSummary(
                 p.Id,
                 p.Name,
@@ -190,7 +193,8 @@ internal static class DashboardEndpoints
                 [.. p.RecentMain.AsEnumerable().Reverse()],
                 activeMrCount,
                 advisorySeverities,
-                hotspotSeverities);
+                hotspotSeverities,
+                codeSmellSeverities);
         })];
     }
 
@@ -198,23 +202,25 @@ internal static class DashboardEndpoints
         IReadOnlyList<SeverityCount> Severities,
         IReadOnlyList<SeverityCount> AdvisorySeverities,
         IReadOnlyList<SeverityCount> HotspotSeverities,
+        IReadOnlyList<SeverityCount> CodeSmellSeverities,
         IReadOnlyList<KindCount> Kinds)
         SummarizeFindings(Guid? analysisId, ILookup<Guid, ProjectFindingCount> byAnalysis)
     {
         if (analysisId is not { } id)
         {
-            return ([], [], [], []);
+            return ([], [], [], [], []);
         }
 
         var items = byAnalysis[id];
         return (
-            SeveritiesOf(items.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            SeveritiesOf(items.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot && !c.IsCodeSmell).Select(c => (c.Severity, c.Count))),
             SeveritiesOf(items.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
             SeveritiesOf(items.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            SeveritiesOf(items.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot && c.IsCodeSmell).Select(c => (c.Severity, c.Count))),
             [.. items.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))]);
     }
 
-    private sealed record ProjectFindingCount(Guid AnalysisId, Severity Severity, FindingKind Kind, bool IsSecurityHotspot, int Count);
+    private sealed record ProjectFindingCount(Guid AnalysisId, Severity Severity, FindingKind Kind, bool IsSecurityHotspot, bool IsCodeSmell, int Count);
 
     private static IReadOnlyList<SeverityCount> SeveritiesOf(IEnumerable<(Severity Severity, int Count)> counts) =>
         [.. counts.GroupBy(c => c.Severity).OrderByDescending(g => g.Key).Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
@@ -486,18 +492,9 @@ internal static class DashboardEndpoints
             .Where(f => f.AnalysisId == id && !dismissedIssues.Any(i => i.Fingerprint == f.Fingerprint));
         var dismissed = DismissedFindings(db, id, dismissedIssues, filter.Scope ?? FindingScope.Analysis);
 
-        // Code issues, security hotspots and dependency advisories are listed apart (ADR 0057): the counts follow the kinds and hotspot filter asked for.
-        if (filter.Kind is { Length: > 0 } kinds)
-        {
-            counted = counted.Where(f => kinds.Contains(f.Kind));
-            dismissed = dismissed.Where(f => kinds.Contains(f.Kind));
-        }
-
-        if (filter.Hotspot is { } hotspot)
-        {
-            counted = counted.Where(f => f.IsSecurityHotspot == hotspot);
-            dismissed = dismissed.Where(f => f.IsSecurityHotspot == hotspot);
-        }
+        // Code issues, code smells, security hotspots and dependency advisories are listed apart (ADR 0057).
+        counted = counted.Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell);
+        dismissed = dismissed.Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell);
 
         // Blocking issues (ADR 0070): those the failed gate conditions counted. Dismissed ones never count.
         var listed = Listed(filter, counted, dismissed, id, analysis.GateFailures);
@@ -538,7 +535,7 @@ internal static class DashboardEndpoints
                 Item = new FindingItem(
                     f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri,
                     f.IsNew && f.AnalysisId == id, null, f.AnalysisId == id ? null : f.AnalysisId,
-                    null, null, f.IsSecurityHotspot),
+                    null, null, f.IsSecurityHotspot, f.IsCodeSmell),
                 RecordIsNew = f.IsNew,
                 Dismissal = db.Issues
                     .Where(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint)
@@ -638,7 +635,7 @@ internal static class DashboardEndpoints
             .Where(a => a.Id == id && a.BaselineAnalysisId != null)
             .SelectMany(a => db.Findings.Where(f => f.Id == findingId && f.AnalysisId == a.BaselineAnalysisId), (a, f) => new
             {
-                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false, null, null, null, null, f.IsSecurityHotspot),
+                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false, null, null, null, null, f.IsSecurityHotspot, f.IsCodeSmell),
                 f.EndLine,
                 f.SnippetStartLine,
                 Before = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
@@ -682,7 +679,7 @@ internal static class DashboardEndpoints
             .Where(f => f.Id == findingId && f.AnalysisId == id)
             .Select(f => new
             {
-                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew, null, null, null, null, f.IsSecurityHotspot),
+                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew, null, null, null, null, f.IsSecurityHotspot, f.IsCodeSmell),
                 f.EndLine,
                 f.SnippetStartLine,
                 Snippet = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
@@ -845,9 +842,10 @@ internal static class DashboardEndpoints
 
             matching = failure.Category switch
             {
-                QualityGateCategory.Code => matching.Where(f => f.Kind != FindingKind.Sca && !f.IsSecurityHotspot),
+                QualityGateCategory.Code => matching.Where(f => f.Kind != FindingKind.Sca && !f.IsSecurityHotspot && !f.IsCodeSmell),
                 QualityGateCategory.Advisories => matching.Where(f => f.Kind == FindingKind.Sca),
                 QualityGateCategory.Hotspots => matching.Where(f => f.Kind != FindingKind.Sca && f.IsSecurityHotspot),
+                QualityGateCategory.CodeSmells => matching.Where(f => f.Kind != FindingKind.Sca && !f.IsSecurityHotspot && f.IsCodeSmell),
                 _ => matching,
             };
             blocking = blocking is null ? matching : blocking.Union(matching);
@@ -863,10 +861,11 @@ internal static class DashboardEndpoints
 /// <summary>Query string of <c>GET /api/analyses/{id}/findings</c>: <c>?q=sql&amp;sort=location&amp;severity=High&amp;severity=Critical&amp;ruleId=X&amp;newOnly=true&amp;dismissed=false&amp;scope=Branch&amp;page=2</c>.</summary>
 /// <param name="Dismissed">True for dismissed findings only, false to leave them out, null for all.</param>
 /// <param name="Scope">Which dismissed findings are listed; <see cref="FindingScope.Analysis"/> when missing.</param>
-/// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues and security hotspots (ADR 0057).</param>
+/// <param name="Kind">Only these kinds: <c>Sca</c> for the dependency advisories, <c>Sast</c> and <c>Secret</c> for code issues, security hotspots and code smells (ADR 0057).</param>
 /// <param name="Blocking">True for the blocking issues only: those the quality gate conditions the analysis failed counted (ADR 0070).</param>
-/// <param name="Hotspot">True for security hotspots only, false for code issues only, null for both.</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null, bool? Blocking = null, bool? Hotspot = null);
+/// <param name="Hotspot">True for security hotspots only, false for non-hotspots only, null for both.</param>
+/// <param name="CodeSmell">True for code smells only, false for non-code-smells only, null for both.</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null, bool? Blocking = null, bool? Hotspot = null, bool? CodeSmell = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

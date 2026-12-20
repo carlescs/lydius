@@ -86,13 +86,16 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
 
         var findingRecords = findings.Select(f =>
         {
-            var isHotspot = f.Kind != FindingKind.Sca && (rules.Find(f.RuleId)?.IsSecurityHotspot ?? f.IsSecurityHotspot);
+            var rule = rules.Find(f.RuleId);
+            var isHotspot = f.Kind != FindingKind.Sca && (rule?.IsSecurityHotspot ?? f.IsSecurityHotspot);
+            var isCodeSmell = f.Kind != FindingKind.Sca && !isHotspot && (rule?.IsCodeSmell ?? f.IsCodeSmell);
             return new FindingRecord
             {
                 Fingerprint = f.Fingerprint.ToLowerInvariant(),
                 RuleId = f.RuleId,
                 Kind = f.Kind,
                 IsSecurityHotspot = isHotspot,
+                IsCodeSmell = isCodeSmell,
                 Severity = f.Severity,
                 FilePath = f.FilePath,
                 Line = f.Line,
@@ -144,18 +147,27 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
         var dismissed = await IssueLifecycle.UpdateAsync(
             db, project.Id, branch.Id, analysis.Id, current.Keys.ToHashSet(StringComparer.Ordinal), gone => SuspendedAsync(gone, scope, ct), ct);
-        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(
-            newFingerprints.Contains(c.Key),
-            c.Value.Severity,
-            dismissed.Contains(c.Key),
-            c.Value.Kind == FindingKind.Sca,
-            c.Value.Kind != FindingKind.Sca && (rules.Find(c.Value.RuleId)?.IsSecurityHotspot ?? c.Value.IsSecurityHotspot))));
+        var counts = IssueCounts.Of(current.Select(c =>
+        {
+            var rule = rules.Find(c.Value.RuleId);
+            var isHotspot = c.Value.Kind != FindingKind.Sca && (rule?.IsSecurityHotspot ?? c.Value.IsSecurityHotspot);
+            var isCodeSmell = c.Value.Kind != FindingKind.Sca && !isHotspot && (rule?.IsCodeSmell ?? c.Value.IsCodeSmell);
+            return new CountedIssue(
+                newFingerprints.Contains(c.Key),
+                c.Value.Severity,
+                dismissed.Contains(c.Key),
+                c.Value.Kind == FindingKind.Sca,
+                isHotspot,
+                isCodeSmell);
+        }));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
         analysis.AdvisoryNewIssues = counts.AdvisoryNew;
         analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
         analysis.HotspotNewIssues = counts.HotspotNew;
         analysis.HotspotExistingIssues = counts.HotspotExisting;
+        analysis.CodeSmellNewIssues = counts.CodeSmellNew;
+        analysis.CodeSmellExistingIssues = counts.CodeSmellExisting;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
         (analysis.GateStatus, analysis.GateReason, analysis.GateFailures) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
@@ -214,7 +226,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             analysis.AdvisoryExistingIssues,
             architectureSummary,
             analysis.HotspotNewIssues,
-            analysis.HotspotExistingIssues);
+            analysis.HotspotExistingIssues,
+            analysis.CodeSmellNewIssues,
+            analysis.CodeSmellExistingIssues);
     }
 
     /// <summary>

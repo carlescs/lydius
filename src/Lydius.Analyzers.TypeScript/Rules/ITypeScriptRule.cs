@@ -24,6 +24,8 @@ public interface ITypeScriptRule
 
     bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
 
+    bool IsCodeSmell => RuleMetadata.Of(GetType()).IsCodeSmell;
+
     IEnumerable<TsRuleMatch> Analyze(TsSyntaxTree tree, CancellationToken ct);
 }
 

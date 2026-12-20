@@ -75,7 +75,8 @@ const toArchitectureLevel = (value: unknown): ArchitectureLevel | undefined =>
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
-type AnalysisTab = 'findings' | 'hotspots' | 'advisories' | 'fixed' | 'coverage' | 'architecture';
+type AnalysisTab =
+  'findings' | 'code-smells' | 'hotspots' | 'advisories' | 'fixed' | 'coverage' | 'architecture';
 
 /**
  * `/projects/:projectId/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
@@ -148,6 +149,7 @@ export class AnalysisPageComponent {
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'findings', label: 'Findings' },
+    { id: 'code-smells', label: 'Code smells' },
     { id: 'hotspots', label: 'Security hotspots' },
     { id: 'advisories', label: 'Advisories' },
     { id: 'fixed', label: 'Fixed' },
@@ -155,13 +157,14 @@ export class AnalysisPageComponent {
     { id: 'architecture', label: 'Architecture' },
   ];
   /**
-   * The tab without `?tab=`: where the blocking issues are when the gate failed, else hotspots or advisories when
-   * there are no code issues.
+   * The tab without `?tab=`: where the blocking issues are when the gate failed, else code smells, hotspots or
+   * advisories when there are no code issues.
    */
   private readonly defaultTab = computed<AnalysisTab>(() => {
     const a = this.detail.hasValue() ? this.detail.value().analysis : null;
     if (a && hasBlockingIssues(a)) return blockingTab(a);
     if (a && a.codeNewIssues + a.codeExistingIssues === 0) {
+      if ((a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0) > 0) return 'code-smells';
       if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) return 'hotspots';
       if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) return 'advisories';
     }
@@ -170,6 +173,7 @@ export class AnalysisPageComponent {
   protected readonly currentTab = computed<AnalysisTab>(() => {
     const tab = this.tab();
     return tab === 'findings' ||
+      tab === 'code-smells' ||
       tab === 'hotspots' ||
       tab === 'fixed' ||
       tab === 'coverage' ||
@@ -235,6 +239,7 @@ export class AnalysisPageComponent {
     return {
       kinds: tab === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
       hotspot: tab === 'advisories' ? undefined : tab === 'hotspots',
+      codeSmell: tab === 'advisories' || tab === 'hotspots' ? undefined : tab === 'code-smells',
       blocking: this.showBlocking(),
       severity: this.severity(),
       ruleId: this.ruleId() || undefined,
@@ -262,6 +267,7 @@ export class AnalysisPageComponent {
     () =>
       !!(this.tab() || this.detail.hasValue()) &&
       (this.currentTab() === 'findings' ||
+        this.currentTab() === 'code-smells' ||
         this.currentTab() === 'hotspots' ||
         this.currentTab() === 'advisories'),
   );

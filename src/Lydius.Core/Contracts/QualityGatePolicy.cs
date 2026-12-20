@@ -40,6 +40,9 @@ public enum QualityGateCategory
 
     /// <summary>Security hotspots: findings of rules that mark security-sensitive code for review.</summary>
     Hotspots = 3,
+
+    /// <summary>Code smells: findings of rules that report maintainability or design issues.</summary>
+    CodeSmells = 4,
 }
 
 /// <summary>One threshold in a <see cref="QualityGatePolicy"/>.</summary>

@@ -115,7 +115,7 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
         {
             foreach (var match in rule.Analyze(tree, ct))
             {
-                findings.Add(ToFinding(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, path, match, HtmlSymbol(match.Node)));
+                findings.Add(ToFinding(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, rule.IsCodeSmell, path, match, HtmlSymbol(match.Node)));
             }
         }
 
@@ -140,16 +140,17 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
         {
             foreach (var match in rule.Analyze(tree, ct))
             {
-                findings.Add(ToFinding(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, path, match, CssSymbol(match.Node)));
+                findings.Add(ToFinding(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, rule.IsCodeSmell, path, match, CssSymbol(match.Node)));
             }
         }
     }
 
-    private static Finding ToFinding(string id, Severity severity, Uri? helpUri, bool isSecurityHotspot, string path, WebRuleMatch match, string? symbol) => new()
+    private static Finding ToFinding(string id, Severity severity, Uri? helpUri, bool isSecurityHotspot, bool isCodeSmell, string path, WebRuleMatch match, string? symbol) => new()
     {
         RuleId = id,
         Kind = FindingKind.Sast,
         IsSecurityHotspot = isSecurityHotspot,
+        IsCodeSmell = isCodeSmell,
         Severity = match.Severity ?? severity,
         Message = match.Message,
         Location = new SourceLocation(path, match.Node.StartLine, match.Node.EndLine),

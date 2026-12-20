@@ -22,6 +22,8 @@ namespace Lydius.Api.Dashboard;
 /// <param name="GateFailures">The issue conditions of the quality gate it failed; their issues are its blocking issues (ADR 0070).</param>
 /// <param name="HotspotNewIssues">Of <paramref name="NewIssues"/>, the security hotspots.</param>
 /// <param name="HotspotExistingIssues">Of <paramref name="ExistingIssues"/>, the security hotspots.</param>
+/// <param name="CodeSmellNewIssues">Of <paramref name="NewIssues"/>, the code smells.</param>
+/// <param name="CodeSmellExistingIssues">Of <paramref name="ExistingIssues"/>, the code smells.</param>
 public sealed record AnalysisSummary(
     Guid Id,
     Guid BranchId,
@@ -45,13 +47,15 @@ public sealed record AnalysisSummary(
     ArchitectureMetricsSummary? ArchitectureMetrics = null,
     IReadOnlyList<GateFailure>? GateFailures = null,
     int HotspotNewIssues = 0,
-    int HotspotExistingIssues = 0)
+    int HotspotExistingIssues = 0,
+    int CodeSmellNewIssues = 0,
+    int CodeSmellExistingIssues = 0)
 {
-    /// <summary>Code issues (everything but dependency advisories and security hotspots) that are new.</summary>
-    public int CodeNewIssues => NewIssues - AdvisoryNewIssues - HotspotNewIssues;
+    /// <summary>Code issues (everything but dependency advisories, security hotspots and code smells) that are new.</summary>
+    public int CodeNewIssues => NewIssues - AdvisoryNewIssues - HotspotNewIssues - CodeSmellNewIssues;
 
     /// <summary>Code issues that are also in the baseline.</summary>
-    public int CodeExistingIssues => ExistingIssues - AdvisoryExistingIssues - HotspotExistingIssues;
+    public int CodeExistingIssues => ExistingIssues - AdvisoryExistingIssues - HotspotExistingIssues - CodeSmellExistingIssues;
 
     /// <summary>Columns projected from <c>Analysis</c> for <see cref="CoverageOf"/>.</summary>
     public readonly record struct CoverageColumns
@@ -104,8 +108,8 @@ public sealed record AnalysisSummary(
 
 /// <summary>
 /// One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. The issue counts are
-/// code issues only; <paramref name="AdvisoryIssues"/> counts the dependency advisories (ADR 0057) and
-/// <paramref name="HotspotIssues"/> counts the security hotspots.
+/// code issues only; <paramref name="AdvisoryIssues"/> counts the dependency advisories (ADR 0057),
+/// <paramref name="HotspotIssues"/> counts the security hotspots and <paramref name="CodeSmellIssues"/> counts the code smells.
 /// </summary>
 public sealed record ProjectTrendPoint(
     Guid AnalysisId,
@@ -115,9 +119,10 @@ public sealed record ProjectTrendPoint(
     int NewIssues,
     int FixedIssues,
     int AdvisoryIssues = 0,
-    int HotspotIssues = 0);
+    int HotspotIssues = 0,
+    int CodeSmellIssues = 0);
 
-/// <summary>A project in the projects list. <c>Severities</c> are code issues only; <c>AdvisorySeverities</c> are the dependency advisories (ADR 0057); <c>HotspotSeverities</c> are the security hotspots.</summary>
+/// <summary>A project in the projects list. <c>Severities</c> are code issues only; <c>AdvisorySeverities</c> are the dependency advisories (ADR 0057); <c>HotspotSeverities</c> are the security hotspots; <c>CodeSmellSeverities</c> are the code smells.</summary>
 public sealed record ProjectSummary(
     Guid Id,
     string Name,
@@ -132,7 +137,8 @@ public sealed record ProjectSummary(
     IReadOnlyList<ProjectTrendPoint>? MainTrend = null,
     int ActiveMergeRequestCount = 0,
     IReadOnlyList<SeverityCount>? AdvisorySeverities = null,
-    IReadOnlyList<SeverityCount>? HotspotSeverities = null);
+    IReadOnlyList<SeverityCount>? HotspotSeverities = null,
+    IReadOnlyList<SeverityCount>? CodeSmellSeverities = null);
 
 public sealed record BranchSummary(Guid Id, string Name, bool IsMain, int AnalysisCount, AnalysisSummary? LatestAnalysis);
 
@@ -201,7 +207,8 @@ public sealed record FindingItem(
     Guid? AnalysisId = null,
     string? RuleGroup = null,
     FindingRepeat? Repeat = null,
-    bool IsSecurityHotspot = false);
+    bool IsSecurityHotspot = false,
+    bool IsCodeSmell = false);
 
 /// <summary>
 /// Set on a finding when other findings of the same list have the same rule, severity and message (and, in the
@@ -305,7 +312,8 @@ public sealed record ProjectHealth(
     AnalysisSummary? LatestMainAnalysis,
     IReadOnlyList<SeverityCount> Severities,
     IReadOnlyList<SeverityCount>? AdvisorySeverities = null,
-    IReadOnlyList<SeverityCount>? HotspotSeverities = null);
+    IReadOnlyList<SeverityCount>? HotspotSeverities = null,
+    IReadOnlyList<SeverityCount>? CodeSmellSeverities = null);
 
 /// <summary>An analysis of any project and branch, for the home page's list of recent scans.</summary>
 public sealed record RecentAnalysis(AnalysisSummary Analysis, Guid ProjectId, string ProjectName);
@@ -348,7 +356,7 @@ public sealed record VulnerabilityFeedItem(
 /// <param name="OpenIssues">Findings of each project's latest main-branch analysis made by the end of the day, summed.</param>
 /// <param name="PassedAnalyses">Analyses of any branch made that day whose gate passed.</param>
 /// <param name="FailedAnalyses">Those whose gate failed.</param>
-public sealed record OverviewDay(DateOnly Date, int OpenIssues, int PassedAnalyses, int FailedAnalyses, int OpenAdvisories = 0, int OpenHotspots = 0);
+public sealed record OverviewDay(DateOnly Date, int OpenIssues, int PassedAnalyses, int FailedAnalyses, int OpenAdvisories = 0, int OpenHotspots = 0, int OpenCodeSmells = 0);
 
 /// <summary>
 /// <c>GET /api/overview?days=30</c>: every project's status, the findings open on main branches by severity and
@@ -362,14 +370,16 @@ public sealed record Overview(
     IReadOnlyList<OverviewDay> Trend,
     IReadOnlyList<RecentAnalysis> RecentAnalyses,
     IReadOnlyList<SeverityCount>? AdvisorySeverities = null,
-    IReadOnlyList<SeverityCount>? HotspotSeverities = null);
+    IReadOnlyList<SeverityCount>? HotspotSeverities = null,
+    IReadOnlyList<SeverityCount>? CodeSmellSeverities = null);
 
-/// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its code issues (and, separately, its dependency advisories and security hotspots) per severity.</summary>
+/// <summary>One analysis of <c>GET /api/branches/{id}/trend</c>, with its code issues (and, separately, its dependency advisories, security hotspots and code smells) per severity.</summary>
 public sealed record TrendPoint(
     AnalysisSummary Analysis,
     IReadOnlyList<SeverityCount> Severities,
     IReadOnlyList<SeverityCount>? AdvisorySeverities = null,
-    IReadOnlyList<SeverityCount>? HotspotSeverities = null);
+    IReadOnlyList<SeverityCount>? HotspotSeverities = null,
+    IReadOnlyList<SeverityCount>? CodeSmellSeverities = null);
 
 /// <summary>One file of an analysis's coverage (ADR 0051).</summary>
 /// <param name="NewCoverableLines">Coverable lines that changed since the baseline; 0 when none did or it is unknown.</param>

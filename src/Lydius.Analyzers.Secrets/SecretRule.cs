@@ -22,6 +22,8 @@ public interface ISecretRule
 
     bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
 
+    bool IsCodeSmell => RuleMetadata.Of(GetType()).IsCodeSmell;
+
     Regex Pattern { get; }
 
     /// <summary>Cheap pre-filter: the pattern runs only on files containing one of these (case-insensitive).</summary>
@@ -50,4 +52,5 @@ public sealed record SecretRule(
     IReadOnlyList<string> Keywords,
     double MinEntropy = 0,
     bool IsGeneric = false,
-    bool IsSecurityHotspot = false) : ISecretRule;
+    bool IsSecurityHotspot = false,
+    bool IsCodeSmell = false) : ISecretRule;

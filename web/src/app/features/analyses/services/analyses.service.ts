@@ -65,6 +65,7 @@ export class AnalysesService {
           page,
           kinds,
           hotspot,
+          codeSmell,
           q,
           sort,
           groupBy,
@@ -82,6 +83,7 @@ export class AnalysesService {
         if (severity) params['severity'] = severity;
         if (kinds?.length) params['kind'] = kinds;
         if (hotspot !== undefined) params['hotspot'] = hotspot;
+        if (codeSmell !== undefined) params['codeSmell'] = codeSmell;
         if (ruleId) params['ruleId'] = ruleId;
         if (newOnly) params['newOnly'] = true;
         if (blocking) params['blocking'] = true;

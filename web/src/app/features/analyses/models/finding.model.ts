@@ -51,6 +51,8 @@ export interface FindingItem {
   readonly repeat?: FindingRepeat | null;
   /** True when the finding's rule marks security-sensitive code for review rather than a definite code issue. */
   readonly isSecurityHotspot?: boolean;
+  /** True when the finding's rule reports a code smell (maintainability/design issue). */
+  readonly isCodeSmell?: boolean;
 }
 
 /** One issue in several places of a findings list (ADR 0072). */
@@ -105,7 +107,7 @@ export interface FindingGroupSummary {
  * Code issues, security hotspots and dependency advisories are listed apart (ADR 0057): advisories are the `Sca`
  * findings, hotspots are `Sast`/`Secret` findings marked as security hotspots, and code issues are the rest.
  */
-export type FindingCategory = 'code' | 'hotspots' | 'advisories';
+export type FindingCategory = 'code' | 'code-smells' | 'hotspots' | 'advisories';
 
 export const CODE_KINDS: readonly FindingKind[] = ['Sast', 'Secret'];
 export const ADVISORY_KINDS: readonly FindingKind[] = ['Sca'];
@@ -114,14 +116,23 @@ export const kindsOf = (category: FindingCategory): readonly FindingKind[] =>
   category === 'advisories' ? ADVISORY_KINDS : CODE_KINDS;
 
 export const hotspotOf = (category: FindingCategory): boolean | undefined =>
-  category === 'hotspots' ? true : category === 'code' ? false : undefined;
+  category === 'hotspots'
+    ? true
+    : category === 'code' || category === 'code-smells'
+      ? false
+      : undefined;
+
+export const codeSmellOf = (category: FindingCategory): boolean | undefined =>
+  category === 'code-smells' ? true : category === 'code' ? false : undefined;
 
 /** Findings filter, mirrored in the page's query string. Empty values mean "any". */
 export interface FindingFilter {
   /** Only these kinds; any when missing. Not part of the query string: the page's tab decides it. */
   readonly kinds?: readonly FindingKind[];
-  /** True for security hotspots only, false for code issues only; undefined for both. */
+  /** True for security hotspots only, false for non-hotspots only; undefined for both. */
   readonly hotspot?: boolean;
+  /** True for code smells only, false for non-code-smells only; undefined for both. */
+  readonly codeSmell?: boolean;
   readonly severity?: Severity;
   readonly ruleId?: string;
   readonly newOnly: boolean;

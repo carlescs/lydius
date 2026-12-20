@@ -20,6 +20,7 @@ import {
   FindingCategory,
   FindingFilter,
   hotspotOf,
+  codeSmellOf,
   kindsOf,
   listQueryParams,
   toFindingGroupBy,
@@ -34,7 +35,13 @@ import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toCategory = (value: unknown): FindingCategory =>
-  value === 'advisories' ? 'advisories' : value === 'hotspots' ? 'hotspots' : 'code';
+  value === 'advisories'
+    ? 'advisories'
+    : value === 'hotspots'
+      ? 'hotspots'
+      : value === 'code-smells'
+        ? 'code-smells'
+        : 'code';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
@@ -110,6 +117,12 @@ export class IssuesPageComponent {
         count: a.codeNewIssues + a.codeExistingIssues,
       },
       {
+        id: 'code-smells' as const,
+        param: 'code-smells',
+        label: 'Code smells',
+        count: (a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0),
+      },
+      {
         id: 'hotspots' as const,
         param: 'hotspots',
         label: 'Security hotspots',
@@ -127,6 +140,7 @@ export class IssuesPageComponent {
   protected readonly filter = computed<FindingFilter>(() => ({
     kinds: kindsOf(this.category()),
     hotspot: hotspotOf(this.category()),
+    codeSmell: codeSmellOf(this.category()),
     severity: this.severity(),
     ruleId: this.ruleId() || undefined,
     newOnly: this.newOnly(),

@@ -83,49 +83,73 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     [Fact]
-    public async Task Conditions_count_security_hotspots_separately_from_code_issues()
+    public Task Conditions_count_security_hotspots_separately_from_code_issues() =>
+        AssertCategorySeparatedAsync(
+            QualityGateCategory.Hotspots,
+            Severity.Medium,
+            "security hotspots",
+            "hotspot",
+            ["csharp/weak-hash", "csharp/insecure-random", "csharp/permissive-cors"],
+            isHotspot: true,
+            isCodeSmell: false,
+            r => (r.HotspotNewIssues, r.HotspotExistingIssues));
+
+    [Fact]
+    public Task Quality_gate_can_gate_code_smells_independently_from_code_issues() =>
+        AssertCategorySeparatedAsync(
+            QualityGateCategory.CodeSmells,
+            Severity.Low,
+            "code smells",
+            "codeSmell",
+            ["csharp/empty-statement", "csharp/useless-catch", "csharp/collapsible-if"],
+            isHotspot: false,
+            isCodeSmell: true,
+            r => (r.CodeSmellNewIssues, r.CodeSmellExistingIssues));
+
+    private async Task AssertCategorySeparatedAsync(
+        QualityGateCategory category,
+        Severity severity,
+        string pluralNoun,
+        string queryParam,
+        string[] ruleIds,
+        bool isHotspot,
+        bool isCodeSmell,
+        Func<AnalysisUploadResponse, (int New, int Existing)> categoryCounts)
     {
         var (projectId, token) = await server.CreateProjectAsync();
         await SetProjectGateAsync(
             projectId,
             new QualityGatePolicy(
             [
-                new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
-                new(QualityGateScope.New, Severity.Medium, QualityGateSeverityMatch.AtOrAbove, 1, QualityGateCategory.Hotspots),
+                new(QualityGateScope.New, severity, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Code),
+                new(QualityGateScope.New, severity, QualityGateSeverityMatch.AtOrAbove, 1, category),
             ]));
         await UploadAsync(token, "main", "a1a1a1a");
 
-        var fp1 = Fingerprint.Compute("csharp/weak-hash", "src/A.cs", null, "MD5").Value;
-        var fp2 = Fingerprint.Compute("csharp/insecure-random", "src/B.cs", null, "Random").Value;
-        var fp3 = Fingerprint.Compute("csharp/permissive-cors", "src/C.cs", null, "AllowAnyOrigin").Value;
+        var fp1 = Fingerprint.Compute(ruleIds[0], "src/A.cs", null, "A").Value;
+        var fp2 = Fingerprint.Compute(ruleIds[1], "src/B.cs", null, "B").Value;
+        var fp3 = Fingerprint.Compute(ruleIds[2], "src/C.cs", null, "C").Value;
 
-        // A new security hotspot counts toward Hotspots (within limit of 1), not Code.
-        var hotspotOnly = await UploadAsync(
-            token,
-            "main",
-            "b2b2b2b",
-            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, fp1, null, IsSecurityHotspot: true));
-        Assert.Equal(GateStatus.Passed, hotspotOnly.Gate);
-        Assert.Equal((1, 1), (hotspotOnly.NewIssues, hotspotOnly.HotspotNewIssues));
+        var one = await UploadAsync(
+            token, "main", "b2b2b2b",
+            new UploadedFinding(ruleIds[0], FindingKind.Sast, severity, "A", "src/A.cs", 1, fp1, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell));
+        Assert.Equal(GateStatus.Passed, one.Gate);
+        Assert.Equal((1, 1), (one.NewIssues, categoryCounts(one).New));
 
-        // Two new security hotspots exceed the Hotspots limit of 1.
-        var twoHotspots = await UploadAsync(
-            token,
-            "main",
-            "c3c3c3c",
-            new UploadedFinding("csharp/weak-hash", FindingKind.Sast, Severity.Medium, "MD5", "src/A.cs", 1, fp1, null, IsSecurityHotspot: true),
-            new UploadedFinding("csharp/insecure-random", FindingKind.Sast, Severity.Medium, "Random", "src/B.cs", 2, fp2, null, IsSecurityHotspot: true),
-            new UploadedFinding("csharp/permissive-cors", FindingKind.Sast, Severity.Medium, "AllowAnyOrigin", "src/C.cs", 3, fp3, null, IsSecurityHotspot: true));
-        Assert.Equal(GateStatus.Failed, twoHotspots.Gate);
-        Assert.Equal("2 new medium or higher security hotspots (max 1).", twoHotspots.GateReason);
-        Assert.Equal((2, 2), (twoHotspots.NewIssues, twoHotspots.HotspotNewIssues));
-        Assert.Equal((1, 1), (twoHotspots.ExistingIssues, twoHotspots.HotspotExistingIssues));
+        var three = await UploadAsync(
+            token, "main", "c3c3c3c",
+            new UploadedFinding(ruleIds[0], FindingKind.Sast, severity, "A", "src/A.cs", 1, fp1, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell),
+            new UploadedFinding(ruleIds[1], FindingKind.Sast, severity, "B", "src/B.cs", 2, fp2, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell),
+            new UploadedFinding(ruleIds[2], FindingKind.Sast, severity, "C", "src/C.cs", 3, fp3, null, IsSecurityHotspot: isHotspot, IsCodeSmell: isCodeSmell));
+        Assert.Equal(GateStatus.Failed, three.Gate);
+        Assert.Equal($"2 new {severity.ToString().ToLowerInvariant()} or higher {pluralNoun} (max 1).", three.GateReason);
+        Assert.Equal((2, 2), (three.NewIssues, categoryCounts(three).New));
+        Assert.Equal((1, 1), (three.ExistingIssues, categoryCounts(three).Existing));
 
-        // Listing hotspots vs code issues separates them.
         using var reader = server.CreateClient(LydiusTestServer.AdminKey);
-        var hotspotsPage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=true", Ct))!;
-        Assert.Equal(3, hotspotsPage.Total);
-        var codePage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{twoHotspots.AnalysisId}/findings?kind=Sast&kind=Secret&hotspot=false", Ct))!;
+        var categoryPage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{three.AnalysisId}/findings?kind=Sast&kind=Secret&{queryParam}=true", Ct))!;
+        Assert.Equal(3, categoryPage.Total);
+        var codePage = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{three.AnalysisId}/findings?kind=Sast&kind=Secret&{queryParam}=false", Ct))!;
         Assert.Equal(0, codePage.Total);
     }
 

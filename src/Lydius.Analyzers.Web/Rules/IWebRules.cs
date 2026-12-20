@@ -23,6 +23,8 @@ public interface IHtmlRule
 
     bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
 
+    bool IsCodeSmell => RuleMetadata.Of(GetType()).IsCodeSmell;
+
     IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct);
 }
 
@@ -41,6 +43,8 @@ public interface ICssRule
     Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
 
     bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
+
+    bool IsCodeSmell => RuleMetadata.Of(GetType()).IsCodeSmell;
 
     IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct);
 }

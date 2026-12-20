@@ -146,6 +146,7 @@ public static class QualityGate
                 QualityGateCategory.Code => "code issues",
                 QualityGateCategory.Advisories => "dependency advisories",
                 QualityGateCategory.Hotspots => "security hotspots",
+                QualityGateCategory.CodeSmells => "code smells",
                 _ => "issues",
             };
             return condition.MaxIssues == 0
@@ -165,6 +166,8 @@ public static class QualityGate
         (QualityGateCategory.Advisories, false) => "dependency advisories",
         (QualityGateCategory.Hotspots, true) => "security hotspot",
         (QualityGateCategory.Hotspots, false) => "security hotspots",
+        (QualityGateCategory.CodeSmells, true) => "code smell",
+        (QualityGateCategory.CodeSmells, false) => "code smells",
         (_, true) => "issue",
         _ => "issues",
     };

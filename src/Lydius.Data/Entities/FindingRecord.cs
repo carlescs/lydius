@@ -18,6 +18,9 @@ public sealed class FindingRecord
     /// <summary>True when the finding's rule marks security-sensitive code for review rather than a definite code issue.</summary>
     public bool IsSecurityHotspot { get; set; }
 
+    /// <summary>True when the finding's rule reports a code smell (maintainability/design issue) rather than a bug or vulnerability.</summary>
+    public bool IsCodeSmell { get; set; }
+
     public Severity Severity { get; set; }
 
     public required string FilePath { get; set; }

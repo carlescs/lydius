@@ -245,8 +245,8 @@ describe('AnalysisPageComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
-    expect(tabs[2].textContent?.replace(/\s+/g, ' ').trim()).toBe('Advisories 3');
-    expect(tabs[2].getAttribute('aria-current')).toBe('page');
+    expect(tabs[3].textContent?.replace(/\s+/g, ' ').trim()).toBe('Advisories 3');
+    expect(tabs[3].getAttribute('aria-current')).toBe('page');
   });
 
   it('sends the dismissed filter and marks dismissed findings', async () => {
@@ -462,12 +462,13 @@ describe('AnalysisPageComponent', () => {
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Findings 4',
+      'Code smells 0',
       'Security hotspots 0',
       'Advisories 0',
       'Fixed 1',
     ]);
     expect(tabs[0].getAttribute('href')).toBe('/');
-    expect(tabs[3].getAttribute('aria-current')).toBe('page');
+    expect(tabs[4].getAttribute('aria-current')).toBe('page');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
     expect(rows.length).toBe(1);
     expect(rows[0].textContent).not.toContain('New');
@@ -541,12 +542,13 @@ describe('AnalysisPageComponent', () => {
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Findings 4',
+      'Code smells 0',
       'Security hotspots 0',
       'Advisories 0',
       'Fixed 0',
       'Coverage 80%',
     ]);
-    expect(tabs[4].getAttribute('aria-current')).toBe('page');
+    expect(tabs[5].getAttribute('aria-current')).toBe('page');
     expect(element.querySelector('app-coverage-tab')).not.toBeNull();
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -589,10 +591,11 @@ describe('AnalysisPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
-    expect(tabs[2].getAttribute('aria-current')).toBe('page');
+    expect(tabs[3].getAttribute('aria-current')).toBe('page');
     // The default tab has no query string, so the code issues' tab names itself.
     expect(tabs.map((t) => t.getAttribute('href'))).toEqual([
       '/?tab=findings',
+      '/?tab=code-smells',
       '/?tab=hotspots',
       '/',
       '/?tab=fixed',
