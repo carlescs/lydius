@@ -103,8 +103,8 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         }).ToList();
 
         var coverageExclusions = new PathExclusions([.. project.AnalysisExclusions, .. project.CoverageExclusions]);
-        var coverage = AnalysisCoverage.Against(AnalysisCoverage.Without(request.Coverage, coverageExclusions), hasBaseline: baseline is not null);
-        var coverageTotals = AnalysisCoverage.TotalsOf(coverage);
+        var coverage = AnalysisCoverageUpload.Against(AnalysisCoverageUpload.Without(request.Coverage, coverageExclusions), hasBaseline: baseline is not null);
+        var coverageTotals = AnalysisCoverageUpload.TotalsOf(coverage);
         var coverageHash = coverage is null ? null : InternBlob(CoverageJson.Serialize(coverage));
 
         var architecture = AnalysisArchitecture.Without(request.ArchitectureMetrics, scope.ExcludedPaths);
@@ -177,7 +177,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             topFixed,
             analysisUrl,
             coverageTotals,
-            AnalysisCoverage.UncoveredNewCode(coverage)));
+            AnalysisCoverageUpload.UncoveredNewCode(coverage)));
 
         return new AnalysisUploadResponse(
             analysis.Id,
