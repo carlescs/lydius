@@ -273,15 +273,8 @@ internal static class OverviewEndpoints
             .Take(RecentAnalysisCount)
             .Select(a => new
             {
-                Summary = new AnalysisSummary(
-                    a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                    a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                    a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
-                    a.GateFailures,
-                    a.HotspotNewIssues, a.HotspotExistingIssues),
+                Analysis = a,
+                BranchName = a.Branch!.Name,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
             })
@@ -293,7 +286,7 @@ internal static class OverviewEndpoints
             SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
             [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
             trend,
-            [.. recent.Select(r => new RecentAnalysis(r.Summary, r.ProjectId, r.ProjectName))],
+            [.. recent.Select(r => new RecentAnalysis(DashboardEndpoints.SummaryOf(r.Analysis, r.BranchName), r.ProjectId, r.ProjectName))],
             SeverityCounts(counts.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
             SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))));
     }

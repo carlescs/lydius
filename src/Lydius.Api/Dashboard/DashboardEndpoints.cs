@@ -34,6 +34,26 @@ internal static class DashboardEndpoints
         a.GateFailures,
         a.HotspotNewIssues, a.HotspotExistingIssues);
 
+    internal static AnalysisSummary SummaryOf(Analysis a, string branchName) => new(
+        a.Id, a.BranchId, branchName, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
+        a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
+        a.MergeRequestTitle, a.MergeRequestUrl,
+        AnalysisCoverage.Totals(a),
+        a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
+        AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns
+        {
+            Modules = a.ArchitectureModuleCount,
+            Types = a.ArchitectureTypeCount,
+            AvgInstability = a.ArchitectureAvgInstability,
+            AvgDistance = a.ArchitectureAvgDistance,
+            MaxDistance = a.ArchitectureMaxDistance,
+            MaxCoupling = a.ArchitectureMaxCoupling,
+            MaxLcom4 = a.ArchitectureMaxLcom4,
+            LowCohesionTypes = a.ArchitectureLowCohesionTypes,
+        }),
+        a.GateFailures,
+        a.HotspotNewIssues, a.HotspotExistingIssues);
+
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder routes)
     {
         var api = routes.MapGroup("").RequireAuthorization(LydiusAuthentication.ReaderPolicy);
@@ -157,25 +177,13 @@ internal static class DashboardEndpoints
                 : mrByProject[p.Id].Count(m => m.LatestAt >= now.AddDays(-windowDays));
             IReadOnlyList<SeverityCount> severities = p.LatestMain is null
                 ? []
-                : [.. findingsByAnalysis[p.LatestMain.Id]
-                    .Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot)
-                    .GroupBy(c => c.Severity)
-                    .OrderByDescending(g => g.Key)
-                    .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+                : SeveritiesOf(findingsByAnalysis[p.LatestMain.Id].Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count)));
             IReadOnlyList<SeverityCount> advisorySeverities = p.LatestMain is null
                 ? []
-                : [.. findingsByAnalysis[p.LatestMain.Id]
-                    .Where(c => c.Kind == FindingKind.Sca)
-                    .GroupBy(c => c.Severity)
-                    .OrderByDescending(g => g.Key)
-                    .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+                : SeveritiesOf(findingsByAnalysis[p.LatestMain.Id].Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count)));
             IReadOnlyList<SeverityCount> hotspotSeverities = p.LatestMain is null
                 ? []
-                : [.. findingsByAnalysis[p.LatestMain.Id]
-                    .Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot)
-                    .GroupBy(c => c.Severity)
-                    .OrderByDescending(g => g.Key)
-                    .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
+                : SeveritiesOf(findingsByAnalysis[p.LatestMain.Id].Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count)));
             IReadOnlyList<KindCount> kinds = p.LatestMain is null
                 ? []
                 : [.. findingsByAnalysis[p.LatestMain.Id]
@@ -200,6 +208,9 @@ internal static class DashboardEndpoints
                 hotspotSeverities);
         }).ToList();
     }
+
+    private static IReadOnlyList<SeverityCount> SeveritiesOf(IEnumerable<(Severity Severity, int Count)> counts) =>
+        [.. counts.GroupBy(c => c.Severity).OrderByDescending(g => g.Key).Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
 
     private static async Task<IResult> GetProjectAsync(
         Guid id,
@@ -417,15 +428,8 @@ internal static class DashboardEndpoints
             .Where(a => a.Id == id)
             .Select(a => new
             {
-                Summary = new AnalysisSummary(
-                    a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                    a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                    a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
-                    a.GateFailures,
-                    a.HotspotNewIssues, a.HotspotExistingIssues),
+                Analysis = a,
+                BranchName = a.Branch!.Name,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
                 Baseline = db.Analyses
@@ -438,7 +442,8 @@ internal static class DashboardEndpoints
         return detail is null
             ? Results.NotFound()
             : Results.Ok(new AnalysisDetail(
-                detail.Summary, detail.ProjectId, detail.ProjectName, detail.Baseline?.BranchName, detail.Baseline?.CommitSha));
+                SummaryOf(detail.Analysis, detail.BranchName),
+                detail.ProjectId, detail.ProjectName, detail.Baseline?.BranchName, detail.Baseline?.CommitSha));
     }
 
     /// <summary>The findings a list shows: the blocking ones, or the counted and dismissed ones the filter asks for.</summary>
@@ -631,15 +636,8 @@ internal static class DashboardEndpoints
                 f.SnippetStartLine,
                 Before = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
                 StillReported = db.Findings.Any(c => c.AnalysisId == a.Id && c.Fingerprint == f.Fingerprint),
-                Summary = new AnalysisSummary(
-                    a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                    a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                    a.MergeRequestTitle, a.MergeRequestUrl,
-                    AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
-                    a.GateFailures,
-                    a.HotspotNewIssues, a.HotspotExistingIssues),
+                Analysis = a,
+                BranchName = a.Branch!.Name,
                 BaselineId = a.BaselineAnalysisId!.Value,
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
@@ -664,7 +662,7 @@ internal static class DashboardEndpoints
             fix is { After: { } after, SnippetStartLine: { } afterStart } ? new CodeSnippet(afterStart, after) : null,
             fix is not null,
             fix?.FileRemoved ?? false,
-            detail.Summary,
+            SummaryOf(detail.Analysis, detail.BranchName),
             detail.BaselineId,
             detail.ProjectId,
             detail.ProjectName));
@@ -692,15 +690,8 @@ internal static class DashboardEndpoints
                     .Where(a => a.Id == f.AnalysisId)
                     .Select(a => new
                     {
-                        Summary = new AnalysisSummary(
-                            a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, a.CreatedAt, a.GateStatus, a.GateReason,
-                            a.NewIssues, a.ExistingIssues, a.FixedIssues, a.BaselineAnalysisId, a.MergeRequestId, a.TargetBranch, a.DismissedIssues,
-                            a.MergeRequestTitle, a.MergeRequestUrl,
-                            AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
-                    a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
-                    a.GateFailures,
-                    a.HotspotNewIssues, a.HotspotExistingIssues),
+                        Analysis = a,
+                        BranchName = a.Branch!.Name,
                         a.Branch.ProjectId,
                         ProjectName = a.Branch.Project!.Name,
                     })
@@ -722,7 +713,7 @@ internal static class DashboardEndpoints
             detail.EndLine,
             detail is { Snippet: { } text, SnippetStartLine: { } start } ? new CodeSnippet(start, text) : null,
             DependencyPathsJson.Deserialize(detail.DependencyPaths),
-            detail.Analysis.Summary,
+            SummaryOf(detail.Analysis.Analysis, detail.Analysis.BranchName),
             detail.Analysis.ProjectId,
             detail.Analysis.ProjectName,
             ComplexityJson.Deserialize(detail.Complexity)));

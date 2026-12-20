@@ -87,52 +87,66 @@ public readonly record struct IssueCounts(
         return counts.Count(condition.Severity, condition.Match);
     }
 
+    private struct CategoryCounts
+    {
+        public int New;
+        public int Existing;
+        public SeverityCounts NewBySeverity;
+        public SeverityCounts OpenBySeverity;
+
+        public void Add(bool isNew, Severity severity)
+        {
+            if (isNew)
+            {
+                New++;
+                NewBySeverity = NewBySeverity.Add(severity);
+            }
+            else
+            {
+                Existing++;
+            }
+
+            OpenBySeverity = OpenBySeverity.Add(severity);
+        }
+    }
+
     public static IssueCounts Of(IEnumerable<CountedIssue> issues)
     {
-        int added = 0, existing = 0, dismissed = 0, advisoryNew = 0, advisoryExisting = 0, hotspotNew = 0, hotspotExisting = 0;
-        SeverityCounts newBySeverity = default, openBySeverity = default, advisoryNewBySeverity = default, advisoryOpenBySeverity = default, hotspotNewBySeverity = default, hotspotOpenBySeverity = default;
+        int dismissed = 0;
+        CategoryCounts total = default, advisories = default, hotspots = default;
         foreach (var issue in issues)
         {
             if (issue.Dismissed)
             {
                 dismissed++;
+                continue;
             }
-            else if (issue.IsNew)
+
+            total.Add(issue.IsNew, issue.Severity);
+            if (issue.IsAdvisory)
             {
-                added++;
-                newBySeverity = newBySeverity.Add(issue.Severity);
-                openBySeverity = openBySeverity.Add(issue.Severity);
-                if (issue.IsAdvisory)
-                {
-                    advisoryNew++;
-                    advisoryNewBySeverity = advisoryNewBySeverity.Add(issue.Severity);
-                    advisoryOpenBySeverity = advisoryOpenBySeverity.Add(issue.Severity);
-                }
-                else if (issue.IsHotspot)
-                {
-                    hotspotNew++;
-                    hotspotNewBySeverity = hotspotNewBySeverity.Add(issue.Severity);
-                    hotspotOpenBySeverity = hotspotOpenBySeverity.Add(issue.Severity);
-                }
+                advisories.Add(issue.IsNew, issue.Severity);
             }
-            else
+            else if (issue.IsHotspot)
             {
-                existing++;
-                openBySeverity = openBySeverity.Add(issue.Severity);
-                if (issue.IsAdvisory)
-                {
-                    advisoryExisting++;
-                    advisoryOpenBySeverity = advisoryOpenBySeverity.Add(issue.Severity);
-                }
-                else if (issue.IsHotspot)
-                {
-                    hotspotExisting++;
-                    hotspotOpenBySeverity = hotspotOpenBySeverity.Add(issue.Severity);
-                }
+                hotspots.Add(issue.IsNew, issue.Severity);
             }
         }
 
-        return new(added, existing, dismissed, newBySeverity, openBySeverity, advisoryNew, advisoryExisting, advisoryNewBySeverity, advisoryOpenBySeverity, hotspotNew, hotspotExisting, hotspotNewBySeverity, hotspotOpenBySeverity);
+        return new(
+            total.New,
+            total.Existing,
+            dismissed,
+            total.NewBySeverity,
+            total.OpenBySeverity,
+            advisories.New,
+            advisories.Existing,
+            advisories.NewBySeverity,
+            advisories.OpenBySeverity,
+            hotspots.New,
+            hotspots.Existing,
+            hotspots.NewBySeverity,
+            hotspots.OpenBySeverity);
     }
 
     /// <summary>
