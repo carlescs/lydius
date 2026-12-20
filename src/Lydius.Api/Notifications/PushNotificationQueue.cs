@@ -3,7 +3,7 @@ using System.Threading.Channels;
 namespace Lydius.Api.Notifications;
 
 /// <summary>An analysis to tell users about, with the dashboard URL its upload came in on.</summary>
-internal sealed record AnalysisNotification(Guid AnalysisId, Uri? DashboardUrl);
+internal sealed record AnalysisNotification(Guid AnalysisId, Uri? DashboardUrl, bool IsAdvisorySync = false);
 
 /// <summary>
 /// Hands analyses from the upload endpoint to <see cref="PushNotificationWorker"/>, so the CLI never waits for push
@@ -29,8 +29,15 @@ internal sealed partial class PushNotificationWorker(PushNotificationQueue queue
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<PushNotifier>()
-                    .NotifyAnalysisAsync(notification.AnalysisId, notification.DashboardUrl, stoppingToken);
+                var notifier = scope.ServiceProvider.GetRequiredService<PushNotifier>();
+                if (notification.IsAdvisorySync)
+                {
+                    await notifier.NotifyAdvisoryMatchAsync(notification.AnalysisId, notification.DashboardUrl, stoppingToken);
+                }
+                else
+                {
+                    await notifier.NotifyAnalysisAsync(notification.AnalysisId, notification.DashboardUrl, stoppingToken);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {

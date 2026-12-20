@@ -1,4 +1,5 @@
 using Lydius.Core.Contracts;
+using Lydius.Core.Findings;
 using Lydius.Data;
 using Lydius.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +64,72 @@ internal sealed class PushNotifier(LydiusDbContext db, WebPushKeys keys, WebPush
             $"/analyses/{analysis.Id}",
             // A newer result for the same branch replaces the older one on the device.
             Tag: $"gate:{analysis.ProjectId}:{analysis.Branch}");
+        await SendAsync(subscriptions, message, dashboardUrl, ct);
+    }
+
+    /// <summary>Notifies subscribed users when newly synced advisories affect a project's main branch.</summary>
+    public async Task NotifyAdvisoryMatchAsync(Guid analysisId, Uri? dashboardUrl, CancellationToken ct)
+    {
+        var analysis = await db.Analyses.AsNoTracking()
+            .Where(a => a.Id == analysisId)
+            .Select(a => new
+            {
+                a.Id,
+                a.AdvisoryNewIssues,
+                a.GateStatus,
+                a.GateReason,
+                Branch = a.Branch!.Name,
+                ProjectId = a.Branch.ProjectId,
+                Project = a.Branch.Project!.Name,
+            })
+            .SingleOrDefaultAsync(ct);
+        if (analysis is null || analysis.AdvisoryNewIssues <= 0)
+        {
+            return;
+        }
+
+        var users = db.Users.Where(u => u.NotifyMainGateFailed);
+        var subscriptions = await db.PushSubscriptions.Where(s => users.Any(u => u.Id == s.UserId)).ToListAsync(ct);
+        if (subscriptions.Count == 0)
+        {
+            return;
+        }
+
+        var topFindings = await db.Findings.AsNoTracking()
+            .Where(f => f.AnalysisId == analysisId && f.IsNew && f.Kind == FindingKind.Sca)
+            .OrderByDescending(f => f.Severity)
+            .ThenBy(f => f.RuleId)
+            .Select(f => new { f.RuleId, f.Severity, f.Message })
+            .Take(1)
+            .ToListAsync(ct);
+
+        var title = analysis.AdvisoryNewIssues == 1
+            ? $"New vulnerability · {analysis.Project}"
+            : $"New vulnerabilities · {analysis.Project}";
+        string body;
+        if (topFindings.Count > 0)
+        {
+            var top = topFindings[0];
+            if (analysis.AdvisoryNewIssues == 1)
+            {
+                body = $"{top.RuleId} ({top.Severity}) on {analysis.Branch}: {top.Message}";
+            }
+            else
+            {
+                var gateSuffix = analysis.GateStatus == GateStatus.Failed ? $" Quality gate failed: {analysis.GateReason}" : string.Empty;
+                body = $"{analysis.AdvisoryNewIssues} new advisories on {analysis.Branch} (highest: {top.Severity}, including {top.RuleId}).{gateSuffix}";
+            }
+        }
+        else
+        {
+            body = $"{analysis.AdvisoryNewIssues} new advisories on {analysis.Branch}.";
+        }
+
+        var message = new PushMessage(
+            title,
+            Truncate(body),
+            $"/projects/{analysis.ProjectId}/analyses/{analysis.Id}",
+            Tag: $"advisory:{analysis.ProjectId}:{analysis.Branch}");
         await SendAsync(subscriptions, message, dashboardUrl, ct);
     }
 

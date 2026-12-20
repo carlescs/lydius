@@ -3,6 +3,7 @@ using Lydius.Core.Rules;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
+using Lydius.Data;
 
 namespace Lydius.Api.Dashboard;
 

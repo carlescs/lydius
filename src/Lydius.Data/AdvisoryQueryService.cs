@@ -3,13 +3,12 @@ using Lydius.Analyzers.Sca.Matching;
 using Lydius.Analyzers.Sca.Osv;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
-using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace Lydius.Api.Advisories;
+namespace Lydius.Data;
 
 /// <summary>Matches package versions against the synced advisories.</summary>
-internal sealed class AdvisoryQueryService(LydiusDbContext db)
+public sealed class AdvisoryQueryService(LydiusDbContext db)
 {
     public async Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct)
     {

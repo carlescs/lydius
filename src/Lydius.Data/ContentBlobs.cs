@@ -1,10 +1,9 @@
-using Lydius.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace Lydius.Api.Analyses;
+namespace Lydius.Data;
 
 /// <summary>Content-addressed snippets and payloads shared across analyses (ADR 0037).</summary>
-internal static class ContentBlobs
+public static class ContentBlobs
 {
     /// <summary>Inserts the blobs that are missing, and locks the existing ones until the transaction ends.</summary>
     public static async Task EnsureAsync(LydiusDbContext db, Dictionary<string, string> blobsByHash, CancellationToken ct)

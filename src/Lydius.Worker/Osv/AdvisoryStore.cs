@@ -9,12 +9,12 @@ namespace Lydius.Worker.Osv;
 /// <summary>Writes synced advisories and sync progress to PostgreSQL.</summary>
 internal sealed class AdvisoryStore(LydiusDbContext db, TimeProvider time)
 {
-    /// <summary>Replaces each advisory (and its packages) with the given version.</summary>
-    public async Task UpsertAsync(IReadOnlyCollection<OsvAdvisory> advisories, CancellationToken ct)
+    /// <summary>Replaces each advisory (and its packages) with the given version, returning the ids that changed.</summary>
+    public async Task<IReadOnlyList<string>> UpsertAsync(IReadOnlyCollection<OsvAdvisory> advisories, CancellationToken ct)
     {
         if (advisories.Count == 0)
         {
-            return;
+            return [];
         }
 
         // The same id can appear twice in one batch (e.g. listed twice in modified_id.csv): last one wins.
@@ -37,7 +37,7 @@ internal sealed class AdvisoryStore(LydiusDbContext db, TimeProvider time)
             .ToList();
         if (entities.Count == 0)
         {
-            return;
+            return [];
         }
 
         var changedIds = entities.Select(e => e.Id).ToList();
@@ -47,6 +47,7 @@ internal sealed class AdvisoryStore(LydiusDbContext db, TimeProvider time)
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         db.ChangeTracker.Clear();
+        return changedIds;
     }
 
     // PostgreSQL timestamptz has microsecond resolution, whereas OSV JSON timestamps can include 100ns ticks.

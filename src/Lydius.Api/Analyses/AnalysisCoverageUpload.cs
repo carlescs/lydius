@@ -1,36 +1,11 @@
 using Lydius.Core.Analysis;
 using Lydius.Core.Contracts;
-using Lydius.Data.Entities;
 
 namespace Lydius.Api.Analyses;
 
-/// <summary>Moves an analysis's coverage counts between <see cref="CoverageTotals"/> and its columns (ADR 0051).</summary>
-internal static class AnalysisCoverage
+/// <summary>Helpers for filtering and summarizing uploaded coverage reports (ADR 0051, 0060).</summary>
+internal static class AnalysisCoverageUpload
 {
-    public static void Store(Analysis analysis, CoverageTotals? totals)
-    {
-        analysis.CoverableLines = totals?.CoverableLines;
-        analysis.CoveredLines = totals?.CoveredLines;
-        analysis.CoverableBranches = totals?.Branches;
-        analysis.CoveredBranches = totals?.CoveredBranches;
-        analysis.NewCoverableLines = totals?.NewCoverableLines;
-        analysis.NewCoveredLines = totals?.NewCoveredLines;
-        analysis.NewCoverableBranches = totals?.NewBranches;
-        analysis.NewCoveredBranches = totals?.NewCoveredBranches;
-    }
-
-    public static CoverageTotals? Totals(Analysis analysis) => analysis.CoverableLines is { } lines
-        ? new CoverageTotals(
-            lines,
-            analysis.CoveredLines ?? 0,
-            analysis.CoverableBranches ?? 0,
-            analysis.CoveredBranches ?? 0,
-            analysis.NewCoverableLines,
-            analysis.NewCoveredLines,
-            analysis.NewCoverableBranches,
-            analysis.NewCoveredBranches)
-        : null;
-
     /// <summary>The coverage an upload keeps: coverage on new code needs a baseline to be new against (ADR 0051).</summary>
     public static UploadedCoverage? Against(UploadedCoverage? uploaded, bool hasBaseline) =>
         uploaded is not null && !hasBaseline ? uploaded with { ChangesSince = null } : uploaded;

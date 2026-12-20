@@ -2,10 +2,10 @@ using System.Globalization;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
-namespace Lydius.Api.Analyses;
+namespace Lydius.Data;
 
 /// <summary>Evaluates an analysis's issue counts against a <see cref="QualityGatePolicy"/>.</summary>
-internal static class QualityGate
+public static class QualityGate
 {
     private const int MaxReasonLength = 500;
 
@@ -110,7 +110,7 @@ internal static class QualityGate
     }
 
     /// <summary>The coverage a condition looks at, in percent; null when there is none to measure.</summary>
-    internal static double? Measure(CoverageTotals? coverage, CoverageCondition condition) => coverage is null
+    public static double? Measure(CoverageTotals? coverage, CoverageCondition condition) => coverage is null
         ? null
         : (condition.Scope, condition.Metric) switch
         {

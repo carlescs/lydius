@@ -18,6 +18,7 @@ builder.Services.AddHttpClient<OsvClient>((services, http) =>
 builder.Services.AddSingleton<ScheduledTaskReporter>();
 builder.Services.AddHostedService<ScheduledTaskRunListener>();
 builder.Services.AddScoped<AdvisoryStore>();
+builder.Services.AddScoped<ProjectAdvisoryChecker>();
 builder.Services.AddScoped<AdvisorySyncService>();
 builder.Services.AddScoped<RetentionCleanupService>();
 builder.Services.AddHostedService<AdvisorySyncWorker>();
