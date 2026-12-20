@@ -34,7 +34,7 @@ const VALID_SORTS: readonly ArchitectureTypeSort[] = [
 const toSort = (value: unknown): ArchitectureTypeSort =>
   VALID_SORTS.find((s) => s === value) ?? 'Coupling';
 const toView = (value: unknown): ArchitectureView | undefined =>
-  value === 'main-sequence' || value === 'treemap' ? value : undefined;
+  value === 'map' || value === 'main-sequence' || value === 'treemap' ? value : undefined;
 const toLevel = (value: unknown): ArchitectureLevel | undefined =>
   value === 'types' ? value : undefined;
 

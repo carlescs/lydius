@@ -41,7 +41,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          @if (view() === 'graph') {
+          @if (view() === 'graph' || view() === 'map') {
             <div
               class="inline-flex h-8 items-center rounded-md border border-line bg-surface p-0.5"
               role="group"
@@ -85,27 +85,39 @@
               </label>
             }
 
-            @if (searchQuery().trim()) {
+            @if (view() === 'graph') {
+              @if (searchQuery().trim()) {
+                <label class="checkbox text-xs text-fg-muted">
+                  <input
+                    type="checkbox"
+                    class="size-3.5 accent-primary"
+                    [checked]="filterToMatches()"
+                    (change)="filterToMatches.set($any($event.target).checked)"
+                  />
+                  Only matches and neighbours
+                </label>
+              }
+
               <label class="checkbox text-xs text-fg-muted">
                 <input
                   type="checkbox"
                   class="size-3.5 accent-primary"
-                  [checked]="filterToMatches()"
-                  (change)="filterToMatches.set($any($event.target).checked)"
+                  [checked]="showAllLabels()"
+                  (change)="showAllLabels.set($any($event.target).checked)"
                 />
-                Only matches and neighbours
+                All labels
+              </label>
+            } @else {
+              <label class="checkbox text-xs text-fg-muted">
+                <input
+                  type="checkbox"
+                  class="size-3.5 accent-primary"
+                  [checked]="showAllEdges()"
+                  (change)="showAllEdges.set($any($event.target).checked)"
+                />
+                All edges
               </label>
             }
-
-            <label class="checkbox text-xs text-fg-muted">
-              <input
-                type="checkbox"
-                class="size-3.5 accent-primary"
-                [checked]="showAllLabels()"
-                (change)="showAllLabels.set($any($event.target).checked)"
-              />
-              All labels
-            </label>
           } @else if (view() === 'treemap') {
             <label class="flex items-center gap-1.5 text-xs text-fg-muted">
               Size
@@ -152,6 +164,28 @@
             [filterToMatches]="filterToMatches()"
             [cyclesOnly]="cyclesOnly()"
             [showAllLabels]="showAllLabels()"
+            [isFullscreen]="isFullscreen()"
+            [selectedId]="selectedId()"
+            [projectId]="projectId()"
+            [analysisId]="analysisId()"
+            (selectedIdChange)="select($event)"
+            (searchFor)="search($event)"
+            (toggleFullscreen)="toggleFullscreen()"
+          />
+        }
+        @case ('map') {
+          <app-architecture-map
+            [modules]="d.modules"
+            [types]="d.types"
+            [moduleEdges]="d.moduleEdges"
+            [typeEdges]="d.typeEdges"
+            [moduleCycles]="d.moduleCycles"
+            [typeCycles]="d.typeCycles"
+            [limits]="d.limits"
+            [granularity]="level()"
+            [searchQuery]="searchQuery()"
+            [cyclesOnly]="cyclesOnly()"
+            [showAllEdges]="showAllEdges()"
             [isFullscreen]="isFullscreen()"
             [selectedId]="selectedId()"
             [projectId]="projectId()"

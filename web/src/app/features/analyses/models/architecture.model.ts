@@ -3,7 +3,7 @@ import { ArchitectureMetricsSummary } from '../../../models/analysis.model';
 export type ArchitectureTypeSort = 'Coupling' | 'Afferent' | 'Instability' | 'Cohesion' | 'Name';
 
 /** The diagram on show (`?view=`), the dependency graph by default. */
-export type ArchitectureView = 'graph' | 'main-sequence' | 'treemap';
+export type ArchitectureView = 'graph' | 'map' | 'main-sequence' | 'treemap';
 /** What the dependency graph draws (`?level=`), modules by default. */
 export type ArchitectureLevel = 'modules' | 'types';
 
