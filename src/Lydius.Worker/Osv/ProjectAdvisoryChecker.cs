@@ -128,7 +128,7 @@ internal sealed partial class ProjectAdvisoryChecker(
             return null;
         }
 
-        var newEcoFindings = await EvaluateFindingsAsync(ecosystem, ecoDeps, normalizedNames, ct);
+        var newEcoFindings = await EvaluateFindingsAsync(ecosystem, ecoDeps, ct);
         if (await FindingsMatchExistingAsync(target.LatestAnalysisId, ecoManifestPaths, newEcoFindings, ct))
         {
             return null;
@@ -181,51 +181,14 @@ internal sealed partial class ProjectAdvisoryChecker(
     private async Task<IReadOnlyList<Finding>> EvaluateFindingsAsync(
         Ecosystem ecosystem,
         List<SnapshotDependency> ecoDeps,
-        List<string> normalizedNames,
         CancellationToken ct)
     {
-        var candidates = (await db.AdvisoryPackages
-                .AsNoTracking()
-                .Where(p => p.Ecosystem == ecosystem && normalizedNames.Contains(p.Name) && p.Advisory!.Withdrawn == null)
-                .Select(p => new
-                {
-                    p.Name,
-                    p.AffectedJson,
-                    p.Advisory!.Id,
-                    p.Advisory.Summary,
-                    p.Advisory.Severity,
-                    p.Advisory.Aliases,
-                })
-                .ToListAsync(ct))
-            .Select(c => (c.Name, Affected: JsonSerializer.Deserialize<OsvAffected>(c.AffectedJson, OsvJson.Options)!, c.Id, c.Summary, c.Severity, c.Aliases))
-            .ToLookup(c => c.Name, StringComparer.Ordinal);
-
         var packageVersions = ecoDeps
             .Select(d => new PackageVersion(ecosystem, ecosystem.NormalizePackageName(d.Name), d.Version))
             .Distinct()
             .ToList();
 
-        var matches = new List<AdvisoryMatch>();
-        foreach (var package in packageVersions)
-        {
-            var hits = candidates[package.Name]
-                .Select(c => (Candidate: c, Result: AffectedVersionMatcher.Evaluate(ecosystem, c.Affected, package.Version)))
-                .Where(x => x.Result.IsAffected)
-                .GroupBy(x => x.Candidate.Id, StringComparer.Ordinal);
-
-            foreach (var hit in hits)
-            {
-                var advisory = hit.First().Candidate;
-                matches.Add(new AdvisoryMatch(
-                    package,
-                    advisory.Id,
-                    advisory.Summary,
-                    advisory.Severity,
-                    advisory.Aliases,
-                    AffectedVersionMatcher.OrderVersions(ecosystem, hit.SelectMany(x => x.Result.FixedVersions))));
-            }
-        }
-
+        var matches = await new AdvisoryQueryService(db).QueryAsync(packageVersions, ct);
         var dependencies = ecoDeps
             .Select(d => new Dependency(d.Ecosystem, d.Name, d.Version, d.IsDirect, d.ManifestPath))
             .ToList();
