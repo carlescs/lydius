@@ -526,7 +526,7 @@ internal static class DashboardEndpoints
                 Item = new FindingItem(
                     f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri,
                     f.IsNew && f.AnalysisId == id, null, f.AnalysisId == id ? null : f.AnalysisId,
-                    IsSecurityHotspot: f.IsSecurityHotspot),
+                    null, null, f.IsSecurityHotspot),
                 RecordIsNew = f.IsNew,
                 Dismissal = db.Issues
                     .Where(i => i.BranchId == branchId && i.Fingerprint == f.Fingerprint)
@@ -626,7 +626,7 @@ internal static class DashboardEndpoints
             .Where(a => a.Id == id && a.BaselineAnalysisId != null)
             .SelectMany(a => db.Findings.Where(f => f.Id == findingId && f.AnalysisId == a.BaselineAnalysisId), (a, f) => new
             {
-                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false, null, IsSecurityHotspot: f.IsSecurityHotspot),
+                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false, null, null, null, null, f.IsSecurityHotspot),
                 f.EndLine,
                 f.SnippetStartLine,
                 Before = f.SnippetBlob != null ? f.SnippetBlob.Content : null,
@@ -677,7 +677,7 @@ internal static class DashboardEndpoints
             .Where(f => f.Id == findingId && f.AnalysisId == id)
             .Select(f => new
             {
-                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew, IsSecurityHotspot: f.IsSecurityHotspot),
+                Item = new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, f.IsNew, null, null, null, null, f.IsSecurityHotspot),
                 f.EndLine,
                 f.SnippetStartLine,
                 Snippet = f.SnippetBlob != null ? f.SnippetBlob.Content : null,

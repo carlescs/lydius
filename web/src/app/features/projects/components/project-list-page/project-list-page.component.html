@@ -182,7 +182,9 @@
                               >+{{ latest.codeNewIssues }} new</span
                             >
                           }
-                          @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
+                          @if (
+                            (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0
+                          ) {
                             <span
                               class="text-xs font-medium text-fg-muted tabular-nums"
                               [title]="

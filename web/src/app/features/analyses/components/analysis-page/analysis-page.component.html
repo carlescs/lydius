@@ -82,9 +82,7 @@
         }
         @if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) {
           <a [routerLink]="[]" [queryParams]="tabParams('hotspots')"
-            ><b class="text-fg">{{
-              (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0)
-            }}</b
+            ><b class="text-fg">{{ (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) }}</b
             ><span class="text-fg-muted"> hotspots</span></a
           >
         }

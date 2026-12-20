@@ -279,7 +279,9 @@ internal static class OverviewEndpoints
                     a.MergeRequestTitle, a.MergeRequestUrl,
                     AnalysisSummary.CoverageOf(new AnalysisSummary.CoverageColumns { Lines = a.CoverableLines, Covered = a.CoveredLines, Branches = a.CoverableBranches, CoveredBranches = a.CoveredBranches, NewLines = a.NewCoverableLines, NewCovered = a.NewCoveredLines, NewBranches = a.NewCoverableBranches, NewCoveredBranches = a.NewCoveredBranches }),
                     a.AdvisoryNewIssues, a.AdvisoryExistingIssues,
-                    HotspotNewIssues: a.HotspotNewIssues, HotspotExistingIssues: a.HotspotExistingIssues),
+                    AnalysisSummary.ArchitectureOf(new AnalysisSummary.ArchitectureColumns { Modules = a.ArchitectureModuleCount, Types = a.ArchitectureTypeCount, AvgInstability = a.ArchitectureAvgInstability, AvgDistance = a.ArchitectureAvgDistance, MaxDistance = a.ArchitectureMaxDistance, MaxCoupling = a.ArchitectureMaxCoupling, MaxLcom4 = a.ArchitectureMaxLcom4, LowCohesionTypes = a.ArchitectureLowCohesionTypes }),
+                    a.GateFailures,
+                    a.HotspotNewIssues, a.HotspotExistingIssues),
                 a.Branch.ProjectId,
                 ProjectName = a.Branch.Project!.Name,
             })
