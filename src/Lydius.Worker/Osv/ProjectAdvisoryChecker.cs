@@ -27,17 +27,19 @@ internal sealed partial class ProjectAdvisoryChecker(
 {
     private const int MaxMessageLength = 4000;
 
+    private sealed record BranchTarget(Guid BranchId, Project Project, Guid LatestAnalysisId, long DependencySnapshotId);
+
     public Task<ProjectCheckResult> CheckIncrementalAsync(
         Ecosystem ecosystem, IReadOnlyCollection<string> changedAdvisoryIds, CancellationToken ct) =>
         changedAdvisoryIds.Count == 0
             ? Task.FromResult(ProjectCheckResult.Empty)
-            : CheckCoreAsync(ecosystem, changedAdvisoryIds.ToHashSet(StringComparer.Ordinal), ct);
+            : CheckCoreAsync(ecosystem, changedAdvisoryIds.ToArray(), ct);
 
     public Task<ProjectCheckResult> CheckFullAsync(Ecosystem ecosystem, CancellationToken ct) =>
         CheckCoreAsync(ecosystem, changedAdvisoryIds: null, ct);
 
     private async Task<ProjectCheckResult> CheckCoreAsync(
-        Ecosystem ecosystem, HashSet<string>? changedAdvisoryIds, CancellationToken ct)
+        Ecosystem ecosystem, string[]? changedAdvisoryIds, CancellationToken ct)
     {
         var serverStates = await ServerSettingsStore.RuleStatesAsync(db, ct);
         var serverGate = await ServerSettingsStore.QualityGateAsync(db, ct);
@@ -48,114 +50,132 @@ internal sealed partial class ProjectAdvisoryChecker(
             .Select(b => new
             {
                 b.Id,
-                b.Name,
                 Project = b.Project!,
                 Latest = db.Analyses
                     .Where(a => a.BranchId == b.Id)
                     .OrderByDescending(a => a.CreatedAt)
                     .ThenByDescending(a => a.Id)
-                    .Select(a => new
-                    {
-                        a.Id,
-                        a.DependencySnapshotId,
-                    })
+                    .Select(a => new { a.Id, a.DependencySnapshotId })
                     .FirstOrDefault(),
             })
             .ToListAsync(ct);
 
-        var active = branches
+        var targets = branches
             .Where(x => x.Latest?.DependencySnapshotId is not null && IsScaEnabled(serverStates, x.Project.RuleStates))
+            .Select(x => new BranchTarget(x.Id, x.Project, x.Latest!.Id, x.Latest.DependencySnapshotId!.Value))
             .ToList();
-        if (active.Count == 0)
+        if (targets.Count == 0)
         {
             return ProjectCheckResult.Empty;
         }
 
-        var snapshotIds = active.Select(x => x.Latest!.DependencySnapshotId!.Value).Distinct().ToList();
+        var snapshotIds = targets.Select(t => t.DependencySnapshotId).Distinct().ToList();
         var snapshots = await db.DependencySnapshots
             .AsNoTracking()
             .Where(s => snapshotIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.DependenciesJson, ct);
 
-        var changedArray = changedAdvisoryIds?.ToArray();
         var projectsUpdated = 0;
         var newAdvisories = 0;
         var createdIds = new List<Guid>();
 
-        foreach (var branch in active)
+        foreach (var target in targets)
         {
-            var project = branch.Project;
-            var latest = branch.Latest!;
-            if (!snapshots.TryGetValue(latest.DependencySnapshotId!.Value, out var depsJson))
+            if (!snapshots.TryGetValue(target.DependencySnapshotId, out var depsJson))
             {
                 continue;
             }
 
-            var snapshotDeps = DependencySnapshotJson.Deserialize(depsJson);
-            var exclusions = new PathExclusions(project.AnalysisExclusions);
-            var ecoDeps = snapshotDeps
-                .Where(d => d.Ecosystem == ecosystem && !exclusions.IsExcluded(d.ManifestPath))
-                .ToList();
-            if (ecoDeps.Count == 0)
-            {
-                continue;
-            }
-
-            var ecoManifestPaths = ecoDeps.Select(d => d.ManifestPath).ToHashSet(StringComparer.Ordinal);
-            var normalizedNames = ecoDeps
-                .Select(d => ecosystem.NormalizePackageName(d.Name))
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-
-            if (changedArray is not null)
-            {
-                var hasPackageMatch = await db.AdvisoryPackages
-                    .AsNoTracking()
-                    .AnyAsync(p => p.Ecosystem == ecosystem && normalizedNames.Contains(p.Name) && changedArray.Contains(p.AdvisoryId), ct);
-                if (!hasPackageMatch)
-                {
-                    var hasExistingMatch = await db.Findings
-                        .AsNoTracking()
-                        .AnyAsync(f => f.AnalysisId == latest.Id && f.Kind == FindingKind.Sca
-                            && ecoManifestPaths.Contains(f.FilePath) && changedArray.Contains(f.RuleId), ct);
-                    if (!hasExistingMatch)
-                    {
-                        continue;
-                    }
-                }
-            }
-
-            var newEcoFindings = await EvaluateFindingsAsync(ecosystem, ecoDeps, normalizedNames, ct);
-            var existingEcoFindings = await db.Findings
-                .AsNoTracking()
-                .Where(f => f.AnalysisId == latest.Id && f.Kind == FindingKind.Sca && ecoManifestPaths.Contains(f.FilePath))
-                .Select(f => new { f.Fingerprint, f.Severity, f.Message })
-                .ToListAsync(ct);
-
-            var existingSet = existingEcoFindings
-                .Select(f => (f.Fingerprint, f.Severity, f.Message))
-                .ToHashSet();
-            var newSet = newEcoFindings
-                .Select(f => (f.Fingerprint.Value.ToLowerInvariant(), f.Severity, Truncate(f.Message)))
-                .ToHashSet();
-            if (existingSet.SetEquals(newSet))
-            {
-                continue;
-            }
-
-            var qualityGate = project.QualityGate ?? serverGate;
-            var created = await CreateSnapshotAsync(
-                project, branch.Id, latest.Id, ecoManifestPaths, exclusions, newEcoFindings, qualityGate, ct);
+            var created = await CheckBranchAsync(ecosystem, target, depsJson, changedAdvisoryIds, serverGate, ct);
             if (created is not null)
             {
                 projectsUpdated++;
                 newAdvisories += created.Value.NewAdvisoryCount;
                 createdIds.Add(created.Value.AnalysisId);
-                LogProjectUpdated(logger, project.Name, ecosystem, created.Value.NewAdvisoryCount, created.Value.AnalysisId);
+                LogProjectUpdated(logger, target.Project.Name, ecosystem, created.Value.NewAdvisoryCount, created.Value.AnalysisId);
             }
         }
 
         return new ProjectCheckResult(projectsUpdated, newAdvisories, createdIds);
+    }
+
+    private async Task<(Guid AnalysisId, int NewAdvisoryCount)?> CheckBranchAsync(
+        Ecosystem ecosystem,
+        BranchTarget target,
+        string depsJson,
+        string[]? changedAdvisoryIds,
+        QualityGatePolicy serverGate,
+        CancellationToken ct)
+    {
+        var exclusions = new PathExclusions(target.Project.AnalysisExclusions);
+        var ecoDeps = DependencySnapshotJson.Deserialize(depsJson)
+            .Where(d => d.Ecosystem == ecosystem && !exclusions.IsExcluded(d.ManifestPath))
+            .ToList();
+        if (ecoDeps.Count == 0)
+        {
+            return null;
+        }
+
+        var ecoManifestPaths = ecoDeps.Select(d => d.ManifestPath).ToHashSet(StringComparer.Ordinal);
+        var normalizedNames = ecoDeps
+            .Select(d => ecosystem.NormalizePackageName(d.Name))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (changedAdvisoryIds is not null
+            && !await HasRelevantChangesAsync(ecosystem, target.LatestAnalysisId, ecoManifestPaths, normalizedNames, changedAdvisoryIds, ct))
+        {
+            return null;
+        }
+
+        var newEcoFindings = await EvaluateFindingsAsync(ecosystem, ecoDeps, normalizedNames, ct);
+        if (await FindingsMatchExistingAsync(target.LatestAnalysisId, ecoManifestPaths, newEcoFindings, ct))
+        {
+            return null;
+        }
+
+        var qualityGate = target.Project.QualityGate ?? serverGate;
+        return await CreateSnapshotAsync(
+            target.Project, target.BranchId, target.LatestAnalysisId, ecoManifestPaths, exclusions, newEcoFindings, qualityGate, ct);
+    }
+
+    private async Task<bool> HasRelevantChangesAsync(
+        Ecosystem ecosystem,
+        Guid latestAnalysisId,
+        HashSet<string> ecoManifestPaths,
+        List<string> normalizedNames,
+        string[] changedAdvisoryIds,
+        CancellationToken ct)
+    {
+        var hasPackageMatch = await db.AdvisoryPackages
+            .AsNoTracking()
+            .AnyAsync(p => p.Ecosystem == ecosystem && normalizedNames.Contains(p.Name) && changedAdvisoryIds.Contains(p.AdvisoryId), ct);
+        if (hasPackageMatch)
+        {
+            return true;
+        }
+
+        return await db.Findings
+            .AsNoTracking()
+            .AnyAsync(f => f.AnalysisId == latestAnalysisId && f.Kind == FindingKind.Sca
+                && ecoManifestPaths.Contains(f.FilePath) && changedAdvisoryIds.Contains(f.RuleId), ct);
+    }
+
+    private async Task<bool> FindingsMatchExistingAsync(
+        Guid latestAnalysisId,
+        HashSet<string> ecoManifestPaths,
+        IReadOnlyList<Finding> newEcoFindings,
+        CancellationToken ct)
+    {
+        var existing = await db.Findings
+            .AsNoTracking()
+            .Where(f => f.AnalysisId == latestAnalysisId && f.Kind == FindingKind.Sca && ecoManifestPaths.Contains(f.FilePath))
+            .Select(f => new { f.Fingerprint, f.Severity, f.Message })
+            .ToListAsync(ct);
+
+        var existingSet = existing.Select(f => (f.Fingerprint, f.Severity, f.Message)).ToHashSet();
+        var newSet = newEcoFindings.Select(f => (f.Fingerprint.Value.ToLowerInvariant(), f.Severity, Truncate(f.Message))).ToHashSet();
+        return existingSet.SetEquals(newSet);
     }
 
     private async Task<IReadOnlyList<Finding>> EvaluateFindingsAsync(
@@ -213,54 +233,58 @@ internal sealed partial class ProjectAdvisoryChecker(
         return ScaAnalyzer.BuildFindings(dependencies, graphs, matches);
     }
 
-    private static Dictionary<string, DependencyGraph> BuildGraphs(List<SnapshotDependency> ecoDeps)
+    private static Dictionary<string, DependencyGraph> BuildGraphs(List<SnapshotDependency> ecoDeps) =>
+        ecoDeps
+            .GroupBy(d => d.ManifestPath, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => BuildManifestGraph(g.ToList()), StringComparer.Ordinal);
+
+    private static DependencyGraph BuildManifestGraph(List<SnapshotDependency> items)
     {
-        var graphs = new Dictionary<string, DependencyGraph>(StringComparer.Ordinal);
-        foreach (var byManifest in ecoDeps.GroupBy(d => d.ManifestPath, StringComparer.Ordinal))
+        var graph = new DependencyGraph();
+        var byKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var nodeIds = new int[items.Count];
+
+        for (var i = 0; i < items.Count; i++)
         {
-            var graph = new DependencyGraph();
-            var byKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            var items = byManifest.ToList();
-            var nodeIds = new int[items.Count];
-
-            for (var i = 0; i < items.Count; i++)
+            var dep = items[i];
+            var id = graph.AddNode(dep.Ecosystem, dep.Name, dep.Version, isRoot: dep.IsDirect);
+            nodeIds[i] = id;
+            var key = DependencySnapshot.Key(dep.Name, dep.Version);
+            if (!byKey.TryGetValue(key, out var list))
             {
-                var dep = items[i];
-                var id = graph.AddNode(dep.Ecosystem, dep.Name, dep.Version, isRoot: dep.IsDirect);
-                nodeIds[i] = id;
-                var key = DependencySnapshot.Key(dep.Name, dep.Version);
-                if (!byKey.TryGetValue(key, out var list))
-                {
-                    list = [];
-                    byKey[key] = list;
-                }
-
-                list.Add(id);
+                list = [];
+                byKey[key] = list;
             }
 
-            for (var i = 0; i < items.Count; i++)
-            {
-                if (items[i].DependsOn is not { Count: > 0 } dependsOn)
-                {
-                    continue;
-                }
-
-                foreach (var targetKey in dependsOn)
-                {
-                    if (byKey.TryGetValue(targetKey, out var targets))
-                    {
-                        foreach (var targetId in targets)
-                        {
-                            graph.AddEdge(nodeIds[i], targetId);
-                        }
-                    }
-                }
-            }
-
-            graphs[byManifest.Key] = graph;
+            list.Add(id);
         }
 
-        return graphs;
+        for (var i = 0; i < items.Count; i++)
+        {
+            AddDependencyEdges(graph, nodeIds[i], items[i].DependsOn, byKey);
+        }
+
+        return graph;
+    }
+
+    private static void AddDependencyEdges(
+        DependencyGraph graph, int parentId, IReadOnlyList<string>? dependsOn, Dictionary<string, List<int>> byKey)
+    {
+        if (dependsOn is not { Count: > 0 })
+        {
+            return;
+        }
+
+        foreach (var targetKey in dependsOn)
+        {
+            if (byKey.TryGetValue(targetKey, out var targets))
+            {
+                foreach (var targetId in targets)
+                {
+                    graph.AddEdge(parentId, targetId);
+                }
+            }
+        }
     }
 
     private async Task<(Guid AnalysisId, int NewAdvisoryCount)?> CreateSnapshotAsync(
@@ -336,57 +360,7 @@ internal sealed partial class ProjectAdvisoryChecker(
         var fixedCount = baselineFingerprints.Count(fp => !current.ContainsKey(fp));
 
         var blobsByHash = new Dictionary<string, string>(StringComparer.Ordinal);
-        string? InternBlob(string? content)
-        {
-            if (content is null)
-            {
-                return null;
-            }
-
-            var hash = DependencySnapshotJson.Sha256Hex(content);
-            blobsByHash.TryAdd(hash, content);
-            return hash;
-        }
-
-        var findingRecords = new List<FindingRecord>(carriedFindings.Count + newEcoFindings.Count);
-        foreach (var f in carriedFindings)
-        {
-            findingRecords.Add(new FindingRecord
-            {
-                Fingerprint = f.Fingerprint,
-                RuleId = f.RuleId,
-                Kind = f.Kind,
-                Severity = f.Severity,
-                FilePath = f.FilePath,
-                Line = f.Line,
-                EndLine = f.EndLine,
-                SnippetStartLine = f.SnippetStartLine,
-                SnippetHash = f.SnippetHash,
-                DependencyPathsHash = f.DependencyPathsHash,
-                ComplexityHash = f.ComplexityHash,
-                Message = f.Message,
-                HelpUri = f.HelpUri,
-                IsNew = newFingerprints.Contains(f.Fingerprint),
-            });
-        }
-
-        foreach (var f in newEcoFindings)
-        {
-            var fp = f.Fingerprint.Value.ToLowerInvariant();
-            findingRecords.Add(new FindingRecord
-            {
-                Fingerprint = fp,
-                RuleId = f.RuleId,
-                Kind = FindingKind.Sca,
-                Severity = f.Severity,
-                FilePath = f.Location.FilePath,
-                DependencyPathsHash = InternBlob(DependencyPathsJson.Serialize(f.DependencyPaths)),
-                Message = Truncate(f.Message),
-                HelpUri = null,
-                IsNew = newFingerprints.Contains(fp),
-            });
-        }
-
+        var findingRecords = BuildFindingRecords(carriedFindings, newEcoFindings, newFingerprints, blobsByHash);
         await ContentBlobs.EnsureAsync(db, blobsByHash, ct);
 
         var now = time.GetUtcNow();
@@ -415,7 +389,9 @@ internal sealed partial class ProjectAdvisoryChecker(
         AnalysisCoverage.Store(analysis, AnalysisCoverage.Totals(latest));
         db.Analyses.Add(analysis);
 
-        var dismissed = await UpdateIssuesAsync(project.Id, branchId, analysis.Id, current, exclusions, ct);
+        var dismissed = await IssueLifecycle.UpdateAsync(
+            db, project.Id, branchId, analysis.Id, current.Keys.ToHashSet(StringComparer.Ordinal),
+            gone => ExcludedGoneFingerprintsAsync(gone, exclusions, ct), ct);
         var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.IsAdvisory)));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
@@ -438,103 +414,81 @@ internal sealed partial class ProjectAdvisoryChecker(
         return (analysis.Id, newEcoAdvisoryCount);
     }
 
-    private async Task<HashSet<string>> UpdateIssuesAsync(
-        Guid projectId,
-        Guid branchId,
-        Guid analysisId,
-        Dictionary<string, (Severity Severity, bool IsAdvisory)> current,
-        PathExclusions exclusions,
-        CancellationToken ct)
+    private static List<FindingRecord> BuildFindingRecords(
+        List<FindingRecord> carriedFindings,
+        IReadOnlyList<Finding> newEcoFindings,
+        HashSet<string> newFingerprints,
+        Dictionary<string, string> blobsByHash)
     {
-        var issues = await db.Issues.Where(i => i.BranchId == branchId).ToDictionaryAsync(i => i.Fingerprint, StringComparer.Ordinal, ct);
-        var triaged = new HashSet<string>(StringComparer.Ordinal);
-
-        var unseen = current.Keys.Where(fp => !issues.ContainsKey(fp)).ToArray();
-        var inherited = await DismissalsElsewhereAsync(projectId, branchId, unseen, ct);
-
-        foreach (var fingerprint in current.Keys)
+        var records = new List<FindingRecord>(carriedFindings.Count + newEcoFindings.Count);
+        foreach (var f in carriedFindings)
         {
-            if (issues.TryGetValue(fingerprint, out var issue))
+            records.Add(new FindingRecord
             {
-                if (issue.Status is IssueStatus.FalsePositive or IssueStatus.WontFix)
-                {
-                    triaged.Add(fingerprint);
-                }
-                else if (issue.Status == IssueStatus.Fixed)
-                {
-                    issue.Status = IssueStatus.Open;
-                    issue.FixedInAnalysisId = null;
-                }
-            }
-            else
-            {
-                var dismissal = inherited.GetValueOrDefault(fingerprint);
-                issue = new Issue
-                {
-                    Id = Guid.CreateVersion7(),
-                    ProjectId = projectId,
-                    BranchId = branchId,
-                    Fingerprint = fingerprint,
-                    Status = dismissal?.Status ?? IssueStatus.Open,
-                    FirstSeenAnalysisId = analysisId,
-                    DismissedAt = dismissal?.DismissedAt,
-                    DismissedBy = dismissal?.DismissedBy,
-                    DismissalComment = dismissal?.DismissalComment,
-                    DismissedInAnalysisId = dismissal?.DismissedInAnalysisId,
-                };
-                if (issue.Status != IssueStatus.Open)
-                {
-                    triaged.Add(fingerprint);
-                }
+                Fingerprint = f.Fingerprint,
+                RuleId = f.RuleId,
+                Kind = f.Kind,
+                Severity = f.Severity,
+                FilePath = f.FilePath,
+                Line = f.Line,
+                EndLine = f.EndLine,
+                SnippetStartLine = f.SnippetStartLine,
+                SnippetHash = f.SnippetHash,
+                DependencyPathsHash = f.DependencyPathsHash,
+                ComplexityHash = f.ComplexityHash,
+                Message = f.Message,
+                HelpUri = f.HelpUri,
+                IsNew = newFingerprints.Contains(f.Fingerprint),
+            });
+        }
 
-                db.Issues.Add(issue);
+        foreach (var f in newEcoFindings)
+        {
+            var fp = f.Fingerprint.Value.ToLowerInvariant();
+            var pathsJson = DependencyPathsJson.Serialize(f.DependencyPaths);
+            string? pathsHash = null;
+            if (pathsJson is not null)
+            {
+                pathsHash = DependencySnapshotJson.Sha256Hex(pathsJson);
+                blobsByHash.TryAdd(pathsHash, pathsJson);
             }
 
-            issue.LastSeenAnalysisId = analysisId;
+            records.Add(new FindingRecord
+            {
+                Fingerprint = fp,
+                RuleId = f.RuleId,
+                Kind = FindingKind.Sca,
+                Severity = f.Severity,
+                FilePath = f.Location.FilePath,
+                DependencyPathsHash = pathsHash,
+                Message = Truncate(f.Message),
+                HelpUri = null,
+                IsNew = newFingerprints.Contains(fp),
+            });
         }
 
-        var gone = issues.Values.Where(i => i.Status == IssueStatus.Open && !current.ContainsKey(i.Fingerprint)).ToList();
-        if (gone.Count > 0 && !exclusions.IsEmpty)
-        {
-            var goneAnalyses = gone.Select(i => i.LastSeenAnalysisId).Distinct().ToArray();
-            var goneFingerprints = gone.Select(i => i.Fingerprint).ToArray();
-            var excludedFingerprints = (await db.Findings
-                    .AsNoTracking()
-                    .Where(f => goneAnalyses.Contains(f.AnalysisId) && goneFingerprints.Contains(f.Fingerprint))
-                    .Select(f => new { f.Fingerprint, f.FilePath })
-                    .Distinct()
-                    .ToListAsync(ct))
-                .Where(f => exclusions.IsExcluded(f.FilePath))
-                .Select(f => f.Fingerprint)
-                .ToHashSet(StringComparer.Ordinal);
-            gone = gone.Where(i => !excludedFingerprints.Contains(i.Fingerprint)).ToList();
-        }
-
-        foreach (var issue in gone)
-        {
-            issue.Status = IssueStatus.Fixed;
-            issue.FixedInAnalysisId = analysisId;
-        }
-
-        return triaged;
+        return records;
     }
 
-    private async Task<Dictionary<string, Issue>> DismissalsElsewhereAsync(
-        Guid projectId, Guid branchId, string[] fingerprints, CancellationToken ct)
+    private async Task<HashSet<string>> ExcludedGoneFingerprintsAsync(
+        List<Issue> gone, PathExclusions exclusions, CancellationToken ct)
     {
-        if (fingerprints.Length == 0)
+        if (exclusions.IsEmpty || gone.Count == 0)
         {
             return [];
         }
 
-        var dismissed = await db.Issues
-            .AsNoTracking()
-            .Where(i => i.ProjectId == projectId && i.BranchId != branchId && fingerprints.Contains(i.Fingerprint)
-                && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix))
-            .ToListAsync(ct);
-        return dismissed
-            .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
+        var goneAnalyses = gone.Select(i => i.LastSeenAnalysisId).Distinct().ToArray();
+        var goneFingerprints = gone.Select(i => i.Fingerprint).ToArray();
+        return (await db.Findings
+                .AsNoTracking()
+                .Where(f => goneAnalyses.Contains(f.AnalysisId) && goneFingerprints.Contains(f.Fingerprint))
+                .Select(f => new { f.Fingerprint, f.FilePath })
+                .Distinct()
+                .ToListAsync(ct))
+            .Where(f => exclusions.IsExcluded(f.FilePath))
+            .Select(f => f.Fingerprint)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     private static bool IsScaEnabled(RuleStates serverStates, RuleStates projectStates)

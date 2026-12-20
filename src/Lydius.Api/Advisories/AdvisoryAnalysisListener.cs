@@ -47,7 +47,7 @@ internal sealed partial class AdvisoryAnalysisListener(
 
     private async Task ListenAsync(CancellationToken ct)
     {
-        await using var connection = await OpenAsync(ct);
+        await using var connection = await PostgresListener.OpenAsync(scopes, ct);
         var pending = new ConcurrentQueue<Guid>();
         connection.Notification += (_, e) =>
         {
@@ -98,32 +98,6 @@ internal sealed partial class AdvisoryAnalysisListener(
         {
             var dashboardUrl = Uri.TryCreate(configuration["Lydius:PublicUrl"], UriKind.Absolute, out var uri) ? uri : null;
             notifications.Enqueue(new AnalysisNotification(analysisId, dashboardUrl, IsAdvisorySync: true));
-        }
-    }
-
-    private async Task<NpgsqlConnection> OpenAsync(CancellationToken ct)
-    {
-        string? connectionString;
-        await using (var scope = scopes.CreateAsyncScope())
-        {
-            connectionString = scope.ServiceProvider.GetRequiredService<LydiusDbContext>().Database.GetConnectionString();
-        }
-
-        var builder = new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            KeepAlive = 30,
-            Pooling = false,
-        };
-        var connection = new NpgsqlConnection(builder.ConnectionString);
-        try
-        {
-            await connection.OpenAsync(ct);
-            return connection;
-        }
-        catch
-        {
-            await connection.DisposeAsync();
-            throw;
         }
     }
 
