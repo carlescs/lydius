@@ -6,10 +6,10 @@ using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Data.Entities;
 
-namespace Lydius.Api.Analyses;
+namespace Lydius.Data;
 
 /// <summary>Canonical JSON representation of an analysis's dependency graph stored in <see cref="DependencySnapshot"/>.</summary>
-internal static class DependencySnapshotJson
+public static class DependencySnapshotJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -55,7 +55,7 @@ internal static class DependencySnapshotJson
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
 }
 
-internal sealed record SnapshotDependency(
+public sealed record SnapshotDependency(
     Ecosystem Ecosystem,
     string Name,
     string Version,

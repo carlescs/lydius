@@ -46,6 +46,8 @@ export interface RuleDefinition {
    * servers (on).
    */
   readonly enabledByDefault?: boolean;
+  /** Whether findings of this rule are security hotspots rather than code issues. */
+  readonly isSecurityHotspot?: boolean;
 }
 
 /** Whether a rule runs (ADR 0069). */

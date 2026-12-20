@@ -20,7 +20,8 @@ namespace Lydius.Rules.CSharp;
     Severity.Medium,
     "System.Random used to make tokens, passwords, keys, salts or codes.",
     HelpUri = "https://cwe.mitre.org/data/definitions/338.html",
-    Group = "Cryptography")]
+    Group = "Cryptography",
+    IsSecurityHotspot = true)]
 public sealed class InsecureRandomRule : ICSharpRule
 {
     private static readonly HashSet<string> RandomMethods = new(StringComparer.Ordinal)

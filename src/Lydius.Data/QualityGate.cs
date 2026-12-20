@@ -2,10 +2,10 @@ using System.Globalization;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
 
-namespace Lydius.Api.Analyses;
+namespace Lydius.Data;
 
 /// <summary>Evaluates an analysis's issue counts against a <see cref="QualityGatePolicy"/>.</summary>
-internal static class QualityGate
+public static class QualityGate
 {
     private const int MaxReasonLength = 500;
 
@@ -110,7 +110,7 @@ internal static class QualityGate
     }
 
     /// <summary>The coverage a condition looks at, in percent; null when there is none to measure.</summary>
-    internal static double? Measure(CoverageTotals? coverage, CoverageCondition condition) => coverage is null
+    public static double? Measure(CoverageTotals? coverage, CoverageCondition condition) => coverage is null
         ? null
         : (condition.Scope, condition.Metric) switch
         {
@@ -141,8 +141,13 @@ internal static class QualityGate
             var condition = conditions[0];
             var scope = ScopeLabel(condition.Scope);
             var severity = SeverityLabel(condition.Severity, condition.Match);
-            var plural = condition.Category == QualityGateCategory.Advisories ? "dependency advisories" : "issues";
-            var noun = condition.Category == QualityGateCategory.Code ? "code issues" : plural;
+            var noun = condition.Category switch
+            {
+                QualityGateCategory.Code => "code issues",
+                QualityGateCategory.Advisories => "dependency advisories",
+                QualityGateCategory.Hotspots => "security hotspots",
+                _ => "issues",
+            };
             return condition.MaxIssues == 0
                 ? $"No {scope} {severity} {noun}."
                 : string.Create(CultureInfo.InvariantCulture, $"Within limit: max {condition.MaxIssues} {scope} {severity} {Noun(condition.Category, condition.MaxIssues)}.");
@@ -158,6 +163,8 @@ internal static class QualityGate
         (QualityGateCategory.Code, false) => "code issues",
         (QualityGateCategory.Advisories, true) => "dependency advisory",
         (QualityGateCategory.Advisories, false) => "dependency advisories",
+        (QualityGateCategory.Hotspots, true) => "security hotspot",
+        (QualityGateCategory.Hotspots, false) => "security hotspots",
         (_, true) => "issue",
         _ => "issues",
     };

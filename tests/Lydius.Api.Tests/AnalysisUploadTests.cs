@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Lydius.Api.Analyses;
 using Lydius.Core.Contracts;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
+using Lydius.Data;
 using Lydius.Data.Entities;
 using Lydius.Testing;
 using Microsoft.EntityFrameworkCore;

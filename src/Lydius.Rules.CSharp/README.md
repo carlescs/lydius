@@ -52,3 +52,51 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/missing-namespace` | Low | Classes, records, structs, interfaces, enums and delegates declared in the global namespace (`partial class Program` left out) |
 | `csharp/prefer-async` | Low | Synchronous calls inside an `async` function when a compatible `*Async` counterpart exists on the same type |
 | `csharp/lock-on-this` | Low | `lock (this)` and `Monitor.Enter`/`TryEnter(this)`, which let code outside the class take the same lock |
+| `csharp/anonymous-unsubscribe` | Medium | Lambdas and anonymous methods removed from events with -=, which never removes anything |
+| `csharp/broken-for-loop` | Medium | for loops whose update moves the counter away from its bound, or whose condition is false from the start |
+| `csharp/caller-info-order` | Low | [CallerMemberName] and similar parameters followed by ordinary optional parameters |
+| `csharp/collection-passed-to-itself` | Medium | Collections passed to their own AddRange, UnionWith, ExceptWith and similar methods |
+| `csharp/collection-size-check` | Medium | Count, Length and Count() compared with zero so that the result is always true or always false |
+| `csharp/dangerous-get-handle` | Low | SafeHandle.DangerousGetHandle without DangerousAddRef, which can use a handle after it was released |
+| `csharp/debug-assert-side-effect` | Low | Debug.Assert conditions that assign, increment or call state-changing methods, which release builds skip |
+| `csharp/doubled-prefix-operator` | Low | !!x and ~~x, where the second operator undoes the first |
+| `csharp/duplicate-condition` | Medium | else if conditions that repeat an earlier condition of the same chain, so their branch never runs |
+| `csharp/equals-without-gethashcode` | Medium | Types that override Equals(object) or GetHashCode() but not both |
+| `csharp/exception-not-thrown` | Medium | Exceptions created in a statement of their own without throw |
+| `csharp/finalizer-throws` | Medium | throw statements and expressions in finalizers, which crash the process |
+| `csharp/flags-enum-values` | Low | [Flags] enum members whose implicit value is not zero or a single bit |
+| `csharp/float-equality` | Low | == and != between floating-point values, which rounding makes unreliable |
+| `csharp/identical-branches` | Medium | if/else chains, switch statements and expressions, and ?: expressions whose branches are all the same |
+| `csharp/identical-operands` | Medium | Comparisons, logical and arithmetic operators with the same expression on both sides, whose result is fixed |
+| `csharp/ignored-return-value` | Medium | Calls to methods without side effects (string, LINQ, immutable collections, DateTime, [Pure]) whose result is dropped |
+| `csharp/infinite-recursion` | High | Properties that read or assign themselves and methods that call themselves unconditionally |
+| `csharp/integer-division-to-float` | Low | Integer divisions converted to float, double or decimal, which lose the fraction before the conversion |
+| `csharp/invalid-format-string` | Medium | Constant composite format strings with malformed braces or placeholders that have no argument, which throw at run time |
+| `csharp/invalid-regex` | Medium | Constant Regex patterns that do not parse, which throw at run time |
+| `csharp/nan-comparison` | Medium | Comparisons with double.NaN or float.NaN, which always give the same result |
+| `csharp/overwritten-element` | Medium | Consecutive statements that set the same element, field or property, so the first value is never used |
+| `csharp/reversed-operator` | Medium | Assignments written =+, =- or =!, which look like a mistyped +=, -= or != |
+| `csharp/self-assignment` | Medium | Variables, fields and properties assigned to themselves, which changes nothing |
+| `csharp/shift-out-of-range` | Low | Shifts by a constant of zero, a negative number, or the type's width or more, which do not shift as written |
+| `csharp/single-iteration-loop` | Medium | Loops whose body always ends with break, return or throw, so they never repeat |
+| `csharp/sql-missing-whitespace` | Medium | SQL built from string literals joined with + without a space between them |
+| `csharp/thread-static-misuse` | Medium | [ThreadStatic] on instance fields, where it is ignored, and on fields with an initializer, which runs on one thread only |
+| `csharp/thread-suspend-resume` | Medium | Thread.Suspend and Thread.Resume, which can deadlock the process |
+| `csharp/unchecked-stream-read` | Low | Stream.Read and ReadAsync calls whose byte count is dropped, although they may read fewer bytes than asked |
+| `csharp/unexpected-null-return` | Medium | return null from non-async Task methods and from ToString overrides, which callers do not expect |
+| `csharp/unreleased-lock` | Medium | Monitor, ReaderWriterLockSlim, SpinLock and Mutex locks taken without a release in a finally of the same method |
+| `csharp/unsafe-lock-object` | Medium | lock on Type objects, strings, non-readonly fields or objects created for the call, which do not exclude other threads reliably |
+| `csharp/useless-increment` | Medium | i = i++ and return i++ on a local, where the increment is lost |
+| `csharp/value-type-reference-equals` | Medium | object.ReferenceEquals called with a struct, enum or other value type, which is always false |
+| `csharp/cleartext-protocol` | Medium | Unencrypted HTTP, FTP and Telnet URLs used for requests, and EnableSsl = false on SmtpClient and FtpWebRequest |
+| `csharp/custom-crypto` | Medium | Classes deriving from HashAlgorithm, SymmetricAlgorithm, AsymmetricAlgorithm or KeyedHashAlgorithm |
+| `csharp/empty-database-password` | High | Connection strings for a remote server that log in with an empty password |
+| `csharp/hardcoded-signing-key` | High | SymmetricSecurityKey and HMAC keys fixed in the source |
+| `csharp/insecure-temp-file` | Medium | Path.GetTempFileName, whose predictable file names other users can guess or pre-create |
+| `csharp/predictable-iv` | High | Initialization vectors fixed in the source, set on a cipher or passed to CreateEncryptor or EncryptCbc |
+| `csharp/unauthenticated-ldap` | High | DirectoryEntry and LdapConnection set to bind anonymously or without authentication |
+| `csharp/unsafe-code` | Low (off by default) | unsafe blocks and members, where pointer code is not bounds-checked |
+| `csharp/weak-crypto-key` | High | RSA and DSA keys shorter than 2048 bits |
+| `csharp/weak-password-hashing` | High | PBKDF2 with a salt fixed in the source, under 100,000 iterations or the default iteration count |
+| `csharp/weak-tls-protocol` | High | SslProtocols and SecurityProtocolType values for SSL 2/3 and TLS 1.0/1.1 |
+| `csharp/world-accessible-file` | Medium | Unix file modes for other users and Windows access rules for Everyone |

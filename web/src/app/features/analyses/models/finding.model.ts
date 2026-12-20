@@ -49,6 +49,8 @@ export interface FindingItem {
    * and the table shows them as one issue with its places under it (ADR 0072).
    */
   readonly repeat?: FindingRepeat | null;
+  /** True when the finding's rule marks security-sensitive code for review rather than a definite code issue. */
+  readonly isSecurityHotspot?: boolean;
 }
 
 /** One issue in several places of a findings list (ADR 0072). */
@@ -100,10 +102,10 @@ export interface FindingGroupSummary {
 }
 
 /**
- * Code issues and dependency advisories are listed apart (ADR 0057): advisories are the `Sca` findings, code issues
- * the rest.
+ * Code issues, security hotspots and dependency advisories are listed apart (ADR 0057): advisories are the `Sca`
+ * findings, hotspots are `Sast`/`Secret` findings marked as security hotspots, and code issues are the rest.
  */
-export type FindingCategory = 'code' | 'advisories';
+export type FindingCategory = 'code' | 'hotspots' | 'advisories';
 
 export const CODE_KINDS: readonly FindingKind[] = ['Sast', 'Secret'];
 export const ADVISORY_KINDS: readonly FindingKind[] = ['Sca'];
@@ -111,10 +113,15 @@ export const ADVISORY_KINDS: readonly FindingKind[] = ['Sca'];
 export const kindsOf = (category: FindingCategory): readonly FindingKind[] =>
   category === 'advisories' ? ADVISORY_KINDS : CODE_KINDS;
 
+export const hotspotOf = (category: FindingCategory): boolean | undefined =>
+  category === 'hotspots' ? true : category === 'code' ? false : undefined;
+
 /** Findings filter, mirrored in the page's query string. Empty values mean "any". */
 export interface FindingFilter {
   /** Only these kinds; any when missing. Not part of the query string: the page's tab decides it. */
   readonly kinds?: readonly FindingKind[];
+  /** True for security hotspots only, false for code issues only; undefined for both. */
+  readonly hotspot?: boolean;
   readonly severity?: Severity;
   readonly ruleId?: string;
   readonly newOnly: boolean;

@@ -22,6 +22,8 @@ public interface IJavaRule
     /// <summary>Usually the CWE entry.</summary>
     Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
 
+    bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
+
     IEnumerable<JavaRuleMatch> Analyze(JavaSyntaxTree tree, CancellationToken ct);
 }
 

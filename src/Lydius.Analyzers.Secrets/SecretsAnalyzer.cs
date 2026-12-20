@@ -204,6 +204,7 @@ public sealed class SecretsAnalyzer : IAnalyzer
         {
             RuleId = rule.Id,
             Kind = FindingKind.Secret,
+            IsSecurityHotspot = rule.IsSecurityHotspot,
             Severity = rule.Severity,
             Message = Describe(rule, VariableName(text, match)),
             Location = new SourceLocation(relativePath, line, lines.LineOf(end)),

@@ -125,6 +125,7 @@ public sealed class TypeScriptAnalyzer(IReadOnlyList<ITypeScriptRule> rules) : I
                 {
                     RuleId = id,
                     Kind = FindingKind.Sast,
+                    IsSecurityHotspot = rule.IsSecurityHotspot,
                     Severity = match.Severity ?? rule.Severity,
                     Message = match.Message,
                     Location = new SourceLocation(path, match.Node.StartLine, match.Node.EndLine),

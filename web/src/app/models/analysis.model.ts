@@ -19,11 +19,15 @@ export interface AnalysisSummary {
   readonly newIssues: number;
   /** Issues also in the baseline, not counting dismissed ones. */
   readonly existingIssues: number;
-  /** Of `newIssues`, the dependency advisories (ADR 0057); the rest are code issues. */
+  /** Of `newIssues`, the dependency advisories (ADR 0057); the rest are code issues and security hotspots. */
   readonly advisoryNewIssues: number;
   /** Of `existingIssues`, the dependency advisories. */
   readonly advisoryExistingIssues: number;
-  /** New code issues: `newIssues` without the advisories. */
+  /** Of `newIssues`, the security hotspots. */
+  readonly hotspotNewIssues?: number;
+  /** Of `existingIssues`, the security hotspots. */
+  readonly hotspotExistingIssues?: number;
+  /** New code issues: `newIssues` without advisories and security hotspots. */
   readonly codeNewIssues: number;
   /** Code issues also in the baseline. */
   readonly codeExistingIssues: number;
@@ -55,7 +59,7 @@ export interface GateFailure {
   readonly scope: 'New' | 'Open';
   /** The severities it counted. */
   readonly severities: readonly Severity[];
-  readonly category: 'All' | 'Code' | 'Advisories';
+  readonly category: 'All' | 'Code' | 'Hotspots' | 'Advisories';
   /** How many issues it counted, and how many it allowed. */
   readonly count: number;
   readonly maxIssues: number;
@@ -72,11 +76,14 @@ export const blockingCount = (a: AnalysisSummary): number | null =>
 export const hasBlockingIssues = (a: AnalysisSummary): boolean =>
   a.gate === 'Failed' && (a.gateFailures?.length ?? 0) > 0;
 
-/** Where the blocking issues are listed: the advisories tab when only advisory conditions failed (ADR 0057). */
-export const blockingTab = (a: AnalysisSummary): 'findings' | 'advisories' =>
-  a.gateFailures?.length && a.gateFailures.every((f) => f.category === 'Advisories')
-    ? 'advisories'
-    : 'findings';
+/** Where the blocking issues are listed: the advisories or hotspots tab when only that category failed (ADR 0057). */
+export const blockingTab = (a: AnalysisSummary): 'findings' | 'hotspots' | 'advisories' => {
+  if (a.gateFailures?.length) {
+    if (a.gateFailures.every((f) => f.category === 'Advisories')) return 'advisories';
+    if (a.gateFailures.every((f) => f.category === 'Hotspots')) return 'hotspots';
+  }
+  return 'findings';
+};
 
 /** Aggregate coupling and cohesion metrics of an analysis. */
 export interface ArchitectureMetricsSummary {

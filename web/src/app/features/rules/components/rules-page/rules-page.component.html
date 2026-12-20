@@ -264,8 +264,13 @@
                       } @else {
                         {{ rule.name }}
                       }
-                      <div class="sub">
+                      <div class="sub flex flex-wrap items-center gap-1.5">
                         <code class="break-all">{{ rule.id }}</code>
+                        @if (rule.isSecurityHotspot) {
+                          <span class="badge bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            >Security hotspot</span
+                          >
+                        }
                       </div>
                       <div class="sub md:hidden">{{ rule.description }}</div>
                       @for (parameter of rule.parameters; track parameter.name) {

@@ -182,6 +182,42 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         client.Dispose();
     }
 
+    [Fact]
+    public async Task Notifies_when_advisory_sync_finds_new_vulnerability_on_main()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var push = new FakePushService();
+        using var host = WithPushService(push);
+        var (_, client) = await SignedInAsync(host);
+        using var browser = new FakeBrowser();
+        await client.PostAsJsonAsync("/api/auth/push/subscriptions", browser.Subscription("Browser"), ct);
+
+        var (projectId, token) = await server.CreateProjectAsync($"advisory-push-{Guid.NewGuid():N}");
+        await UploadAsync(host, token, new AnalysisUploadRequest("main", "aaaaaaa1", [], []));
+        var second = await UploadAsync(host, token, new AnalysisUploadRequest("main", "bbbbbbb2", [Critical with { RuleId = "GHSA-xvch-5gv4-984h" }], []));
+
+        // Wait for the gate-failed notification from the upload itself, then exercise the advisory-sync notification path.
+        await WaitForAsync(push, browser.Endpoint, 1);
+
+        using (var scope = host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<PushNotifier>()
+                .NotifyAdvisoryMatchAsync(second.AnalysisId, dashboardUrl: null, ct);
+        }
+
+        var received = await WaitForAsync(push, browser.Endpoint, 2);
+        Assert.Equal(2, received.Count);
+        var message = received[1];
+        using var payload = JsonDocument.Parse(browser.Decrypt(message.Body));
+        var notification = payload.RootElement.GetProperty("notification");
+        Assert.StartsWith("New vulnerability · ", notification.GetProperty("title").GetString(), StringComparison.Ordinal);
+        Assert.Contains("GHSA-xvch-5gv4-984h", notification.GetProperty("body").GetString(), StringComparison.Ordinal);
+        Assert.Equal(
+            $"/projects/{projectId}/analyses/{second.AnalysisId}",
+            notification.GetProperty("data").GetProperty("onActionClick").GetProperty("default").GetProperty("url").GetString());
+        client.Dispose();
+    }
+
     private WebApplicationFactory<Program> WithPushService(FakePushService push) =>
         server.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.AddHttpClient(WebPushSender.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => push)));

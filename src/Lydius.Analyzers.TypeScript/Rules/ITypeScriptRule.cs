@@ -22,6 +22,8 @@ public interface ITypeScriptRule
     /// <summary>Usually the CWE entry.</summary>
     Uri? HelpUri => RuleMetadata.Of(GetType()).HelpUri;
 
+    bool IsSecurityHotspot => RuleMetadata.Of(GetType()).IsSecurityHotspot;
+
     IEnumerable<TsRuleMatch> Analyze(TsSyntaxTree tree, CancellationToken ct);
 }
 

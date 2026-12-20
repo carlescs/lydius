@@ -84,27 +84,32 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             return hash;
         }
 
-        var findingRecords = findings.Select(f => new FindingRecord
+        var findingRecords = findings.Select(f =>
         {
-            Fingerprint = f.Fingerprint.ToLowerInvariant(),
-            RuleId = f.RuleId,
-            Kind = f.Kind,
-            Severity = f.Severity,
-            FilePath = f.FilePath,
-            Line = f.Line,
-            EndLine = f.EndLine,
-            SnippetStartLine = f.Snippet?.StartLine,
-            SnippetHash = InternBlob(f.Snippet?.Text),
-            DependencyPathsHash = InternBlob(DependencyPathsJson.Serialize(f.DependencyPaths)),
-            ComplexityHash = InternBlob(ComplexityJson.Serialize(f.Complexity)),
-            Message = Truncate(f.Message),
-            HelpUri = StoredHelpUri(f),
-            IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
+            var isHotspot = f.Kind != FindingKind.Sca && (rules.Find(f.RuleId)?.IsSecurityHotspot ?? f.IsSecurityHotspot);
+            return new FindingRecord
+            {
+                Fingerprint = f.Fingerprint.ToLowerInvariant(),
+                RuleId = f.RuleId,
+                Kind = f.Kind,
+                IsSecurityHotspot = isHotspot,
+                Severity = f.Severity,
+                FilePath = f.FilePath,
+                Line = f.Line,
+                EndLine = f.EndLine,
+                SnippetStartLine = f.Snippet?.StartLine,
+                SnippetHash = InternBlob(f.Snippet?.Text),
+                DependencyPathsHash = InternBlob(DependencyPathsJson.Serialize(f.DependencyPaths)),
+                ComplexityHash = InternBlob(ComplexityJson.Serialize(f.Complexity)),
+                Message = Truncate(f.Message),
+                HelpUri = StoredHelpUri(f),
+                IsNew = newFingerprints.Contains(f.Fingerprint.ToLowerInvariant()),
+            };
         }).ToList();
 
         var coverageExclusions = new PathExclusions([.. project.AnalysisExclusions, .. project.CoverageExclusions]);
-        var coverage = AnalysisCoverage.Against(AnalysisCoverage.Without(request.Coverage, coverageExclusions), hasBaseline: baseline is not null);
-        var coverageTotals = AnalysisCoverage.TotalsOf(coverage);
+        var coverage = AnalysisCoverageUpload.Against(AnalysisCoverageUpload.Without(request.Coverage, coverageExclusions), hasBaseline: baseline is not null);
+        var coverageTotals = AnalysisCoverageUpload.TotalsOf(coverage);
         var coverageHash = coverage is null ? null : InternBlob(CoverageJson.Serialize(coverage));
 
         var architecture = AnalysisArchitecture.Without(request.ArchitectureMetrics, scope.ExcludedPaths);
@@ -137,12 +142,20 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
         db.Analyses.Add(analysis);
 
         // Dismissed issues count for nothing: neither new nor existing, nor for the gate (ADR 0033).
-        var dismissed = await UpdateIssuesAsync(project.Id, branch.Id, analysis.Id, current, scope, ct);
-        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(newFingerprints.Contains(c.Key), c.Value.Severity, dismissed.Contains(c.Key), c.Value.Kind == FindingKind.Sca)));
+        var dismissed = await IssueLifecycle.UpdateAsync(
+            db, project.Id, branch.Id, analysis.Id, current.Keys.ToHashSet(StringComparer.Ordinal), gone => SuspendedAsync(gone, scope, ct), ct);
+        var counts = IssueCounts.Of(current.Select(c => new CountedIssue(
+            newFingerprints.Contains(c.Key),
+            c.Value.Severity,
+            dismissed.Contains(c.Key),
+            c.Value.Kind == FindingKind.Sca,
+            c.Value.Kind != FindingKind.Sca && (rules.Find(c.Value.RuleId)?.IsSecurityHotspot ?? c.Value.IsSecurityHotspot))));
         analysis.NewIssues = counts.New;
         analysis.ExistingIssues = counts.Existing;
         analysis.AdvisoryNewIssues = counts.AdvisoryNew;
         analysis.AdvisoryExistingIssues = counts.AdvisoryExisting;
+        analysis.HotspotNewIssues = counts.HotspotNew;
+        analysis.HotspotExistingIssues = counts.HotspotExisting;
         analysis.DismissedIssues = counts.Dismissed;
         var qualityGate = project.QualityGate ?? await ServerSettingsStore.QualityGateAsync(db, ct);
         (analysis.GateStatus, analysis.GateReason, analysis.GateFailures) = QualityGate.Evaluate(baseline is not null, counts, coverageTotals, qualityGate);
@@ -177,7 +190,7 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             topFixed,
             analysisUrl,
             coverageTotals,
-            AnalysisCoverage.UncoveredNewCode(coverage)));
+            AnalysisCoverageUpload.UncoveredNewCode(coverage)));
 
         return new AnalysisUploadResponse(
             analysis.Id,
@@ -199,7 +212,9 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
             coverageTotals,
             analysis.AdvisoryNewIssues,
             analysis.AdvisoryExistingIssues,
-            architectureSummary);
+            architectureSummary,
+            analysis.HotspotNewIssues,
+            analysis.HotspotExistingIssues);
     }
 
     /// <summary>
@@ -304,95 +319,6 @@ internal sealed class AnalysisService(LydiusDbContext db, TimeProvider time, IRu
                 .ThenByDescending(a => a.Id)
                 .Select(a => new Baseline(a.Id, a.BranchId, a.Branch!.Name, a.CommitSha, false));
     }
-
-    /// <summary>
-    /// Opens, reopens and fixes the branch's issues; issues of rules turned off or in excluded paths stay as they are.
-    /// Returns the fingerprints dismissed as false positive or won't fix. A dismissal covers its fingerprint on every
-    /// branch of the project (ADR 0033), so a new issue takes the dismissal its fingerprint has elsewhere.
-    /// </summary>
-    private async Task<HashSet<string>> UpdateIssuesAsync(
-        Guid projectId, Guid branchId, Guid analysisId, Dictionary<string, UploadedFinding> current, AnalysisScope scope, CancellationToken ct)
-    {
-        var issues = await db.Issues.Where(i => i.BranchId == branchId).ToDictionaryAsync(i => i.Fingerprint, StringComparer.Ordinal, ct);
-        var triaged = new HashSet<string>(StringComparer.Ordinal);
-
-        var unseen = current.Keys.Where(fp => !issues.ContainsKey(fp)).ToArray();
-        var inherited = await DismissalsElsewhereAsync(projectId, branchId, unseen, ct);
-
-        foreach (var fingerprint in current.Keys)
-        {
-            if (issues.TryGetValue(fingerprint, out var issue))
-            {
-                if (issue.Status is IssueStatus.FalsePositive or IssueStatus.WontFix)
-                {
-                    triaged.Add(fingerprint);
-                }
-                else if (issue.Status == IssueStatus.Fixed)
-                {
-                    issue.Status = IssueStatus.Open;
-                    issue.FixedInAnalysisId = null;
-                }
-            }
-            else
-            {
-                issue = NewIssue(projectId, branchId, analysisId, fingerprint, inherited.GetValueOrDefault(fingerprint));
-                if (issue.Status != IssueStatus.Open)
-                {
-                    triaged.Add(fingerprint);
-                }
-
-                db.Issues.Add(issue);
-            }
-
-            issue.LastSeenAnalysisId = analysisId;
-        }
-
-        var gone = issues.Values.Where(i => i.Status == IssueStatus.Open && !current.ContainsKey(i.Fingerprint)).ToList();
-        var suspended = await SuspendedAsync(gone, scope, ct);
-        foreach (var issue in gone.Where(i => !suspended.Contains(i.Fingerprint)))
-        {
-            issue.Status = IssueStatus.Fixed;
-            issue.FixedInAnalysisId = analysisId;
-        }
-
-        return triaged;
-    }
-
-    /// <summary>
-    /// The latest dismissal of each fingerprint on another branch of the project. A new issue takes it, so a false
-    /// positive dismissed on a merge request stays dismissed on the branch it is merged into (ADR 0032, 0033).
-    /// </summary>
-    private async Task<Dictionary<string, Issue>> DismissalsElsewhereAsync(Guid projectId, Guid branchId, string[] fingerprints, CancellationToken ct)
-    {
-        if (fingerprints.Length == 0)
-        {
-            return [];
-        }
-
-        var dismissed = await db.Issues
-            .AsNoTracking()
-            .Where(i => i.ProjectId == projectId && i.BranchId != branchId && fingerprints.Contains(i.Fingerprint)
-                && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix))
-            .ToListAsync(ct);
-        return dismissed
-            .GroupBy(i => i.Fingerprint, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DismissedAt ?? DateTimeOffset.MinValue)!, StringComparer.Ordinal);
-    }
-
-    /// <summary>A new open issue, or dismissed like <paramref name="dismissal"/> when its fingerprint is dismissed elsewhere.</summary>
-    private static Issue NewIssue(Guid projectId, Guid branchId, Guid analysisId, string fingerprint, Issue? dismissal) => new()
-    {
-        Id = Guid.CreateVersion7(),
-        ProjectId = projectId,
-        BranchId = branchId,
-        Fingerprint = fingerprint,
-        Status = dismissal?.Status ?? IssueStatus.Open,
-        FirstSeenAnalysisId = analysisId,
-        DismissedAt = dismissal?.DismissedAt,
-        DismissedBy = dismissal?.DismissedBy,
-        DismissalComment = dismissal?.DismissalComment,
-        DismissedInAnalysisId = dismissal?.DismissedInAnalysisId,
-    };
 
     private async Task<long?> EnsureDependencySnapshotAsync(IReadOnlyList<UploadedDependency> dependencies, CancellationToken ct)
     {

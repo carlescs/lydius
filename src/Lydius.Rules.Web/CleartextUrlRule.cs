@@ -18,7 +18,8 @@ namespace Lydius.Rules.Web;
     Severity.Medium,
     "Scripts, stylesheets, frames, form targets and media loaded or sent over plain http:// URLs.",
     HelpUri = "https://cwe.mitre.org/data/definitions/319.html",
-    Group = "Security")]
+    Group = "Security",
+    IsSecurityHotspot = true)]
 public sealed class CleartextUrlRule : IHtmlRule
 {
     /// <summary>The <c>link</c> relations that load what they point to.</summary>

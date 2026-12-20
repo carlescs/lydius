@@ -42,7 +42,7 @@ internal sealed partial class ScheduledTaskListener(
 
     private async Task ListenAsync(CancellationToken ct)
     {
-        await using var connection = await OpenAsync(ct);
+        await using var connection = await PostgresListener.OpenAsync(scopes, ct);
         var notified = false;
         connection.Notification += (_, e) =>
         {
@@ -68,34 +68,6 @@ internal sealed partial class ScheduledTaskListener(
                 notified = false;
                 await live.PublishAsync(LiveUpdates.TasksKind);
             }
-        }
-    }
-
-    private async Task<NpgsqlConnection> OpenAsync(CancellationToken ct)
-    {
-        string? connectionString;
-        await using (var scope = scopes.CreateAsyncScope())
-        {
-            connectionString = scope.ServiceProvider.GetRequiredService<LydiusDbContext>().Database.GetConnectionString();
-        }
-
-        var builder = new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            // Dead connections (a proxy, a database restart) are noticed instead of waiting forever.
-            KeepAlive = 30,
-            // A listening connection must not come from a pool that resets it.
-            Pooling = false,
-        };
-        var connection = new NpgsqlConnection(builder.ConnectionString);
-        try
-        {
-            await connection.OpenAsync(ct);
-            return connection;
-        }
-        catch
-        {
-            await connection.DisposeAsync();
-            throw;
         }
     }
 

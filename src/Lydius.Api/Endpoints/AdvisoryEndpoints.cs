@@ -1,6 +1,6 @@
-using Lydius.Api.Advisories;
 using Lydius.Api.Auth;
 using Lydius.Core.Contracts;
+using Lydius.Data;
 
 namespace Lydius.Api.Endpoints;
 

@@ -17,7 +17,8 @@ internal static class FindingQueries
         string? ruleId = null,
         string? pathPrefix = null,
         bool newOnly = false,
-        string? search = null)
+        string? search = null,
+        bool? hotspot = null)
     {
         if (severities is { Count: > 0 })
         {
@@ -27,6 +28,11 @@ internal static class FindingQueries
         if (kinds is { Count: > 0 })
         {
             findings = findings.Where(f => kinds.Contains(f.Kind));
+        }
+
+        if (hotspot is { } isHotspot)
+        {
+            findings = findings.Where(f => f.IsSecurityHotspot == isHotspot);
         }
 
         if (!string.IsNullOrWhiteSpace(ruleId))

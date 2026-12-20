@@ -69,13 +69,13 @@ const toCoverageSort = (value: unknown): CoverageSort =>
 const toArchitectureSort = (value: unknown): ArchitectureTypeSort =>
   ARCHITECTURE_SORTS.find((s) => s.value === value)?.value ?? 'Coupling';
 const toArchitectureView = (value: unknown): ArchitectureView | undefined =>
-  value === 'main-sequence' || value === 'treemap' ? value : undefined;
+  value === 'map' || value === 'main-sequence' || value === 'treemap' ? value : undefined;
 const toArchitectureLevel = (value: unknown): ArchitectureLevel | undefined =>
   value === 'types' ? value : undefined;
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
-type AnalysisTab = 'findings' | 'advisories' | 'fixed' | 'coverage' | 'architecture';
+type AnalysisTab = 'findings' | 'hotspots' | 'advisories' | 'fixed' | 'coverage' | 'architecture';
 
 /**
  * `/projects/:projectId/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
@@ -148,27 +148,29 @@ export class AnalysisPageComponent {
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'findings', label: 'Findings' },
+    { id: 'hotspots', label: 'Security hotspots' },
     { id: 'advisories', label: 'Advisories' },
     { id: 'fixed', label: 'Fixed' },
     { id: 'coverage', label: 'Coverage' },
     { id: 'architecture', label: 'Architecture' },
   ];
   /**
-   * The tab without `?tab=`: where the blocking issues are when the gate failed, else the advisories when there are
-   * no code issues but advisories.
+   * The tab without `?tab=`: where the blocking issues are when the gate failed, else hotspots or advisories when
+   * there are no code issues.
    */
   private readonly defaultTab = computed<AnalysisTab>(() => {
     const a = this.detail.hasValue() ? this.detail.value().analysis : null;
     if (a && hasBlockingIssues(a)) return blockingTab(a);
-    return a &&
-      a.codeNewIssues + a.codeExistingIssues === 0 &&
-      a.advisoryNewIssues + a.advisoryExistingIssues > 0
-      ? 'advisories'
-      : 'findings';
+    if (a && a.codeNewIssues + a.codeExistingIssues === 0) {
+      if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) return 'hotspots';
+      if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) return 'advisories';
+    }
+    return 'findings';
   });
   protected readonly currentTab = computed<AnalysisTab>(() => {
     const tab = this.tab();
     return tab === 'findings' ||
+      tab === 'hotspots' ||
       tab === 'fixed' ||
       tab === 'coverage' ||
       tab === 'advisories' ||
@@ -228,19 +230,23 @@ export class AnalysisPageComponent {
     );
   });
 
-  protected readonly filter = computed<FindingFilter>(() => ({
-    kinds: this.currentTab() === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
-    blocking: this.showBlocking(),
-    severity: this.severity(),
-    ruleId: this.ruleId() || undefined,
-    newOnly: this.newOnly(),
-    dismissed: this.dismissed(),
-    q: this.q() || undefined,
-    sort: this.order(),
-    // Dismissed findings are a list of their own, left flat.
-    groupBy: this.dismissed() === 'only' ? 'none' : this.groupBy(),
-    page: this.page(),
-  }));
+  protected readonly filter = computed<FindingFilter>(() => {
+    const tab = this.currentTab();
+    return {
+      kinds: tab === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
+      hotspot: tab === 'advisories' ? undefined : tab === 'hotspots',
+      blocking: this.showBlocking(),
+      severity: this.severity(),
+      ruleId: this.ruleId() || undefined,
+      newOnly: this.newOnly(),
+      dismissed: this.dismissed(),
+      q: this.q() || undefined,
+      sort: this.order(),
+      // Dismissed findings are a list of their own, left flat.
+      groupBy: this.dismissed() === 'only' ? 'none' : this.groupBy(),
+      page: this.page(),
+    };
+  });
 
   protected readonly detail = this.service.analysis(this.analysisId);
   private readonly projectMenuName = nameProjectMenu(() => {
@@ -255,7 +261,9 @@ export class AnalysisPageComponent {
   private readonly findingsEnabled = computed(
     () =>
       !!(this.tab() || this.detail.hasValue()) &&
-      (this.currentTab() === 'findings' || this.currentTab() === 'advisories'),
+      (this.currentTab() === 'findings' ||
+        this.currentTab() === 'hotspots' ||
+        this.currentTab() === 'advisories'),
   );
   protected readonly findings = createInfiniteList(
     (page) =>
