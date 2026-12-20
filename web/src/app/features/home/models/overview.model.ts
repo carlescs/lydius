@@ -15,6 +15,10 @@ export interface ProjectHealth {
   readonly severities: readonly SeverityCount[];
   /** Its dependency advisories by severity (`severities` are code issues only; ADR 0057). */
   readonly advisorySeverities?: readonly SeverityCount[];
+  /** Its security hotspots by severity. */
+  readonly hotspotSeverities?: readonly SeverityCount[];
+  /** Its code smells by severity. */
+  readonly codeSmellSeverities?: readonly SeverityCount[];
 }
 
 /** One day (UTC, `yyyy-MM-dd`) of the home page's charts. */

@@ -13,9 +13,10 @@ import { ColumnChartComponent } from '../../../../components/charts/column-chart
 import { compactNumber } from '../../../../components/charts/chart-scale';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
-import { IconComponent } from '../../../../components/icon/icon.component';
+import { IconComponent, IconName } from '../../../../components/icon/icon.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
+import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import {
   BarPart,
   ChartSeries,
@@ -65,8 +66,60 @@ function severe(severities: readonly SeverityCount[]): number {
     .reduce((sum, s) => sum + s.count, 0);
 }
 
-function openOf(project: ProjectHealth): number {
-  return total(project.severities);
+function mergeSeverities(
+  ...lists: readonly (readonly SeverityCount[] | undefined)[]
+): SeverityCount[] {
+  const bySeverity = new Map<Severity, number>();
+  for (const list of lists) {
+    if (!list) continue;
+    for (const item of list) {
+      bySeverity.set(item.severity, (bySeverity.get(item.severity) ?? 0) + item.count);
+    }
+  }
+  return SEVERITIES.filter((s) => (bySeverity.get(s) ?? 0) > 0).map((severity) => ({
+    severity,
+    count: bySeverity.get(severity)!,
+  }));
+}
+
+const SEVERITY_TONE: Readonly<Record<Severity, string>> = {
+  Critical: 'var(--color-severity-critical)',
+  High: 'var(--color-severity-high)',
+  Medium: 'var(--color-severity-medium)',
+  Low: 'var(--color-severity-low)',
+  Info: 'var(--color-severity-info)',
+};
+
+interface FailingMetric {
+  readonly id: 'code' | 'code-smells' | 'hotspots' | 'advisories';
+  readonly label: string;
+  readonly icon: IconName;
+  readonly tab: 'findings' | 'code-smells' | 'hotspots' | 'advisories';
+  readonly open: number;
+  readonly newCount: number;
+  readonly tone: string;
+}
+
+function failingMetric(
+  id: FailingMetric['id'],
+  label: string,
+  icon: IconName,
+  tab: FailingMetric['tab'],
+  counts: readonly SeverityCount[] | undefined,
+  newCount: number,
+): FailingMetric {
+  const list = counts ?? [];
+  const open = total(list);
+  const top = SEVERITIES.find((s) => (list.find((c) => c.severity === s)?.count ?? 0) > 0);
+  return {
+    id,
+    label,
+    icon,
+    tab,
+    open,
+    newCount,
+    tone: top ? SEVERITY_TONE[top] : 'var(--color-fg-muted)',
+  };
 }
 
 /**
@@ -152,15 +205,60 @@ export class HomePageComponent {
     const projects = overview.projects;
     const failingProjects = projects
       .filter((p) => p.latestMainAnalysis?.gate === 'Failed')
-      .map((project) => ({
-        project,
-        analysis: project.latestMainAnalysis!,
-        open: openOf(project),
-        parts: severityParts(project.severities),
-      }))
+      .map((project) => {
+        const analysis = project.latestMainAnalysis!;
+        const combined = mergeSeverities(
+          project.severities,
+          project.codeSmellSeverities,
+          project.hotspotSeverities,
+          project.advisorySeverities,
+        );
+        const metrics: readonly FailingMetric[] = [
+          failingMetric(
+            'code',
+            'Code issues',
+            'code',
+            'findings',
+            project.severities,
+            analysis.codeNewIssues,
+          ),
+          failingMetric(
+            'code-smells',
+            'Code smells',
+            'wrench',
+            'code-smells',
+            project.codeSmellSeverities,
+            analysis.codeSmellNewIssues ?? 0,
+          ),
+          failingMetric(
+            'hotspots',
+            'Security hotspots',
+            'shield',
+            'hotspots',
+            project.hotspotSeverities,
+            analysis.hotspotNewIssues ?? 0,
+          ),
+          failingMetric(
+            'advisories',
+            'Vulnerabilities',
+            'package',
+            'advisories',
+            project.advisorySeverities,
+            analysis.advisoryNewIssues,
+          ),
+        ];
+        return {
+          project,
+          analysis,
+          open: total(combined),
+          severeCount: severe(combined),
+          parts: severityParts(combined),
+          metrics,
+        };
+      })
       .sort(
         (a, b) =>
-          severe(b.project.severities) - severe(a.project.severities) ||
+          b.severeCount - a.severeCount ||
           b.open - a.open ||
           a.project.name.localeCompare(b.project.name),
       );

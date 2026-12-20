@@ -174,6 +174,48 @@ describe('HomePageComponent', () => {
     );
   });
 
+  it('shows code issues, code smells, security hotspots and vulnerabilities for failing projects', async () => {
+    const withAllCategories: Overview = {
+      ...overview,
+      projects: overview.projects.map((p) =>
+        p.id === 'p-zeta'
+          ? {
+              ...p,
+              latestMainAnalysis: analysisSummary({
+                id: 'a2',
+                gate: 'Failed',
+                gateReason: '5 new low or higher issues.',
+                codeNewIssues: 1,
+                codeSmellNewIssues: 5,
+                hotspotNewIssues: 2,
+                advisoryNewIssues: 3,
+              }),
+              severities: [{ severity: 'High', count: 1 }],
+              codeSmellSeverities: [{ severity: 'Low', count: 5 }],
+              hotspotSeverities: [{ severity: 'Medium', count: 2 }],
+              advisorySeverities: [{ severity: 'Critical', count: 3 }],
+            }
+          : p,
+      ),
+    };
+    const element = (await render(withAllCategories)).nativeElement as HTMLElement;
+
+    const item = element.querySelector('[aria-label="Failing projects"] > li')!;
+    const content = text(item)!;
+    expect(content).toContain('11 open');
+    expect(content).toContain('Code issues +1 new 1');
+    expect(content).toContain('Code smells +5 new 5');
+    expect(content).toContain('Security hotspots +2 new 2');
+    expect(content).toContain('Vulnerabilities +3 new 3');
+    expect(
+      item.querySelector('a[href="/projects/p-zeta/analyses/a2?tab=code-smells"]'),
+    ).toBeTruthy();
+    expect(item.querySelector('a[href="/projects/p-zeta/analyses/a2?tab=hotspots"]')).toBeTruthy();
+    expect(
+      item.querySelector('a[href="/projects/p-zeta/analyses/a2?tab=advisories"]'),
+    ).toBeTruthy();
+  });
+
   const feed: VulnerabilityFeedItem[] = [
     {
       advisoryId: 'GHSA-new',
