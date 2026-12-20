@@ -133,11 +133,6 @@
             >
               <span class="metric-label">Security hotspots</span>
               <span class="metric-value">{{ mrHotspots }}</span>
-              @if ((latest.hotspotNewIssues ?? 0) > 0) {
-                <span class="text-[0.8125rem] font-medium text-danger tabular-nums"
-                  >{{ latest.hotspotNewIssues }} new</span
-                >
-              }
             </a>
           }
           @if (advisories(latest) > 0) {

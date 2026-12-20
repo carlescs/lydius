@@ -154,7 +154,7 @@ internal static class DashboardEndpoints
             .Where(f => latestIds.Contains(f.AnalysisId))
             .NotDismissed(db)
             .GroupBy(f => new { f.AnalysisId, f.Severity, f.Kind, f.IsSecurityHotspot })
-            .Select(g => new { g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, g.Key.IsSecurityHotspot, Count = g.Count() })
+            .Select(g => new ProjectFindingCount(g.Key.AnalysisId, g.Key.Severity, g.Key.Kind, g.Key.IsSecurityHotspot, g.Count()))
             .ToListAsync(ct);
         var findingsByAnalysis = findingCounts.ToLookup(c => c.AnalysisId);
 
@@ -166,7 +166,7 @@ internal static class DashboardEndpoints
             .ToListAsync(ct);
         var mrByProject = mergeRequestActivity.ToLookup(m => m.ProjectId);
 
-        return rows.Select(p =>
+        return [.. rows.Select(p =>
         {
             var windowDays = p.ActiveBranchWindowDays ?? defaultWindowDays;
             var activeCount = windowDays <= 0
@@ -175,22 +175,7 @@ internal static class DashboardEndpoints
             var activeMrCount = windowDays <= 0
                 ? mrByProject[p.Id].Count()
                 : mrByProject[p.Id].Count(m => m.LatestAt >= now.AddDays(-windowDays));
-            IReadOnlyList<SeverityCount> severities = p.LatestMain is null
-                ? []
-                : SeveritiesOf(findingsByAnalysis[p.LatestMain.Id].Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count)));
-            IReadOnlyList<SeverityCount> advisorySeverities = p.LatestMain is null
-                ? []
-                : SeveritiesOf(findingsByAnalysis[p.LatestMain.Id].Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count)));
-            IReadOnlyList<SeverityCount> hotspotSeverities = p.LatestMain is null
-                ? []
-                : SeveritiesOf(findingsByAnalysis[p.LatestMain.Id].Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count)));
-            IReadOnlyList<KindCount> kinds = p.LatestMain is null
-                ? []
-                : [.. findingsByAnalysis[p.LatestMain.Id]
-                    .GroupBy(c => c.Kind)
-                    .OrderBy(g => g.Key)
-                    .Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))];
-            IReadOnlyList<ProjectTrendPoint> mainTrend = [.. p.RecentMain.AsEnumerable().Reverse()];
+            var (severities, advisorySeverities, hotspotSeverities, kinds) = SummarizeFindings(p.LatestMain?.Id, findingsByAnalysis);
             return new ProjectSummary(
                 p.Id,
                 p.Name,
@@ -202,12 +187,34 @@ internal static class DashboardEndpoints
                 activeCount,
                 severities,
                 kinds,
-                mainTrend,
+                [.. p.RecentMain.AsEnumerable().Reverse()],
                 activeMrCount,
                 advisorySeverities,
                 hotspotSeverities);
-        }).ToList();
+        })];
     }
+
+    private static (
+        IReadOnlyList<SeverityCount> Severities,
+        IReadOnlyList<SeverityCount> AdvisorySeverities,
+        IReadOnlyList<SeverityCount> HotspotSeverities,
+        IReadOnlyList<KindCount> Kinds)
+        SummarizeFindings(Guid? analysisId, ILookup<Guid, ProjectFindingCount> byAnalysis)
+    {
+        if (analysisId is not { } id)
+        {
+            return ([], [], [], []);
+        }
+
+        var items = byAnalysis[id];
+        return (
+            SeveritiesOf(items.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            SeveritiesOf(items.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
+            SeveritiesOf(items.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            [.. items.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))]);
+    }
+
+    private sealed record ProjectFindingCount(Guid AnalysisId, Severity Severity, FindingKind Kind, bool IsSecurityHotspot, int Count);
 
     private static IReadOnlyList<SeverityCount> SeveritiesOf(IEnumerable<(Severity Severity, int Count)> counts) =>
         [.. counts.GroupBy(c => c.Severity).OrderByDescending(g => g.Key).Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];

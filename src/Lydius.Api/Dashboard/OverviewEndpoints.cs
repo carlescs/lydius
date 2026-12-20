@@ -221,8 +221,40 @@ internal static class OverviewEndpoints
                 p.Latest is null ? [] : SeverityCounts(byAnalysis[p.Latest.Id].Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count)))))
             .ToList();
 
-        // Open issues per day: the sum, over projects, of the latest main-branch analysis made by the end of
-        // that day. Analyses before the window give each project its starting point.
+        var trend = await BuildOverviewTrendAsync(db, firstDay, today, dayCount, windowStart, ct);
+
+        var recent = await db.Analyses
+            .AsNoTracking()
+            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+            .Take(RecentAnalysisCount)
+            .Select(a => new
+            {
+                Analysis = a,
+                BranchName = a.Branch!.Name,
+                a.Branch.ProjectId,
+                ProjectName = a.Branch.Project!.Name,
+            })
+            .ToListAsync(ct);
+
+        return new Overview(
+            dayCount,
+            health,
+            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
+            [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
+            trend,
+            [.. recent.Select(r => new RecentAnalysis(DashboardEndpoints.SummaryOf(r.Analysis, r.BranchName), r.ProjectId, r.ProjectName))],
+            SeverityCounts(counts.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
+            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))));
+    }
+
+    private static async Task<List<OverviewDay>> BuildOverviewTrendAsync(
+        LydiusDbContext db,
+        DateOnly firstDay,
+        DateOnly today,
+        int dayCount,
+        DateTimeOffset windowStart,
+        CancellationToken ct)
+    {
         var mainAnalyses = await db.Analyses
             .AsNoTracking()
             .Where(a => a.Branch!.IsMain && a.CreatedAt >= windowStart)
@@ -267,27 +299,6 @@ internal static class OverviewEndpoints
                 hotspots.Values.Sum()));
         }
 
-        var recent = await db.Analyses
-            .AsNoTracking()
-            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-            .Take(RecentAnalysisCount)
-            .Select(a => new
-            {
-                Analysis = a,
-                BranchName = a.Branch!.Name,
-                a.Branch.ProjectId,
-                ProjectName = a.Branch.Project!.Name,
-            })
-            .ToListAsync(ct);
-
-        return new Overview(
-            dayCount,
-            health,
-            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && !c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))),
-            [.. counts.GroupBy(c => c.Kind).OrderBy(g => g.Key).Select(g => new KindCount(g.Key, g.Sum(c => c.Count)))],
-            trend,
-            [.. recent.Select(r => new RecentAnalysis(DashboardEndpoints.SummaryOf(r.Analysis, r.BranchName), r.ProjectId, r.ProjectName))],
-            SeverityCounts(counts.Where(c => c.Kind == FindingKind.Sca).Select(c => (c.Severity, c.Count))),
-            SeverityCounts(counts.Where(c => c.Kind != FindingKind.Sca && c.IsSecurityHotspot).Select(c => (c.Severity, c.Count))));
+        return trend;
     }
 }

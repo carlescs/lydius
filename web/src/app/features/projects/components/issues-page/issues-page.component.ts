@@ -99,6 +99,31 @@ export class IssuesPageComponent {
 
   protected readonly analysis = computed(() => this.selectedBranch()?.latestAnalysis ?? undefined);
 
+  protected readonly categoryTabs = computed(() => {
+    const a = this.analysis();
+    if (!a) return [];
+    return [
+      {
+        id: 'code' as const,
+        param: null,
+        label: 'Code issues',
+        count: a.codeNewIssues + a.codeExistingIssues,
+      },
+      {
+        id: 'hotspots' as const,
+        param: 'hotspots',
+        label: 'Security hotspots',
+        count: (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0),
+      },
+      {
+        id: 'advisories' as const,
+        param: 'advisories',
+        label: 'Advisories',
+        count: a.advisoryNewIssues + a.advisoryExistingIssues,
+      },
+    ];
+  });
+
   protected readonly filter = computed<FindingFilter>(() => ({
     kinds: kindsOf(this.category()),
     hotspot: hotspotOf(this.category()),
