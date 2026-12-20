@@ -147,6 +147,10 @@ describe('ArchitectureDiagramsComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('svg[aria-label="Main sequence diagram"]')).toBeTruthy();
 
+    fixture.componentRef.setInput('filter', { sort: 'Coupling', page: 1, view: 'map' });
+    fixture.detectChanges();
+    expect(el.querySelector('canvas[aria-label="Hierarchical architecture map"]')).toBeTruthy();
+
     fixture.componentRef.setInput('filter', { sort: 'Coupling', page: 1, view: 'treemap' });
     fixture.detectChanges();
     expect(el.querySelector('svg[aria-label="Architecture treemap"]')).toBeTruthy();

@@ -69,7 +69,7 @@ const toCoverageSort = (value: unknown): CoverageSort =>
 const toArchitectureSort = (value: unknown): ArchitectureTypeSort =>
   ARCHITECTURE_SORTS.find((s) => s.value === value)?.value ?? 'Coupling';
 const toArchitectureView = (value: unknown): ArchitectureView | undefined =>
-  value === 'main-sequence' || value === 'treemap' ? value : undefined;
+  value === 'map' || value === 'main-sequence' || value === 'treemap' ? value : undefined;
 const toArchitectureLevel = (value: unknown): ArchitectureLevel | undefined =>
   value === 'types' ? value : undefined;
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
