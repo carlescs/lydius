@@ -34,141 +34,77 @@
     } @else {
       @let current = selectedBranch();
       @if (current?.latestAnalysis; as latest) {
-        @let passed = latest.gate === 'Passed';
-        <section
-          class="overflow-hidden rounded-lg border border-line bg-surface"
-          aria-labelledby="latest-analysis-heading"
+        <div
+          class="grid items-stretch gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+          data-testid="project-stats"
         >
-          <div class="flex flex-col lg:flex-row">
-            <!-- The quality gate: the headline of the latest analysis. -->
-            <app-gate-verdict
-              class="max-lg:border-b max-lg:border-b-line lg:w-80 lg:shrink-0 lg:border-r lg:border-r-line"
-              [analysis]="latest"
-              [analysisLink]="['/projects', projectId(), 'analyses', latest.id]"
+          <app-gate-verdict
+            [analysis]="latest"
+            [analysisLink]="['/projects', projectId(), 'analyses', latest.id]"
+            [framed]="true"
+          >
+            <h2
+              verdictHeading
+              id="latest-analysis-heading"
+              class="text-[0.8125rem] font-normal text-fg-muted"
             >
-              <h2
-                verdictHeading
-                id="latest-analysis-heading"
-                class="text-[0.8125rem] font-normal text-fg-muted"
-              >
-                Latest analysis of {{ current?.name }}
-              </h2>
-              <p
-                class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-[0.8125rem] text-fg-muted"
-              >
-                <code>{{ latest.commitSha | shortSha }}</code>
-                <span aria-hidden="true">·</span>
-                <time [attr.datetime]="latest.createdAt">{{ latest.createdAt | when }}</time>
-                <a
-                  class="ml-auto inline-flex items-center gap-0.5 font-medium"
-                  [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
-                  [queryParams]="hasBlocking(latest) ? { blocking: false } : {}"
-                  >Open analysis <app-icon name="chevron-right" class="size-4"
-                /></a>
-              </p>
-            </app-gate-verdict>
+              Latest analysis of {{ current?.name }}
+            </h2>
+            <p
+              class="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-[0.8125rem] text-fg-muted"
+              [class.mt-auto]="!hasBlocking(latest)"
+            >
+              <code>{{ latest.commitSha | shortSha }}</code>
+              <span aria-hidden="true">·</span>
+              <time [attr.datetime]="latest.createdAt">{{ latest.createdAt | when }}</time>
+              <a
+                class="ml-auto inline-flex items-center gap-0.5 font-medium"
+                [routerLink]="['/projects', projectId(), 'analyses', latest.id]"
+                [queryParams]="hasBlocking(latest) ? { blocking: false } : {}"
+                >Open analysis <app-icon name="chevron-right" class="size-4"
+              /></a>
+            </p>
+          </app-gate-verdict>
 
-            <div class="flex min-w-0 flex-1 flex-col gap-5 px-5 py-4">
-              <dl class="grid grid-cols-3 divide-x divide-line">
-                @for (panel of issuePanels; track panel.label) {
-                  <div class="flex flex-col px-3 first:pl-0 sm:px-4">
-                    <dt class="text-[0.8125rem] text-fg-muted">
-                      {{ panel.short }}<span class="max-sm:sr-only"> issues</span>
-                    </dt>
-                    <dd>
-                      <a
-                        class="text-3xl font-semibold tabular-nums no-underline hover:underline"
-                        [class]="
-                          panel.count === 'codeNewIssues' && latest.codeNewIssues > 0
-                            ? 'text-danger'
-                            : 'text-fg'
-                        "
-                        [routerLink]="
-                          panel.target === 'issues'
-                            ? ['/projects', detail.id, 'issues']
-                            : ['/projects', projectId(), 'analyses', latest.id]
-                        "
-                        [queryParams]="
-                          panel.target === 'issues'
-                            ? {
-                                branch: branchParam(),
-                                newOnly: panel.queryParams['newOnly'] || null,
-                              }
-                            : panel.queryParams
-                        "
-                        [attr.aria-label]="
-                          latest[panel.count] + ' ' + panel.label.toLowerCase() + ': show them'
-                        "
-                        >{{ latest[panel.count] }}</a
-                      >
-                    </dd>
-                  </div>
-                }
-              </dl>
-              @if (latestSeverities(); as parts) {
-                <div>
-                  <div class="mb-2 flex items-baseline justify-between gap-3">
-                    <h3 class="text-[0.8125rem] font-normal text-fg-muted">
-                      Open issues by severity
-                    </h3>
-                    <a
-                      class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
-                      [routerLink]="['/projects', detail.id, 'issues']"
-                      [queryParams]="{ branch: branchParam() }"
-                      >All {{ latest.codeNewIssues + latest.codeExistingIssues }} open issues
-                      <app-icon name="chevron-right" class="size-4"
-                    /></a>
-                  </div>
-                  <app-segmented-bar
-                    [parts]="parts"
-                    label="Open issues of the latest analysis by severity"
-                    [selectable]="true"
-                    (partSelect)="openSeverity($event)"
-                  />
-                </div>
-              }
-              @let codeSmells =
-                (latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0);
-              @if (codeSmells > 0) {
-                <div
-                  class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[0.8125rem] text-fg-muted"
-                >
-                  <span
-                    >Code smells: <strong class="text-fg tabular-nums">{{ codeSmells }}</strong> ({{
-                      latest.codeSmellNewIssues ?? 0
-                    }}
-                    new)</span
-                  >
+          <app-issue-type-panels
+            [analysis]="latest"
+            [baseLink]="['/projects', projectId(), 'analyses', latest.id]"
+          />
+        </div>
+
+        @let severities = latestSeverities();
+        @let advisorySeverities = latestAdvisorySeverities();
+        @if (severities || advisorySeverities) {
+          <section class="card flex flex-col gap-4" aria-labelledby="latest-analysis-heading">
+            @if (severities; as parts) {
+              <div>
+                <div class="mb-2 flex items-baseline justify-between gap-3">
+                  <h3 class="text-[0.8125rem] font-normal text-fg-muted">
+                    Open issues by severity
+                  </h3>
                   <a
-                    class="inline-flex items-center gap-0.5 font-medium"
+                    class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
                     [routerLink]="['/projects', detail.id, 'issues']"
-                    [queryParams]="{ branch: branchParam(), category: 'code-smells' }"
-                    >View code smells <app-icon name="chevron-right" class="size-4"
+                    [queryParams]="{ branch: branchParam() }"
+                    >All {{ latest.codeNewIssues + latest.codeExistingIssues }} open issues
+                    <app-icon name="chevron-right" class="size-4"
                   /></a>
                 </div>
-              }
-              @let hotspots = (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
-              @if (hotspots > 0) {
-                <div
-                  class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[0.8125rem] text-fg-muted"
-                >
-                  <span
-                    >Security hotspots:
-                    <strong class="text-fg tabular-nums">{{ hotspots }}</strong> ({{
-                      latest.hotspotNewIssues ?? 0
-                    }}
-                    new)</span
-                  >
-                  <a
-                    class="inline-flex items-center gap-0.5 font-medium"
-                    [routerLink]="['/projects', detail.id, 'issues']"
-                    [queryParams]="{ branch: branchParam(), category: 'hotspots' }"
-                    >Review hotspots <app-icon name="chevron-right" class="size-4"
-                  /></a>
-                </div>
-              }
+                <app-segmented-bar
+                  [parts]="parts"
+                  label="Open issues of the latest analysis by severity"
+                  [selectable]="true"
+                  (partSelect)="openSeverity($event)"
+                />
+              </div>
+            }
+            @if (advisorySeverities; as advisoryParts) {
               @let advisories = latest.advisoryNewIssues + latest.advisoryExistingIssues;
-              <div class="border-t border-line pt-4">
+              <div
+                [class.border-t]="!!severities"
+                [class.border-line]="!!severities"
+                [class.pt-4]="!!severities"
+              >
                 <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <h3
                     class="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] font-normal text-fg-muted"
@@ -186,30 +122,23 @@
                       >
                     }
                   </h3>
-                  @if (advisories > 0) {
-                    <a
-                      class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
-                      [routerLink]="['/projects', detail.id, 'issues']"
-                      [queryParams]="{ branch: branchParam(), category: 'advisories' }"
-                      >All {{ advisories }} advisories
-                      <app-icon name="chevron-right" class="size-4"
-                    /></a>
-                  }
+                  <a
+                    class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+                    [routerLink]="['/projects', detail.id, 'issues']"
+                    [queryParams]="{ branch: branchParam(), category: 'advisories' }"
+                    >All {{ advisories }} advisories <app-icon name="chevron-right" class="size-4"
+                  /></a>
                 </div>
-                @if (latestAdvisorySeverities(); as advisoryParts) {
-                  <app-segmented-bar
-                    [parts]="advisoryParts"
-                    label="Dependency advisories of the latest analysis by severity"
-                    [selectable]="true"
-                    (partSelect)="openAdvisorySeverity($event)"
-                  />
-                } @else if (advisories === 0) {
-                  <p class="text-[0.8125rem] text-fg-muted">No vulnerable dependencies.</p>
-                }
+                <app-segmented-bar
+                  [parts]="advisoryParts"
+                  label="Dependency advisories of the latest analysis by severity"
+                  [selectable]="true"
+                  (partSelect)="openAdvisorySeverity($event)"
+                />
               </div>
-            </div>
-          </div>
-        </section>
+            }
+          </section>
+        }
       }
 
       @if (trend.value(); as points) {
