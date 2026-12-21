@@ -54,12 +54,19 @@ internal static class AdvisoryDashboardEndpoints
             query = query.Where(a => a.Packages.Any(p => p.Ecosystem == ecosystem));
         }
 
-        query = filter.Sort switch
+        var asc = string.Equals(filter.Dir, "asc", StringComparison.OrdinalIgnoreCase)
+            || (!string.Equals(filter.Dir, "desc", StringComparison.OrdinalIgnoreCase) && filter.Sort == "id");
+
+        query = (filter.Sort, asc) switch
         {
-            "id" => query.OrderBy(a => a.Id),
-            "published" => query.OrderByDescending(a => a.Published != null).ThenByDescending(a => a.Published).ThenBy(a => a.Id),
-            "modified" => query.OrderByDescending(a => a.Modified).ThenBy(a => a.Id),
-            _ => query.OrderByDescending(a => a.Severity).ThenBy(a => a.Id),
+            ("id", true) => query.OrderBy(a => a.Id),
+            ("id", false) => query.OrderByDescending(a => a.Id),
+            ("published", true) => query.OrderByDescending(a => a.Published != null).ThenBy(a => a.Published).ThenBy(a => a.Id),
+            ("published", false) => query.OrderByDescending(a => a.Published != null).ThenByDescending(a => a.Published).ThenBy(a => a.Id),
+            ("modified", true) => query.OrderBy(a => a.Modified).ThenBy(a => a.Id),
+            ("modified", false) => query.OrderByDescending(a => a.Modified).ThenBy(a => a.Id),
+            (_, true) => query.OrderBy(a => a.Severity).ThenBy(a => a.Id),
+            (_, false) => query.OrderByDescending(a => a.Severity).ThenBy(a => a.Id),
         };
 
         var (pageNumber, size) = FindingQueries.Paging(filter.Page, filter.PageSize, DashboardEndpoints.DefaultPageSize, DashboardEndpoints.MaxPageSize);
@@ -143,10 +150,12 @@ internal static class AdvisoryDashboardEndpoints
 /// <param name="Severity">Only advisories of these severities.</param>
 /// <param name="Ecosystem">Only advisories affecting packages of this ecosystem: npm, NuGet or Maven (any casing).</param>
 /// <param name="Sort">One of <c>severity</c> (default), <c>id</c>, <c>published</c>, <c>modified</c>.</param>
+/// <param name="Dir">Sort direction: <c>asc</c> or <c>desc</c>.</param>
 internal sealed record AdvisoryListFilter(
     string? Q,
     Severity[]? Severity,
     string? Ecosystem,
     string? Sort,
+    string? Dir,
     int? Page,
     int? PageSize);

@@ -67,3 +67,12 @@ export const ADVISORY_SORT_OPTIONS = [
   { value: 'modified', label: 'Modified' },
   { value: 'id', label: 'Id' },
 ] as const;
+
+export type AdvisorySort = (typeof ADVISORY_SORT_OPTIONS)[number]['value'];
+
+export type SortDir = 'asc' | 'desc';
+
+/** Default direction when switching to a sort column. */
+export function defaultSortDir(sort: AdvisorySort): SortDir {
+  return sort === 'id' ? 'asc' : 'desc';
+}

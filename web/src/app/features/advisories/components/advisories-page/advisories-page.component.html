@@ -11,11 +11,14 @@
     searchLabel="Search advisories"
     [search]="q()"
     [sortOptions]="sortOptions"
-    [sort]="sort()"
+    [sortInHeaders]="true"
+    [sort]="effectiveSort()"
+    [sortDir]="effectiveDir()"
     [activeFilters]="activeFilters()"
     [summary]="summary()"
     (searchChange)="setParam('q', $event)"
-    (sortChange)="setParam('sort', $event)"
+    (sortChange)="setSort($event)"
+    (sortDirChange)="setDir($event)"
     (removeFilter)="setParam($event, '')"
     (clearAll)="clearFilters()"
   >
@@ -76,10 +79,44 @@
           <table class="table max-md:block">
             <thead class="max-md:hidden">
               <tr>
-                <th scope="col">Advisory</th>
-                <th scope="col">Severity</th>
+                <th scope="col" [attr.aria-sort]="ariaSort('id')">
+                  <button
+                    type="button"
+                    class="cursor-pointer uppercase hover:text-fg"
+                    [class.text-fg]="effectiveSort() === 'id'"
+                    data-test="sort-id"
+                    (click)="sortBy('id')"
+                  >
+                    Advisory{{ sortArrow('id') }}
+                  </button>
+                </th>
+                <th scope="col" [attr.aria-sort]="ariaSort('severity')">
+                  <button
+                    type="button"
+                    class="cursor-pointer uppercase hover:text-fg"
+                    [class.text-fg]="effectiveSort() === 'severity'"
+                    data-test="sort-severity"
+                    (click)="sortBy('severity')"
+                  >
+                    Severity{{ sortArrow('severity') }}
+                  </button>
+                </th>
                 <th scope="col" class="hidden md:table-cell">Packages</th>
-                <th scope="col" class="hidden md:table-cell">Published</th>
+                <th
+                  scope="col"
+                  class="hidden md:table-cell"
+                  [attr.aria-sort]="ariaSort('published')"
+                >
+                  <button
+                    type="button"
+                    class="cursor-pointer uppercase hover:text-fg"
+                    [class.text-fg]="effectiveSort() === 'published'"
+                    data-test="sort-published"
+                    (click)="sortBy('published')"
+                  >
+                    Published{{ sortArrow('published') }}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody class="max-md:block">

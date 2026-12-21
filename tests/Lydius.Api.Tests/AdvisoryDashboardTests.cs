@@ -110,6 +110,9 @@ public sealed class AdvisoryDashboardTests(LydiusTestServer server) : IClassFixt
 
         var second = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?sort=published&pageSize=2&page=2", Ct);
         Assert.Equal(["GHSA-36p3-wjmg-h94x", "GHSA-jfh8-c2jp-5v3q"], second!.Items.Select(a => a.Id));
+
+        var oldest = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?sort=published&dir=asc&pageSize=2", Ct);
+        Assert.Equal(["GHSA-ghhp-997w-qr28", "GHSA-35jh-r3h4-6jhm"], oldest!.Items.Select(a => a.Id));
     }
 
     [Fact]

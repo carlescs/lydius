@@ -33,6 +33,7 @@ export class ListToolbarComponent implements OnDestroy {
   /** Set when the table's headers sort the list: the sort control then shows only below `md`, where they are hidden. */
   readonly sortInHeaders = input(false);
   readonly sort = input('');
+  readonly sortDir = input<'asc' | 'desc' | undefined>(undefined);
   readonly groupOptions = input<readonly ToolbarOption[]>([]);
   readonly groupBy = input('');
   readonly activeFilters = input<readonly ActiveFilter[]>([]);
@@ -43,6 +44,7 @@ export class ListToolbarComponent implements OnDestroy {
 
   readonly searchChange = output<string>();
   readonly sortChange = output<string>();
+  readonly sortDirChange = output<'asc' | 'desc'>();
   readonly groupByChange = output<string>();
   readonly removeFilter = output<string>();
   readonly clearAll = output<void>();
