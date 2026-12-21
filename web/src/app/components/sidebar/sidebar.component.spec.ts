@@ -70,13 +70,13 @@ describe('SidebarComponent', () => {
 
   it('lists the main pages for non-admin users without settings', async () => {
     await render(true, false);
-    expect(linkTexts()).toEqual(['Overview', 'Projects']);
+    expect(linkTexts()).toEqual(['Overview', 'Projects', 'Advisories']);
     expect(element.querySelector('a[href="/settings"]')).toBeNull();
   });
 
   it('shows admins the main settings at the bottom of the sidebar', async () => {
     await render(true);
-    expect(linkTexts()).toEqual(['Overview', 'Projects']);
+    expect(linkTexts()).toEqual(['Overview', 'Projects', 'Advisories']);
     const settingsLink = element.querySelector<HTMLAnchorElement>('a[href="/settings"]')!;
     expect(settingsLink).toBeTruthy();
     expect(settingsLink.closest('nav[aria-label="Main"]')).toBeNull();

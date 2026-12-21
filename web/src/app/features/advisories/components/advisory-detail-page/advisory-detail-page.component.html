@@ -1,0 +1,90 @@
+<section class="flex flex-col gap-4">
+  <a
+    routerLink="/advisories"
+    class="flex items-center gap-1 text-sm text-fg-muted no-underline hover:no-underline"
+  >
+    <app-icon name="chevron-left" class="size-4" />
+    All advisories
+  </a>
+
+  @if (result.error()) {
+    <app-load-error (retry)="result.reload()">Could not load the advisory.</app-load-error>
+  } @else if (result.isLoading() && !result.hasValue()) {
+    <app-skeleton />
+  } @else if (advisory(); as a) {
+    <header class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="m-0">{{ a.id }}</h2>
+        <app-severity-badge [severity]="a.severity" />
+      </div>
+      @if (a.summary) {
+        <p class="m-0 text-fg-muted">{{ a.summary }}</p>
+      }
+      @if (a.aliases.length > 0) {
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="sub">Aliases:</span>
+          @for (alias of a.aliases; track alias) {
+            <code class="break-all">{{ alias }}</code>
+          }
+        </div>
+      }
+      <div class="sub flex flex-wrap gap-4">
+        @if (a.published) {
+          <span>Published · {{ a.published | date: 'medium' }}</span>
+        }
+        <span>Modified · {{ a.modified | date: 'medium' }}</span>
+        @if (a.withdrawn) {
+          <span class="message-error">Withdrawn · {{ a.withdrawn | date: 'medium' }}</span>
+        }
+      </div>
+    </header>
+
+    <h3 class="text-sm font-semibold">Affected packages ({{ a.packages.length }})</h3>
+    @if (a.packages.length === 0) {
+      <p class="message">This advisory lists no affected packages.</p>
+    } @else {
+      <div class="flex flex-col gap-3">
+        @for (pkg of a.packages; track pkg.ecosystem + ':' + pkg.name) {
+          <div class="card flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <code class="font-semibold">{{ pkg.name }}</code>
+              <span class="badge bg-surface-muted text-fg-muted">{{ pkg.ecosystem }}</span>
+            </div>
+
+            @if (pkg.ranges.length > 0) {
+              <div class="flex flex-col gap-1">
+                @for (range of pkg.ranges; track $index) {
+                  <div class="sub">
+                    <span class="font-medium">{{ range.type }}:</span>
+                    <span class="inline-flex flex-wrap gap-1">
+                      @for (event of range.events; track $index) {
+                        <span class="badge bg-surface-muted">{{ eventLabel(event) }}</span>
+                      }
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (pkg.versions.length > 0) {
+              <details class="sub">
+                <summary class="cursor-pointer">
+                  Listed versions ({{ pkg.versions.length }})
+                </summary>
+                <div class="mt-1 flex flex-wrap gap-1">
+                  @for (version of pkg.versions; track version) {
+                    <code>{{ version }}</code>
+                  }
+                </div>
+              </details>
+            }
+
+            @if (pkg.ranges.length === 0 && pkg.versions.length === 0) {
+              <p class="sub m-0">No version ranges listed.</p>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

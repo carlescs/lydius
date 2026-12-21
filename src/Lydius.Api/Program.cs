@@ -107,7 +107,7 @@ if (app.Configuration.GetValue("Lydius:MigrateOnStartup", defaultValue: true))
 }
 
 app.MapHealthEndpoints();
-app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapOidcEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
+app.MapGroup("/api").MapInfoEndpoints().MapAuthEndpoints().MapPasskeyEndpoints().MapOidcEndpoints().MapNotificationEndpoints().MapSetupEndpoints().MapDashboardEndpoints().MapAdvisoryDashboardEndpoints().MapIssueDismissalEndpoints().MapAdvisoryEndpoints().MapAnalysisEndpoints().MapProjectIssueEndpoints().MapPersonalTokenEndpoints().MapAdminEndpoints().MapPluginEndpoints();
 app.MapGroup("/api").MapScheduledTaskEndpoints();
 app.MapHub<LiveHub>(LiveHub.Path);
 app.MapLydiusMcp();

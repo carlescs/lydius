@@ -1,0 +1,118 @@
+<section class="flex flex-col gap-4">
+  <header class="flex flex-col gap-1">
+    <h2>Advisories</h2>
+    <p class="text-sm text-fg-muted">
+      Security advisories (CVEs/GHSAs) affecting open-source packages, synced from OSV. They match
+      the dependencies of your projects' scans.
+    </p>
+  </header>
+
+  <app-list-toolbar
+    searchLabel="Search advisories"
+    [search]="q()"
+    [sortOptions]="sortOptions"
+    [sort]="sort()"
+    [activeFilters]="activeFilters()"
+    [summary]="summary()"
+    (searchChange)="setParam('q', $event); setParam('page', 1)"
+    (sortChange)="setParam('sort', $event); setParam('page', 1)"
+    (removeFilter)="setParam($any($event), ''); setParam('page', 1)"
+    (clearAll)="clearFilters()"
+  >
+    <ng-container filters>
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+        <span>Severity</span>
+        <select
+          #severitySelect
+          class="input w-auto"
+          data-test="severity-filter"
+          (change)="setParam('severity', severitySelect.value); setParam('page', 1)"
+        >
+          <option value="" [selected]="!severity()">All</option>
+          @for (s of severities; track s) {
+            <option [value]="s" [selected]="s === severity()">{{ s }}</option>
+          }
+        </select>
+      </label>
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+        <span>Ecosystem</span>
+        <select
+          #ecosystemSelect
+          class="input w-auto"
+          data-test="ecosystem-filter"
+          (change)="setParam('ecosystem', ecosystemSelect.value); setParam('page', 1)"
+        >
+          <option value="" [selected]="!ecosystem()">All</option>
+          @for (e of ecosystems; track e) {
+            <option [value]="e" [selected]="e === ecosystem()">{{ e }}</option>
+          }
+        </select>
+      </label>
+    </ng-container>
+  </app-list-toolbar>
+
+  @if (result.error()) {
+    <app-load-error (retry)="result.reload()">Could not load the advisories.</app-load-error>
+  } @else if (result.isLoading() && !result.hasValue()) {
+    <app-skeleton />
+  } @else if (result.value(); as page) {
+    @if (items().length === 0) {
+      <p class="message">No advisories match these filters.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="table max-md:block">
+          <thead class="max-md:hidden">
+            <tr>
+              <th scope="col">Advisory</th>
+              <th scope="col">Severity</th>
+              <th scope="col" class="hidden md:table-cell">Packages</th>
+              <th scope="col" class="hidden md:table-cell">Published</th>
+            </tr>
+          </thead>
+          <tbody class="max-md:block">
+            @for (item of items(); track item.id) {
+              <tr
+                class="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:border-b max-md:border-line max-md:px-3 max-md:py-3"
+              >
+                <td class="min-w-60 max-md:w-full max-md:min-w-0 max-md:border-0 max-md:p-0">
+                  <a [routerLink]="['/advisories', item.id]" class="font-medium">{{ item.id }}</a>
+                  @if (item.summary) {
+                    <div class="sub">{{ item.summary }}</div>
+                  }
+                  @if (item.aliases.length > 0) {
+                    <div class="sub flex flex-wrap gap-1">
+                      @for (alias of item.aliases; track alias) {
+                        <code class="break-all">{{ alias }}</code>
+                      }
+                    </div>
+                  }
+                </td>
+                <td class="max-md:border-0 max-md:p-0">
+                  <app-severity-badge [severity]="item.severity" />
+                </td>
+                <td class="hidden md:table-cell">
+                  <span class="sub">{{ packageLabel(item) }}</span>
+                </td>
+                <td class="hidden md:table-cell">
+                  @if (item.published) {
+                    <span class="sub whitespace-nowrap">{{
+                      item.published | date: 'mediumDate'
+                    }}</span>
+                  } @else {
+                    <span class="sub">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager
+        [page]="page.page"
+        [pageSize]="page.pageSize"
+        [total]="page.total"
+        (pageChange)="onPageChange($event)"
+      />
+    }
+  }
+</section>
