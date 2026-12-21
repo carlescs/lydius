@@ -56,8 +56,8 @@ internal static class AdvisoryDashboardEndpoints
 
         query = filter.Sort switch
         {
-            "id" => query.OrderBy(a => a.Id).ThenBy(a => a.Id),
-            "published" => query.OrderByDescending(a => a.Published).ThenBy(a => a.Id),
+            "id" => query.OrderBy(a => a.Id),
+            "published" => query.OrderByDescending(a => a.Published != null).ThenByDescending(a => a.Published).ThenBy(a => a.Id),
             "modified" => query.OrderByDescending(a => a.Modified).ThenBy(a => a.Id),
             _ => query.OrderByDescending(a => a.Severity).ThenBy(a => a.Id),
         };
