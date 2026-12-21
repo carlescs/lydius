@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Lydius.Api.Dashboard;
 using Lydius.Core.Dependencies;
 using Lydius.Core.Findings;
+using Lydius.Testing;
 
 namespace Lydius.Api.Tests;
 
