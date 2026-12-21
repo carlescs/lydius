@@ -65,6 +65,7 @@ describe('AdvisoriesPageComponent', () => {
     expect(element.textContent).toContain('GHSA-35jh-r3h4-6jhm');
     expect(element.textContent).toContain('Command Injection in lodash');
     expect(element.textContent).toContain('CVE-2021-23337');
+    expect(element.textContent).toMatch(/\b\d{2}:\d{2}\b/);
     const link = element.querySelector<HTMLAnchorElement>(
       'a[href="/advisories/GHSA-35jh-r3h4-6jhm"]',
     );
