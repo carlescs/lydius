@@ -39,10 +39,12 @@ import { OverviewService } from '../../services/overview.service';
 import { ProjectHealthPanelComponent } from '../project-health-panel/project-health-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { DotPagerComponent } from '../../../../components/dot-pager/dot-pager.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const DEFAULT_DAYS = 30;
+const GATES_PAGE_SIZE = 4;
 
 const KIND_LABELS: Readonly<Record<FindingKind, string>> = {
   Sast: 'Code (SAST)',
@@ -90,7 +92,7 @@ const SEVERITY_TONE: Readonly<Record<Severity, string>> = {
   Info: 'var(--color-severity-info)',
 };
 
-interface FailingMetric {
+interface ProjectGateMetric {
   readonly id: 'code' | 'code-smells' | 'hotspots' | 'advisories';
   readonly label: string;
   readonly icon: IconName;
@@ -100,14 +102,14 @@ interface FailingMetric {
   readonly tone: string;
 }
 
-function failingMetric(
-  id: FailingMetric['id'],
+function projectGateMetric(
+  id: ProjectGateMetric['id'],
   label: string,
   icon: IconName,
-  tab: FailingMetric['tab'],
+  tab: ProjectGateMetric['tab'],
   counts: readonly SeverityCount[] | undefined,
   newCount: number,
-): FailingMetric {
+): ProjectGateMetric {
   const list = counts ?? [];
   const open = total(list);
   const top = SEVERITIES.find((s) => (list.find((c) => c.severity === s)?.count ?? 0) > 0);
@@ -139,6 +141,7 @@ function failingMetric(
     PercentPipe,
     RouterLink,
     ColumnChartComponent,
+    DotPagerComponent,
     GateBadgeComponent,
     IconComponent,
     LineChartComponent,
@@ -165,6 +168,18 @@ export class HomePageComponent {
   protected readonly ranges = OVERVIEW_RANGES;
   protected readonly gateSeries = GATE_SERIES;
   protected readonly format = compactNumber;
+  protected readonly gatePage = signal(0);
+  protected readonly gatePageCount = computed(() =>
+    Math.max(1, Math.ceil((this.view()?.projectGates.length ?? 0) / GATES_PAGE_SIZE)),
+  );
+  protected readonly pagedGates = computed(() => {
+    const list = this.view()?.projectGates ?? [];
+    const page = Math.min(
+      this.gatePage(),
+      Math.max(0, Math.ceil(list.length / GATES_PAGE_SIZE) - 1),
+    );
+    return list.slice(page * GATES_PAGE_SIZE, (page + 1) * GATES_PAGE_SIZE);
+  });
   private readonly overviewService = inject(OverviewService);
   protected readonly overview = this.overviewService.overview(this.days);
   /** Which advisories the vulnerability feed lists: all of them, or those affecting the projects. */
@@ -203,18 +218,28 @@ export class HomePageComponent {
     if (!this.overview.hasValue()) return undefined;
     const overview = this.overview.value();
     const projects = overview.projects;
-    const failingProjects = projects
-      .filter((p) => p.latestMainAnalysis?.gate === 'Failed')
+    const projectGates = projects
       .map((project) => {
-        const analysis = project.latestMainAnalysis!;
+        const analysis = project.latestMainAnalysis ?? null;
+        if (!analysis) {
+          return {
+            project,
+            analysis: null,
+            failed: false,
+            open: 0,
+            severeCount: 0,
+            parts: [] as ReturnType<typeof severityParts>,
+            metrics: [] as readonly ProjectGateMetric[],
+          };
+        }
         const combined = mergeSeverities(
           project.severities,
           project.codeSmellSeverities,
           project.hotspotSeverities,
           project.advisorySeverities,
         );
-        const metrics: readonly FailingMetric[] = [
-          failingMetric(
+        const metrics: readonly ProjectGateMetric[] = [
+          projectGateMetric(
             'code',
             'Code issues',
             'code',
@@ -222,7 +247,7 @@ export class HomePageComponent {
             project.severities,
             analysis.codeNewIssues,
           ),
-          failingMetric(
+          projectGateMetric(
             'code-smells',
             'Code smells',
             'wrench',
@@ -230,7 +255,7 @@ export class HomePageComponent {
             project.codeSmellSeverities,
             analysis.codeSmellNewIssues ?? 0,
           ),
-          failingMetric(
+          projectGateMetric(
             'hotspots',
             'Security hotspots',
             'shield',
@@ -238,7 +263,7 @@ export class HomePageComponent {
             project.hotspotSeverities,
             analysis.hotspotNewIssues ?? 0,
           ),
-          failingMetric(
+          projectGateMetric(
             'advisories',
             'Vulnerabilities',
             'package',
@@ -250,6 +275,7 @@ export class HomePageComponent {
         return {
           project,
           analysis,
+          failed: analysis.gate === 'Failed',
           open: total(combined),
           severeCount: severe(combined),
           parts: severityParts(combined),
@@ -258,12 +284,14 @@ export class HomePageComponent {
       })
       .sort(
         (a, b) =>
+          (b.failed ? 1 : 0) - (a.failed ? 1 : 0) ||
+          (b.analysis ? 1 : 0) - (a.analysis ? 1 : 0) ||
           b.severeCount - a.severeCount ||
           b.open - a.open ||
           a.project.name.localeCompare(b.project.name),
       );
     const analyzed = projects.filter((p) => p.latestMainAnalysis).length;
-    const failing = failingProjects.length;
+    const failing = projectGates.filter((p) => p.failed).length;
     const passing = analyzed - failing;
     const unanalyzed = projects.length - analyzed;
     const gateParts: BarPart[] = [
@@ -333,7 +361,7 @@ export class HomePageComponent {
       failing,
       unanalyzed,
       gateParts,
-      failingProjects,
+      projectGates,
       open,
       severe: severeCount,
       newIssues,
