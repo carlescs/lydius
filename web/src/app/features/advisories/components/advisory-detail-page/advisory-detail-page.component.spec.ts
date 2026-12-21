@@ -1,0 +1,82 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { AdvisoryDetailPageComponent } from './advisory-detail-page.component';
+
+describe('AdvisoryDetailPageComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<AdvisoryDetailPageComponent>;
+
+  const detail = {
+    id: 'GHSA-35jh-r3h4-6jhm',
+    summary: 'Command Injection in lodash',
+    severity: 'High',
+    aliases: ['CVE-2021-23337'],
+    published: '2021-05-06T16:05:51Z',
+    modified: '2026-10-17T02:55:38Z',
+    withdrawn: null,
+    packages: [
+      {
+        ecosystem: 'npm',
+        name: 'lodash',
+        ranges: [
+          {
+            type: 'SEMVER',
+            events: [
+              { introduced: '0', fixed: null, lastAffected: null, limit: null },
+              { introduced: null, fixed: '4.17.21', lastAffected: null, limit: null },
+            ],
+          },
+        ],
+        versions: [],
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AdvisoryDetailPageComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(id = 'GHSA-35jh-r3h4-6jhm'): Promise<HTMLElement> {
+    fixture = TestBed.createComponent(AdvisoryDetailPageComponent);
+    fixture.componentRef.setInput('id', id);
+    fixture.detectChanges();
+    TestBed.tick();
+    const element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    return element;
+  }
+
+  it('shows the advisory detail with its affected ranges', async () => {
+    const elementPromise = render();
+    http.expectOne('/api/advisories/GHSA-35jh-r3h4-6jhm').flush(detail);
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('GHSA-35jh-r3h4-6jhm');
+    expect(element.textContent).toContain('Command Injection in lodash');
+    expect(element.textContent).toContain('CVE-2021-23337');
+    expect(element.textContent).toContain('lodash');
+    expect(element.textContent).toContain('introduced 0');
+    expect(element.textContent).toContain('fixed 4.17.21');
+  });
+
+  it('shows a load error when the advisory is missing', async () => {
+    const elementPromise = render('GHSA-0000-0000-0000');
+    http
+      .expectOne('/api/advisories/GHSA-0000-0000-0000')
+      .flush('', { status: 404, statusText: 'Not Found' });
+    const element = await elementPromise;
+    fixture.detectChanges();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load the advisory.',
+    );
+  });
+});

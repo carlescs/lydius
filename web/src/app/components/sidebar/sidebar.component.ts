@@ -87,6 +87,7 @@ export class SidebarComponent {
   protected readonly navItems = computed<readonly NavItem[]>(() => [
     { label: 'Overview', path: '/', icon: 'home', exact: true },
     { label: 'Projects', path: '/projects', icon: 'folder', exact: false },
+    { label: 'Advisories', path: '/advisories', icon: 'shield', exact: false },
   ]);
 
   constructor() {

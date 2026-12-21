@@ -37,6 +37,11 @@ export const routes: Routes = [
               import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
           },
           {
+            path: 'advisories',
+            loadChildren: () =>
+              import('./features/advisories/advisories.routes').then((m) => m.ADVISORIES_ROUTES),
+          },
+          {
             // Analyses live under their project; these are the old links (ADR 0059).
             path: 'analyses',
             loadChildren: () =>
