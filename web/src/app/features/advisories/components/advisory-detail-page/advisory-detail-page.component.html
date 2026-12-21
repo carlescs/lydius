@@ -16,6 +16,15 @@
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="m-0">{{ a.id }}</h2>
         <app-severity-badge [severity]="a.severity" />
+        <a
+          class="inline-flex items-center gap-1 text-sm"
+          [href]="osvUrl(a.id)"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          View on OSV
+          <app-icon name="external-link" class="size-3.5" />
+        </a>
       </div>
       @if (a.summary) {
         <p class="m-0 text-fg-muted">{{ a.summary }}</p>
