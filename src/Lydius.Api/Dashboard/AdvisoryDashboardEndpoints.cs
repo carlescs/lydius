@@ -44,8 +44,13 @@ internal static class AdvisoryDashboardEndpoints
             query = query.Where(a => severities.Contains(a.Severity));
         }
 
-        if (filter.Ecosystem is { } ecosystem)
+        if (!string.IsNullOrWhiteSpace(filter.Ecosystem))
         {
+            if (!TryParseEcosystem(filter.Ecosystem, out var ecosystem))
+            {
+                return Results.BadRequest($"Unknown ecosystem '{filter.Ecosystem}'. Expected npm, NuGet or Maven.");
+            }
+
             query = query.Where(a => a.Packages.Any(p => p.Ecosystem == ecosystem));
         }
 
@@ -72,6 +77,26 @@ internal static class AdvisoryDashboardEndpoints
             r.Id, r.Summary, r.Severity, r.Aliases, r.Published, r.Modified, r.Withdrawn, r.Packages)).ToList();
 
         return Results.Ok(new PagedResult<AdvisoryListItem>(items, total, pageNumber, size));
+    }
+
+    /// <summary>Parses an ecosystem filter value case-insensitively, in the OSV wire names.</summary>
+    private static bool TryParseEcosystem(string? value, out Ecosystem ecosystem)
+    {
+        if (EcosystemExtensions.TryParseOsvName(value, out ecosystem))
+        {
+            return true;
+        }
+
+        foreach (var name in new[] { "NuGet", "npm", "Maven" })
+        {
+            if (string.Equals(name, value, StringComparison.OrdinalIgnoreCase))
+            {
+                return EcosystemExtensions.TryParseOsvName(name, out ecosystem);
+            }
+        }
+
+        ecosystem = default;
+        return false;
     }
 
     private static async Task<IResult> GetAdvisoryAsync(string id, LydiusDbContext db, CancellationToken ct)
@@ -116,12 +141,12 @@ internal static class AdvisoryDashboardEndpoints
 /// <summary>Query string of <c>GET /api/advisories</c>: <c>?q=lodash&amp;severity=High&amp;ecosystem=npm&amp;sort=published&amp;page=2</c>.</summary>
 /// <param name="Q">Free-text search over the id, summary and aliases.</param>
 /// <param name="Severity">Only advisories of these severities.</param>
-/// <param name="Ecosystem">Only advisories affecting packages of this ecosystem.</param>
+/// <param name="Ecosystem">Only advisories affecting packages of this ecosystem: npm, NuGet or Maven (any casing).</param>
 /// <param name="Sort">One of <c>severity</c> (default), <c>id</c>, <c>published</c>, <c>modified</c>.</param>
 internal sealed record AdvisoryListFilter(
     string? Q,
     Severity[]? Severity,
-    Ecosystem? Ecosystem,
+    string? Ecosystem,
     string? Sort,
     int? Page,
     int? PageSize);

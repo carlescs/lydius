@@ -65,8 +65,14 @@ public sealed class AdvisoryDashboardTests(LydiusTestServer server) : IClassFixt
         var npm = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?ecosystem=npm", Ct);
         Assert.Equal(["GHSA-35jh-r3h4-6jhm"], npm!.Items.Select(a => a.Id));
 
+        var npmUpper = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?ecosystem=NPM", Ct);
+        Assert.Equal(["GHSA-35jh-r3h4-6jhm"], npmUpper!.Items.Select(a => a.Id));
+
         var maven = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?ecosystem=Maven", Ct);
         Assert.Equal(2, maven!.Total);
+
+        var invalid = await client.GetAsync("/api/advisories?ecosystem=RubyGems", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     [Fact]
