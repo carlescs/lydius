@@ -57,8 +57,9 @@ public sealed class AdvisoryDashboardTests(LydiusTestServer server) : IClassFixt
     {
         using var client = await server.ReaderAsync();
 
+        // MAL-* advisories are Critical by definition (AdvisorySeverity.FromOsv).
         var critical = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?severity=Critical", Ct);
-        Assert.Equal(3, critical!.Total);
+        Assert.Equal(4, critical!.Total);
         Assert.All(critical.Items, a => Assert.Equal(Severity.Critical, a.Severity));
 
         var npm = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?ecosystem=npm", Ct);
@@ -71,6 +72,25 @@ public sealed class AdvisoryDashboardTests(LydiusTestServer server) : IClassFixt
     [Fact]
     public async Task List_sorts_by_published_and_pages()
     {
+        // The fixture seed leaves Published null; set known dates to order by.
+        await using (var db = server.Database.CreateDbContext())
+        {
+            foreach (var (id, published) in new[]
+            {
+                ("GHSA-35jh-r3h4-6jhm", new DateTimeOffset(2021, 5, 6, 0, 0, 0, TimeSpan.Zero)),
+                ("GHSA-36p3-wjmg-h94x", new DateTimeOffset(2022, 3, 31, 0, 0, 0, TimeSpan.Zero)),
+                ("GHSA-5crp-9r3c-p9vr", new DateTimeOffset(2022, 6, 22, 0, 0, 0, TimeSpan.Zero)),
+                ("GHSA-ghhp-997w-qr28", new DateTimeOffset(2021, 4, 21, 0, 0, 0, TimeSpan.Zero)),
+                ("GHSA-jfh8-c2jp-5v3q", new DateTimeOffset(2021, 12, 10, 0, 0, 0, TimeSpan.Zero)),
+                ("MAL-2026-20765", new DateTimeOffset(2026, 11, 25, 0, 0, 0, TimeSpan.Zero)),
+            })
+            {
+                var advisory = await db.Advisories.FindAsync([id], Ct);
+                advisory!.Published = published;
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+
         using var client = await server.ReaderAsync();
 
         var first = await client.GetFromJsonAsync<PagedResult<AdvisoryListItem>>("/api/advisories?sort=published&pageSize=2", Ct);
