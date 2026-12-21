@@ -66,6 +66,13 @@ describe('AdvisoryDetailPageComponent', () => {
     expect(element.textContent).toContain('lodash');
     expect(element.textContent).toContain('introduced 0');
     expect(element.textContent).toContain('fixed 4.17.21');
+
+    const osvLink = element.querySelector<HTMLAnchorElement>(
+      'a[href="https://osv.dev/vulnerability/GHSA-35jh-r3h4-6jhm"]',
+    );
+    expect(osvLink).not.toBeNull();
+    expect(osvLink?.getAttribute('target')).toBe('_blank');
+    expect(osvLink?.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('shows a load error when the advisory is missing', async () => {

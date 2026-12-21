@@ -36,6 +36,11 @@ export class AdvisoryDetailPageComponent {
     this.result.hasValue() ? this.result.value() : undefined,
   );
 
+  /** External OSV page for this advisory. */
+  protected osvUrl(id: string): string {
+    return `https://osv.dev/vulnerability/${encodeURIComponent(id)}`;
+  }
+
   /** Human-readable label of one affected-range event. */
   protected eventLabel(event: AdvisoryRangeEvent): string {
     if (event.introduced !== null) return `introduced ${event.introduced}`;
