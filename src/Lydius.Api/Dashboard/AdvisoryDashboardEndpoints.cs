@@ -59,12 +59,17 @@ internal static class AdvisoryDashboardEndpoints
 
         var (pageNumber, size) = FindingQueries.Paging(filter.Page, filter.PageSize, DashboardEndpoints.DefaultPageSize, DashboardEndpoints.MaxPageSize);
         var total = await query.CountAsync(ct);
-        var items = await query
+        var rows = await query
             .Skip((pageNumber - 1) * size).Take(size)
-            .Select(a => new AdvisoryListItem(
+            .Select(a => new
+            {
                 a.Id, a.Summary, a.Severity, a.Aliases, a.Published, a.Modified, a.Withdrawn,
-                [.. a.Packages.OrderBy(p => p.Ecosystem).ThenBy(p => p.Name).Select(p => new AdvisoryPackageRef(p.Ecosystem, p.Name))]))
+                Packages = a.Packages.OrderBy(p => p.Ecosystem).ThenBy(p => p.Name)
+                    .Select(p => new AdvisoryPackageRef(p.Ecosystem, p.Name)).ToList(),
+            })
             .ToListAsync(ct);
+        var items = rows.Select(r => new AdvisoryListItem(
+            r.Id, r.Summary, r.Severity, r.Aliases, r.Published, r.Modified, r.Withdrawn, r.Packages)).ToList();
 
         return Results.Ok(new PagedResult<AdvisoryListItem>(items, total, pageNumber, size));
     }
