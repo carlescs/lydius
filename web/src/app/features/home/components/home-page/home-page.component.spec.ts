@@ -160,21 +160,26 @@ describe('HomePageComponent', () => {
     expect(element.textContent).not.toContain('Advisories by severity');
   });
 
-  it('lists the failing projects with their gate reason', async () => {
+  it('lists all projects with their gate status and reason, failing first', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const items = [...element.querySelectorAll('[aria-label="Failing projects"] > li')];
-    expect(items.length).toBe(1);
+    const items = [...element.querySelectorAll('[aria-label="Project quality gates"] > li')];
+    expect(items.length).toBe(3);
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
+    expect(text(items[0])).toContain('Failed');
     expect(text(items[0])).toContain('1 new critical issue');
     expect(text(items[0])).toContain('4 open');
     // The reason opens the analysis, which leads with the issues that fail its gate.
     expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')?.textContent).toContain(
       '1 new critical issue',
     );
+    expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/projects/p-alpha');
+    expect(text(items[1])).toContain('Passed');
+    expect(items[2].querySelector('a')?.getAttribute('href')).toBe('/projects/p-idle');
+    expect(text(items[2])).toContain('Not analyzed');
   });
 
-  it('shows code issues, code smells, security hotspots and vulnerabilities for failing projects', async () => {
+  it('shows code issues, code smells, security hotspots and vulnerabilities for projects', async () => {
     const withAllCategories: Overview = {
       ...overview,
       projects: overview.projects.map((p) =>
@@ -200,7 +205,7 @@ describe('HomePageComponent', () => {
     };
     const element = (await render(withAllCategories)).nativeElement as HTMLElement;
 
-    const item = element.querySelector('[aria-label="Failing projects"] > li')!;
+    const item = element.querySelector('[aria-label="Project quality gates"] > li')!;
     const content = text(item)!;
     expect(content).toContain('11 open');
     expect(content).toContain('Code issues +1 new 1');
@@ -310,7 +315,7 @@ describe('HomePageComponent', () => {
     expect(element.textContent).toContain('No advisories have been synced yet.');
   });
 
-  it('says so when every project passes', async () => {
+  it('shows passing projects in the quality gates list when none fail', async () => {
     const element = (
       await render({
         ...overview,
@@ -318,8 +323,35 @@ describe('HomePageComponent', () => {
       })
     ).nativeElement as HTMLElement;
 
-    expect(element.querySelector('[aria-label="Failing projects"]')).toBeNull();
-    expect(element.textContent).toContain('Every analyzed project passes its quality gate.');
+    const items = [...element.querySelectorAll('[aria-label="Project quality gates"] > li')];
+    expect(items.length).toBe(2);
+    expect(text(items[0])).toContain('Passed');
+    expect(text(items[1])).toContain('Not analyzed');
+    expect(
+      element.querySelector('app-dot-pager [aria-label="Project quality gates"] button'),
+    ).toBeNull();
+  });
+
+  it('pages the quality gates list at 4 projects per page with a dot pager', async () => {
+    const fiveProjects: Overview = {
+      ...overview,
+      projects: [
+        ...overview.projects,
+        { ...overview.projects[0], id: 'p-4', name: 'delta' },
+        { ...overview.projects[0], id: 'p-5', name: 'epsilon' },
+      ],
+    };
+    const element = (await render(fiveProjects)).nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('[aria-label="Project quality gates"] > li').length).toBe(4);
+    const next = element.querySelector<HTMLButtonElement>(
+      'app-dot-pager button[aria-label="Next page"]',
+    );
+    expect(next).toBeTruthy();
+    next!.click();
+    TestBed.tick();
+
+    expect(element.querySelectorAll('[aria-label="Project quality gates"] > li').length).toBe(1);
   });
 
   it('charts open issues by project, severity and kind, and the trends', async () => {
