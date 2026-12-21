@@ -49,8 +49,11 @@ export class AdvisoriesPageComponent {
   readonly ecosystem = input(undefined, {
     transform: (v: unknown): Ecosystem | undefined => ECOSYSTEMS.find((e) => e === v),
   });
-  readonly sort = input('severity');
-  readonly page = input(1, { transform: (v: unknown) => Math.max(1, Number(v) || 1) });
+  readonly sort = input('severity', {
+    transform: (v: unknown) =>
+      ADVISORY_SORT_OPTIONS.some((o) => o.value === v) ? (v as string) : 'severity',
+  });
+  readonly page = input(1, { transform: (v: unknown) => Math.max(1, Math.trunc(Number(v)) || 1) });
 
   protected readonly severities = SEVERITIES;
   protected readonly ecosystems = ECOSYSTEMS;
@@ -85,14 +88,22 @@ export class AdvisoriesPageComponent {
 
   protected setParam(name: string, value: string | number): void {
     void this.router.navigate([], {
-      queryParams: { [name]: value === '' || value === 1 ? null : value },
+      queryParams: {
+        [name]:
+          value === '' ||
+          (name === 'page' && value === 1) ||
+          (name === 'sort' && value === 'severity')
+            ? null
+            : value,
+        ...(name !== 'page' ? { page: null } : {}),
+      },
       queryParamsHandling: 'merge',
     });
   }
 
   protected clearFilters(): void {
     void this.router.navigate([], {
-      queryParams: { q: null, severity: null, ecosystem: null },
+      queryParams: { q: null, severity: null, ecosystem: null, page: null },
       queryParamsHandling: 'merge',
     });
   }
@@ -103,6 +114,6 @@ export class AdvisoriesPageComponent {
 
   /** The packages a list item affects, as a compact label. */
   protected packageLabel(item: AdvisoryListItem): string {
-    return item.packages.map((p) => `${p.ecosystem}:${p.name}`).join(', ');
+    return [...new Set(item.packages.map((p) => `${p.ecosystem}:${p.name}`))].join(', ');
   }
 }

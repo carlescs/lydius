@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { vi } from 'vitest';
 import { AdvisoriesPageComponent } from './advisories-page.component';
 
 describe('AdvisoriesPageComponent', () => {
@@ -94,5 +95,102 @@ describe('AdvisoriesPageComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       'Could not load the advisories.',
     );
+  });
+
+  it('defaults unknown sort to severity and truncates decimal page numbers', async () => {
+    const elementPromise = render({ sort: undefined, page: '2.9' });
+    const req = http.expectOne((r) => r.url === '/api/advisories');
+    expect(req.request.params.get('sort')).toBe('severity');
+    expect(req.request.params.get('page')).toBe('2');
+    req.flush(page);
+    await elementPromise;
+  });
+
+  it('resets page in the same navigation when a filter changes', async () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+    const elementPromise = render({ page: 3 });
+    http.expectOne((req) => req.url === '/api/advisories').flush(page);
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    const severitySelect = element.querySelector<HTMLSelectElement>(
+      '[data-test="severity-filter"]',
+    )!;
+    severitySelect.value = 'High';
+    severitySelect.dispatchEvent(new Event('change'));
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      queryParams: { severity: 'High', page: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('resets page when clearing all filters', async () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+    const elementPromise = render({ q: 'lodash', severity: 'High', page: 2 });
+    http.expectOne((req) => req.url === '/api/advisories').flush(page);
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    const clearAll = Array.from(element.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Clear all'),
+    )!;
+    clearAll.click();
+
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      queryParams: { q: null, severity: null, ecosystem: null, page: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('distinguishes out-of-range page, empty filter results, and no synced advisories', async () => {
+    const outOfRangePromise = render({ page: 5 });
+    http
+      .expectOne((req) => req.url === '/api/advisories')
+      .flush({ items: [], total: 10, page: 5, pageSize: 50 });
+    const outOfRange = await outOfRangePromise;
+    fixture.detectChanges();
+    expect(outOfRange.textContent).toContain('No advisories on this page.');
+
+    const noMatchesPromise = render({ q: 'nonexistent' });
+    http
+      .expectOne((req) => req.url === '/api/advisories')
+      .flush({ items: [], total: 0, page: 1, pageSize: 50 });
+    const noMatches = await noMatchesPromise;
+    fixture.detectChanges();
+    expect(noMatches.textContent).toContain('No advisories match these filters.');
+
+    const emptyPromise = render();
+    http
+      .expectOne((req) => req.url === '/api/advisories')
+      .flush({ items: [], total: 0, page: 1, pageSize: 50 });
+    const empty = await emptyPromise;
+    fixture.detectChanges();
+    expect(empty.textContent).toContain('No advisories have been synced yet.');
+  });
+
+  it('deduplicates repeated package refs in the packages column', async () => {
+    const elementPromise = render();
+    http
+      .expectOne((req) => req.url === '/api/advisories')
+      .flush({
+        ...page,
+        items: [
+          {
+            ...page.items[0],
+            packages: [
+              { ecosystem: 'npm', name: 'lodash' },
+              { ecosystem: 'npm', name: 'lodash' },
+            ],
+          },
+        ],
+      });
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    expect(element.textContent?.match(/npm:lodash/g)?.length).toBe(1);
   });
 });

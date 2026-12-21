@@ -79,4 +79,30 @@ describe('AdvisoryDetailPageComponent', () => {
       'Could not load the advisory.',
     );
   });
+
+  it('renders multiple affected entries for the same package', async () => {
+    const elementPromise = render();
+    http.expectOne('/api/advisories/GHSA-35jh-r3h4-6jhm').flush({
+      ...detail,
+      packages: [
+        detail.packages[0],
+        {
+          ecosystem: 'npm',
+          name: 'lodash',
+          ranges: [
+            {
+              type: 'SEMVER',
+              events: [{ introduced: '4.0.0', fixed: null, lastAffected: null, limit: null }],
+            },
+          ],
+          versions: [],
+        },
+      ],
+    });
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Affected packages (2)');
+    expect(element.textContent).toContain('introduced 4.0.0');
+  });
 });

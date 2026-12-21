@@ -14,9 +14,9 @@
     [sort]="sort()"
     [activeFilters]="activeFilters()"
     [summary]="summary()"
-    (searchChange)="setParam('q', $event); setParam('page', 1)"
-    (sortChange)="setParam('sort', $event); setParam('page', 1)"
-    (removeFilter)="setParam($any($event), ''); setParam('page', 1)"
+    (searchChange)="setParam('q', $event)"
+    (sortChange)="setParam('sort', $event)"
+    (removeFilter)="setParam($event, '')"
     (clearAll)="clearFilters()"
   >
     <ng-container filters>
@@ -26,7 +26,7 @@
           #severitySelect
           class="input w-auto"
           data-test="severity-filter"
-          (change)="setParam('severity', severitySelect.value); setParam('page', 1)"
+          (change)="setParam('severity', severitySelect.value)"
         >
           <option value="" [selected]="!severity()">All</option>
           @for (s of severities; track s) {
@@ -40,7 +40,7 @@
           #ecosystemSelect
           class="input w-auto"
           data-test="ecosystem-filter"
-          (change)="setParam('ecosystem', ecosystemSelect.value); setParam('page', 1)"
+          (change)="setParam('ecosystem', ecosystemSelect.value)"
         >
           <option value="" [selected]="!ecosystem()">All</option>
           @for (e of ecosystems; track e) {
@@ -57,62 +57,80 @@
     <app-skeleton />
   } @else if (result.value(); as page) {
     @if (items().length === 0) {
-      <p class="message">No advisories match these filters.</p>
+      @if (page.total > 0) {
+        <div class="card flex flex-wrap items-center justify-between gap-3">
+          <p class="message">No advisories on this page.</p>
+          <button type="button" class="btn" (click)="onPageChange(1)">Go to first page</button>
+        </div>
+      } @else if (activeFilters().length > 0) {
+        <div class="card flex flex-wrap items-center justify-between gap-3">
+          <p class="message">No advisories match these filters.</p>
+          <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+        </div>
+      } @else {
+        <p class="message">No advisories have been synced yet.</p>
+      }
     } @else {
-      <div class="table-scroll">
-        <table class="table max-md:block">
-          <thead class="max-md:hidden">
-            <tr>
-              <th scope="col">Advisory</th>
-              <th scope="col">Severity</th>
-              <th scope="col" class="hidden md:table-cell">Packages</th>
-              <th scope="col" class="hidden md:table-cell">Published</th>
-            </tr>
-          </thead>
-          <tbody class="max-md:block">
-            @for (item of items(); track item.id) {
-              <tr
-                class="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:border-b max-md:border-line max-md:px-3 max-md:py-3"
-              >
-                <td class="min-w-60 max-md:w-full max-md:min-w-0 max-md:border-0 max-md:p-0">
-                  <a [routerLink]="['/advisories', item.id]" class="font-medium">{{ item.id }}</a>
-                  @if (item.summary) {
-                    <div class="sub">{{ item.summary }}</div>
-                  }
-                  @if (item.aliases.length > 0) {
-                    <div class="sub flex flex-wrap gap-1">
-                      @for (alias of item.aliases; track alias) {
-                        <code class="break-all">{{ alias }}</code>
-                      }
-                    </div>
-                  }
-                </td>
-                <td class="max-md:border-0 max-md:p-0">
-                  <app-severity-badge [severity]="item.severity" />
-                </td>
-                <td class="hidden md:table-cell">
-                  <span class="sub">{{ packageLabel(item) }}</span>
-                </td>
-                <td class="hidden md:table-cell">
-                  @if (item.published) {
-                    <span class="sub whitespace-nowrap">{{
-                      item.published | date: 'mediumDate'
-                    }}</span>
-                  } @else {
-                    <span class="sub">—</span>
-                  }
-                </td>
+      <div class="flex flex-col gap-4" [class.opacity-60]="result.isLoading()">
+        <div class="table-scroll">
+          <table class="table max-md:block">
+            <thead class="max-md:hidden">
+              <tr>
+                <th scope="col">Advisory</th>
+                <th scope="col">Severity</th>
+                <th scope="col" class="hidden md:table-cell">Packages</th>
+                <th scope="col" class="hidden md:table-cell">Published</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody class="max-md:block">
+              @for (item of items(); track item.id) {
+                <tr
+                  class="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:border-b max-md:border-line max-md:px-3 max-md:py-3"
+                >
+                  <td class="min-w-60 max-md:w-full max-md:min-w-0 max-md:border-0 max-md:p-0">
+                    <a [routerLink]="['/advisories', item.id]" class="font-medium">{{ item.id }}</a>
+                    @if (item.summary) {
+                      <div class="sub">{{ item.summary }}</div>
+                    }
+                    @if (item.aliases.length > 0) {
+                      <div class="sub flex flex-wrap gap-1">
+                        @for (alias of item.aliases; track $index) {
+                          <code class="break-all">{{ alias }}</code>
+                        }
+                      </div>
+                    }
+                  </td>
+                  <td class="max-md:border-0 max-md:p-0">
+                    <app-severity-badge [severity]="item.severity" />
+                  </td>
+                  <td class="hidden md:table-cell">
+                    @if (item.packages.length > 0) {
+                      <span class="sub">{{ packageLabel(item) }}</span>
+                    } @else {
+                      <span class="sub">—</span>
+                    }
+                  </td>
+                  <td class="hidden md:table-cell">
+                    @if (item.published) {
+                      <span class="sub whitespace-nowrap">{{
+                        item.published | date: 'mediumDate'
+                      }}</span>
+                    } @else {
+                      <span class="sub">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager
+          [page]="page.page"
+          [pageSize]="page.pageSize"
+          [total]="page.total"
+          (pageChange)="onPageChange($event)"
+        />
       </div>
-      <app-pager
-        [page]="page.page"
-        [pageSize]="page.pageSize"
-        [total]="page.total"
-        (pageChange)="onPageChange($event)"
-      />
     }
   }
 </section>
