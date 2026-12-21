@@ -149,9 +149,10 @@
                   </td>
                   <td class="hidden md:table-cell">
                     @if (item.published) {
-                      <span class="sub whitespace-nowrap">{{
-                        item.published | date: 'mediumDate'
-                      }}</span>
+                      <span class="sub whitespace-nowrap"
+                        >{{ item.published | date: 'mediumDate' }}
+                        {{ item.published | date: 'HH:mm' }}</span
+                      >
                     } @else {
                       <span class="sub">—</span>
                     }
