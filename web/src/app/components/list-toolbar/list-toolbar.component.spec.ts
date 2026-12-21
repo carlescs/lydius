@@ -74,4 +74,16 @@ describe('ListToolbarComponent', () => {
 
     expect(el().querySelectorAll('select')).toHaveLength(2);
   });
+
+  it('emits sortDirChange when the sort direction button is clicked', () => {
+    const emitted: ('asc' | 'desc')[] = [];
+    fixture.componentInstance.sortDirChange.subscribe((d) => emitted.push(d));
+    fixture.componentRef.setInput('sortOptions', [{ value: 'severity', label: 'Severity' }]);
+    fixture.componentRef.setInput('sort', 'severity');
+    fixture.componentRef.setInput('sortDir', 'desc');
+    fixture.detectChanges();
+
+    el().querySelector<HTMLButtonElement>('[data-test="sort-direction"]')!.click();
+    expect(emitted).toEqual(['asc']);
+  });
 });

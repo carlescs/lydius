@@ -9,6 +9,7 @@ export interface AdvisoryListParams {
   readonly severity?: string;
   readonly ecosystem?: string;
   readonly sort?: string;
+  readonly dir?: string;
   readonly page?: number;
 }
 
@@ -26,6 +27,7 @@ export class AdvisoriesService {
       if (p.severity) search['severity'] = p.severity;
       if (p.ecosystem) search['ecosystem'] = p.ecosystem;
       if (p.sort) search['sort'] = p.sort;
+      if (p.dir) search['dir'] = p.dir;
       if (p.page) search['page'] = p.page;
       return { url: this.api.url('/advisories'), params: search };
     });

@@ -31,6 +31,7 @@ describe('AdvisoriesPageComponent', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       imports: [AdvisoriesPageComponent],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -38,7 +39,10 @@ describe('AdvisoriesPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    localStorage.clear();
+    http.verify();
+  });
 
   async function render(inputs: Record<string, unknown> = {}): Promise<HTMLElement> {
     fixture = TestBed.createComponent(AdvisoriesPageComponent);
@@ -192,5 +196,83 @@ describe('AdvisoriesPageComponent', () => {
     fixture.detectChanges();
 
     expect(element.textContent?.match(/npm:lodash/g)?.length).toBe(1);
+  });
+
+  it('sorts from table headers, toggles direction, and persists to localStorage', async () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+    const elementPromise = render();
+    http.expectOne((req) => req.url === '/api/advisories').flush(page);
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    element.querySelector<HTMLButtonElement>('[data-test="sort-published"]')!.click();
+
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      queryParams: { sort: 'published', dir: 'desc', page: null },
+      queryParamsHandling: 'merge',
+    });
+    expect(JSON.parse(localStorage.getItem('lydius.advisories.sort')!)).toEqual({
+      sort: 'published',
+      dir: 'desc',
+    });
+
+    TestBed.tick();
+    const descReq = http.expectOne((r) => r.url === '/api/advisories');
+    expect(descReq.request.params.get('sort')).toBe('published');
+    expect(descReq.request.params.get('dir')).toBe('desc');
+    descReq.flush(page);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    element.querySelector<HTMLButtonElement>('[data-test="sort-published"]')!.click();
+
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      queryParams: { sort: 'published', dir: 'asc', page: null },
+      queryParamsHandling: 'merge',
+    });
+    expect(JSON.parse(localStorage.getItem('lydius.advisories.sort')!)).toEqual({
+      sort: 'published',
+      dir: 'asc',
+    });
+
+    TestBed.tick();
+    const ascReq = http.expectOne((r) => r.url === '/api/advisories');
+    expect(ascReq.request.params.get('sort')).toBe('published');
+    expect(ascReq.request.params.get('dir')).toBe('asc');
+    ascReq.flush(page);
+    await fixture.whenStable();
+  });
+
+  it('restores saved sort and direction from localStorage when query params are absent', async () => {
+    localStorage.setItem('lydius.advisories.sort', JSON.stringify({ sort: 'id', dir: 'desc' }));
+    const elementPromise = render();
+    const req = http.expectOne((r) => r.url === '/api/advisories');
+    expect(req.request.params.get('sort')).toBe('id');
+    expect(req.request.params.get('dir')).toBe('desc');
+    req.flush(page);
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('[data-test="sort-id"]')?.closest('th')?.getAttribute('aria-sort'),
+    ).toBe('descending');
+  });
+
+  it('toggles direction from the toolbar direction button', async () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+    const elementPromise = render({ sort: 'severity', dir: 'desc' });
+    http.expectOne((req) => req.url === '/api/advisories').flush(page);
+    const element = await elementPromise;
+    fixture.detectChanges();
+
+    const dirButton = element.querySelector<HTMLButtonElement>('[data-test="sort-direction"]')!;
+    dirButton.click();
+
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      queryParams: { sort: 'severity', dir: 'asc', page: null },
+      queryParamsHandling: 'merge',
+    });
   });
 });

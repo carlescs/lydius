@@ -49,22 +49,40 @@
     </div>
 
     @if (sortOptions().length > 0) {
-      <label
+      <div
         class="flex items-center gap-1.5 text-sm text-fg-muted sm:ml-auto"
         [class.md:hidden]="sortInHeaders()"
       >
-        <span>Sort</span>
-        <select
-          #sortSelect
-          class="input w-auto"
-          aria-label="Sort by"
-          (change)="sortChange.emit(sortSelect.value)"
-        >
-          @for (o of sortOptions(); track o.value) {
-            <option [value]="o.value" [selected]="o.value === sort()">{{ o.label }}</option>
-          }
-        </select>
-      </label>
+        <label class="flex items-center gap-1.5">
+          <span>Sort</span>
+          <select
+            #sortSelect
+            class="input w-auto"
+            aria-label="Sort by"
+            (change)="sortChange.emit(sortSelect.value)"
+          >
+            @for (o of sortOptions(); track o.value) {
+              <option [value]="o.value" [selected]="o.value === sort()">{{ o.label }}</option>
+            }
+          </select>
+        </label>
+        @if (sortDir(); as dir) {
+          <button
+            type="button"
+            class="btn px-2"
+            data-test="sort-direction"
+            [attr.aria-label]="
+              dir === 'asc'
+                ? 'Sort ascending (switch to descending)'
+                : 'Sort descending (switch to ascending)'
+            "
+            [title]="dir === 'asc' ? 'Ascending' : 'Descending'"
+            (click)="sortDirChange.emit(dir === 'asc' ? 'desc' : 'asc')"
+          >
+            <app-icon [name]="dir === 'asc' ? 'arrow-up' : 'arrow-down'" class="size-4" />
+          </button>
+        }
+      </div>
     }
 
     @if (groupOptions().length > 0) {
