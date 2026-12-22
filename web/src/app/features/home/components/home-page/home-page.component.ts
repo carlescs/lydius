@@ -13,10 +13,10 @@ import { ColumnChartComponent } from '../../../../components/charts/column-chart
 import { compactNumber } from '../../../../components/charts/chart-scale';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
-import { IconComponent, IconName } from '../../../../components/icon/icon.component';
+import { IconComponent } from '../../../../components/icon/icon.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
-import { SEVERITIES, Severity } from '../../../../models/analysis.model';
+import { AnalysisSummary, SEVERITIES, Severity } from '../../../../models/analysis.model';
 import {
   BarPart,
   ChartSeries,
@@ -26,31 +26,36 @@ import {
 } from '../../../../models/chart.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
-import { FindingKind } from '../../../analyses/models/finding.model';
-import { ProjectsService } from '../../../projects/services/projects.service';
 import {
   DEFAULT_FEED_SCOPE,
   FeedScope,
   OVERVIEW_RANGES,
+  OverviewDay,
   ProjectHealth,
   SeverityCount,
 } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
-import { ProjectHealthPanelComponent } from '../project-health-panel/project-health-panel.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { DotPagerComponent } from '../../../../components/dot-pager/dot-pager.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const DEFAULT_DAYS = 30;
-const GATES_PAGE_SIZE = 4;
+const PROJECTS_PAGE_SIZE = 8;
 
-const KIND_LABELS: Readonly<Record<FindingKind, string>> = {
-  Sast: 'Code (SAST)',
-  Sca: 'Dependencies',
-  Secret: 'Secrets',
+/** What a finding counts as (ADR 0057, 0077). */
+type Category = 'code' | 'code-smells' | 'hotspots' | 'advisories';
+const CATEGORY_NOUNS: Readonly<Record<Category, string>> = {
+  code: 'code issues',
+  'code-smells': 'code smells',
+  hotspots: 'security hotspots',
+  advisories: 'vulnerabilities',
 };
+
+/** What the projects table sorts by; `status` is failing first, then most severe. */
+type ProjectSort = 'status' | Category | 'coverage';
 
 /** Gate results as chart series: failed first, so failures stand on the baseline. */
 const GATE_SERIES: readonly ChartSeries[] = [
@@ -84,58 +89,47 @@ function mergeSeverities(
   }));
 }
 
-const SEVERITY_TONE: Readonly<Record<Severity, string>> = {
-  Critical: 'var(--color-severity-critical)',
-  High: 'var(--color-severity-high)',
-  Medium: 'var(--color-severity-medium)',
-  Low: 'var(--color-severity-low)',
-  Info: 'var(--color-severity-info)',
-};
-
+/** What is open of one kind in a project's latest main-branch analysis. */
 interface ProjectGateMetric {
-  readonly id: 'code' | 'code-smells' | 'hotspots' | 'advisories';
+  readonly id: Category;
   readonly label: string;
-  readonly icon: IconName;
   readonly tab: 'findings' | 'code-smells' | 'hotspots' | 'advisories';
   readonly open: number;
   readonly newCount: number;
-  readonly tone: string;
+  readonly parts: BarPart[];
 }
 
 function projectGateMetric(
   id: ProjectGateMetric['id'],
   label: string,
-  icon: IconName,
   tab: ProjectGateMetric['tab'],
   counts: readonly SeverityCount[] | undefined,
   newCount: number,
 ): ProjectGateMetric {
   const list = counts ?? [];
   const open = total(list);
-  const top = SEVERITIES.find((s) => (list.find((c) => c.severity === s)?.count ?? 0) > 0);
   return {
     id,
     label,
-    icon,
     tab,
     open,
     newCount,
-    tone: top ? SEVERITY_TONE[top] : 'var(--color-fg-muted)',
+    parts: severityParts(list),
   };
 }
 
 /**
- * `/?days=30`: the status of every project at a glance. Top to bottom: headline numbers (gates,
- * open issues, scans, active branches), where the open issues and advisories are (by project, severity and kind),
- * how they and the scans evolve over the chosen range, then what needs attention now: the failing
- * gates and the latest analyses (ADR 0028), then a feed of the newest advisories: all of them, or only
- * those open on the main branches (ADR 0065).
- * The full, filterable list is `/projects`.
+ * `/?days=30`: the status of every project at a glance (ADR 0078). Top to bottom: headline numbers
+ * (gates, and what is open of each kind by severity), a row per project (gate, open counts and
+ * coverage), how the open counts and the scans evolve over the chosen range, then the latest
+ * analyses next to a feed of the newest advisories: all of them, or only those open on the main
+ * branches (ADR 0065). Each figure shows once. The full, filterable list is `/projects`.
  */
 @Component({
   selector: 'app-home-page',
   imports: [
     WhenPipe,
+    CoveragePercentPipe,
     SkeletonComponent,
     LoadErrorComponent,
     PercentPipe,
@@ -145,7 +139,6 @@ function projectGateMetric(
     GateBadgeComponent,
     IconComponent,
     LineChartComponent,
-    ProjectHealthPanelComponent,
     ProjectPickerComponent,
     SegmentedBarComponent,
     SeverityBadgeComponent,
@@ -168,17 +161,43 @@ export class HomePageComponent {
   protected readonly ranges = OVERVIEW_RANGES;
   protected readonly gateSeries = GATE_SERIES;
   protected readonly format = compactNumber;
-  protected readonly gatePage = signal(0);
-  protected readonly gatePageCount = computed(() =>
-    Math.max(1, Math.ceil((this.view()?.projectGates.length ?? 0) / GATES_PAGE_SIZE)),
+  protected readonly projectPage = signal(0);
+  /** What the "Open over time" chart shows. */
+  protected readonly trendOf = signal<Category>('code');
+  protected readonly trendLabel = computed(() => CATEGORY_NOUNS[this.trendOf()]);
+  protected readonly sort = signal<ProjectSort>('status');
+  /** Columns shared by the table's header and rows. */
+  protected readonly cols = 'gap-x-5 lg:grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))]';
+  protected readonly columns: readonly { key: ProjectSort; label: string }[] = [
+    { key: 'status', label: 'Project, failing first' },
+    { key: 'code', label: 'Code issues' },
+    { key: 'code-smells', label: 'Code smells' },
+    { key: 'hotspots', label: 'Hotspots' },
+    { key: 'advisories', label: 'Vulnerabilities' },
+    { key: 'coverage', label: 'Coverage' },
+  ];
+  /** The projects shown, sorted; coverage goes lowest first, with projects without it last. */
+  private readonly rows = computed(() => {
+    const hidden = new Set(this.hiddenProjects());
+    const rows = (this.view()?.projectGates ?? []).filter((r) => !hidden.has(r.project.id));
+    const key = this.sort();
+    if (key === 'status') return rows;
+    const value = (r: (typeof rows)[number]) =>
+      key === 'coverage'
+        ? -(r.analysis?.coverage?.linePercent ?? 101)
+        : (r.metrics.find((m) => m.id === key)?.open ?? -1);
+    return [...rows].sort((a, b) => value(b) - value(a));
+  });
+  protected readonly projectPageCount = computed(() =>
+    Math.max(1, Math.ceil(this.rows().length / PROJECTS_PAGE_SIZE)),
   );
-  protected readonly pagedGates = computed(() => {
-    const list = this.view()?.projectGates ?? [];
+  protected readonly pagedProjects = computed(() => {
+    const list = this.rows();
     const page = Math.min(
-      this.gatePage(),
-      Math.max(0, Math.ceil(list.length / GATES_PAGE_SIZE) - 1),
+      this.projectPage(),
+      Math.max(0, Math.ceil(list.length / PROJECTS_PAGE_SIZE) - 1),
     );
-    return list.slice(page * GATES_PAGE_SIZE, (page + 1) * GATES_PAGE_SIZE);
+    return list.slice(page * PROJECTS_PAGE_SIZE, (page + 1) * PROJECTS_PAGE_SIZE);
   });
   private readonly overviewService = inject(OverviewService);
   protected readonly overview = this.overviewService.overview(this.days);
@@ -190,29 +209,15 @@ export class HomePageComponent {
       { scope: 'projects', label: 'Affecting my projects' },
     ];
   protected readonly feed = this.overviewService.vulnerabilities(this.feedScope);
-  /** Only for the branches and merge requests in use, which the overview leaves out. */
-  private readonly projects = inject(ProjectsService).projects();
-
   /** The user's pick while it is being saved; then their saved list. */
   private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);
   private pendingSaves = 0;
   private saving: Promise<unknown> = Promise.resolve();
-  /** Projects the user hid from the issues and advisories panel, saved for them on the server. */
+  /** Projects the user hid from the projects table, saved for them on the server. */
   protected readonly hiddenProjects = computed(
     () => this.hiddenDraft() ?? this.auth.user()?.overview.hiddenProjects ?? [],
   );
   protected readonly hiddenSaveFailed = signal(false);
-
-  /** Branches and merge requests in use across projects; undefined until the projects load. */
-  protected readonly footprint = computed(() => {
-    if (this.projects.error() || this.projects.isLoading()) return undefined;
-    const items = this.projects.value();
-    return {
-      active: items.reduce((sum, p) => sum + (p.activeBranchCount ?? p.branchCount), 0),
-      total: items.reduce((sum, p) => sum + p.branchCount, 0),
-      mergeRequests: items.reduce((sum, p) => sum + (p.activeMergeRequestCount ?? 0), 0),
-    };
-  });
 
   protected readonly view = computed(() => {
     if (!this.overview.hasValue()) return undefined;
@@ -228,7 +233,6 @@ export class HomePageComponent {
             failed: false,
             open: 0,
             severeCount: 0,
-            parts: [] as ReturnType<typeof severityParts>,
             metrics: [] as readonly ProjectGateMetric[],
           };
         }
@@ -242,7 +246,6 @@ export class HomePageComponent {
           projectGateMetric(
             'code',
             'Code issues',
-            'code',
             'findings',
             project.severities,
             analysis.codeNewIssues,
@@ -250,7 +253,6 @@ export class HomePageComponent {
           projectGateMetric(
             'code-smells',
             'Code smells',
-            'wrench',
             'code-smells',
             project.codeSmellSeverities,
             analysis.codeSmellNewIssues ?? 0,
@@ -258,7 +260,6 @@ export class HomePageComponent {
           projectGateMetric(
             'hotspots',
             'Security hotspots',
-            'shield',
             'hotspots',
             project.hotspotSeverities,
             analysis.hotspotNewIssues ?? 0,
@@ -266,7 +267,6 @@ export class HomePageComponent {
           projectGateMetric(
             'advisories',
             'Vulnerabilities',
-            'package',
             'advisories',
             project.advisorySeverities,
             analysis.advisoryNewIssues,
@@ -278,7 +278,6 @@ export class HomePageComponent {
           failed: analysis.gate === 'Failed',
           open: total(combined),
           severeCount: severe(combined),
-          parts: severityParts(combined),
           metrics,
         };
       })
@@ -306,46 +305,79 @@ export class HomePageComponent {
       },
     ];
 
-    const open = total(overview.severities);
-    const severeCount = severe(overview.severities);
-    const newIssues = projects.reduce(
-      (sum, p) => sum + (p.latestMainAnalysis?.codeNewIssues ?? 0),
-      0,
-    );
-    const advisories = overview.advisorySeverities ?? [];
-    const advisoryCount = total(advisories);
-    const advisorySevere = severe(advisories);
-    const newAdvisories = projects.reduce(
-      (sum, p) => sum + (p.latestMainAnalysis?.advisoryNewIssues ?? 0),
-      0,
-    );
-    const fixedIssues = projects.reduce(
-      (sum, p) => sum + (p.latestMainAnalysis?.fixedIssues ?? 0),
-      0,
-    );
-
+    const all = (pick: (p: ProjectHealth) => readonly SeverityCount[] | undefined) =>
+      mergeSeverities(...projects.map(pick));
+    const added = (pick: (a: AnalysisSummary) => number | undefined) =>
+      projects.reduce(
+        (n, p) => n + (p.latestMainAnalysis ? (pick(p.latestMainAnalysis) ?? 0) : 0),
+        0,
+      );
+    const tile = (
+      key: Category,
+      label: string,
+      short: string,
+      list: SeverityCount[],
+      newCount: number,
+    ) => ({
+      key,
+      label,
+      short,
+      open: total(list),
+      severe: severe(list),
+      newCount,
+      parts: severityParts(list),
+    });
+    const tiles = [
+      tile(
+        'code',
+        'Code issues',
+        'Issues',
+        all((p) => p.severities),
+        added((a) => a.codeNewIssues),
+      ),
+      tile(
+        'code-smells',
+        'Code smells',
+        'Smells',
+        all((p) => p.codeSmellSeverities),
+        added((a) => a.codeSmellNewIssues),
+      ),
+      tile(
+        'hotspots',
+        'Security hotspots',
+        'Hotspots',
+        all((p) => p.hotspotSeverities),
+        added((a) => a.hotspotNewIssues),
+      ),
+      tile(
+        'advisories',
+        'Vulnerabilities',
+        'Vulnerabilities',
+        all((p) => p.advisorySeverities),
+        added((a) => a.advisoryNewIssues),
+      ),
+    ];
     const scans = overview.trend.reduce((sum, d) => sum + d.passedAnalyses + d.failedAnalyses, 0);
     const failedScans = overview.trend.reduce((sum, d) => sum + d.failedAnalyses, 0);
-
-    const kindMax = Math.max(1, ...overview.kinds.map((k) => k.count));
-    const kinds = (Object.keys(KIND_LABELS) as FindingKind[]).map((kind) => {
-      const count = overview.kinds.find((k) => k.kind === kind)?.count ?? 0;
-      return { kind, label: KIND_LABELS[kind], count, share: count / kindMax };
-    });
 
     const pickable: PickerProject[] = projects
       .map((p) => ({ id: p.id, name: p.name }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const hidden = new Set(this.hiddenProjects());
-    const shownProjects = projects.filter((p) => !hidden.has(p.id));
     const day = (date: string, pattern: string) =>
       formatDate(date.includes('T') ? date : `${date}T00:00:00Z`, pattern, this.locale, 'UTC');
-    const openTrend: LineDatum[] = overview.trend.map((d) => ({
-      key: d.date,
-      label: day(d.date, 'MMM d'),
-      title: day(d.date, 'EEE, MMM d, y'),
-      value: d.openIssues,
-    }));
+    const line = (value: (d: OverviewDay) => number): LineDatum[] =>
+      overview.trend.map((d) => ({
+        key: d.date,
+        label: day(d.date, 'MMM d'),
+        title: day(d.date, 'EEE, MMM d, y'),
+        value: value(d),
+      }));
+    const openTrend: Record<Category, LineDatum[]> = {
+      code: line((d) => d.openIssues),
+      'code-smells': line((d) => d.openCodeSmells ?? 0),
+      hotspots: line((d) => d.openHotspots ?? 0),
+      advisories: line((d) => d.openAdvisories ?? 0),
+    };
     const scansPerDay: ColumnDatum[] = overview.trend.map((d) => ({
       key: d.date,
       label: day(d.date, 'MMM d'),
@@ -355,6 +387,7 @@ export class HomePageComponent {
 
     return {
       overview,
+      tiles,
       projectCount: projects.length,
       analyzed,
       passing,
@@ -362,25 +395,24 @@ export class HomePageComponent {
       unanalyzed,
       gateParts,
       projectGates,
-      open,
-      severe: severeCount,
-      newIssues,
-      advisoryCount,
-      advisorySevere,
-      newAdvisories,
-      fixedIssues,
       scans,
       failedScans,
       scanPassRate: scans > 0 ? (scans - failedScans) / scans : undefined,
-      severityParts: severityParts(overview.severities),
-      kinds,
       pickable,
-      shownProjects,
-      advisorySeverityParts: severityParts(advisories),
       openTrend,
       scansPerDay,
     };
   });
+
+  protected sortBy(key: ProjectSort): void {
+    this.sort.set(key);
+    this.projectPage.set(0);
+  }
+
+  protected ariaSort(key: ProjectSort): 'ascending' | 'descending' | null {
+    if (key !== this.sort() || key === 'status') return null;
+    return key === 'coverage' ? 'ascending' : 'descending';
+  }
 
   protected selectFeedScope(scope: FeedScope): void {
     this.feedScope.set(scope);
@@ -395,10 +427,11 @@ export class HomePageComponent {
 
   /**
    * Shows the user's pick at once and saves it for them. Saves run one after another, so the last
-   * pick is the one kept; when one fails, the panel goes back to what is saved.
+   * pick is the one kept; when one fails, the table goes back to what is saved.
    */
   protected setHiddenProjects(hidden: readonly string[]): void {
     this.hiddenDraft.set(hidden);
+    this.projectPage.set(0);
     this.hiddenSaveFailed.set(false);
     if (!this.auth.user()) return;
     this.pendingSaves++;
@@ -411,10 +444,5 @@ export class HomePageComponent {
       .finally(() => {
         if (--this.pendingSaves === 0) this.hiddenDraft.set(undefined);
       });
-  }
-
-  /** A severity of the breakdown opens the projects that have issues of that severity. */
-  protected openSeverity(severity: string): void {
-    void this.router.navigate(['/projects'], { queryParams: { severity } });
   }
 }

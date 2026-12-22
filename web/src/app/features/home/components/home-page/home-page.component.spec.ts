@@ -4,7 +4,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
-import { ProjectSummary } from '../../../projects/models/project.model';
 import { Overview, VulnerabilityFeedItem } from '../../models/overview.model';
 import { HomePageComponent } from './home-page.component';
 
@@ -61,11 +60,50 @@ describe('HomePageComponent', () => {
     ],
   };
 
-  const projects: Partial<ProjectSummary>[] = [
-    { id: 'p-alpha', branchCount: 4, activeBranchCount: 2, activeMergeRequestCount: 1 },
-    { id: 'p-idle', branchCount: 0, activeBranchCount: 0 },
-    { id: 'p-zeta', branchCount: 3, activeBranchCount: 3, activeMergeRequestCount: 2 },
-  ];
+  /** `overview` with findings of every kind, coverage and a trend of each kind. */
+  const allCategories: Overview = {
+    ...overview,
+    projects: overview.projects.map((p) =>
+      p.id === 'p-zeta'
+        ? {
+            ...p,
+            latestMainAnalysis: analysisSummary({
+              id: 'a2',
+              gate: 'Failed',
+              gateReason: '5 new low or higher issues.',
+              codeNewIssues: 1,
+              codeSmellNewIssues: 5,
+              hotspotNewIssues: 2,
+              advisoryNewIssues: 3,
+              coverage: {
+                coverableLines: 1000,
+                coveredLines: 714,
+                branches: 0,
+                coveredBranches: 0,
+                newCoverableLines: 500,
+                newCoveredLines: 291,
+                newBranches: null,
+                newCoveredBranches: null,
+                linePercent: 71.4,
+                branchPercent: null,
+                newLinePercent: 58.2,
+                newBranchPercent: null,
+              },
+            }),
+            severities: [{ severity: 'High', count: 1 }],
+            codeSmellSeverities: [{ severity: 'Low', count: 5 }],
+            hotspotSeverities: [{ severity: 'Medium', count: 2 }],
+            advisorySeverities: [{ severity: 'Critical', count: 3 }],
+          }
+        : p,
+    ),
+    trend: overview.trend.map((d) => ({
+      ...d,
+      openCodeSmells: 7,
+      openHotspots: 8,
+      openAdvisories: 9,
+    })),
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -89,7 +127,6 @@ describe('HomePageComponent', () => {
     const request = http.expectOne((r) => r.url === '/api/overview');
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
-    http.expectOne('/api/projects').flush(projects);
     expectFeed('projects').flush(feed);
     await fixture.whenStable();
     return fixture;
@@ -101,6 +138,14 @@ describe('HomePageComponent', () => {
     return request;
   }
 
+  const rows = (element: HTMLElement) => [
+    ...element.querySelectorAll('[role=table][aria-label=Projects] [role=rowgroup] > [role=row]'),
+  ];
+  const projectLinks = (element: HTMLElement) =>
+    rows(element).map((row) => row.querySelector('a')!.getAttribute('href'));
+  const button = (element: HTMLElement, name: string) =>
+    [...element.querySelectorAll('button')].find((b) => text(b)?.startsWith(name))!;
+
   const text = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim();
   /** Text of each child, joined by spaces: blocks have no space between them in `textContent`. */
@@ -110,115 +155,118 @@ describe('HomePageComponent', () => {
       .filter(Boolean)
       .join(' ');
 
-  it('sums up the gates, open issues, scans and branches in tiles', async () => {
-    const element = (await render()).nativeElement as HTMLElement;
+  it('sums up the gates and what is open of each kind in tiles', async () => {
+    const element = (await render(allCategories)).nativeElement as HTMLElement;
 
     const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
     expect(tiles).toEqual([
       'Projects passing the gate 1 of 3 1 failing · 1 not analyzed',
-      'Open code issues 6 3 critical & high (50%) +2 new / −0 fixed in the latest scans',
-      'Dependency advisories 0 nothing open',
-      'Scans, last 30 days 4 75% passed the gate · 1 failed',
-      'Active branches 5 of 7 3 active merge requests',
+      'Code issues 3 1 critical & high · +1 new',
+      'Code smells 5 no critical or high · +5 new',
+      'Security hotspots 2 no critical or high · +2 new',
+      'Vulnerabilities 3 3 critical & high · +3 new',
     ]);
     expect(
-      element.querySelector('dl app-segmented-bar [role=img]')?.getAttribute('aria-label'),
-    ).toBe('Projects by quality gate: Passed: 1 (33%), Failed: 1 (33%), Not analyzed: 1 (33%)');
+      [...element.querySelectorAll('dl app-segmented-bar [role=img]')].map((bar) =>
+        bar.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      'Projects by quality gate: Passed: 1 (33%), Failed: 1 (33%), Not analyzed: 1 (33%)',
+      'Code issues by severity: High: 1 (33%), Low: 2 (67%)',
+      'Code smells by severity: Low: 5 (100%)',
+      'Security hotspots by severity: Medium: 2 (100%)',
+      'Vulnerabilities by severity: Critical: 3 (100%)',
+    ]);
     expect(element.querySelector('dl a')?.getAttribute('href')).toBe('/projects?status=failed');
   });
 
-  it('summarises the dependency advisories apart from the code issues', async () => {
-    const withAdvisories: Overview = {
-      ...overview,
-      projects: overview.projects.map((p) =>
-        p.id === 'p-alpha' ? { ...p, advisorySeverities: [{ severity: 'Critical', count: 2 }] } : p,
-      ),
-      advisorySeverities: [
-        { severity: 'Critical', count: 2 },
-        { severity: 'Low', count: 1 },
-      ],
-    };
-    const element = (await render(withAdvisories)).nativeElement as HTMLElement;
-
-    expect(element.textContent).toContain('Issues and advisories by project');
-    expect(
-      element
-        .querySelector('[aria-label="Dependency advisories by severity"]')
-        ?.getAttribute('aria-label'),
-    ).toBeTruthy();
-    const row = [...element.querySelectorAll('app-project-health-panel li[role=row]')].find((r) =>
-      r.textContent!.includes('alpha'),
-    );
-    expect(row?.querySelector('a[href="/projects/p-alpha/dependencies"]')?.textContent).toContain(
-      '2 critical',
-    );
-  });
-
-  it('leaves the advisories summary out when nothing is vulnerable', async () => {
+  it('says so in the tiles when nothing is open', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    expect(element.textContent).not.toContain('Advisories by severity');
+    const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
+    expect(tiles[4]).toBe('Vulnerabilities 0 nothing open');
   });
 
-  it('lists all projects with their gate status and reason, failing first', async () => {
+  it('lists every project with its gate, failing first', async () => {
     const element = (await render()).nativeElement as HTMLElement;
 
-    const items = [...element.querySelectorAll('[aria-label="Project quality gates"] > li')];
-    expect(items.length).toBe(3);
-    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p-zeta');
+    const items = rows(element);
+    expect(projectLinks(element)).toEqual([
+      '/projects/p-zeta',
+      '/projects/p-alpha',
+      '/projects/p-idle',
+    ]);
     expect(text(items[0])).toContain('Failed');
-    expect(text(items[0])).toContain('1 new critical issue');
-    expect(text(items[0])).toContain('4 open');
     // The reason opens the analysis, which leads with the issues that fail its gate.
-    expect(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]')?.textContent).toContain(
+    expect(text(items[0].querySelector('a[href="/projects/p-zeta/analyses/a2"]'))).toBe(
       '1 new critical issue',
     );
-    expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/projects/p-alpha');
     expect(text(items[1])).toContain('Passed');
-    expect(items[2].querySelector('a')?.getAttribute('href')).toBe('/projects/p-idle');
-    expect(text(items[2])).toContain('Not analyzed');
+    expect(text(items[2])).toContain('No main-branch analysis yet');
   });
 
-  it('shows code issues, code smells, security hotspots and vulnerabilities for projects', async () => {
-    const withAllCategories: Overview = {
-      ...overview,
-      projects: overview.projects.map((p) =>
-        p.id === 'p-zeta'
-          ? {
-              ...p,
-              latestMainAnalysis: analysisSummary({
-                id: 'a2',
-                gate: 'Failed',
-                gateReason: '5 new low or higher issues.',
-                codeNewIssues: 1,
-                codeSmellNewIssues: 5,
-                hotspotNewIssues: 2,
-                advisoryNewIssues: 3,
-              }),
-              severities: [{ severity: 'High', count: 1 }],
-              codeSmellSeverities: [{ severity: 'Low', count: 5 }],
-              hotspotSeverities: [{ severity: 'Medium', count: 2 }],
-              advisorySeverities: [{ severity: 'Critical', count: 3 }],
-            }
-          : p,
-      ),
-    };
-    const element = (await render(withAllCategories)).nativeElement as HTMLElement;
+  it('shows what is open of each kind and the coverage of a project', async () => {
+    const element = (await render(allCategories)).nativeElement as HTMLElement;
 
-    const item = element.querySelector('[aria-label="Project quality gates"] > li')!;
-    const content = text(item)!;
-    expect(content).toContain('11 open');
-    expect(content).toContain('Code issues +1 new 1');
-    expect(content).toContain('Code smells +5 new 5');
-    expect(content).toContain('Security hotspots +2 new 2');
-    expect(content).toContain('Vulnerabilities +3 new 3');
-    expect(
-      item.querySelector('a[href="/projects/p-zeta/analyses/a2?tab=code-smells"]'),
-    ).toBeTruthy();
-    expect(item.querySelector('a[href="/projects/p-zeta/analyses/a2?tab=hotspots"]')).toBeTruthy();
-    expect(
-      item.querySelector('a[href="/projects/p-zeta/analyses/a2?tab=advisories"]'),
-    ).toBeTruthy();
+    const [zeta, alpha] = rows(element);
+    const cell = (row: Element, tab: string) =>
+      [...row.querySelectorAll(`[role=cell] a[href$="?tab=${tab}"] span`)]
+        .filter((span) => span.children.length === 0)
+        .map(text)
+        .filter(Boolean)
+        .join(' ');
+    expect(cell(zeta, 'findings')).toBe('Code issues 1 +1 new');
+    expect(cell(zeta, 'code-smells')).toBe('Code smells 5 +5 new');
+    expect(cell(zeta, 'hotspots')).toBe('Security hotspots 2 +2 new');
+    expect(cell(zeta, 'advisories')).toBe('Vulnerabilities 3 +3 new');
+    expect(cell(zeta, 'coverage')).toBe('Coverage 71.4% 58.2% of new code');
+    expect(cell(alpha, 'coverage')).toBe('Coverage – not reported');
+  });
+
+  it('sorts the projects from the column headers', async () => {
+    const fixture = await render(allCategories);
+    const element = fixture.nativeElement as HTMLElement;
+    const sorted = () =>
+      [...element.querySelectorAll('[role=columnheader][aria-sort]')].map((h) => [
+        text(h.querySelector('button')),
+        h.getAttribute('aria-sort'),
+      ]);
+    const table = element.querySelector<HTMLElement>('[role=table][aria-label=Projects]')!;
+    expect(sorted()).toEqual([]);
+
+    button(table, 'Code issues').click();
+    fixture.detectChanges();
+    expect(projectLinks(element)[0]).toBe('/projects/p-alpha');
+    expect(sorted()).toEqual([['Code issues ↓', 'descending']]);
+
+    // Lowest coverage first; projects without coverage last.
+    button(table, 'Coverage').click();
+    fixture.detectChanges();
+    expect(projectLinks(element)[0]).toBe('/projects/p-zeta');
+    expect(sorted()).toEqual([['Coverage ↑', 'ascending']]);
+  });
+
+  it('pages the projects, going back to the first page on a new sort', async () => {
+    const fixture = await render({
+      ...overview,
+      projects: Array.from({ length: 9 }, (_, i) => ({
+        ...overview.projects[0],
+        id: `p-${i}`,
+        name: `project ${i}`,
+      })),
+    });
+    const element = fixture.nativeElement as HTMLElement;
+    expect(rows(element).length).toBe(8);
+
+    element
+      .querySelector<HTMLButtonElement>('app-dot-pager button[aria-label="Next page"]')!
+      .click();
+    fixture.detectChanges();
+    expect(rows(element).length).toBe(1);
+
+    button(element.querySelector<HTMLElement>('[role=table]')!, 'Code issues').click();
+    fixture.detectChanges();
+    expect(rows(element).length).toBe(8);
   });
 
   const feed: VulnerabilityFeedItem[] = [
@@ -315,89 +363,37 @@ describe('HomePageComponent', () => {
     expect(element.textContent).toContain('No advisories have been synced yet.');
   });
 
-  it('shows passing projects in the quality gates list when none fail', async () => {
-    const element = (
-      await render({
-        ...overview,
-        projects: overview.projects.filter((p) => p.id !== 'p-zeta'),
-      })
-    ).nativeElement as HTMLElement;
+  it('charts what is open and the scans over time', async () => {
+    const fixture = await render(allCategories);
+    const element = fixture.nativeElement as HTMLElement;
+    const chart = () => element.querySelector('app-line-chart svg')?.getAttribute('aria-label');
 
-    const items = [...element.querySelectorAll('[aria-label="Project quality gates"] > li')];
-    expect(items.length).toBe(2);
-    expect(text(items[0])).toContain('Passed');
-    expect(text(items[1])).toContain('Not analyzed');
-    expect(
-      element.querySelector('app-dot-pager [aria-label="Project quality gates"] button'),
-    ).toBeNull();
-  });
+    expect(element.querySelectorAll('app-column-chart svg').length).toBe(1);
+    expect(text(element)).toContain('4 scans in 30 days · 75% passed the gate · 1 failed');
+    expect(chart()).toContain('6 open code issues on Fri, Dec 4, 2026');
 
-  it('pages the quality gates list at 4 projects per page with a dot pager', async () => {
-    const fiveProjects: Overview = {
-      ...overview,
-      projects: [
-        ...overview.projects,
-        { ...overview.projects[0], id: 'p-4', name: 'delta' },
-        { ...overview.projects[0], id: 'p-5', name: 'epsilon' },
-      ],
-    };
-    const element = (await render(fiveProjects)).nativeElement as HTMLElement;
-
-    expect(element.querySelectorAll('[aria-label="Project quality gates"] > li').length).toBe(4);
-    const next = element.querySelector<HTMLButtonElement>(
-      'app-dot-pager button[aria-label="Next page"]',
-    );
-    expect(next).toBeTruthy();
-    next!.click();
-    TestBed.tick();
-
-    expect(element.querySelectorAll('[aria-label="Project quality gates"] > li').length).toBe(1);
-  });
-
-  it('charts open issues by project, severity and kind, and the trends', async () => {
-    const element = (await render()).nativeElement as HTMLElement;
-
-    expect(element.querySelectorAll('app-column-chart svg').length).toBe(1); // scans per day
-    expect(element.querySelectorAll('app-project-health-panel li[role=row]').length).toBe(3);
-    expect(element.querySelector('app-line-chart svg')?.getAttribute('aria-label')).toContain(
-      '6 open issues on Fri, Dec 4, 2026',
-    );
-    const severities = [
-      ...element.querySelectorAll('[aria-label="Open issues by severity"] button'),
-    ].map((p) => p.getAttribute('aria-label'));
-    expect(severities).toEqual([
-      'Critical: 1 (17%)',
-      'High: 2 (33%)',
-      'Medium: 1 (17%)',
-      'Low: 2 (33%)',
-    ]);
-    const kinds = [...element.querySelectorAll('.card ul.gap-2\\.5 > li')].map((li) => parts(li));
-    expect(kinds).toEqual(['Code (SAST) 0', 'Dependencies 4', 'Secrets 2']);
-  });
-
-  it('shows projects without open issues too, after the others', async () => {
-    const element = (await render()).nativeElement as HTMLElement;
-
-    const tiles = [...element.querySelectorAll('app-project-health-panel li[role=row]')];
-    expect(tiles.map((t) => t.querySelector('a')!.getAttribute('href'))).toEqual([
-      '/projects/p-zeta',
-      '/projects/p-alpha',
-      '/projects/p-idle',
-    ]);
+    const kinds = element.querySelector<HTMLElement>('[aria-label="What to chart"]')!;
+    for (const [name, label] of [
+      ['Smells', '7 open code smells'],
+      ['Hotspots', '8 open security hotspots'],
+      ['Vulnerabilities', '9 open vulnerabilities'],
+    ]) {
+      button(kinds, name).click();
+      fixture.detectChanges();
+      expect(chart()).toContain(`${label} on Fri, Dec 4, 2026`);
+      expect(text(kinds.querySelector('[aria-pressed=true]'))).toBe(name);
+    }
   });
 
   it("hides the projects the user hid, and saves the user's pick", async () => {
     await loadSession(http, currentUser({ overview: { hiddenProjects: ['p-zeta'] } }));
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
-    const shown = () =>
-      [...element.querySelectorAll('app-project-health-panel li[role=row]')].map((t) =>
-        t.querySelector('a')!.getAttribute('href'),
-      );
+    const shown = () => projectLinks(element);
 
     expect(shown()).toEqual(['/projects/p-alpha', '/projects/p-idle']);
     const picker = element.querySelector<HTMLButtonElement>('app-project-picker button')!;
-    expect(picker.getAttribute('aria-label')).toBe('Projects in the panel: 2 of 3 shown');
+    expect(picker.getAttribute('aria-label')).toBe('Projects in the table: 2 of 3 shown');
 
     picker.click();
     fixture.detectChanges();
@@ -422,6 +418,26 @@ describe('HomePageComponent', () => {
     expect(shown()).toEqual(['/projects/p-alpha']);
   });
 
+  it('says so when the pick could not be saved', async () => {
+    await loadSession(http, currentUser());
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('app-project-picker button')!.click();
+    fixture.detectChanges();
+    document.querySelector<HTMLInputElement>('[role=dialog] input[type=checkbox]')!.click();
+    await Promise.resolve();
+    http
+      .expectOne('/api/auth/preferences')
+      .flush(null, { status: 500, statusText: 'Server error' });
+    await fixture.whenStable();
+
+    expect(text(element.querySelector('[role=alert]'))).toBe(
+      'Could not save which projects to show.',
+    );
+    expect(rows(element).length).toBe(3);
+  });
+
   it('says so when every project is hidden', async () => {
     await loadSession(
       http,
@@ -430,18 +446,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('Every project is hidden.');
-    expect(element.querySelector('app-project-health-panel')).toBeNull();
-  });
-
-  it('opens the projects with issues of a selected severity', async () => {
-    const fixture = await render();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('[aria-label="Open issues by severity"] button')!
-      .click();
-
-    expect(navigate).toHaveBeenCalledWith(['/projects'], { queryParams: { severity: 'Critical' } });
+    expect(rows(element).length).toBe(0);
   });
 
   it('links the recent analyses', async () => {
