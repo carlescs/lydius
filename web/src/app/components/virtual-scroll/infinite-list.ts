@@ -34,7 +34,7 @@ export interface InfiniteList<T, R extends PagedResult<T>> {
   readonly initialError: Signal<unknown>;
   /** Error from loading page > 1 (when previous pages are already visible). */
   readonly loadMoreError: Signal<unknown>;
-  /** Requests the next page if `hasMore()` and not currently loading. */
+  /** Requests the next page if `hasMore()`, not currently loading and the last page did not fail. */
   loadMore(): void;
   /** Retries the failed page request. */
   retry(): void;
@@ -132,7 +132,8 @@ export function createInfiniteList<R extends PagedResult<unknown>, K>(
     initialError,
     loadMoreError,
     loadMore() {
-      if (hasMore() && !resource.isLoading()) {
+      // After a failed page only `retry` continues: asking for the next one would skip its items.
+      if (hasMore() && !resource.isLoading() && !resource.error()) {
         page.update((p) => p + 1);
       }
     },

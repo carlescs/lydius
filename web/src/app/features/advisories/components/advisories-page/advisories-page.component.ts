@@ -1,12 +1,15 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ListToolbarComponent } from '../../../../components/list-toolbar/list-toolbar.component';
 import { ActiveFilter } from '../../../../components/list-toolbar/list-toolbar.model';
-import { PagerComponent } from '../../../../components/pager/pager.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
+import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
+import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import {
   ADVISORY_SORT_OPTIONS,
@@ -17,7 +20,7 @@ import {
   Ecosystem,
   SortDir,
 } from '../../models/advisory.model';
-import { AdvisoriesService } from '../../services/advisories.service';
+import { AdvisoriesService, AdvisoryListParams } from '../../services/advisories.service';
 
 const SORT_STORAGE_KEY = 'lydius.advisories.sort';
 
@@ -60,9 +63,10 @@ function writeSavedSort(saved: SavedSort): void {
 
 /**
  * `/advisories`: every OSV advisory (CVE/GHSA) the server synced, with text search, severity and
- * ecosystem filters, and server-side sorting and paging. Filter and paging state lives in the query
- * string (`?q=…&severity=High&ecosystem=npm&sort=published&dir=asc&page=2`, ADR 0006, ADR 0058),
- * while the chosen sort column and direction are remembered in `localStorage`.
+ * ecosystem filters, and server-side sorting. The list is virtualized and loads further pages while
+ * scrolling. Filter state lives in the query string
+ * (`?q=…&severity=High&ecosystem=npm&sort=published&dir=asc`, ADR 0006, ADR 0058), while the chosen
+ * sort column and direction are remembered in `localStorage`.
  */
 @Component({
   selector: 'app-advisories-page',
@@ -72,8 +76,10 @@ function writeSavedSort(saved: SavedSort): void {
     SkeletonComponent,
     LoadErrorComponent,
     ListToolbarComponent,
-    PagerComponent,
     SeverityBadgeComponent,
+    ScrollingModule,
+    InfiniteScrollFooterComponent,
+    InfiniteVirtualScrollDirective,
   ],
   templateUrl: './advisories-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,7 +104,6 @@ export class AdvisoriesPageComponent {
   readonly dir = input<SortDir | undefined, unknown>(undefined, {
     transform: toSortDir,
   });
-  readonly page = input(1, { transform: (v: unknown) => Math.max(1, Math.trunc(Number(v)) || 1) });
 
   protected readonly severities = SEVERITIES;
   protected readonly ecosystems = ECOSYSTEMS;
@@ -115,18 +120,25 @@ export class AdvisoriesPageComponent {
       (this.sort() !== undefined ? defaultSortDir(this.sort()!) : this.savedSort().dir),
   );
 
-  protected readonly result = this.service.page(() => ({
+  private readonly params = computed<AdvisoryListParams>(() => ({
     q: this.q().trim() || undefined,
     severity: this.severity(),
     ecosystem: this.ecosystem(),
     sort: this.effectiveSort(),
     dir: this.effectiveDir(),
-    page: this.page(),
   }));
 
-  protected readonly items = computed(() =>
-    this.result.hasValue() ? this.result.value().items : [],
+  protected readonly advisories = createInfiniteList(
+    (page) => this.service.page(() => ({ ...this.params(), page: page() })),
+    { resetKey: computed(() => JSON.stringify(this.params())) },
   );
+
+  /**
+   * Height of every row in px: the virtual scroll places rows by it, so the template gives each row
+   * exactly this height and cuts off longer text.
+   */
+  protected readonly rowHeight = 80;
+  protected readonly trackById = (_: number, item: AdvisoryListItem) => item.id;
 
   protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => [
     ...(this.q().trim() ? [{ key: 'q', label: `“${this.q().trim()}”` }] : []),
@@ -135,20 +147,15 @@ export class AdvisoriesPageComponent {
   ]);
 
   protected readonly summary = computed(() => {
-    if (!this.result.hasValue()) return '';
-    const result = this.result.value();
-    const noun = result.total === 1 ? 'advisory' : 'advisories';
-    return this.activeFilters().length > 0
-      ? `${result.total} ${noun} matching`
-      : `${result.total} ${noun}`;
+    if (!this.advisories.latest()) return '';
+    const total = this.advisories.total();
+    const noun = total === 1 ? 'advisory' : 'advisories';
+    return this.activeFilters().length > 0 ? `${total} ${noun} matching` : `${total} ${noun}`;
   });
 
-  protected setParam(name: string, value: string | number): void {
+  protected setParam(name: string, value: string): void {
     void this.router.navigate([], {
-      queryParams: {
-        [name]: value === '' || (name === 'page' && value === 1) ? null : value,
-        ...(name !== 'page' ? { page: null } : {}),
-      },
+      queryParams: { [name]: value === '' ? null : value },
       queryParamsHandling: 'merge',
     });
   }
@@ -180,7 +187,7 @@ export class AdvisoriesPageComponent {
     this.savedSort.set(next);
     writeSavedSort(next);
     void this.router.navigate([], {
-      queryParams: { sort, dir, page: null },
+      queryParams: { sort, dir },
       queryParamsHandling: 'merge',
     });
   }
@@ -197,13 +204,9 @@ export class AdvisoriesPageComponent {
 
   protected clearFilters(): void {
     void this.router.navigate([], {
-      queryParams: { q: null, severity: null, ecosystem: null, page: null },
+      queryParams: { q: null, severity: null, ecosystem: null },
       queryParamsHandling: 'merge',
     });
-  }
-
-  protected onPageChange(page: number): void {
-    this.setParam('page', page);
   }
 
   /** The packages a list item affects, as a compact label. */

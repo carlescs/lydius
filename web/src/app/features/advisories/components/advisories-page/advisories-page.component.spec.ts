@@ -53,8 +53,32 @@ describe('AdvisoriesPageComponent', () => {
     TestBed.tick();
     const element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
+    await settle();
     return element;
   }
+
+  /** The virtual scroll viewport renders its rows after a measure. */
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 30));
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** Page `number` of a list of `total` advisories, 50 per page. */
+  function pageOf(number: number, total: number, prefix = 'GHSA') {
+    const start = (number - 1) * 50;
+    const items = Array.from({ length: Math.min(50, total - start) }, (_, i) => ({
+      ...page.items[0],
+      id: `${prefix}-${start + i + 1}`,
+    }));
+    return { items, total, page: number, pageSize: 50 };
+  }
+
+  const list = (r: { url: string }) => r.url === '/api/advisories';
+  const button = (element: HTMLElement, text: string) =>
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
 
   it('lists the advisories of the page', async () => {
     const elementPromise = render();
@@ -78,14 +102,13 @@ describe('AdvisoriesPageComponent', () => {
       severity: 'High',
       ecosystem: 'npm',
       sort: 'published',
-      page: 2,
     });
     const req = http.expectOne((r) => r.url === '/api/advisories');
     expect(req.request.params.get('q')).toBe('lodash');
     expect(req.request.params.get('severity')).toBe('High');
     expect(req.request.params.get('ecosystem')).toBe('npm');
     expect(req.request.params.get('sort')).toBe('published');
-    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('page')).toBe('1');
     req.flush(page);
     await elementPromise;
   });
@@ -102,19 +125,18 @@ describe('AdvisoriesPageComponent', () => {
     );
   });
 
-  it('defaults unknown sort to severity and truncates decimal page numbers', async () => {
-    const elementPromise = render({ sort: undefined, page: '2.9' });
+  it('defaults unknown sort to severity', async () => {
+    const elementPromise = render({ sort: 'bogus' });
     const req = http.expectOne((r) => r.url === '/api/advisories');
     expect(req.request.params.get('sort')).toBe('severity');
-    expect(req.request.params.get('page')).toBe('2');
     req.flush(page);
     await elementPromise;
   });
 
-  it('resets page in the same navigation when a filter changes', async () => {
+  it('puts a changed filter in the query string', async () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate');
-    const elementPromise = render({ page: 3 });
+    const elementPromise = render();
     http.expectOne((req) => req.url === '/api/advisories').flush(page);
     const element = await elementPromise;
     fixture.detectChanges();
@@ -127,15 +149,15 @@ describe('AdvisoriesPageComponent', () => {
 
     expect(navigateSpy).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith([], {
-      queryParams: { severity: 'High', page: null },
+      queryParams: { severity: 'High' },
       queryParamsHandling: 'merge',
     });
   });
 
-  it('resets page when clearing all filters', async () => {
+  it('clears all filters at once', async () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate');
-    const elementPromise = render({ q: 'lodash', severity: 'High', page: 2 });
+    const elementPromise = render({ q: 'lodash', severity: 'High' });
     http.expectOne((req) => req.url === '/api/advisories').flush(page);
     const element = await elementPromise;
     fixture.detectChanges();
@@ -146,20 +168,12 @@ describe('AdvisoriesPageComponent', () => {
     clearAll.click();
 
     expect(navigateSpy).toHaveBeenCalledWith([], {
-      queryParams: { q: null, severity: null, ecosystem: null, page: null },
+      queryParams: { q: null, severity: null, ecosystem: null },
       queryParamsHandling: 'merge',
     });
   });
 
-  it('distinguishes out-of-range page, empty filter results, and no synced advisories', async () => {
-    const outOfRangePromise = render({ page: 5 });
-    http
-      .expectOne((req) => req.url === '/api/advisories')
-      .flush({ items: [], total: 10, page: 5, pageSize: 50 });
-    const outOfRange = await outOfRangePromise;
-    fixture.detectChanges();
-    expect(outOfRange.textContent).toContain('No advisories on this page.');
-
+  it('distinguishes empty filter results and no synced advisories', async () => {
     const noMatchesPromise = render({ q: 'nonexistent' });
     http
       .expectOne((req) => req.url === '/api/advisories')
@@ -210,7 +224,7 @@ describe('AdvisoriesPageComponent', () => {
     element.querySelector<HTMLButtonElement>('[data-test="sort-published"]')!.click();
 
     expect(navigateSpy).toHaveBeenCalledWith([], {
-      queryParams: { sort: 'published', dir: 'desc', page: null },
+      queryParams: { sort: 'published', dir: 'desc' },
       queryParamsHandling: 'merge',
     });
     expect(JSON.parse(localStorage.getItem('lydius.advisories.sort')!)).toEqual({
@@ -229,7 +243,7 @@ describe('AdvisoriesPageComponent', () => {
     element.querySelector<HTMLButtonElement>('[data-test="sort-published"]')!.click();
 
     expect(navigateSpy).toHaveBeenCalledWith([], {
-      queryParams: { sort: 'published', dir: 'asc', page: null },
+      queryParams: { sort: 'published', dir: 'asc' },
       queryParamsHandling: 'merge',
     });
     expect(JSON.parse(localStorage.getItem('lydius.advisories.sort')!)).toEqual({
@@ -272,8 +286,68 @@ describe('AdvisoriesPageComponent', () => {
     dirButton.click();
 
     expect(navigateSpy).toHaveBeenCalledWith([], {
-      queryParams: { sort: 'severity', dir: 'asc', page: null },
+      queryParams: { sort: 'severity', dir: 'asc' },
       queryParamsHandling: 'merge',
     });
+  });
+
+  it('renders only the rows near the viewport', async () => {
+    const elementPromise = render();
+    http.expectOne(list).flush(pageOf(1, 50));
+    const element = await elementPromise;
+
+    const rows = element.querySelectorAll('tbody tr').length;
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThan(50);
+    expect(button(element, 'Load more')).toBeUndefined();
+  });
+
+  it('loads the next page after the current one and restarts when a filter changes', async () => {
+    const elementPromise = render();
+    http.expectOne(list).flush(pageOf(1, 120));
+    const element = await elementPromise;
+
+    button(element, 'Load more (50 of 120)')!.click();
+    TestBed.tick();
+    const second = http.expectOne(list);
+    expect(second.request.params.get('page')).toBe('2');
+    second.flush(pageOf(2, 120));
+    await fixture.whenStable();
+    await settle();
+    expect(button(element, 'Load more (100 of 120)')).toBeDefined();
+
+    fixture.componentRef.setInput('severity', 'Low');
+    fixture.detectChanges();
+    TestBed.tick();
+    const filtered = http.expectOne(list);
+    expect(filtered.request.params.get('page')).toBe('1');
+    expect(filtered.request.params.get('severity')).toBe('Low');
+    filtered.flush(pageOf(1, 60, 'LOW'));
+    await fixture.whenStable();
+    await settle();
+    expect(element.textContent).toContain('LOW-1');
+    expect(element.textContent).not.toContain('GHSA-');
+    expect(button(element, 'Load more (50 of 60)')).toBeDefined();
+  });
+
+  it('keeps the loaded advisories when the next page fails, and retries that page', async () => {
+    const elementPromise = render();
+    http.expectOne(list).flush(pageOf(1, 120));
+    const element = await elementPromise;
+
+    button(element, 'Load more')!.click();
+    TestBed.tick();
+    http.expectOne(list).flush('', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    await settle();
+    expect(element.textContent).toContain('GHSA-1');
+    expect(element.textContent).toContain('Could not load more items.');
+
+    button(element, 'Retry')!.click();
+    TestBed.tick();
+    const retried = http.expectOne(list);
+    expect(retried.request.params.get('page')).toBe('2');
+    retried.flush(pageOf(2, 120));
+    await fixture.whenStable();
   });
 });
