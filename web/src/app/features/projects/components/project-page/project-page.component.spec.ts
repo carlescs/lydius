@@ -247,8 +247,8 @@ describe('ProjectPageComponent', () => {
       '/projects/p1/analyses/a3?tab=findings',
       '/projects/p1/analyses/a3?tab=findings',
       '/projects/p1/analyses/a3?tab=findings&newOnly=true',
-      '/projects/p1/analyses/a3?tab=findings',
-      '/projects/p1/analyses/a3?tab=fixed',
+      '/projects/p1/analyses/a3?tab=findings&existingOnly=true',
+      '/projects/p1/analyses/a3?tab=fixed&category=code',
       '/projects/p1/analyses/a3?tab=findings&dismissed=only',
     ]);
     const open = [...element.querySelectorAll('a')].find((a) =>

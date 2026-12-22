@@ -64,9 +64,10 @@
                 <h3 class="sr-only">Open issues by severity</h3>
                 <app-segmented-bar
                   [parts]="severityParts()"
-                  label="Open issues by severity; select one to show only those"
+                  label="Open issues by severity; select one to show only those, again to show all"
                   [selectable]="true"
-                  (partSelect)="applyFilter({ severity: $any($event) })"
+                  [selected]="filter().severity"
+                  (partSelect)="selectSeverity($event)"
                 />
               </div>
             }

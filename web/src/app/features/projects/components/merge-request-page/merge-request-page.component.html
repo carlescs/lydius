@@ -64,7 +64,9 @@
             }}</b>
             <span class="text-fg-muted"> new</span></a
           >
-          <a [routerLink]="analysisLink" [queryParams]="{ tab: 'findings', blocking: blocking }"
+          <a
+            [routerLink]="analysisLink"
+            [queryParams]="{ tab: 'findings', existingOnly: true, blocking: blocking }"
             ><b class="text-fg">{{ latest.codeExistingIssues }}</b
             ><span class="text-fg-muted"> existing</span></a
           >
@@ -100,10 +102,10 @@
               ><span class="text-fg-muted"> advisories</span></a
             >
           }
-          @if (latest.dismissedIssues > 0) {
-            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'findings', dismissed: 'only' }"
-              ><b class="text-fg">{{ latest.dismissedIssues }}</b
-              ><span class="text-fg-muted"> dismissed</span></a
+          @for (d of latest | dismissedCounts; track d.tab) {
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: d.tab, dismissed: 'only' }"
+              ><b class="text-fg">{{ d.count }}</b
+              ><span class="text-fg-muted"> {{ d.label }}</span></a
             >
           }
         </p>

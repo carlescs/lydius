@@ -87,6 +87,7 @@ export class FindingsFiltersComponent {
     if (f.severity) chips.push({ key: 'severity', label: f.severity });
     if (f.ruleId) chips.push({ key: 'ruleId', label: f.ruleId });
     if (f.newOnly) chips.push({ key: 'newOnly', label: 'New only' });
+    if (f.existingOnly) chips.push({ key: 'existingOnly', label: 'Existing only' });
     if (f.dismissed) {
       chips.push({
         key: 'dismissed',
@@ -118,7 +119,12 @@ export class FindingsFiltersComponent {
   }
 
   protected setNewOnly(value: boolean): void {
-    this.filterChange.emit({ newOnly: value });
+    // New and existing exclude each other.
+    this.filterChange.emit(
+      value && this.filter().existingOnly
+        ? { newOnly: true, existingOnly: false }
+        : { newOnly: value },
+    );
   }
 
   protected setSort(value: string): void {
@@ -139,6 +145,8 @@ export class FindingsFiltersComponent {
         return this.setRule('');
       case 'newOnly':
         return this.setNewOnly(false);
+      case 'existingOnly':
+        return this.filterChange.emit({ existingOnly: false });
       case 'blocking':
         return this.filterChange.emit({ blocking: false });
       default:
@@ -152,6 +160,7 @@ export class FindingsFiltersComponent {
       severity: undefined,
       ruleId: undefined,
       newOnly: false,
+      existingOnly: false,
       dismissed: undefined,
       blocking: false,
     });

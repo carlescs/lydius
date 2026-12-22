@@ -170,8 +170,12 @@ export class DependenciesPageComponent {
     ...new Set(this.inEcosystem().map((d) => d.manifestPath)),
   ]);
 
+  /** The tiles' counts: of the ecosystem and lockfile chosen, whatever the search and "vulnerable only" show. */
   protected readonly counts = computed(() => {
-    const items = this.inEcosystem();
+    const lockfile = this.lockfile();
+    const items = lockfile
+      ? this.inEcosystem().filter((d) => d.manifestPath === lockfile)
+      : this.inEcosystem();
     return {
       total: items.length,
       direct: items.filter((d) => d.isDirect).length,

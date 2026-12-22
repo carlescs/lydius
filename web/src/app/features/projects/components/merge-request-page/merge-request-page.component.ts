@@ -24,6 +24,7 @@ import { AnalysisSummary, hasBlockingIssues, SEVERITIES } from '../../../../mode
 import { ColumnDatum, LineDatum, SEVERITY_SERIES } from '../../../../models/chart.model';
 import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
+import { DismissedCountsPipe } from '../../../../pipes/dismissed-counts.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { SidebarService } from '../../../../services/sidebar.service';
 import { projectMenuScope } from '../../project-menus';
@@ -56,6 +57,7 @@ import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
     InfiniteScrollFooterComponent,
     InfiniteVirtualScrollDirective,
     ShortShaPipe,
+    DismissedCountsPipe,
     PageHeaderComponent,
   ],
   templateUrl: './merge-request-page.component.html',

@@ -305,6 +305,7 @@ describe('AnalysisPageComponent', () => {
         severity: null,
         ruleId: null,
         newOnly: null,
+        existingOnly: null,
         q: null,
         order: null,
         groupBy: null,
@@ -321,6 +322,7 @@ describe('AnalysisPageComponent', () => {
         severity: null,
         ruleId: null,
         newOnly: null,
+        existingOnly: null,
         q: null,
         order: null,
         groupBy: null,
@@ -393,6 +395,7 @@ describe('AnalysisPageComponent', () => {
         severity: 'Critical',
         ruleId: null,
         newOnly: null,
+        existingOnly: null,
         q: null,
         order: null,
         groupBy: null,
@@ -407,6 +410,7 @@ describe('AnalysisPageComponent', () => {
         severity: null,
         ruleId: null,
         newOnly: true,
+        existingOnly: null,
         q: null,
         order: null,
         groupBy: null,
@@ -435,6 +439,7 @@ describe('AnalysisPageComponent', () => {
         severity: 'Low',
         ruleId: null,
         newOnly: null,
+        existingOnly: null,
         q: null,
         order: null,
         groupBy: null,
@@ -619,7 +624,14 @@ describe('AnalysisPageComponent', () => {
     const panels = [...element.querySelectorAll('[data-testid="issue-type-panels"] section')];
     expect(panels.length).toBe(4);
     const codeLinks = [...panels[0].querySelectorAll('a')].map((t) => t.getAttribute('href'));
-    expect(codeLinks).toEqual(['/', '/', '/?newOnly=true', '/', '/?tab=fixed', '/?dismissed=only']);
+    expect(codeLinks).toEqual([
+      '/',
+      '/',
+      '/?newOnly=true',
+      '/?existingOnly=true',
+      '/?tab=fixed&category=code',
+      '/?dismissed=only',
+    ]);
     const finding = element.querySelector('app-findings-table tbody a');
     expect(finding?.getAttribute('href')).toBe(
       '/projects/p1/analyses/a2/findings/1?severity=Critical',
@@ -706,6 +718,30 @@ describe('AnalysisPageComponent', () => {
       '/projects/p1/analyses/a2/findings/2?page=2',
     ]);
   });
+  it('narrows the fixed issues to the category its panel counts', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('tab', 'fixed');
+    fixture.componentRef.setInput('category', 'code-smells');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+
+    const request = http.expectOne((r) => r.url === '/api/analyses/a2/fixed');
+    expect(request.request.params.getAll('kind')).toEqual(['Sast', 'Secret']);
+    expect(request.request.params.get('codeSmell')).toBe('true');
+    request.flush({ items: [], total: 0, page: 1, pageSize: 50 });
+    await fixture.whenStable();
+
+    const note = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="fixed-category"]',
+    )!;
+    expect(note.textContent).toContain('Only fixed code smells.');
+    expect(note.querySelector('a')?.getAttribute('href')).toBe('/?tab=fixed');
+  });
+
   describe('when the gate failed', () => {
     const failed: AnalysisDetail = {
       ...detail,
@@ -746,6 +782,9 @@ describe('AnalysisPageComponent', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       expect(request.request.params.get('blocking')).toBe('true');
+      // The condition counts every category, so no category narrows the list.
+      expect(request.request.params.has('kind')).toBe(false);
+      expect(request.request.params.has('hotspot')).toBe(false);
       const verdict = element.querySelector('[data-testid="gate-verdict"]')!;
       expect(verdict.textContent).toContain('Gate failed');
       const link = verdict.querySelector('[data-testid="blocking-link"]')!;

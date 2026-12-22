@@ -549,11 +549,9 @@ internal static class DashboardEndpoints
             return default;
         }
 
-        var rows = await db.Findings
-            .AsNoTracking()
-            .Where(f => f.AnalysisId == a.Id
-                && db.Issues.Any(i => i.BranchId == a.BranchId && i.Fingerprint == f.Fingerprint
-                    && (i.Status == IssueStatus.FalsePositive || i.Status == IssueStatus.WontFix)))
+        // The same findings the analysis's "dismissed only" list shows (ADR 0045), so a panel's figure matches it.
+        var dismissedIssues = db.Issues.Where(i => i.BranchId == a.BranchId && Dismissed.Contains(i.Status));
+        var rows = await DismissedFindings(db, a.Id, dismissedIssues, FindingScope.Analysis)
             .Select(f => new CategoryFlags(
                 f.Fingerprint,
                 f.Kind == FindingKind.Sca,
@@ -634,7 +632,9 @@ internal static class DashboardEndpoints
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed
             .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true, search: filter.Q)
-            .Where(f => filter.NewOnly != true || f.AnalysisId == id);
+            .Where(f => filter.NewOnly != true || f.AnalysisId == id)
+            // "Existing" is what the panels count besides the new ones: everything that was in the baseline.
+            .Where(f => filter.ExistingOnly != true || !f.IsNew);
         var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
 
         // Grouped lists (ADR 0058): the groups over the whole result, then the findings of the group that is opened.
@@ -723,7 +723,16 @@ internal static class DashboardEndpoints
             dismissedCount);
     }
 
-    private static async Task<IResult> ListFixedAsync(Guid id, int? page, int? pageSize, LydiusDbContext db, IRuleRegistry rules, CancellationToken ct)
+    private static async Task<IResult> ListFixedAsync(
+        Guid id,
+        int? page,
+        int? pageSize,
+        FindingKind[]? kind,
+        bool? hotspot,
+        bool? codeSmell,
+        LydiusDbContext db,
+        IRuleRegistry rules,
+        CancellationToken ct)
     {
         var analysis = await db.Analyses
             .AsNoTracking()
@@ -746,6 +755,7 @@ internal static class DashboardEndpoints
         var fixedFindings = (await db.Findings
                 .AsNoTracking()
                 .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))
+                .Matching(kinds: kind, hotspot: hotspot, codeSmell: codeSmell)
                 .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                 .ToListAsync(ct))
             .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
@@ -997,7 +1007,8 @@ internal static class DashboardEndpoints
 /// <param name="Blocking">True for the blocking issues only: those the quality gate conditions the analysis failed counted (ADR 0070).</param>
 /// <param name="Hotspot">True for security hotspots only, false for non-hotspots only, null for both.</param>
 /// <param name="CodeSmell">True for code smells only, false for non-code-smells only, null for both.</param>
-internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null, bool? Blocking = null, bool? Hotspot = null, bool? CodeSmell = null);
+/// <param name="ExistingOnly">True for the findings that are not new: those the baseline already had.</param>
+internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null, bool? Blocking = null, bool? Hotspot = null, bool? CodeSmell = null, bool? ExistingOnly = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope

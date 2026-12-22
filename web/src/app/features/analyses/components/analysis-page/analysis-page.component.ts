@@ -17,6 +17,7 @@ import { PageHeaderComponent } from '../../../../components/page-header/page-hea
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import {
   blockingCount,
+  blockingSpansCategories,
   blockingTab,
   hasBlockingIssues,
   SEVERITIES,
@@ -24,11 +25,16 @@ import {
 } from '../../../../models/analysis.model';
 import { severityParts } from '../../../../models/chart.model';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
+import { DismissedCountsPipe } from '../../../../pipes/dismissed-counts.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { COVERAGE_SORTS, CoverageFilter, CoverageSort } from '../../models/coverage.model';
 import {
   CODE_KINDS,
+  codeSmellOf,
   ADVISORY_KINDS,
+  FindingCategory,
+  hotspotOf,
+  kindsOf,
   DismissedFilter,
   FindingFilter,
   listQueryParams,
@@ -73,11 +79,26 @@ const toArchitectureView = (value: unknown): ArchitectureView | undefined =>
   value === 'map' || value === 'main-sequence' || value === 'treemap' ? value : undefined;
 const toArchitectureLevel = (value: unknown): ArchitectureLevel | undefined =>
   value === 'types' ? value : undefined;
+const toCategory = (value: unknown): FindingCategory | undefined =>
+  value === 'code' || value === 'code-smells' || value === 'hotspots' || value === 'advisories'
+    ? value
+    : undefined;
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
 type AnalysisTab =
   'findings' | 'code-smells' | 'hotspots' | 'advisories' | 'fixed' | 'coverage' | 'architecture';
+
+const CATEGORY_NOUNS: Readonly<Record<FindingCategory, string>> = {
+  code: 'code issues',
+  'code-smells': 'code smells',
+  hotspots: 'security hotspots',
+  advisories: 'advisories',
+};
+
+/** The category a list tab shows. */
+const categoryOf = (tab: AnalysisTab): FindingCategory =>
+  tab === 'code-smells' || tab === 'hotspots' || tab === 'advisories' ? tab : 'code';
 
 /**
  * `/projects/:projectId/analyses/:analysisId?severity=High&ruleId=…&newOnly=true&dismissed=show&page=2`: an analysis and its
@@ -102,6 +123,7 @@ type AnalysisTab =
     SegmentedBarComponent,
     ShortShaPipe,
     CoveragePercentPipe,
+    DismissedCountsPipe,
     CoverageTabComponent,
     ArchitectureTabComponent,
     FindingsFiltersComponent,
@@ -124,6 +146,9 @@ export class AnalysisPageComponent {
   readonly severity = input(undefined, { transform: toSeverity });
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
+  readonly existingOnly = input(false, { transform: booleanAttribute });
+  /** On the fixed tab, only the fixed issues of one category, as its panel counts them. */
+  readonly category = input(undefined, { transform: toCategory });
   /** `show` or `only`; dismissed findings are hidden when missing. */
   readonly dismissed = input(undefined, { transform: toDismissed });
   /**
@@ -232,20 +257,40 @@ export class AnalysisPageComponent {
       !!a &&
       hasBlockingIssues(a) &&
       this.currentTab() === blockingTab(a) &&
-      !(this.severity() || this.ruleId() || this.newOnly() || this.dismissed() || this.q())
+      !(
+        this.severity() ||
+        this.ruleId() ||
+        this.newOnly() ||
+        this.existingOnly() ||
+        this.dismissed() ||
+        this.q()
+      )
+    );
+  });
+
+  /**
+   * Whether the list shows blocking issues from several categories: then the tab's own category does not narrow it,
+   * so it lists all the issues the gate counted.
+   */
+  protected readonly allCategories = computed(() => {
+    const a = this.analysis();
+    return (
+      !!a && this.showBlocking() && this.currentTab() === 'findings' && blockingSpansCategories(a)
     );
   });
 
   protected readonly filter = computed<FindingFilter>(() => {
-    const tab = this.currentTab();
+    const category = categoryOf(this.currentTab());
+    const all = this.allCategories();
     return {
-      kinds: tab === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
-      hotspot: tab === 'advisories' ? undefined : tab === 'hotspots',
-      codeSmell: tab === 'advisories' || tab === 'hotspots' ? undefined : tab === 'code-smells',
+      kinds: all ? undefined : kindsOf(category),
+      hotspot: all ? undefined : hotspotOf(category),
+      codeSmell: all ? undefined : codeSmellOf(category),
       blocking: this.showBlocking(),
       severity: this.severity(),
       ruleId: this.ruleId() || undefined,
       newOnly: this.newOnly(),
+      existingOnly: this.existingOnly(),
       dismissed: this.dismissed(),
       q: this.q() || undefined,
       sort: this.order(),
@@ -288,6 +333,7 @@ export class AnalysisPageComponent {
           severity: this.severity(),
           ruleId: this.ruleId(),
           newOnly: this.newOnly(),
+          existingOnly: this.existingOnly(),
           dismissed: this.dismissed(),
           blocking: this.showBlocking(),
           q: this.q(),
@@ -309,22 +355,42 @@ export class AnalysisPageComponent {
       this.service.fixed(
         computed(() => (this.fixedEnabled() ? this.analysisId() : undefined)),
         page,
+        this.category,
       ),
     {
       enabled: this.fixedEnabled,
-      resetKey: computed(() => `${this.analysisId()}:${this.currentTab()}`),
+      resetKey: computed(() => `${this.analysisId()}:${this.currentTab()}:${this.category()}`),
     },
   );
 
   protected readonly isFiltered = computed(() => {
     const f = this.filter();
-    return !!(f.q || f.severity || f.ruleId || f.newOnly || f.dismissed || f.blocking);
+    return !!(
+      f.q ||
+      f.severity ||
+      f.ruleId ||
+      f.newOnly ||
+      f.existingOnly ||
+      f.dismissed ||
+      f.blocking
+    );
   });
 
   /** The analysis's findings by severity, whatever the filter (from the facets). */
   protected readonly severityParts = computed(() => {
     const latest = this.findings.latest();
     return latest ? severityParts(latest.facets.severities) : [];
+  });
+
+  /** Turns off the blocking issues for links that show a whole count (ADR 0070). */
+  protected readonly wholeList = computed<Params>(() =>
+    this.blockingParams() ? { blocking: false } : {},
+  );
+
+  /** The fixed issues' category, in words; null when the tab lists all of them. */
+  protected readonly fixedCategory = computed(() => {
+    const category = this.category();
+    return category ? CATEGORY_NOUNS[category] : null;
   });
 
   /** The query string of `tab`, with nothing else but `extra`: the default tab has none. */
@@ -336,10 +402,11 @@ export class AnalysisPageComponent {
   protected readonly listParams = computed<Params>(() => {
     const filter = this.filter();
     return {
-      tab: this.currentTab() === 'advisories' ? 'advisories' : null,
+      tab: this.currentTab() === 'findings' ? null : this.currentTab(),
       severity: filter.severity ?? null,
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
+      existingOnly: filter.existingOnly ? true : null,
       dismissed: filter.dismissed ?? null,
       blocking: filter.blocking ? true : this.blocking() === false ? false : null,
       ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
@@ -354,6 +421,7 @@ export class AnalysisPageComponent {
         severity: next.severity ?? null,
         ruleId: next.ruleId ?? null,
         newOnly: next.newOnly ? true : null,
+        existingOnly: next.existingOnly ? true : null,
         dismissed: next.dismissed ?? null,
         // Kept as set, so that turning the blocking issues off sticks (ADR 0070).
         blocking: next.blocking

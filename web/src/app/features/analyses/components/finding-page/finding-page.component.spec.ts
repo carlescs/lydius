@@ -171,9 +171,9 @@ describe('FindingPageComponent', () => {
     const nav = element.querySelector('[data-testid="finding-nav"]')!;
     const hrefs = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
-      '/projects/p1/analyses/a2?severity=High&page=2',
-      '/projects/p1/analyses/a2/findings/6?severity=High&page=2',
-      '/projects/p1/analyses/a2/findings/8?severity=High&page=2',
+      '/projects/p1/analyses/a2?tab=findings&severity=High&page=2',
+      '/projects/p1/analyses/a2/findings/6?tab=findings&severity=High&page=2',
+      '/projects/p1/analyses/a2/findings/8?tab=findings&severity=High&page=2',
     ]);
     expect(nav.textContent).toContain('52 of 103');
 
@@ -227,7 +227,9 @@ describe('FindingPageComponent', () => {
     });
 
     const next = element.querySelector<HTMLAnchorElement>('a[aria-label="Next finding"]');
-    expect(next?.getAttribute('href')).toBe('/projects/p1/analyses/a2/findings/9?page=2');
+    expect(next?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/9?tab=findings&page=2',
+    );
     expect(element.textContent).toContain('50 of 51');
   });
 

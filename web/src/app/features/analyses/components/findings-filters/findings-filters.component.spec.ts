@@ -108,6 +108,7 @@ describe('FindingsFiltersComponent', () => {
         severity: undefined,
         ruleId: undefined,
         newOnly: false,
+        existingOnly: false,
         dismissed: undefined,
         blocking: false,
       },

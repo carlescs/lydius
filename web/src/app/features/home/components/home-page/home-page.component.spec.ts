@@ -210,7 +210,7 @@ describe('HomePageComponent', () => {
 
     const [zeta, alpha] = rows(element);
     const cell = (row: Element, tab: string) =>
-      [...row.querySelectorAll(`[role=cell] a[href$="?tab=${tab}"] span`)]
+      [...row.querySelectorAll(`[role=cell] a[href*="?tab=${tab}"] span`)]
         .filter((span) => span.children.length === 0)
         .map(text)
         .filter(Boolean)

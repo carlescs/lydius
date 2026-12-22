@@ -120,6 +120,10 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         Assert.Equal((0, 0), (thirdRun.Facets.Total, thirdRun.Facets.DismissedCount));
         Assert.Equal((1, 1), (secondRun.Facets.Total, secondRun.Facets.DismissedCount));
 
+        // The panels' dismissed figure counts what that list shows.
+        var detail = await admin.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{second.AnalysisId}", Ct);
+        Assert.Equal(1, detail!.Analysis.Breakdown!.Code.Dismissed);
+
         Assert.Equal([SqlInjection.RuleId, WeakHash.RuleId], branchDismissed.Items.Select(f => f.RuleId));
         Assert.Equal([null, second.AnalysisId], branchDismissed.Items.Select(f => f.AnalysisId));
         Assert.All(branchDismissed.Items, f => Assert.False(f.IsNew));
