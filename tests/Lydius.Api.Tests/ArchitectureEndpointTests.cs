@@ -68,6 +68,8 @@ public sealed class ArchitectureEndpointTests(LydiusTestServer server) : IClassF
         var filtered = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(
             $"/api/analyses/{result.AnalysisId}/architecture?language=csharp&q=Billing", Ct))!;
         Assert.Single(filtered.Modules);
+        // The tiles follow the language, not the search.
+        Assert.Equal((1, 2), (filtered.Summary!.ModuleCount, filtered.Summary.TypeCount));
         Assert.Equal(["InvoiceService", "IBilling"], filtered.Types.Select(t => t.Name));
 
         var byAfferent = (await admin.GetFromJsonAsync<ArchitectureMetricsResponse>(

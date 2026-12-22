@@ -80,6 +80,11 @@ internal static class ArchitectureEndpoints
             types = types.Where(t => string.Equals(t.Language, lang, StringComparison.OrdinalIgnoreCase));
             moduleEdges = moduleEdges.Where(e => string.Equals(e.Language, lang, StringComparison.OrdinalIgnoreCase));
             typeEdges = typeEdges.Where(e => string.Equals(e.Language, lang, StringComparison.OrdinalIgnoreCase));
+
+            // The summary tiles count what the language filter leaves, as the tables and diagrams do.
+            modules = modules.ToList();
+            types = types.ToList();
+            summary = summary is null ? null : ArchitectureMetricsSummary.Of(new UploadedArchitectureMetrics([.. modules], [.. types]));
         }
 
         var moduleCycles = DependencyCycles.Find(moduleEdges);

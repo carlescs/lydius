@@ -108,6 +108,15 @@ export const blockingTab = (
   return 'findings';
 };
 
+/**
+ * Whether the blocking issues can be in several categories (ADR 0057): a failed condition counts all of them, or
+ * the conditions count different ones. No single tab's category filter may then narrow the blocking list.
+ */
+export const blockingSpansCategories = (a: AnalysisSummary): boolean => {
+  const categories = new Set((a.gateFailures ?? []).map((f) => f.category));
+  return categories.has('All') || categories.size > 1;
+};
+
 /** Aggregate coupling and cohesion metrics of an analysis. */
 export interface ArchitectureMetricsSummary {
   readonly moduleCount: number;

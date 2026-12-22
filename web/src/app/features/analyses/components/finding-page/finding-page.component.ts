@@ -25,7 +25,7 @@ import {
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
-import { SEVERITIES, Severity } from '../../../../models/analysis.model';
+import { blockingSpansCategories, SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { apiErrorMessage } from '../../../../services/api.service';
 import { DialogService } from '../../../../services/dialog.service';
@@ -34,13 +34,15 @@ import { useShortcuts } from '../../../../services/shortcuts.service';
 import { ToastService } from '../../../../services/toast.service';
 import { RulesService } from '../../../rules/services/rules.service';
 import {
-  ADVISORY_KINDS,
-  CODE_KINDS,
+  codeSmellOf,
   CodeSnippet,
   DismissedFilter,
+  FindingCategory,
   FindingFilter,
   FindingItem,
+  hotspotOf,
   IssueDismissal,
+  kindsOf,
   listQueryParams,
   toFindingGroupBy,
   toBlocking,
@@ -119,6 +121,7 @@ export class FindingPageComponent {
   readonly severity = input(undefined, { transform: toSeverity });
   readonly ruleId = input<string | undefined>();
   readonly newOnly = input(false, { transform: booleanAttribute });
+  readonly existingOnly = input(false, { transform: booleanAttribute });
   readonly dismissed = input(undefined, { transform: toDismissed });
   /** Only the issues failing the gate (ADR 0070); kept as given so the link back restores the list. */
   readonly blocking = input(undefined, { transform: toBlocking });
@@ -145,24 +148,48 @@ export class FindingPageComponent {
     return d ? (this.rules.value().find((r) => r.id === d.finding.ruleId) ?? null) : null;
   });
 
-  /** The tab of the analysis page the list is on: the advisories for a vulnerable dependency, unless the query says. */
+  /** The tab of the analysis page the list is on: the finding's own category's, unless the query says. */
   private readonly listTab = computed(() => {
     const tab = this.tab();
-    if (tab === 'advisories' || tab === 'findings') return tab;
-    return this.detail.value()?.finding.kind === 'Sca' ? 'advisories' : 'findings';
+    if (tab === 'findings' || tab === 'code-smells' || tab === 'hotspots' || tab === 'advisories') {
+      return tab;
+    }
+    const finding = this.detail.value()?.finding;
+    if (finding?.kind === 'Sca') return 'advisories';
+    if (finding?.isSecurityHotspot) return 'hotspots';
+    return finding?.isCodeSmell ? 'code-smells' : 'findings';
   });
 
-  private readonly listFilter = computed<FindingFilter>(() => ({
-    kinds: this.listTab() === 'advisories' ? ADVISORY_KINDS : CODE_KINDS,
-    severity: this.severity(),
-    ruleId: this.ruleId() || undefined,
-    newOnly: this.newOnly(),
-    dismissed: this.dismissed(),
-    blocking: this.blocking() === true,
-    q: this.q() || undefined,
-    sort: this.order(),
-    page: this.page(),
-  }));
+  /** As on the analysis page: blocking issues of several categories are one list. */
+  private readonly allCategories = computed(() => {
+    const analysis = this.detail.value()?.analysis;
+    return (
+      this.blocking() === true &&
+      this.listTab() === 'findings' &&
+      !!analysis &&
+      blockingSpansCategories(analysis)
+    );
+  });
+
+  private readonly listFilter = computed<FindingFilter>(() => {
+    const tab = this.listTab();
+    const category: FindingCategory = tab === 'findings' ? 'code' : tab;
+    const all = this.allCategories();
+    return {
+      kinds: all ? undefined : kindsOf(category),
+      hotspot: all ? undefined : hotspotOf(category),
+      codeSmell: all ? undefined : codeSmellOf(category),
+      severity: this.severity(),
+      ruleId: this.ruleId() || undefined,
+      newOnly: this.newOnly(),
+      existingOnly: this.existingOnly(),
+      dismissed: this.dismissed(),
+      blocking: this.blocking() === true,
+      q: this.q() || undefined,
+      sort: this.order(),
+      page: this.page(),
+    };
+  });
 
   // The list waits for the finding, whose kind decides which list it is on.
   private readonly list = this.service.findings(
@@ -234,10 +261,11 @@ export class FindingPageComponent {
   protected listParams(page: number): Params {
     const filter = this.listFilter();
     return {
-      tab: this.listTab() === 'advisories' ? 'advisories' : null,
+      tab: this.listTab(),
       severity: filter.severity ?? null,
       ruleId: filter.ruleId ?? null,
       newOnly: filter.newOnly ? true : null,
+      existingOnly: filter.existingOnly ? true : null,
       dismissed: filter.dismissed ?? null,
       blocking: this.blocking() ?? null,
       ...listQueryParams({ ...filter, groupBy: this.groupBy() }),

@@ -16,4 +16,5 @@ A dismissal covers its fingerprint on every branch of the project (ADR 0033). Bo
 ## Consequences
 
 - The facets' `total` and `dismissedCount` count the dismissed findings that the list shows, so they differ between the two pages. The analysis's stored `DismissedIssues` still counts every finding of that analysis that is dismissed, which is why its counts leave them out (ADR 0033).
+- The analysis page's "Dismissed" figures per category (`AnalysisSummary.Breakdown`) count the same dismissals its list shows.
 - A finding dismissed from another analysis does not show on this analysis's page at all, not even with "Show dismissed". Its finding page, reached from the analysis where it was dismissed or from the issues tab, still shows the dismissal.

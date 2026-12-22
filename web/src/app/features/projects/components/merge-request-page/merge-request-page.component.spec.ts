@@ -129,12 +129,12 @@ describe('MergeRequestPageComponent', () => {
       a.getAttribute('href'),
     );
     expect(codeLinks).toEqual([
-      '/projects/p1/analyses/a2?tab=findings',
-      '/projects/p1/analyses/a2?tab=findings',
-      '/projects/p1/analyses/a2?tab=findings&newOnly=true',
       '/projects/p1/analyses/a2?tab=findings&blocking=false',
-      '/projects/p1/analyses/a2?tab=fixed',
-      '/projects/p1/analyses/a2?tab=findings&dismissed=only',
+      '/projects/p1/analyses/a2?tab=findings&blocking=false',
+      '/projects/p1/analyses/a2?tab=findings&newOnly=true&blocking=false',
+      '/projects/p1/analyses/a2?tab=findings&existingOnly=true&blocking=false',
+      '/projects/p1/analyses/a2?tab=fixed&category=code',
+      '/projects/p1/analyses/a2?tab=findings&dismissed=only&blocking=false',
     ]);
   });
 
@@ -162,7 +162,7 @@ describe('MergeRequestPageComponent', () => {
       a.textContent?.includes('Existing'),
     );
     expect(advExisting?.getAttribute('href')).toBe(
-      '/projects/p1/analyses/a2?tab=advisories&blocking=false',
+      '/projects/p1/analyses/a2?tab=advisories&existingOnly=true&blocking=false',
     );
     const codePanel = element.querySelector('[data-testid="panel-code"]')!;
     const dismissed = [...codePanel.querySelectorAll<HTMLAnchorElement>('a')].find((a) =>
@@ -170,7 +170,7 @@ describe('MergeRequestPageComponent', () => {
     );
     expect(dismissed?.textContent).toContain('4');
     expect(dismissed?.getAttribute('href')).toBe(
-      '/projects/p1/analyses/a2?tab=findings&dismissed=only',
+      '/projects/p1/analyses/a2?tab=findings&dismissed=only&blocking=false',
     );
 
     const counts = element.querySelector('[data-testid="merge-request-counts"]')?.textContent;

@@ -446,6 +446,36 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Fixed_can_be_narrowed_to_one_category()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, "main", "a1a1a1a",
+            Finding("GONE-DEPENDENCY", Severity.High), Finding("GONE-CODE", Severity.High, FindingKind.Sast));
+        var second = await UploadAsync(token, "main", "b2b2b2b");
+
+        using var client = await ReaderAsync();
+        async Task<IEnumerable<string>> FixedAsync(string query) =>
+            (await client.GetFromJsonAsync<PagedResult<FindingItem>>($"/api/analyses/{second.AnalysisId}/fixed?{query}", Ct))!.Items.Select(f => f.RuleId);
+
+        Assert.Equal(["GONE-DEPENDENCY"], await FixedAsync("kind=Sca"));
+        Assert.Equal(["GONE-CODE"], await FixedAsync("kind=Sast&kind=Secret&hotspot=false&codeSmell=false"));
+        Assert.Empty(await FixedAsync("kind=Sast&hotspot=true"));
+    }
+
+    [Fact]
+    public async Task Existing_only_lists_the_findings_the_baseline_already_had()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        await UploadAsync(token, "main", "a1a1a1a", Finding("KEPT", Severity.High));
+        var second = await UploadAsync(token, "main", "b2b2b2b", Finding("KEPT", Severity.High), Finding("ADDED", Severity.High));
+
+        var existing = await GetFindingsAsync(second.AnalysisId, "?existingOnly=true");
+
+        Assert.Equal(["KEPT"], existing.Items.Select(f => f.RuleId));
+        Assert.Equal(1, existing.Total);
+    }
+
+    [Fact]
     public async Task Fixed_leaves_out_rules_the_project_turned_off()
     {
         var (id, token) = await server.CreateProjectAsync();

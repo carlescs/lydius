@@ -8,7 +8,7 @@
         <a
           class="inline-flex items-center gap-2 text-sm font-medium text-fg no-underline transition-colors hover:text-primary hover:no-underline"
           [routerLink]="baseLink()"
-          [queryParams]="tabParams(panel.tab)"
+          [queryParams]="listParams(panel.tab)"
         >
           <app-icon [name]="panel.icon" class="size-4 text-fg-muted" />
           <span>{{ panel.label }}</span>
@@ -19,7 +19,7 @@
             panel.total > 0 ? (panel.newCount > 0 ? 'text-danger' : 'text-fg') : 'text-fg-muted'
           "
           [routerLink]="baseLink()"
-          [queryParams]="tabParams(panel.tab)"
+          [queryParams]="listParams(panel.tab)"
           [attr.aria-label]="panel.label + ' total: ' + panel.total"
         >
           {{ panel.total }}
@@ -30,7 +30,7 @@
         <a
           class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
           [routerLink]="baseLink()"
-          [queryParams]="tabParams(panel.tab, { newOnly: true })"
+          [queryParams]="listParams(panel.tab, { newOnly: true })"
         >
           <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">New</span>
           <span
@@ -43,7 +43,7 @@
         <a
           class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
           [routerLink]="baseLink()"
-          [queryParams]="existingParams(panel.tab)"
+          [queryParams]="listParams(panel.tab, { existingOnly: true })"
         >
           <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">Existing</span>
           <span
@@ -56,7 +56,7 @@
         <a
           class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
           [routerLink]="baseLink()"
-          [queryParams]="tabParams('fixed')"
+          [queryParams]="tabParams('fixed', { category: panel.category })"
         >
           <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">Fixed</span>
           <span
@@ -69,7 +69,7 @@
         <a
           class="-mx-1.5 flex flex-col gap-0.5 rounded px-1.5 py-1 no-underline transition-colors hover:bg-surface hover:no-underline"
           [routerLink]="baseLink()"
-          [queryParams]="tabParams(panel.tab, { dismissed: 'only' })"
+          [queryParams]="listParams(panel.tab, { dismissed: 'only' })"
         >
           <span class="text-[0.6875rem] tracking-wide text-fg-muted uppercase">Dismissed</span>
           <span

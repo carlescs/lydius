@@ -136,6 +136,8 @@ export interface FindingFilter {
   readonly severity?: Severity;
   readonly ruleId?: string;
   readonly newOnly: boolean;
+  /** Only the issues that are not new: what the panels call existing. */
+  readonly existingOnly?: boolean;
   readonly dismissed?: DismissedFilter;
   /** Only the issues that fail the quality gate (ADR 0070). */
   readonly blocking?: boolean;

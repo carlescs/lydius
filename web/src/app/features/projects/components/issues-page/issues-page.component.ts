@@ -204,6 +204,12 @@ export class IssuesPageComponent {
     });
   }
 
+  /** The severity bar filters to the part selected, or back to every severity when it is selected again. */
+  protected selectSeverity(key: string): void {
+    const severity = toSeverity(key);
+    this.applyFilter({ severity: severity === this.severity() ? undefined : severity });
+  }
+
   protected clearFilter(): void {
     this.applyFilter({
       q: undefined,

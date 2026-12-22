@@ -176,7 +176,7 @@
                       <a
                         class="flex min-w-0 flex-col gap-1 text-fg no-underline hover:no-underline"
                         [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
-                        [queryParams]="{ tab: m.tab }"
+                        [queryParams]="{ tab: m.tab, blocking: row.failed ? false : null }"
                       >
                         <span class="text-xs text-fg-muted lg:sr-only">{{ m.label }}</span>
                         <span class="flex items-baseline gap-1.5">

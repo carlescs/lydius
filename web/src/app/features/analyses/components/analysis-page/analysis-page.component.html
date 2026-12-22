@@ -70,7 +70,9 @@
         >
         <a
           [routerLink]="[]"
-          [queryParams]="tabParams('findings', { blocking: blockingParams() ? false : null })"
+          [queryParams]="
+            tabParams('findings', { existingOnly: true, blocking: blockingParams() ? false : null })
+          "
           ><b class="text-fg">{{ a.codeExistingIssues }}</b
           ><span class="text-fg-muted"> existing</span></a
         >
@@ -81,7 +83,7 @@
           >
         }
         @if ((a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0) > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('code-smells')"
+          <a [routerLink]="[]" [queryParams]="tabParams('code-smells', wholeList())"
             ><b class="text-fg">{{
               (a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0)
             }}</b
@@ -89,21 +91,21 @@
           >
         }
         @if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('hotspots')"
+          <a [routerLink]="[]" [queryParams]="tabParams('hotspots', wholeList())"
             ><b class="text-fg">{{ (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) }}</b
             ><span class="text-fg-muted"> hotspots</span></a
           >
         }
         @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('advisories')"
+          <a [routerLink]="[]" [queryParams]="tabParams('advisories', wholeList())"
             ><b class="text-fg">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</b
             ><span class="text-fg-muted"> advisories</span></a
           >
         }
-        @if (a.dismissedIssues > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('findings', { dismissed: 'only' })"
-            ><b class="text-fg">{{ a.dismissedIssues }}</b
-            ><span class="text-fg-muted"> dismissed</span></a
+        @for (d of a | dismissedCounts; track d.tab) {
+          <a [routerLink]="[]" [queryParams]="tabParams(d.tab, { dismissed: 'only' })"
+            ><b class="text-fg">{{ d.count }}</b
+            ><span class="text-fg-muted"> {{ d.label }}</span></a
           >
         }
       </p>
@@ -127,7 +129,7 @@
                 class="tab"
                 [class.tab-active]="link.id === currentTab()"
                 [routerLink]="[]"
-                [queryParams]="tabParams(link.id)"
+                [queryParams]="tabParams(link.id, link.id === 'fixed' ? {} : wholeList())"
                 [attr.aria-current]="link.id === currentTab() ? 'page' : null"
               >
                 {{ link.label }}
@@ -170,6 +172,12 @@
         (filterChange)="applyArchitectureFilter($event)"
       />
     } @else if (currentTab() === 'fixed') {
+      @if (fixedCategory(); as only) {
+        <p class="text-sm text-fg-muted" data-testid="fixed-category">
+          Only fixed {{ only }}.
+          <a [routerLink]="[]" [queryParams]="tabParams('fixed')">Show every fixed issue</a>
+        </p>
+      }
       @if (!a.baselineAnalysisId) {
         <p class="message">This is the first analysis: there is nothing it could have fixed.</p>
       } @else if (fixed.initialError()) {

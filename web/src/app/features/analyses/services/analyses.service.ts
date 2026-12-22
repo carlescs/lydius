@@ -12,14 +12,18 @@ import {
 import { CoverageFileDetail, CoverageFilesPage, CoverageFilter } from '../models/coverage.model';
 import { PagedResult } from '../../../models/analysis.model';
 import {
+  codeSmellOf,
   DismissalReason,
+  FindingCategory,
   FindingDetail,
   FindingFilter,
   FindingItem,
   FindingScope,
   FindingsPage,
   FixedFindingDetail,
+  hotspotOf,
   IssueDismissal,
+  kindsOf,
 } from '../models/finding.model';
 
 /**
@@ -60,6 +64,7 @@ export class AnalysesService {
           severity,
           ruleId,
           newOnly,
+          existingOnly,
           dismissed,
           blocking,
           page,
@@ -86,6 +91,7 @@ export class AnalysesService {
         if (codeSmell !== undefined) params['codeSmell'] = codeSmell;
         if (ruleId) params['ruleId'] = ruleId;
         if (newOnly) params['newOnly'] = true;
+        if (existingOnly) params['existingOnly'] = true;
         if (blocking) params['blocking'] = true;
         if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
         if (scope === 'branch') params['scope'] = 'Branch';
@@ -97,17 +103,35 @@ export class AnalysesService {
     );
   }
 
-  /** Findings of the baseline that the analysis no longer reports; they belong to the baseline analysis. */
-  fixed(id: Signal<string | undefined>, page: Signal<number>) {
+  /**
+   * Findings of the baseline that the analysis no longer reports; they belong to the baseline analysis.
+   * With a `category`, only those of it, as the panels count them.
+   */
+  fixed(
+    id: Signal<string | undefined>,
+    page: Signal<number>,
+    category?: Signal<FindingCategory | undefined>,
+  ) {
     return this.live.keepFresh(
       httpResource<PagedResult<FindingItem>>(() => {
         const analysisId = id();
-        return analysisId
-          ? {
-              url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/fixed`),
-              params: { page: page(), pageSize: AnalysesService.findingsPageSize },
-            }
-          : undefined;
+        if (!analysisId) {
+          return undefined;
+        }
+
+        const params: Record<string, string | number | boolean | readonly string[]> = {
+          page: page(),
+          pageSize: AnalysesService.findingsPageSize,
+        };
+        const only = category?.();
+        if (only) {
+          params['kind'] = kindsOf(only);
+          const hotspot = hotspotOf(only);
+          const codeSmell = codeSmellOf(only);
+          if (hotspot !== undefined) params['hotspot'] = hotspot;
+          if (codeSmell !== undefined) params['codeSmell'] = codeSmell;
+        }
+        return { url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/fixed`), params };
       }),
     );
   }

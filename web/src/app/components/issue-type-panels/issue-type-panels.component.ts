@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
-import { AnalysisSummary } from '../../models/analysis.model';
+import { AnalysisSummary, hasBlockingIssues } from '../../models/analysis.model';
 import { IconComponent, IconName } from '../icon/icon.component';
 
 interface IssueTypePanel {
   readonly id: 'code' | 'code-smells' | 'hotspots' | 'advisories';
+  /** The fixed list's `?category=`. */
+  readonly category: 'code' | 'code-smells' | 'hotspots' | 'advisories';
   readonly label: string;
   readonly icon: IconName;
   readonly tab: 'findings' | 'code-smells' | 'hotspots' | 'advisories';
@@ -42,6 +44,7 @@ export class IssueTypePanelsComponent {
     return [
       {
         id: 'code',
+        category: 'code',
         label: 'Code issues',
         icon: 'code',
         tab: 'findings',
@@ -53,6 +56,7 @@ export class IssueTypePanelsComponent {
       },
       {
         id: 'code-smells',
+        category: 'code-smells',
         label: 'Code smells',
         icon: 'wrench',
         tab: 'code-smells',
@@ -64,6 +68,7 @@ export class IssueTypePanelsComponent {
       },
       {
         id: 'hotspots',
+        category: 'hotspots',
         label: 'Security hotspots',
         icon: 'shield',
         tab: 'hotspots',
@@ -75,6 +80,7 @@ export class IssueTypePanelsComponent {
       },
       {
         id: 'advisories',
+        category: 'advisories',
         label: 'Vulnerabilities',
         icon: 'package',
         tab: 'advisories',
@@ -91,8 +97,9 @@ export class IssueTypePanelsComponent {
     return { tab: tab === this.defaultTab() ? null : tab, ...extra };
   }
 
-  protected existingParams(tab: string): Params {
-    const blocking = this.blocking();
-    return this.tabParams(tab, blocking === null ? {} : { blocking });
+  /** A count links to the whole of what it counts, not only its blocking issues (ADR 0070). */
+  protected listParams(tab: string, extra: Params = {}): Params {
+    const failed = this.blocking() !== null || hasBlockingIssues(this.analysis());
+    return this.tabParams(tab, failed ? { ...extra, blocking: false } : extra);
   }
 }

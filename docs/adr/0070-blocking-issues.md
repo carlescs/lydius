@@ -41,3 +41,15 @@ dashboard cannot work the list out from the current gate.
 - The kept conditions describe the gate as it was; changing the gate later does not change an analysis's blocking
   issues, as it does not change its status.
 - The findings list is the same endpoint and component with one more filter; MCP and the CLI are unchanged.
+
+## Amendment (2026-12-22): figures and the lists behind them
+
+A count that links somewhere opens a list of what it counted:
+
+- Links of counts (panels, tabs, the overview's project table) pass `blocking=false`, so a failed analysis does not
+  narrow them to its blocking issues.
+- A blocking list whose failed conditions count `All` categories, or different ones, is not narrowed by the tab's
+  category: it lists every issue the gate counted.
+- "Existing" passes `existingOnly=true`; "Fixed" passes `category=`, which narrows the fixed list; "Dismissed" counts
+  the dismissals the analysis page lists (ADR 0045).
+
