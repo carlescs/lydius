@@ -105,6 +105,11 @@ describe('createInfiniteList', () => {
     expect(comp.list.initialError()).toBeUndefined();
     expect(comp.list.loadMoreError()).toBeTruthy();
 
+    // Scrolling on must not skip the failed page.
+    comp.list.loadMore();
+    TestBed.tick();
+    expect(comp.list.page()).toBe(2);
+
     comp.list.retry();
     TestBed.tick();
     http.expectOne('/api/items?q=a&page=2').flush({
