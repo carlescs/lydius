@@ -1,6 +1,6 @@
 # 0042 — Picking the projects in the overview's chart
 
-Status: accepted (M7). Amends ADR 0028.
+Status: accepted (M7). Amends ADR 0028. The picker now sits on the overview's projects table (ADR 0078).
 
 ## Context
 

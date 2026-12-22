@@ -31,6 +31,10 @@ export interface OverviewDay {
   readonly failedAnalyses: number;
   /** Dependency advisories open on main branches by the end of the day (`openIssues` are code issues). */
   readonly openAdvisories?: number;
+  /** Security hotspots, likewise. */
+  readonly openHotspots?: number;
+  /** Code smells, likewise. */
+  readonly openCodeSmells?: number;
 }
 
 export interface RecentAnalysis {
