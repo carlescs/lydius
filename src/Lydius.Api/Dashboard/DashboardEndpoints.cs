@@ -725,11 +725,7 @@ internal static class DashboardEndpoints
 
     private static async Task<IResult> ListFixedAsync(
         Guid id,
-        int? page,
-        int? pageSize,
-        FindingKind[]? kind,
-        bool? hotspot,
-        bool? codeSmell,
+        [AsParameters] FixedFilter filter,
         LydiusDbContext db,
         IRuleRegistry rules,
         CancellationToken ct)
@@ -744,7 +740,7 @@ internal static class DashboardEndpoints
             return Results.NotFound();
         }
 
-        var (pageNumber, size) = Paging(page, pageSize);
+        var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
         if (analysis.BaselineAnalysisId is not { } baselineId)
         {
             return Results.Ok(new PagedResult<FindingItem>([], 0, pageNumber, size));
@@ -755,7 +751,7 @@ internal static class DashboardEndpoints
         var fixedFindings = (await db.Findings
                 .AsNoTracking()
                 .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))
-                .Matching(kinds: kind, hotspot: hotspot, codeSmell: codeSmell)
+                .Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell)
                 .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                 .ToListAsync(ct))
             .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))
@@ -1009,6 +1005,9 @@ internal static class DashboardEndpoints
 /// <param name="CodeSmell">True for code smells only, false for non-code-smells only, null for both.</param>
 /// <param name="ExistingOnly">True for the findings that are not new: those the baseline already had.</param>
 internal sealed record FindingFilter(Severity[]? Severity, string? RuleId, bool? NewOnly, bool? Dismissed, FindingScope? Scope, int? Page, int? PageSize, FindingKind[]? Kind = null, string? Q = null, string? Sort = null, string? GroupBy = null, string? Group = null, bool? Blocking = null, bool? Hotspot = null, bool? CodeSmell = null, bool? ExistingOnly = null);
+
+/// <summary>The query of the fixed list: paging, and the category whose panel was followed.</summary>
+internal sealed record FixedFilter(int? Page, int? PageSize, FindingKind[]? Kind = null, bool? Hotspot = null, bool? CodeSmell = null);
 
 /// <summary>Which dismissed findings an analysis's finding list shows (ADR 0045).</summary>
 internal enum FindingScope
