@@ -44,6 +44,21 @@ const LABEL_CHAR_WIDTH = 6.2;
 
 const moduleId = (m: ModuleMetrics) => `${m.language}:${m.name}`;
 
+function verdictOf(m: ModuleMetrics): string {
+  if (m.distance >= DISTANCE_FAR) return 'Far from the main sequence';
+  return m.distance >= DISTANCE_NEAR
+    ? 'Drifting from the main sequence'
+    : 'Close to the main sequence';
+}
+
+/** The corner a module away from the main sequence drifts to; null when it is close. */
+function zoneOf(m: ModuleMetrics): string | null {
+  if (m.distance < DISTANCE_NEAR) return null;
+  return m.abstractness + m.instability < 1
+    ? 'Toward the zone of pain: concrete and depended on, so hard to change.'
+    : 'Toward the zone of uselessness: abstract, and little depends on it.';
+}
+
 /**
  * D3 instability (I) against abstractness (A) of the modules, with the main sequence (`A + I = 1`), the zone of pain
  * (bottom left) and the zone of uselessness (top right), and `d3.zoom()` axis rescaling (ADR 0068, 0071).
@@ -122,18 +137,8 @@ export class ArchitectureMainSequenceComponent {
       module: m,
       language: languageLabel(m.language),
       cycle: this.membership().get(`${m.language}:${m.name}`),
-      verdict:
-        m.distance >= DISTANCE_FAR
-          ? 'Far from the main sequence'
-          : m.distance >= DISTANCE_NEAR
-            ? 'Drifting from the main sequence'
-            : 'Close to the main sequence',
-      zone:
-        m.distance >= DISTANCE_NEAR
-          ? m.abstractness + m.instability < 1
-            ? 'Toward the zone of pain: concrete and depended on, so hard to change.'
-            : 'Toward the zone of uselessness: abstract, and little depends on it.'
-          : null,
+      verdict: verdictOf(m),
+      zone: zoneOf(m),
     };
   });
 
@@ -384,7 +389,10 @@ export class ArchitectureMainSequenceComponent {
     // Direct labels: the selection, search matches and outliers, in that order; a label that would overlap one already
     // placed (or leave the plot) is dropped, so piles of modules at the same point do not turn into a smudge.
     const outliers = this.outliers();
-    const priority = (d: ModuleMetrics) => (isSel(d) ? 0 : isMatch(d) ? 1 : 2);
+    const priority = (d: ModuleMetrics) => {
+      if (isSel(d)) return 0;
+      return isMatch(d) ? 1 : 2;
+    };
     const candidates = mods
       .filter((d) => outliers.has(moduleId(d)) || isSel(d) || isMatch(d))
       .sort((a, b) => priority(a) - priority(b) || b.distance - a.distance);

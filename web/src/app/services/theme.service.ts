@@ -37,7 +37,8 @@ export class ThemeService {
   /** The scheme shown right now. */
   readonly scheme = computed<'light' | 'dark'>(() => {
     const theme = this.theme();
-    return theme === 'system' ? (this.systemDark() ? 'dark' : 'light') : theme;
+    if (theme !== 'system') return theme;
+    return this.systemDark() ? 'dark' : 'light';
   });
 
   constructor() {

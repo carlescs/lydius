@@ -48,6 +48,89 @@ export interface CodeGutterBadge {
   readonly active?: boolean;
 }
 
+/** The code on screen, for placing decorations: lines are numbered from `firstLine`. */
+interface ShownLines {
+  readonly monaco: Monaco;
+  readonly model: editor.ITextModel;
+  readonly firstLine: number;
+}
+
+/** The line's number in the editor, or null when it is not on screen. */
+function editorLine({ model, firstLine }: ShownLines, line: number): number | null {
+  const rel = line - firstLine + 1;
+  return rel >= 1 && rel <= model.getLineCount() ? rel : null;
+}
+
+function pointClass(annotation: CodeAnnotation): string {
+  if (annotation.active) return 'code-viewer-point-active';
+  return annotation.overLimit ? 'code-viewer-point-over' : 'code-viewer-point';
+}
+
+/** Marks the text an annotation points at; none without a column on its line. */
+function pointDecorations(
+  lines: ShownLines,
+  annotation: CodeAnnotation,
+): editor.IModelDeltaDecoration[] {
+  const rel = editorLine(lines, annotation.line);
+  const column = annotation.column ?? 0;
+  if (rel === null || column < 1) return [];
+  const maxColumn = lines.model.getLineMaxColumn(rel);
+  if (column >= maxColumn) return [];
+  const endColumn = Math.min(maxColumn, column + (annotation.length ?? 1));
+  return [
+    {
+      range: new lines.monaco.Range(rel, column, rel, endColumn),
+      options: {
+        inlineClassName: pointClass(annotation),
+        hoverMessage: annotation.tooltip ? { value: annotation.tooltip } : undefined,
+      },
+    },
+  ];
+}
+
+/** One end-of-line badge per annotated line, with the labels of its annotations. */
+function annotationBadges(annotations: readonly CodeAnnotation[]): readonly CodeLineBadge[] {
+  const byLine = new Map<number, CodeAnnotation[]>();
+  for (const annotation of annotations) {
+    const group = byLine.get(annotation.line);
+    if (group) group.push(annotation);
+    else byLine.set(annotation.line, [annotation]);
+  }
+  return [...byLine].map(([line, group]) => ({
+    line,
+    text: `  · +${group.length} (${group.map((a) => a.label).join(', ')})`,
+    active: group.some((a) => a.active),
+    overLimit: group.some((a) => a.overLimit),
+  }));
+}
+
+function badgeLineClass(badge: CodeLineBadge): string | undefined {
+  if (badge.active) return 'code-viewer-point-active';
+  return badge.overLimit ? 'code-viewer-line-over' : undefined;
+}
+
+function badgeDecorations(lines: ShownLines, badge: CodeLineBadge): editor.IModelDeltaDecoration[] {
+  const rel = editorLine(lines, badge.line);
+  if (rel === null) return [];
+  const maxColumn = lines.model.getLineMaxColumn(rel);
+  return [
+    {
+      range: new lines.monaco.Range(rel, maxColumn, rel, maxColumn),
+      options: {
+        isWholeLine: Boolean(badge.active || badge.overLimit),
+        className: badgeLineClass(badge),
+        linesDecorationsClassName: badge.overLimit ? 'code-viewer-line-over-gutter' : undefined,
+        after: {
+          content: badge.text,
+          inlineClassName: badge.overLimit
+            ? 'code-viewer-point-badge-over'
+            : 'code-viewer-point-badge',
+        },
+      },
+    },
+  ];
+}
+
 /**
  * Read-only code, shown with the Monaco editor: syntax colouring picked from the file name, line
  * numbers that start at `firstLine` (for an excerpt of a larger file) and highlighted lines.
@@ -84,16 +167,7 @@ export class CodeViewerComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    this.loader.load().then(
-      (monaco) => {
-        if (destroyRef.destroyed) return;
-        this.monaco = monaco;
-        this.ready.set(true);
-      },
-      () => {
-        // Keep the plain-text fallback.
-      },
-    );
+    void this.loadMonaco(destroyRef);
 
     // Monaco's theme is global; every viewer sets the same one, following the user's theme.
     effect(() => {
@@ -134,6 +208,18 @@ export class CodeViewerComponent {
     });
   }
 
+  private async loadMonaco(destroyRef: DestroyRef): Promise<void> {
+    let monaco: Monaco;
+    try {
+      monaco = await this.loader.load();
+    } catch {
+      return; // Keep the plain-text fallback.
+    }
+    if (destroyRef.destroyed) return;
+    this.monaco = monaco;
+    this.ready.set(true);
+  }
+
   private render(
     code: string,
     fileName: string,
@@ -144,58 +230,11 @@ export class CodeViewerComponent {
     gutterBadges: readonly CodeGutterBadge[],
   ) {
     const monaco = this.monaco!;
-    const language = languageFor(monaco, fileName);
-    const model = this.editor?.getModel();
-    if (!this.editor || !model) {
-      this.editor = monaco.editor.create(this.host().nativeElement, {
-        model: monaco.editor.createModel(code, language),
-        readOnly: true,
-        domReadOnly: true,
-        automaticLayout: true,
-        minimap: { enabled: false },
-        scrollBeyondLastLine: false,
-        scrollbar: { alwaysConsumeMouseWheel: false },
-        renderLineHighlight: 'none',
-        contextmenu: false,
-        folding: false,
-        glyphMargin: false,
-        fontSize: 13,
-        padding: { top: 8, bottom: 8 },
-      });
-      this.decorations = this.editor.createDecorationsCollection();
-      this.editor.onDidContentSizeChange(() => this.fitHeight());
-    } else {
-      model.setValue(code);
-      monaco.editor.setModelLanguage(model, language);
-    }
+    const editor = this.showCode(monaco, code, languageFor(monaco, fileName));
+    this.showGutterBadges(monaco, editor, firstLine, gutterBadges);
 
-    const currentModel = this.editor.getModel()!;
-    const lineCount = currentModel.getLineCount();
-    const lastLine = firstLine + lineCount - 1;
-    const visibleGutterBadges = gutterBadges
-      .map((badge) => ({ badge, rel: badge.line - firstLine + 1 }))
-      .filter(({ rel }) => rel >= 1 && rel <= lineCount);
-
-    this.editor.updateOptions({
-      glyphMargin: visibleGutterBadges.length > 0,
-      lineNumbers: (n) => String(n + firstLine - 1),
-      lineNumbersMinChars: Math.max(
-        visibleGutterBadges.length > 0 ? 4 : 3,
-        String(lastLine).length + (visibleGutterBadges.length > 0 ? 2 : 1),
-      ),
-    });
-
-    for (const widget of this.glyphWidgets) {
-      this.editor.removeGlyphMarginWidget(widget);
-    }
-    this.glyphWidgets = visibleGutterBadges.map(({ badge, rel }, index) => {
-      const widget = this.createGutterWidget(monaco, rel, index, badge);
-      this.editor!.addGlyphMarginWidget(widget);
-      return widget;
-    });
-
+    const lines: ShownLines = { monaco, model: editor.getModel()!, firstLine };
     const nextDecorations: editor.IModelDeltaDecoration[] = [];
-
     if (highlight) {
       const start = Math.max(1, highlight.start - firstLine + 1);
       const end = Math.max(start, highlight.end - firstLine + 1);
@@ -207,86 +246,14 @@ export class CodeViewerComponent {
           linesDecorationsClassName: 'code-viewer-highlight-gutter',
         },
       });
-      this.editor.revealLinesInCenterIfOutsideViewport(start, end);
+      editor.revealLinesInCenterIfOutsideViewport(start, end);
     }
-
-    const byLine = new Map<number, CodeAnnotation[]>();
-    if (annotations.length > 0) {
-      for (const ann of annotations) {
-        const rel = ann.line - firstLine + 1;
-        if (rel < 1 || rel > lineCount) continue;
-        const maxCol = currentModel.getLineMaxColumn(rel);
-        if (ann.column && ann.column >= 1 && ann.column < maxCol) {
-          const endCol = Math.min(maxCol, ann.column + (ann.length ?? 1));
-          nextDecorations.push({
-            range: new monaco.Range(rel, ann.column, rel, endCol),
-            options: {
-              inlineClassName: ann.active
-                ? 'code-viewer-point-active'
-                : ann.overLimit
-                  ? 'code-viewer-point-over'
-                  : 'code-viewer-point',
-              hoverMessage: ann.tooltip ? { value: ann.tooltip } : undefined,
-            },
-          });
-        }
-        const list = byLine.get(rel);
-        if (list) {
-          list.push(ann);
-        } else {
-          byLine.set(rel, [ann]);
-        }
-      }
-    }
-
-    if (lineBadges.length > 0) {
-      for (const badge of lineBadges) {
-        const rel = badge.line - firstLine + 1;
-        if (rel < 1 || rel > lineCount) continue;
-        const maxCol = currentModel.getLineMaxColumn(rel);
-        nextDecorations.push({
-          range: new monaco.Range(rel, maxCol, rel, maxCol),
-          options: {
-            isWholeLine: Boolean(badge.active || badge.overLimit),
-            className: badge.active
-              ? 'code-viewer-point-active'
-              : badge.overLimit
-                ? 'code-viewer-line-over'
-                : undefined,
-            linesDecorationsClassName: badge.overLimit ? 'code-viewer-line-over-gutter' : undefined,
-            after: {
-              content: badge.text,
-              inlineClassName: badge.overLimit
-                ? 'code-viewer-point-badge-over'
-                : 'code-viewer-point-badge',
-            },
-          },
-        });
-      }
-    } else if (byLine.size > 0) {
-      for (const [rel, group] of byLine) {
-        const maxCol = currentModel.getLineMaxColumn(rel);
-        const labels = group.map((g) => g.label).join(', ');
-        const anyActive = group.some((g) => g.active);
-        const anyOver = group.some((g) => g.overLimit);
-        nextDecorations.push({
-          range: new monaco.Range(rel, maxCol, rel, maxCol),
-          options: {
-            isWholeLine: anyActive || anyOver,
-            className: anyActive
-              ? 'code-viewer-point-active'
-              : anyOver
-                ? 'code-viewer-line-over'
-                : undefined,
-            linesDecorationsClassName: anyOver ? 'code-viewer-line-over-gutter' : undefined,
-            after: {
-              content: `  · +${group.length} (${labels})`,
-              inlineClassName: anyOver ? 'code-viewer-point-badge-over' : 'code-viewer-point-badge',
-            },
-          },
-        });
-      }
-    }
+    nextDecorations.push(
+      ...annotations.flatMap((annotation) => pointDecorations(lines, annotation)),
+      ...(lineBadges.length > 0 ? lineBadges : annotationBadges(annotations)).flatMap((badge) =>
+        badgeDecorations(lines, badge),
+      ),
+    );
 
     if (nextDecorations.length > 0) {
       this.decorations!.set(nextDecorations);
@@ -295,6 +262,66 @@ export class CodeViewerComponent {
     }
 
     this.fitHeight();
+  }
+
+  /** Shows `code` in the editor, which is created the first time. */
+  private showCode(monaco: Monaco, code: string, language: string): editor.IStandaloneCodeEditor {
+    const model = this.editor?.getModel();
+    if (this.editor && model) {
+      model.setValue(code);
+      monaco.editor.setModelLanguage(model, language);
+      return this.editor;
+    }
+    this.editor = monaco.editor.create(this.host().nativeElement, {
+      model: monaco.editor.createModel(code, language),
+      readOnly: true,
+      domReadOnly: true,
+      automaticLayout: true,
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      scrollbar: { alwaysConsumeMouseWheel: false },
+      renderLineHighlight: 'none',
+      contextmenu: false,
+      folding: false,
+      glyphMargin: false,
+      fontSize: 13,
+      padding: { top: 8, bottom: 8 },
+    });
+    this.decorations = this.editor.createDecorationsCollection();
+    this.editor.onDidContentSizeChange(() => this.fitHeight());
+    return this.editor;
+  }
+
+  private showGutterBadges(
+    monaco: Monaco,
+    editor: editor.IStandaloneCodeEditor,
+    firstLine: number,
+    gutterBadges: readonly CodeGutterBadge[],
+  ): void {
+    const lineCount = editor.getModel()!.getLineCount();
+    const lastLine = firstLine + lineCount - 1;
+    const visible = gutterBadges
+      .map((badge) => ({ badge, rel: badge.line - firstLine + 1 }))
+      .filter(({ rel }) => rel >= 1 && rel <= lineCount);
+    const hasBadges = visible.length > 0;
+
+    editor.updateOptions({
+      glyphMargin: hasBadges,
+      lineNumbers: (n) => String(n + firstLine - 1),
+      lineNumbersMinChars: Math.max(
+        hasBadges ? 4 : 3,
+        String(lastLine).length + (hasBadges ? 2 : 1),
+      ),
+    });
+
+    for (const widget of this.glyphWidgets) {
+      editor.removeGlyphMarginWidget(widget);
+    }
+    this.glyphWidgets = visible.map(({ badge, rel }, index) => {
+      const widget = this.createGutterWidget(monaco, rel, index, badge);
+      editor.addGlyphMarginWidget(widget);
+      return widget;
+    });
   }
 
   /** Grows the editor with its content, up to the element's maximum height; beyond it the editor scrolls. */
@@ -316,11 +343,9 @@ export class CodeViewerComponent {
     inner.className = 'code-viewer-gutter-inner';
 
     const pill = document.createElement('span');
-    pill.className = badge.active
-      ? 'code-viewer-gutter-badge code-viewer-gutter-badge-active'
-      : badge.overLimit
-        ? 'code-viewer-gutter-badge code-viewer-gutter-badge-over'
-        : 'code-viewer-gutter-badge';
+    pill.className = 'code-viewer-gutter-badge';
+    if (badge.active) pill.classList.add('code-viewer-gutter-badge-active');
+    else if (badge.overLimit) pill.classList.add('code-viewer-gutter-badge-over');
     pill.textContent = badge.text;
     if (badge.tooltip) {
       pill.title = badge.tooltip;

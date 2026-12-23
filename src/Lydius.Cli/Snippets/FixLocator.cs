@@ -69,10 +69,18 @@ internal static class FixLocator
         var positions = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         for (var j = 0; j < currentKeys.Length; j++)
         {
-            if (Significant(currentKeys[j]))
+            if (!Significant(currentKeys[j]))
             {
-                (positions.TryGetValue(currentKeys[j], out var list) ? list : positions[currentKeys[j]] = []).Add(j);
+                continue;
             }
+
+            if (!positions.TryGetValue(currentKeys[j], out var list))
+            {
+                list = [];
+                positions.Add(currentKeys[j], list);
+            }
+
+            list.Add(j);
         }
 
         var votes = new Dictionary<int, int>();

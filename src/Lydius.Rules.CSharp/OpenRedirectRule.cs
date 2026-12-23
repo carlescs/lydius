@@ -134,7 +134,7 @@ public sealed class OpenRedirectRule : ICSharpRule
         {
             if (prefix.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
             {
-                return prefix[scheme.Length..].IndexOf('/') > 0;
+                return prefix[scheme.Length..].IndexOf('/') >= 1; // after a host of at least one character
             }
         }
 

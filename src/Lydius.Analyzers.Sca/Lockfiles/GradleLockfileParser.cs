@@ -14,7 +14,7 @@ public static partial class GradleLockfileParser
 {
     public const string FileName = "gradle.lockfile";
 
-    public static readonly string[] BuildScripts = ["build.gradle", "build.gradle.kts"];
+    public static IReadOnlyList<string> BuildScripts { get; } = ["build.gradle", "build.gradle.kts"];
 
     /// <param name="buildScript">The build script next to the lockfile, when there is one.</param>
     public static ParsedLockfile Read(string text, string manifestPath, string? buildScript = null)

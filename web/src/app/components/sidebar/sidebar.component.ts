@@ -74,11 +74,8 @@ export class SidebarComponent {
   /** Where the menu at `level` sits: off to the left before the shown one, to the right after it. */
   protected panelClass(level: number): string {
     const shown = this.shownLevel();
-    return level < shown
-      ? '-translate-x-full opacity-0'
-      : level > shown
-        ? 'translate-x-full opacity-0'
-        : '';
+    if (level === shown) return '';
+    return level < shown ? '-translate-x-full opacity-0' : 'translate-x-full opacity-0';
   }
   /** A closed drawer is off screen: keep it out of the tab order and the accessibility tree. */
   protected readonly offscreen = computed(() => !this.sidebar.isDesktop() && !this.drawerOpen());

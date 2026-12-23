@@ -136,7 +136,7 @@ public sealed partial class RuleTests
 
         ("css/irregular-whitespace",
         [
-            "a { color: red; }",
+            "a {\u00a0color: red; }",
         ]),
 
         ("css/invalid-media-value",

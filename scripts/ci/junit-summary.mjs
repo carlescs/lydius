@@ -139,10 +139,12 @@ function main(argv) {
   let title = 'Tests';
   let base = process.cwd();
   const paths = [];
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--title') title = argv[++i];
-    else if (argv[i] === '--base') base = resolve(argv[++i]);
-    else paths.push(argv[i]);
+  const rest = [...argv];
+  while (rest.length > 0) {
+    const arg = rest.shift();
+    if (arg === '--title') title = rest.shift();
+    else if (arg === '--base') base = resolve(rest.shift());
+    else paths.push(arg);
   }
   const files = reportFiles(paths);
   const cases = files.flatMap((f) => parseJUnit(readFileSync(f, 'utf8')));

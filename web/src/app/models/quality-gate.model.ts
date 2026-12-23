@@ -182,27 +182,25 @@ export function sameQualityGatePolicy(a: QualityGatePolicy, b: QualityGatePolicy
   );
 }
 
+function describeSeverity(condition: QualityGateCondition): string {
+  const severity = condition.severity.toLowerCase();
+  if (condition.match !== 'AtOrAbove') return `${severity} only`;
+  if (condition.severity === 'Critical') return 'critical';
+  return condition.severity === 'High' ? 'critical or high' : `${severity} or higher`;
+}
+
+const CATEGORY_NOUNS: Readonly<Record<QualityGateCategory, string>> = {
+  All: 'issues',
+  Code: 'code issues',
+  CodeSmells: 'code smells',
+  Hotspots: 'security hotspots',
+  Advisories: 'dependency advisories',
+};
+
 export function describeQualityGateCondition(condition: QualityGateCondition): string {
   const scope = condition.scope === 'New' ? 'New' : 'Open';
-  const severity =
-    condition.match === 'AtOrAbove'
-      ? condition.severity === 'Critical'
-        ? 'critical'
-        : condition.severity === 'High'
-          ? 'critical or high'
-          : `${condition.severity.toLowerCase()} or higher`
-      : `${condition.severity.toLowerCase()} only`;
-  const noun =
-    condition.category === 'Code'
-      ? 'code issues'
-      : condition.category === 'CodeSmells'
-        ? 'code smells'
-        : condition.category === 'Hotspots'
-          ? 'security hotspots'
-          : condition.category === 'Advisories'
-            ? 'dependency advisories'
-            : 'issues';
-  return `${scope} ${severity} ${noun} ≤ ${condition.maxIssues}`;
+  const noun = CATEGORY_NOUNS[condition.category ?? 'All'];
+  return `${scope} ${describeSeverity(condition)} ${noun} ≤ ${condition.maxIssues}`;
 }
 
 export function describeCoverageCondition(condition: CoverageCondition): string {
@@ -241,23 +239,33 @@ export function nextAvailableQualityGateCondition(
   const used = new Set(existing.map(conditionKey));
   const scopes: readonly QualityGateScope[] = ['New', 'Open'];
   const matches: readonly QualityGateSeverityMatch[] = ['AtOrAbove', 'Exact'];
-  for (const scope of scopes) {
-    for (const severity of SEVERITIES) {
-      for (const match of matches) {
-        const candidate: QualityGateCondition = {
+  // Conditions without a category count everything, as before: new ones pick a side.
+  const categories: readonly QualityGateCategory[] = [
+    'Code',
+    'CodeSmells',
+    'Hotspots',
+    'Advisories',
+  ];
+  const candidates = scopes.flatMap((scope) =>
+    SEVERITIES.flatMap((severity) =>
+      matches.flatMap((match) =>
+        categories.map((category): QualityGateCondition => ({
           scope,
           severity,
           match: severity === 'Critical' ? 'AtOrAbove' : match,
           maxIssues: 0,
-        };
-        // Conditions without a category count everything, as before: new ones pick a side.
-        for (const category of ['Code', 'CodeSmells', 'Hotspots', 'Advisories'] as const) {
-          if (!used.has(conditionKey({ ...candidate, category }))) {
-            return { ...candidate, category };
-          }
-        }
-      }
+          category,
+        })),
+      ),
+    ),
+  );
+  return (
+    candidates.find((candidate) => !used.has(conditionKey(candidate))) ?? {
+      scope: 'New',
+      severity: 'Medium',
+      match: 'AtOrAbove',
+      maxIssues: 0,
+      category: 'Code',
     }
-  }
-  return { scope: 'New', severity: 'Medium', match: 'AtOrAbove', maxIssues: 0, category: 'Code' };
+  );
 }
