@@ -17,7 +17,7 @@ public static class RuleCatalog
     /// <summary>Whether a rule id is an ESLint rule's, read from a report rather than run by a plugin.</summary>
     public static bool IsESLintRule(string ruleId) => ruleId.StartsWith(ESLintRulePrefix, StringComparison.Ordinal);
 
-    /// <summary>Starts the rule id of every error or warning of the C# compiler: <c>compiler/</c> and its id, e.g. <c>compiler/CS0168</c> (ADR 0080).</summary>
+    /// <summary>Starts the rule id of every error or warning of the C# compiler: <c>compiler/</c> and its id, e.g. <c>compiler/CS0168</c> (ADR 0081).</summary>
     public const string CompilerRulePrefix = "compiler/";
 
     /// <summary>Whether a rule id is a compiler error or warning, rather than a rule run by a plugin.</summary>

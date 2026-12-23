@@ -9,7 +9,7 @@ namespace Lydius.Analyzers.CSharp.Tests;
 /// <summary>The whole analyzer on a copy of <c>tests/fixtures/csharp/vulnerable-app</c>, loaded with MSBuild.</summary>
 public sealed class CSharpAnalyzerTests : IDisposable
 {
-    /// <summary>An event nothing raises: only reported when the project is restored (ADR 0080).</summary>
+    /// <summary>An event nothing raises: only reported when the project is restored (ADR 0081).</summary>
     private const string CompilerWarning = "compiler/CS0067";
 
     private static readonly (string File, string Rule, Severity Severity)[] Expected =

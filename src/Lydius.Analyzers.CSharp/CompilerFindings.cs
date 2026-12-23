@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Lydius.Analyzers.CSharp;
 
 /// <summary>
-/// Turns the C# compiler's own errors and warnings into code issues (ADR 0080). The rule id is <c>compiler/</c> and the
+/// Turns the C# compiler's own errors and warnings into code issues (ADR 0081). The rule id is <c>compiler/</c> and the
 /// compiler's id (<c>compiler/CS0168</c>); errors are <see cref="Severity.Medium"/> and warnings <see cref="Severity.Low"/>.
 /// What the project configures (<c>NoWarn</c>, <c>WarningsAsErrors</c>, <c>.editorconfig</c>, <c>#pragma warning</c>) applies.
 /// </summary>

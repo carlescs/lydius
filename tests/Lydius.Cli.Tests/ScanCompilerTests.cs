@@ -4,7 +4,7 @@ using Lydius.Core.Findings;
 
 namespace Lydius.Cli.Tests;
 
-/// <summary><c>lydius scan</c> on a C# project the compiler warns about (ADR 0080).</summary>
+/// <summary><c>lydius scan</c> on a C# project the compiler warns about (ADR 0081).</summary>
 public sealed class ScanCompilerTests : IDisposable
 {
     private readonly FakeLydiusServer server = new();

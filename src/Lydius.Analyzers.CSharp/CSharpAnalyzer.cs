@@ -27,7 +27,7 @@ public sealed record CSharpResult(
 /// <summary>Runs C# rules (<see cref="ICSharpRule"/>, shipped in plugins) on a project or solution loaded with Roslyn.</summary>
 /// <param name="rules">The rules to run.</param>
 /// <param name="solutionPath">Solution or project to load, relative to the workspace root. Null to discover.</param>
-/// <param name="compilerDiagnostics">Whether the compiler's errors and warnings are findings too (ADR 0080).</param>
+/// <param name="compilerDiagnostics">Whether the compiler's errors and warnings are findings too (ADR 0081).</param>
 public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? solutionPath = null, bool compilerDiagnostics = true) : IAnalyzer
 {
     /// <summary>A comment containing this, on the finding's first line or the line above, suppresses it.</summary>

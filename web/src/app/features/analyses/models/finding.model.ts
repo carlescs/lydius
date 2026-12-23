@@ -42,7 +42,7 @@ export interface FindingItem {
    * that the listed analysis no longer reports, at the last analysis that did.
    */
   readonly analysisId?: string | null;
-  /** The rule's group (ADR 0051), or "Dependencies", "Secrets", "ESLint" (ADR 0064), "Compiler" (ADR 0080) or "Other" when it has none (ADR 0058). */
+  /** The rule's group (ADR 0051), or "Dependencies", "Secrets", "ESLint" (ADR 0064), "Compiler" (ADR 0081) or "Other" when it has none (ADR 0058). */
   readonly ruleGroup?: string | null;
   /**
    * Set when other findings of the list have the same rule, severity and message: the server keeps them together,

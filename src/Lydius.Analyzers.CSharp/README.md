@@ -7,4 +7,4 @@ from plugins (ADR 0040), the built-in ones from `src/Lydius.Rules.CSharp` (see i
 See `docs/adr/0008-csharp-sast.md` for the host's design.
 
 It also reports the compiler's own errors and warnings as `compiler/<id>` issues (`CompilerFindings`), for projects
-that loaded with everything their build has. See `docs/adr/0080-compiler-diagnostics.md`.
+that loaded with everything their build has. See `docs/adr/0081-compiler-diagnostics.md`.

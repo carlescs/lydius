@@ -5,7 +5,7 @@ using Lydius.Core.Findings;
 
 namespace Lydius.Analyzers.CSharp.Tests;
 
-/// <summary>The compiler's errors and warnings as findings (ADR 0080), on small projects loaded with MSBuild.</summary>
+/// <summary>The compiler's errors and warnings as findings (ADR 0081), on small projects loaded with MSBuild.</summary>
 public sealed class CompilerFindingsTests : IDisposable
 {
     private const string Problems = """

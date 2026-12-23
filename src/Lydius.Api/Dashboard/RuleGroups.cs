@@ -7,7 +7,7 @@ namespace Lydius.Api.Dashboard;
 /// <summary>
 /// The group a finding is listed under when grouping by rule group (ADR 0058): the rule's own group, else a fallback
 /// for dependency advisories ("Dependencies"), secrets ("Secrets"), messages read from ESLint reports ("ESLint"; ADR 0064),
-/// compiler errors and warnings ("Compiler"; ADR 0080) and rules without a group or no longer known ("Other").
+/// compiler errors and warnings ("Compiler"; ADR 0081) and rules without a group or no longer known ("Other").
 /// </summary>
 internal static class RuleGroups
 {
