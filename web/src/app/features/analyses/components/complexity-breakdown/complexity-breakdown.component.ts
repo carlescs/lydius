@@ -194,7 +194,7 @@ export class ComplexityBreakdownComponent {
     const selected = this.selectedLine();
     const chartWidth = Math.max(280, this.width() - 32);
     const ticks = niceTicks(Math.max(b.complexity, b.maximum, 1), 4);
-    const top = ticks[ticks.length - 1];
+    const top = ticks.at(-1)!;
     const endLabel = compactNumber(b.complexity);
     const left = 12 + 7 * Math.max(...ticks.map((t) => compactNumber(t).length));
     const right = Math.max(left + 100, chartWidth - CHART_MARGIN.right - 7 * endLabel.length);
@@ -277,7 +277,7 @@ export class ComplexityBreakdownComponent {
     if (stops.length === 1) {
       line = `M${left},${stops[0].y}H${right}`;
     }
-    const lastX = stops.length === 1 ? right : stops[stops.length - 1].x;
+    const lastX = stops.length === 1 ? right : stops.at(-1)!.x;
     const area = `${line}L${lastX},${bottom}L${stops[0].x},${bottom}Z`;
     const maxY = b.maximum >= 1 ? y(b.maximum) : null;
 
@@ -293,7 +293,7 @@ export class ComplexityBreakdownComponent {
       stops,
       line,
       area,
-      end: stops[stops.length - 1],
+      end: stops.at(-1)!,
       endX: lastX,
       endLabel,
     };

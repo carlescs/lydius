@@ -266,17 +266,17 @@ describe('HomePageComponent', () => {
       })),
     });
     const element = fixture.nativeElement as HTMLElement;
-    expect(rows(element).length).toBe(8);
+    expect(rows(element)).toHaveLength(8);
 
     element
       .querySelector<HTMLButtonElement>('app-dot-pager button[aria-label="Next page"]')!
       .click();
     fixture.detectChanges();
-    expect(rows(element).length).toBe(1);
+    expect(rows(element)).toHaveLength(1);
 
     button(element.querySelector<HTMLElement>('[role=table]')!, 'Code issues').click();
     fixture.detectChanges();
-    expect(rows(element).length).toBe(8);
+    expect(rows(element)).toHaveLength(8);
   });
 
   const feed: VulnerabilityFeedItem[] = [
@@ -320,7 +320,7 @@ describe('HomePageComponent', () => {
       ['Affecting my projects', 'true'],
     ]);
     const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
-    expect(items.length).toBe(1);
+    expect(items).toHaveLength(1);
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[0])).toContain('Prototype pollution in qs');
     expect(text(items[0])).toContain('High');
@@ -349,7 +349,7 @@ describe('HomePageComponent', () => {
       'false',
     ]);
     const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
-    expect(items.length).toBe(2);
+    expect(items).toHaveLength(2);
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[1])).toContain('GHSA-other');
     expect(text(items[1])).toContain('Does not affect your projects.');
@@ -471,7 +471,7 @@ describe('HomePageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const chart = () => element.querySelector('app-line-chart svg')?.getAttribute('aria-label');
 
-    expect(element.querySelectorAll('app-column-chart svg').length).toBe(1);
+    expect(element.querySelectorAll('app-column-chart svg')).toHaveLength(1);
     expect(text(element)).toContain('4 scans in 30 days · 75% passed the gate · 1 failed');
     expect(chart()).toContain('6 open code issues on Fri, Dec 4, 2026');
 
@@ -540,7 +540,7 @@ describe('HomePageComponent', () => {
     expect(text(element.querySelector('[role=alert]'))).toBe(
       'Could not save which projects to show.',
     );
-    expect(rows(element).length).toBe(3);
+    expect(rows(element)).toHaveLength(3);
   });
 
   it('says so when every project is hidden', async () => {
@@ -551,7 +551,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('Every project is hidden.');
-    expect(rows(element).length).toBe(0);
+    expect(rows(element)).toHaveLength(0);
   });
 
   it('links the recent analyses', async () => {

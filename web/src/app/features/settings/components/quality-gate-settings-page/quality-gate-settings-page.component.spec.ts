@@ -92,11 +92,11 @@ describe('QualityGateSettingsPageComponent', () => {
 
     button('Add condition').click();
     await fixture.whenStable();
-    expect(element.querySelectorAll('li[data-condition-index]').length).toBe(2);
+    expect(element.querySelectorAll('li[data-condition-index]')).toHaveLength(2);
 
     button('Discard changes').click();
     await fixture.whenStable();
-    expect(element.querySelectorAll('li[data-condition-index]').length).toBe(1);
+    expect(element.querySelectorAll('li[data-condition-index]')).toHaveLength(1);
     expect(button('Save quality gate').disabled).toBe(true);
 
     button('Restore default').click();

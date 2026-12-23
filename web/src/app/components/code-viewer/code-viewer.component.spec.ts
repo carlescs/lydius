@@ -36,7 +36,7 @@ describe('CodeViewerComponent', () => {
   it('shows the code read-only, with the language picked from the file name', async () => {
     const { editors, element } = await render({ code: 'class A { }', fileName: 'src/Billing.cs' });
 
-    expect(editors.length).toBe(1);
+    expect(editors).toHaveLength(1);
     expect(editors[0].value).toBe('class A { }');
     expect(editors[0].language).toBe('csharp');
     expect(editors[0].options['readOnly']).toBe(true);
@@ -65,7 +65,7 @@ describe('CodeViewerComponent', () => {
     expect(lineNumbers(1)).toBe('98');
     expect(lineNumbers(5)).toBe('102');
     expect(editors[0].options['lineNumbersMinChars']).toBe(4);
-    expect(editors[0].decorations.length).toBe(1);
+    expect(editors[0].decorations).toHaveLength(1);
     expect(editors[0].decorations[0].range).toEqual(
       expect.objectContaining({ startLineNumber: 3, endLineNumber: 4 }),
     );
@@ -84,7 +84,7 @@ describe('CodeViewerComponent', () => {
     });
 
     const inline = editors[0].decorations.filter((d) => d.options['inlineClassName']);
-    expect(inline.length).toBe(2);
+    expect(inline).toHaveLength(2);
     expect(inline[0].options['inlineClassName']).toBe('code-viewer-point');
     expect(inline[1].options['inlineClassName']).toBe('code-viewer-point-active');
 
@@ -141,7 +141,7 @@ describe('CodeViewerComponent', () => {
 
     expect(editors[0].options['glyphMargin']).toBe(true);
     expect(editors[0].options['lineNumbersMinChars']).toBe(4);
-    expect(editors[0].glyphWidgets.length).toBe(2);
+    expect(editors[0].glyphWidgets).toHaveLength(2);
 
     const pills = editors[0].glyphWidgets.map((w) =>
       w.domNode.querySelector('.code-viewer-gutter-badge'),
@@ -162,7 +162,7 @@ describe('CodeViewerComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(editors[0].glyphWidgets.length).toBe(1);
+    expect(editors[0].glyphWidgets).toHaveLength(1);
     const updatedPill = editors[0].glyphWidgets[0].domNode.querySelector(
       '.code-viewer-gutter-badge',
     );
@@ -184,7 +184,7 @@ describe('CodeViewerComponent', () => {
     fixture.detectChanges();
     fixture.destroy();
 
-    expect(editors.length).toBe(1);
+    expect(editors).toHaveLength(1);
     expect(editors[0].value).toBe('two');
     expect(editors[0].language).toBe('json');
     expect(editors[0].decorations).toEqual([]);
@@ -194,7 +194,7 @@ describe('CodeViewerComponent', () => {
   it('shows plain text until Monaco loads, and if it cannot', async () => {
     const { editors, element } = await render({ code: 'var x = 1;' }, { fail: true });
 
-    expect(editors.length).toBe(0);
+    expect(editors).toHaveLength(0);
     expect(element.querySelector('[data-testid="code-fallback"]')?.textContent).toContain(
       'var x = 1;',
     );

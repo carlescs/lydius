@@ -242,7 +242,7 @@ export class FindingPageComponent {
     const page = this.previousPage();
     if (!page || !this.previousList.hasValue()) return null;
     const items = this.previousList.value().items;
-    return items.length ? this.neighbour(items[items.length - 1], page) : null;
+    return items.length ? this.neighbour(items.at(-1)!, page) : null;
   });
 
   protected readonly next = computed<FindingNeighbour | null>(() => {

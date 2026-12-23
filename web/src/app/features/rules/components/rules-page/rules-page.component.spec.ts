@@ -220,7 +220,7 @@ describe('RulesPageComponent', () => {
     await fixture.whenStable();
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(element.querySelectorAll('[data-test="plugins"] li').length).toBe(2);
+    expect(element.querySelectorAll('[data-test="plugins"] li')).toHaveLength(2);
     expect(localStorage.getItem('lydius.rules.pluginsCollapsed')).toBe('false');
 
     toggle.click();
@@ -270,7 +270,7 @@ describe('RulesPageComponent', () => {
       .flush(ruleDefinitions().filter((r) => r.pluginId !== 'lydius.secrets'));
     await fixture.whenStable();
 
-    expect(element.querySelectorAll('[data-test="plugins"] li').length).toBe(1);
+    expect(element.querySelectorAll('[data-test="plugins"] li')).toHaveLength(1);
     expect(element.textContent).not.toContain('Secrets (1)');
   });
 

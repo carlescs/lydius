@@ -242,7 +242,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
     }
     HTMLCanvasElement.prototype.getContext = origGetContext;
     Element.prototype.getBoundingClientRect = origGetBoundingClientRect;
-    document.documentElement.removeAttribute('data-theme');
+    delete document.documentElement.dataset['theme'];
   });
 
   function createComponent(options?: {
@@ -353,7 +353,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
     const fixture = createComponent();
     for (const k of [1, 2, 4, 8]) {
       const drawn = redrawAt(fixture, k);
-      expect(drawn.length).toBe(3);
+      expect(drawn).toHaveLength(3);
       for (const { screenPx } of drawn) {
         expect(screenPx).toBeGreaterThanOrEqual(9);
         expect(screenPx).toBeLessThanOrEqual(13);
@@ -369,10 +369,10 @@ describe('ArchitectureGraphCanvasComponent', () => {
       });
 
     const auto = redrawAt(createComponent(), 1, stack);
-    expect(auto.length).toBe(1);
+    expect(auto).toHaveLength(1);
 
     const all = redrawAt(createComponent({ showAllLabels: true }), 1, stack);
-    expect(all.length).toBe(3);
+    expect(all).toHaveLength(3);
   });
 
   it('shows empty state and no-edges banner when modules and edges are empty', () => {
@@ -433,7 +433,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
       links: unknown[];
     };
     expect(comp.nodes.map((n) => n.id)).toEqual(['App.Core', 'Company.Product.App.Services']);
-    expect(comp.links.length).toBe(1);
+    expect(comp.links).toHaveLength(1);
   });
 
   it('highlights search matches without filtering when filterToMatches is false', () => {
@@ -557,7 +557,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
     vi.advanceTimersByTime(30);
 
     // Trigger MutationObserver via data-theme change
-    document.documentElement.setAttribute('data-theme', 'dark');
+    document.documentElement.dataset['theme'] = 'dark';
     await Promise.resolve();
     vi.advanceTimersByTime(30);
 
@@ -597,7 +597,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
         'App.Api',
         'App.Core',
       ]);
-      expect(comp.links.filter((l) => l.inCycle).length).toBe(2);
+      expect(comp.links.filter((l) => l.inCycle)).toHaveLength(2);
       expect(mockCtx.setLineDash).toHaveBeenCalled();
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('In a dependency cycle');
     });

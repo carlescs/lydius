@@ -132,9 +132,7 @@ export class ProjectListPageComponent {
       const trend = project.mainTrend ?? [];
       const trendValues = trend.map((t) => t.openIssues);
       const trendDelta =
-        trend.length >= 2
-          ? trend[trend.length - 1].openIssues - trend[trend.length - 2].openIssues
-          : undefined;
+        trend.length >= 2 ? trend.at(-1)!.openIssues - trend.at(-2)!.openIssues : undefined;
       return {
         project,
         status,
@@ -265,7 +263,7 @@ export class ProjectListPageComponent {
   protected setSearch(q: string): void {
     const trimmed = q.trim();
     void this.router.navigate([], {
-      queryParams: { q: trimmed ? trimmed : null },
+      queryParams: { q: trimmed || null },
       queryParamsHandling: 'merge',
     });
   }
@@ -285,7 +283,7 @@ export class ProjectListPageComponent {
   protected trendSummary(row: ProjectRow): string {
     const { trend } = row;
     if (trend.length === 0) return `No main trend for ${row.project.name}`;
-    const latest = trend[trend.length - 1].openIssues;
+    const latest = trend.at(-1)!.openIssues;
     const first = trend[0].openIssues;
     return `${row.project.name}: ${latest} open issues across last ${trend.length} main analyses (from ${first} to ${latest})`;
   }

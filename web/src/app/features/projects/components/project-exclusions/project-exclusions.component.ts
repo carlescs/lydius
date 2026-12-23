@@ -30,7 +30,7 @@ export function exclusionsError(patterns: readonly string[]): string | null {
   if (patterns.length > MAX_EXCLUSION_PATTERNS) {
     return `At most ${MAX_EXCLUSION_PATTERNS} patterns.`;
   }
-  const outside = patterns.find((p) => p.replace(/\\/g, '/').split('/').includes('..'));
+  const outside = patterns.find((p) => p.replaceAll('\\', '/').split('/').includes('..'));
   return outside ? `“${outside}” points outside the repository.` : null;
 }
 

@@ -16,7 +16,7 @@ describe('ThemeService', () => {
     return service;
   }
 
-  const shown = () => document.documentElement.getAttribute('data-theme');
+  const shown = () => document.documentElement.dataset['theme'];
 
   /** The device switches between light and dark. */
   function setSystemDark(dark: boolean): void {
@@ -27,7 +27,7 @@ describe('ThemeService', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    document.documentElement.removeAttribute('data-theme');
+    delete document.documentElement.dataset['theme'];
     systemDark = false;
     listeners = [];
     vi.stubGlobal('matchMedia', (query: string) => ({

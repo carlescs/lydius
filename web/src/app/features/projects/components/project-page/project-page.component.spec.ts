@@ -380,7 +380,7 @@ describe('ProjectPageComponent', () => {
       ['0', '2', '0', '0', '0', '2'],
       ['1', '2', '0', '0', '0', '3'],
     ]);
-    expect(element.querySelectorAll('app-column-chart path').length).toBe(3);
+    expect(element.querySelectorAll('app-column-chart path')).toHaveLength(3);
   });
 
   it('leaves the chart out until a branch has two analyses', async () => {
@@ -501,6 +501,6 @@ describe('ProjectPageComponent', () => {
 
     element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     TestBed.tick();
-    expect(http.match((r) => r.url === '/api/projects/p1').length).toBe(1);
+    expect(http.match((r) => r.url === '/api/projects/p1')).toHaveLength(1);
   });
 });

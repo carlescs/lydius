@@ -20,7 +20,7 @@ internal static class Code
     public static IEnumerable<JavaNode> Values(JavaNode identifier)
     {
         var name = identifier.Text;
-        var scope = (JavaNode?)EnclosingMethod(identifier) ?? EnclosingType(identifier);
+        var scope = EnclosingMethod(identifier) ?? EnclosingType(identifier);
         if (scope is null)
         {
             yield break;

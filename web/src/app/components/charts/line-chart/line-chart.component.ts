@@ -64,8 +64,8 @@ export class LineChartComponent {
         )
       : niceTicks(Math.max(max, ...values));
     const floor = ticks[0];
-    const top = ticks[ticks.length - 1];
-    const last = data.length > 0 ? format(data[data.length - 1].value) : '';
+    const top = ticks.at(-1)!;
+    const last = data.length > 0 ? format(data.at(-1)!.value) : '';
     const left = 12 + 7 * Math.max(...ticks.map((t) => format(t).length));
     // Room on the right for the label at the end of the line.
     const right = width - 12 - 7 * last.length;
@@ -77,9 +77,7 @@ export class LineChartComponent {
     const points = data.map((d, i) => ({ datum: d, x: x(i), y: y(d.value) }));
     const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join('');
     const area =
-      points.length > 0
-        ? `${line}L${points[points.length - 1].x},${bottom}L${points[0].x},${bottom}Z`
-        : '';
+      points.length > 0 ? `${line}L${points.at(-1)!.x},${bottom}L${points[0].x},${bottom}Z` : '';
     const every = Math.ceil(data.length / Math.max(2, Math.floor((right - left) / 72)));
     return {
       left,
@@ -93,7 +91,7 @@ export class LineChartComponent {
       labels: points.filter((_, i) => (data.length - 1 - i) % every === 0),
       line,
       area,
-      end: points[points.length - 1],
+      end: points.at(-1)!,
       endLabel: last,
     };
   });
@@ -108,7 +106,7 @@ export class LineChartComponent {
   protected readonly summary = computed(() => {
     const data = this.data();
     if (data.length === 0) return `${this.label()}: no data.`;
-    const lastPoint = data[data.length - 1];
+    const lastPoint = data.at(-1)!;
     const format = this.formatValue();
     return `${this.label()}: ${format(lastPoint.value)} ${this.valueLabel()} on ${lastPoint.title}, ${format(data[0].value)} on ${data[0].title}. The table below lists every value.`;
   });

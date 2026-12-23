@@ -47,9 +47,9 @@ describe('ManageProjectsPageComponent', () => {
     const element = await render([project(), project({ id: 'p2', name: 'beta' })]);
 
     const rows = element.querySelectorAll('tbody tr');
-    expect(rows.length).toBe(2);
+    expect(rows).toHaveLength(2);
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/settings/projects/p1');
-    expect(rows[1].querySelectorAll('a').length).toBe(1);
+    expect(rows[1].querySelectorAll('a')).toHaveLength(1);
     expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/settings/projects/p2');
   });
 

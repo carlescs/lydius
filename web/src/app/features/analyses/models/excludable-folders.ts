@@ -19,7 +19,7 @@ export function excludableFolders(
 ): ExcludableFolder[] {
   const counts = new Map<string, number>();
   for (const { path, count } of files) {
-    const segments = path.replace(/\\/g, '/').split('/').slice(0, -1);
+    const segments = path.replaceAll('\\', '/').split('/').slice(0, -1);
     for (let depth = 1; depth <= Math.min(MAX_DEPTH, segments.length); depth++) {
       const folder = segments.slice(0, depth).join('/') + '/';
       counts.set(folder, (counts.get(folder) ?? 0) + count);
@@ -28,7 +28,7 @@ export function excludableFolders(
 
   const covered = (folder: string) =>
     excluded.some((pattern) => {
-      const p = pattern.replace(/\\/g, '/').replace(/\*\*$/, '').replace(/\/?$/, '/');
+      const p = pattern.replaceAll('\\', '/').replace(/\*\*$/, '').replace(/\/?$/, '/');
       return folder.toLowerCase().startsWith(p.toLowerCase());
     });
   const parentOf = (folder: string) => {

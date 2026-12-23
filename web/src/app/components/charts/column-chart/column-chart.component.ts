@@ -60,7 +60,7 @@ export class ColumnChartComponent {
 
     const totals = data.map((d) => series.reduce((sum, s) => sum + (d.values[s.key] ?? 0), 0));
     const ticks = niceTicks(Math.max(0, ...totals));
-    const top = ticks[ticks.length - 1];
+    const top = ticks.at(-1)!;
     const left = 12 + 7 * Math.max(...ticks.map((t) => compactNumber(t).length));
     const plotWidth = Math.max(1, width - left - MARGIN.right);
     const bottom = height - MARGIN.bottom;
@@ -120,7 +120,7 @@ export class ColumnChartComponent {
   protected readonly summary = computed(() => {
     const data = this.data();
     if (data.length === 0) return `${this.label()}: no data.`;
-    return `${this.label()}: ${data.length} columns, from ${data[0].title} to ${data[data.length - 1].title}. The table below lists every value.`;
+    return `${this.label()}: ${data.length} columns, from ${data[0].title} to ${data.at(-1)!.title}. The table below lists every value.`;
   });
 
   protected onPointerMove(event: PointerEvent, svg: Element): void {

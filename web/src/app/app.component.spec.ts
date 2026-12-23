@@ -112,7 +112,7 @@ describe('AppComponent', () => {
     TestBed.tick();
 
     const dialogs = document.querySelectorAll('.cdk-dialog-container');
-    expect(dialogs.length).toBe(1);
+    expect(dialogs).toHaveLength(1);
     expect(dialogs[0].textContent).toContain('Keyboard shortcuts');
     expect(dialogs[0].textContent).toContain('Show these shortcuts');
     // No page here offers j/k, so the dialog leaves them out.

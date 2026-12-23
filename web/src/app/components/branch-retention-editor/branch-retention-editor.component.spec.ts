@@ -38,7 +38,7 @@ describe('BranchRetentionEditorComponent', () => {
   });
 
   it('adds, edits, reorders and removes rules', async () => {
-    expect(element.querySelectorAll('li[data-rule-index]').length).toBe(2);
+    expect(element.querySelectorAll('li[data-rule-index]')).toHaveLength(2);
 
     [...element.querySelectorAll('button')]
       .find((b) => b.textContent?.includes('Add rule'))!

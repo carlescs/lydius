@@ -190,6 +190,6 @@ describe('IssuesPageComponent', () => {
 
     element.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     TestBed.tick();
-    expect(http.match((r) => r.url === '/api/projects/p1').length).toBe(1);
+    expect(http.match((r) => r.url === '/api/projects/p1')).toHaveLength(1);
   });
 });

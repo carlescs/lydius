@@ -14,6 +14,6 @@ describe('ToastOutletComponent', () => {
 
     element.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
     await fixture.whenStable();
-    expect(element.querySelectorAll('[data-testid="toast"]').length).toBe(0);
+    expect(element.querySelectorAll('[data-testid="toast"]')).toHaveLength(0);
   });
 });

@@ -57,8 +57,8 @@ describe('ArchitectureMainSequenceComponent', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelectorAll('circle.ms-bubble').length).toBe(3);
-    expect(el.querySelectorAll('circle.ms-ring').length).toBe(2);
+    expect(el.querySelectorAll('circle.ms-bubble')).toHaveLength(3);
+    expect(el.querySelectorAll('circle.ms-ring')).toHaveLength(2);
     const labels = [...el.querySelectorAll('text.ms-label')].map((t) => t.textContent);
     expect(labels).toEqual(['App.Core', 'app/web']);
     expect(el.textContent).toContain('C#');

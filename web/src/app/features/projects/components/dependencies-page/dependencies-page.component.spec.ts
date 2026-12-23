@@ -206,7 +206,7 @@ describe('DependenciesPageComponent', () => {
     const fixture = await render({ view: 'tree' });
 
     const trees = element(fixture).querySelectorAll('[role=tree]');
-    expect(trees.length).toBe(2);
+    expect(trees).toHaveLength(2);
     expect(element(fixture).textContent).not.toContain('older CLI');
   });
 
@@ -232,8 +232,8 @@ describe('DependenciesPageComponent', () => {
 
     fixture.componentRef.setInput('view', 'graph');
     fixture.detectChanges();
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(4);
-    expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(1);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(4);
+    expect(element(fixture).querySelectorAll('line.graph-link')).toHaveLength(1);
     expect(element(fixture).textContent).not.toContain('older CLI');
   });
 
@@ -341,8 +341,8 @@ describe('DependenciesPageComponent', () => {
     const fixture = await render({ view: 'graph' });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    expect(element(fixture).querySelectorAll('[role="toolbar"]').length).toBe(1);
-    expect(element(fixture).querySelectorAll('input[type="search"]').length).toBe(1);
+    expect(element(fixture).querySelectorAll('[role="toolbar"]')).toHaveLength(1);
+    expect(element(fixture).querySelectorAll('input[type="search"]')).toHaveLength(1);
 
     const search = element(fixture).querySelector<HTMLInputElement>('input[type="search"]')!;
     search.value = 'mkdirp';
@@ -355,7 +355,7 @@ describe('DependenciesPageComponent', () => {
       replaceUrl: true,
     });
     // Without Filter enabled, all 4 nodes stay visible and match count is shown in the unified toolbar.
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(4);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(4);
     expect(element(fixture).textContent).toContain('1 match');
 
     const buttonByText = (text: string) =>
@@ -369,11 +369,11 @@ describe('DependenciesPageComponent', () => {
     fixture.detectChanges();
     expect(filterBtn.getAttribute('aria-pressed')).toBe('true');
     expect(depsBtn.disabled).toBe(false);
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(1);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(1);
 
     depsBtn.click();
     fixture.detectChanges();
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(2);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(2);
 
     const labelsBtn = buttonByText('Labels');
     expect(labelsBtn.getAttribute('aria-pressed')).toBe('false');
@@ -383,7 +383,7 @@ describe('DependenciesPageComponent', () => {
 
     element(fixture).querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click();
     fixture.detectChanges();
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(4);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(4);
   });
 
   it('keeps ecosystem, manifest, and branch selectors available in fullscreen graph mode', async () => {
