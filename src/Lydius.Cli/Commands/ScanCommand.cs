@@ -134,6 +134,11 @@ internal static class ScanCommand
             Description = "Don't look for ESLint reports or read them.",
         };
 
+        var noCompilerOption = new Option<bool>("--no-compiler")
+        {
+            Description = "Don't report the C# compiler's errors and warnings as issues.",
+        };
+
         var trivyOption = new Option<string[]>("--trivy")
         {
             Description = "Trivy report (trivy image --format json) or glob relative to --path (repeatable); its vulnerabilities become dependency advisories. "
@@ -153,7 +158,7 @@ internal static class ScanCommand
                 pathOption, serverOptions.Server, serverOptions.Token, branchOption, commitOption, mergeRequestOption, targetBranchOption,
                 mergeRequestTitleOption, mergeRequestUrlOption,
                 excludeOption, solutionOption, pluginsOption, coverageOption, noCoverageOption, eslintOption, noESLintOption,
-                trivyOption, noTrivyOption,
+                trivyOption, noTrivyOption, noCompilerOption,
                 noGitHubOption, noGitLabOption, noAzureDevOpsOption, noSnippetsOption,
             },
         };
@@ -163,7 +168,7 @@ internal static class ScanCommand
 
         var scanOptions = new ScanOptions(
             pathOption, serverOptions, revisionOptions, excludeOption, noESLintOption, eslintOption, noTrivyOption, trivyOption,
-            pluginsOption, solutionOption, noSnippetsOption, coverageOption, noCoverageOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption);
+            pluginsOption, solutionOption, noCompilerOption, noSnippetsOption, coverageOption, noCoverageOption, noGitHubOption, noGitLabOption, noAzureDevOpsOption);
         SetScanAction(environment, command, scanOptions);
 
         return command;
@@ -248,8 +253,9 @@ internal static class ScanCommand
                 catalog,
                 projectRules,
                 parseResult.GetValue(options.Solution),
-                eslintReports,
-                trivyReports,
+                CompilerDiagnostics: !parseResult.GetValue(options.NoCompiler),
+                ESLintReports: eslintReports,
+                TrivyReports: trivyReports,
                 CollectSnippets: !parseResult.GetValue(options.NoSnippets)),
             ct);
 
@@ -298,6 +304,7 @@ internal static class ScanCommand
         Option<string[]> Trivy,
         Option<DirectoryInfo?> Plugins,
         Option<string?> Solution,
+        Option<bool> NoCompiler,
         Option<bool> NoSnippets,
         Option<string[]> Coverage,
         Option<bool> NoCoverage,
@@ -513,6 +520,7 @@ internal static class ScanCommand
         PluginCatalog Catalog,
         ProjectRulesResponse ProjectRules,
         string? Solution,
+        bool CompilerDiagnostics,
         IReadOnlyList<string> ESLintReports,
         IReadOnlyList<string> TrivyReports,
         bool CollectSnippets);
@@ -527,7 +535,7 @@ internal static class ScanCommand
         IReadOnlyDictionary<Finding, CodeSnippet> Snippets,
         UploadedArchitectureMetrics? ArchitectureMetrics)> AnalyzeAsync(ScanContext context, AnalysisInputs inputs, CancellationToken ct)
     {
-        var (options, catalog, projectRules, solution, eslintReports, trivyReports, collectSnippets) = inputs;
+        var (options, catalog, projectRules, solution, compilerDiagnostics, eslintReports, trivyReports, collectSnippets) = inputs;
         var (workspace, lydius, output, error) = (context.Workspace, context.Server, context.Output, context.Error);
         var disabled = projectRules.DisabledRules.ToHashSet(StringComparer.Ordinal);
         using var plugins = LoadedPlugins.Load(catalog);
@@ -545,7 +553,7 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, secrets.Problems);
         ScanReport.WriteSecretsScan(output, secrets);
 
-        var csharp = await new CSharpAnalyzer(CreateEnabled<ICSharpRule>(), solution).ScanAsync(workspace, options, ct);
+        var csharp = await new CSharpAnalyzer(CreateEnabled<ICSharpRule>(), solution, compilerDiagnostics).ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, csharp.Problems);
         ScanReport.WriteCSharpScan(output, csharp);
 

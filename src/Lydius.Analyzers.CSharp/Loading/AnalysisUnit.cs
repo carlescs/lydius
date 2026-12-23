@@ -3,7 +3,11 @@ using Microsoft.CodeAnalysis;
 namespace Lydius.Analyzers.CSharp.Loading;
 
 /// <summary>Source files to analyze, with the compilation that gives them meaning.</summary>
-internal sealed record AnalysisUnit(Compilation Compilation, IReadOnlyList<SyntaxTree> Trees);
+/// <param name="IsComplete">
+/// Whether the compilation has everything the build has (packages, project references, source generators), so what the
+/// compiler says about it is what the build says.
+/// </param>
+internal sealed record AnalysisUnit(Compilation Compilation, IReadOnlyList<SyntaxTree> Trees, bool IsComplete = false);
 
 /// <summary>How the C# code was loaded.</summary>
 public enum LoadMode

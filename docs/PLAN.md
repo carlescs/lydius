@@ -21,6 +21,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - Java SAST using tree-sitter, starting with 10 rules (see M11), now 517.
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 71 HTML and 50 CSS.
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
+- The C# compiler's errors and warnings, tracked as code issues (see M5).
 - ESLint results read from the reports the build writes, tracked as code issues (see M8).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
 - Angular dashboard: projects, analyses, findings list with filters.
@@ -185,6 +186,7 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Rule: `lock (this)` and `Monitor.Enter(this)`, which let code outside the class take the same lock (ADR 0075)
 - [x] Reliability and security rules covering most of SonarQube's C# bug and vulnerability rules: identical operands and branches, broken loops, ignored results, unsafe locks, invalid format strings and regexes, weak TLS, keys, password hashing and IVs, clear-text protocols and more; the mapping and remaining gaps are in `docs/sonarqube-csharp-rules.md` (ADR 0076)
 - [x] The rest of SonarQube's rules for C#, JavaScript, TypeScript, Java, HTML and CSS that one file can decide: bugs, vulnerabilities, hotspots and code smells, with those about style, names and sizes off by default; `docs/sonarqube-*-rules.md` list every rule covered, and why the others are left out (ADR 0079)
+- [x] The C# compiler's errors and warnings as `compiler/<id>` code issues, from the compilation the scan already has; errors Medium, warnings Low; only for projects loaded with everything their build has (ADR 0080)
 - [ ] Rules that need data flow (always-true conditions, values never read, resources not closed on every path) for Java and TypeScript, or types from other files
 
 ### M6 — GitHub integration

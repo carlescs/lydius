@@ -9,6 +9,7 @@ using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Core.Rules;
 using Lydius.Plugins;
 
 namespace Lydius.Cli.Output;
@@ -42,6 +43,12 @@ internal static class ScanReport
         output.WriteLine(
             $"Analyzed {result.FileCount} C# file(s), {how}"
             + (result.Allowed > 0 ? $" ({result.Allowed} finding(s) allowed by {CSharpAnalyzer.AllowMarker})." : "."));
+
+        var compiler = result.Findings.Count(f => RuleCatalog.IsCompilerRule(f.RuleId));
+        if (compiler > 0)
+        {
+            output.WriteLine($"The C# compiler reported {compiler} error(s) and warning(s).");
+        }
     }
 
     public static void WriteTypeScriptScan(TextWriter output, TypeScriptResult result)

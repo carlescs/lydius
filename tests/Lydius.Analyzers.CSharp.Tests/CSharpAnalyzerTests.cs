@@ -9,6 +9,9 @@ namespace Lydius.Analyzers.CSharp.Tests;
 /// <summary>The whole analyzer on a copy of <c>tests/fixtures/csharp/vulnerable-app</c>, loaded with MSBuild.</summary>
 public sealed class CSharpAnalyzerTests : IDisposable
 {
+    /// <summary>An event nothing raises: only reported when the project is restored (ADR 0080).</summary>
+    private const string CompilerWarning = "compiler/CS0067";
+
     private static readonly (string File, string Rule, Severity Severity)[] Expected =
     [
         ("Async/Disposal.cs", "csharp/disposed-object-returned", Severity.Medium),
@@ -25,6 +28,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         ("Data/Expressions.cs", "csharp/code-injection", Severity.High),
         ("Data/OrderRepository.cs", "csharp/sql-injection", Severity.High),
         ("Data/OrderRepository.cs", "csharp/sql-injection", Severity.High),
+        ("Jobs/Notifications.cs", CompilerWarning, Severity.Low),
         ("Jobs/Notifications.cs", "csharp/async-void", Severity.Medium),
         ("Jobs/Notifications.cs", "csharp/async-void", Severity.Medium),
         ("Legacy/SessionStore.cs", "csharp/binary-formatter", Severity.Critical),
@@ -67,6 +71,8 @@ public sealed class CSharpAnalyzerTests : IDisposable
         ("Xml/Import.cs", "csharp/xxe", Severity.Medium),
     ];
 
+    private static readonly int ExpectedWithoutCompiler = Expected.Count(e => e.Rule != CompilerWarning);
+
     private readonly string root = Directory.CreateTempSubdirectory("lydius-csharp-").FullName;
 
     [Fact]
@@ -95,7 +101,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         var result = await ScanAsync();
 
         Assert.Equal(LoadMode.MSBuild, result.Mode);
-        Assert.Equal(Expected.Length, result.Findings.Count);
+        Assert.Equal(ExpectedWithoutCompiler, result.Findings.Count);
         Assert.Contains(result.Problems, p => p.Contains("VulnerableApp.csproj is not restored", StringComparison.Ordinal));
     }
 
@@ -129,7 +135,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         var result = await new CSharpAnalyzer(TestRules.All, "other/Moved.slnx").ScanAsync(new Workspace(root), AnalyzerOptions.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal((LoadMode.MSBuild, 1), (result.Mode, result.ProjectCount));
-        Assert.Equal(Expected.Length, result.Findings.Count);
+        Assert.Equal(ExpectedWithoutCompiler, result.Findings.Count);
     }
 
     [Fact]
@@ -143,7 +149,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
 
         Assert.Equal(LoadMode.SourceOnly, result.Mode);
         Assert.NotEmpty(result.Problems);
-        Assert.Equal(Expected.Select(e => e.Rule).Order(), result.Findings.Select(f => f.RuleId).Order());
+        Assert.Equal(Expected.Select(e => e.Rule).Where(r => r != CompilerWarning).Order(), result.Findings.Select(f => f.RuleId).Order());
     }
 
     [Fact]
@@ -157,7 +163,7 @@ public sealed class CSharpAnalyzerTests : IDisposable
         var result = await ScanAsync();
 
         Assert.Equal((LoadMode.MSBuild, 1), (result.Mode, result.ProjectCount));
-        Assert.Equal(Expected.Length + 1, result.Findings.Count);
+        Assert.Equal(ExpectedWithoutCompiler + 1, result.Findings.Count);
         Assert.Contains(result.Findings, f => f.Location.FilePath == "tools/Tool.cs" && f.RuleId == "csharp/weak-hash");
         Assert.Contains(result.Problems, p => p.Contains("belong to no loaded project", StringComparison.Ordinal));
     }

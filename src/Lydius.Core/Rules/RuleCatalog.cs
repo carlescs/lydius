@@ -17,6 +17,12 @@ public static class RuleCatalog
     /// <summary>Whether a rule id is an ESLint rule's, read from a report rather than run by a plugin.</summary>
     public static bool IsESLintRule(string ruleId) => ruleId.StartsWith(ESLintRulePrefix, StringComparison.Ordinal);
 
+    /// <summary>Starts the rule id of every error or warning of the C# compiler: <c>compiler/</c> and its id, e.g. <c>compiler/CS0168</c> (ADR 0080).</summary>
+    public const string CompilerRulePrefix = "compiler/";
+
+    /// <summary>Whether a rule id is a compiler error or warning, rather than a rule run by a plugin.</summary>
+    public static bool IsCompilerRule(string ruleId) => ruleId.StartsWith(CompilerRulePrefix, StringComparison.Ordinal);
+
     /// <summary>The catalog id that turns a finding on or off: its rule id, or <see cref="VulnerableDependencyId"/> for advisories.</summary>
     public static string CatalogIdFor(FindingKind kind, string ruleId) => kind == FindingKind.Sca ? VulnerableDependencyId : ruleId;
 

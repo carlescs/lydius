@@ -27,7 +27,8 @@ public sealed record CSharpResult(
 /// <summary>Runs C# rules (<see cref="ICSharpRule"/>, shipped in plugins) on a project or solution loaded with Roslyn.</summary>
 /// <param name="rules">The rules to run.</param>
 /// <param name="solutionPath">Solution or project to load, relative to the workspace root. Null to discover.</param>
-public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? solutionPath = null) : IAnalyzer
+/// <param name="compilerDiagnostics">Whether the compiler's errors and warnings are findings too (ADR 0080).</param>
+public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? solutionPath = null, bool compilerDiagnostics = true) : IAnalyzer
 {
     /// <summary>A comment containing this, on the finding's first line or the line above, suppresses it.</summary>
     public const string AllowMarker = "lydius:allow";
@@ -56,7 +57,7 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
         var files = 0;
         var allowed = 0;
 
-        foreach (var (unit, tree) in loaded.Units.SelectMany(u => u.Trees.Select(t => (u, t))))
+        foreach (var (unit, tree, diagnostics) in loaded.Units.SelectMany(u => WithDiagnostics(u, ct)))
         {
             ct.ThrowIfCancellationRequested();
             var root = await tree.GetRootAsync(ct);
@@ -67,7 +68,14 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
 
             files++;
             var text = await tree.GetTextAsync(ct);
-            var unique = Analyze(workspace.GetRelativePath(tree.FilePath), root, unit.Compilation.GetSemanticModel(tree), ct)
+            var path = workspace.GetRelativePath(tree.FilePath);
+            var model = unit.Compilation.GetSemanticModel(tree);
+            var fromRules = Analyze(path, root, model, ct).ToList();
+            var fromCompiler = diagnostics
+                .Select(d => (Diagnostic: d, Node: root.FindNode(d.Location.SourceSpan)))
+                .Where(d => !CompilerFindings.IsReportedBy(fromRules, d.Diagnostic, d.Node))
+                .Select(d => CompilerFindings.ToFinding(d.Diagnostic, path, EnclosingSymbol(d.Node, model, ct), ct));
+            var unique = fromRules.Concat(fromCompiler)
                 .Where(f => fingerprints.Add(f.Fingerprint.Value));
             foreach (var finding in unique)
             {
@@ -92,6 +100,13 @@ public sealed class CSharpAnalyzer(IReadOnlyList<ICSharpRule> rules, string? sol
             allowed,
             loaded.Problems,
             archMetrics);
+    }
+
+    /// <summary>The files of a unit, each with the compiler's errors and warnings in it when they are wanted and can be trusted.</summary>
+    private IEnumerable<(AnalysisUnit Unit, SyntaxTree Tree, IEnumerable<Diagnostic> Diagnostics)> WithDiagnostics(AnalysisUnit unit, CancellationToken ct)
+    {
+        var diagnostics = compilerDiagnostics && unit.IsComplete ? CompilerFindings.Of(unit.Compilation, ct) : null;
+        return unit.Trees.Select(t => (unit, t, diagnostics?[t] ?? []));
     }
 
     /// <summary>Runs the rules on one file. <paramref name="path"/> is relative to the workspace root.</summary>

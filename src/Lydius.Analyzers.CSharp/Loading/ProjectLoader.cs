@@ -1,6 +1,8 @@
 using Lydius.Core.Analysis;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.MSBuild;
+using AnalyzerOptions = Lydius.Core.Analysis.AnalyzerOptions;
 using Workspace = Lydius.Core.Analysis.Workspace;
 
 namespace Lydius.Analyzers.CSharp.Loading;
@@ -108,12 +110,21 @@ internal static class ProjectLoader
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var units = new List<AnalysisUnit>();
+        var brokenGenerators = new HashSet<string>(StringComparer.Ordinal);
         foreach (var project in projects.Values.OrderBy(p => p.FilePath, StringComparer.Ordinal))
         {
             ct.ThrowIfCancellationRequested();
+            var isComplete = true;
             if (project.FilePath is { } projectFile && !IsRestored(projectFile))
             {
+                isComplete = false;
                 problems.Add($"{workspace.GetRelativePath(projectFile)} is not restored: types from its NuGet packages are matched by name only. Run `dotnet restore` before `lydius scan`.");
+            }
+
+            if (isComplete && WhyIncomplete(project, brokenGenerators) is { } reason)
+            {
+                isComplete = false;
+                problems.Add($"{project.Name}: {reason}, so compiler errors and warnings are not reported for it.");
             }
 
             var compilation = await project.GetCompilationAsync(ct);
@@ -127,12 +138,47 @@ internal static class ProjectLoader
                 .ToList();
             if (trees.Count > 0)
             {
-                units.Add(new AnalysisUnit(compilation, trees));
+                units.Add(new AnalysisUnit(compilation, trees, isComplete));
             }
         }
 
         AddOrphans(workspace, sources, seen, projects.Values, units, problems, ct);
         return new LoadResult(LoadMode.MSBuild, units, projects.Count, problems);
+    }
+
+    /// <summary>
+    /// What a restored project lacks here that its build has, null when nothing: without it the compiler would report
+    /// errors the build does not have.
+    /// </summary>
+    /// <param name="brokenGenerators">Paths of the generator assemblies that could not be loaded so far; projects share them.</param>
+    private static string? WhyIncomplete(Project project, HashSet<string> brokenGenerators)
+    {
+        if (project.AllProjectReferences.Any(r => project.Solution.GetProject(r.ProjectId) is not { DocumentIds.Count: > 0 }))
+        {
+            return "a project it references could not be loaded";
+        }
+
+        foreach (var reference in project.AnalyzerReferences.OfType<AnalyzerFileReference>())
+        {
+            void OnFailed(object? sender, AnalyzerLoadFailureEventArgs e)
+            {
+                if (e.ErrorCode != AnalyzerLoadFailureEventArgs.FailureErrorCode.NoAnalyzers)
+                {
+                    brokenGenerators.Add(reference.FullPath);
+                }
+            }
+
+            // A reference says only once, the first time it is asked, that it could not be loaded.
+            reference.AnalyzerLoadFailed += OnFailed;
+            reference.GetGenerators(LanguageNames.CSharp);
+            reference.AnalyzerLoadFailed -= OnFailed;
+            if (brokenGenerators.Contains(reference.FullPath))
+            {
+                return $"the source generators in {Path.GetFileName(reference.FullPath)} could not be loaded";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
