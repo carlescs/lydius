@@ -302,6 +302,19 @@ public sealed class DashboardTests(LydiusTestServer server) : IClassFixture<Lydi
     }
 
     [Fact]
+    public async Task Compiler_errors_and_warnings_are_kept_and_grouped_as_compiler()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var analysisId = (await UploadAsync(token, "main", "c5c5c5c",
+            Finding("compiler/CS0618", Severity.Low, FindingKind.Sast),
+            Finding("csharp/x", Severity.Low, FindingKind.Sast))).AnalysisId;
+
+        var byGroup = await GetFindingsAsync(analysisId, "?groupBy=ruleGroup&group=Compiler");
+
+        Assert.Equal(("compiler/CS0618", "Compiler"), (Assert.Single(byGroup.Items).RuleId, byGroup.Items[0].RuleGroup));
+    }
+
+    [Fact]
     public async Task Grouped_findings_list_every_group_over_the_whole_result_and_open_one_group_at_a_time()
     {
         var (_, token) = await server.CreateProjectAsync();
