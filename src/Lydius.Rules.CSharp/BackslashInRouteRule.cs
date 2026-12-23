@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Findings;
 using Lydius.Plugins;
@@ -29,5 +30,5 @@ public sealed class BackslashInRouteRule : CSharpNodeRule<AttributeSyntax>
             : null;
 
     /// <summary>Regular expression constraints may hold backslashes: <c>{id:regex(^\\d+$)}</c>.</summary>
-    private static string RemoveConstraints(string route) => System.Text.RegularExpressions.Regex.Replace(route, @"\{.*\}", string.Empty, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+    private static string RemoveConstraints(string route) => Regex.Replace(route, @"\{.*\}", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(1));
 }

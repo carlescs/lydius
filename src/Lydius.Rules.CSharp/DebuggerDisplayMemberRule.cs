@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Findings;
 using Lydius.Plugins;
@@ -37,7 +38,7 @@ public sealed class DebuggerDisplayMemberRule : CSharpNodeRule<AttributeSyntax>
             }
         }
 
-        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(text.Token.ValueText, @"\{(\w+)(,\w+)?\}", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
+        foreach (Match match in Regex.Matches(text.Token.ValueText, @"\{(\w+)(,\w+)?\}", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             var name = match.Groups[1].Value;
             if (name != "this" && !Members(symbol).Contains(name, StringComparer.Ordinal))

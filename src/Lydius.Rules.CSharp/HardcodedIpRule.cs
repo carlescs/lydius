@@ -1,3 +1,4 @@
+using System.Globalization;
 using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Findings;
 using Lydius.Plugins;
@@ -31,7 +32,7 @@ public sealed class HardcodedIpRule : CSharpNodeRule<LiteralExpressionSyntax>
     private static bool IsAddress(string text)
     {
         var parts = text.Split('.');
-        return parts.Length == 4 && parts.All(p => p.Length is > 0 and < 4 && p.All(char.IsAsciiDigit) && int.Parse(p, System.Globalization.CultureInfo.InvariantCulture) < 256)
+        return parts.Length == 4 && parts.All(p => p.Length is > 0 and < 4 && p.All(char.IsAsciiDigit) && int.Parse(p, CultureInfo.InvariantCulture) < 256)
             && parts[0] is not ("0" or "127" or "255" or "1" or "2") && text is not ("8.8.8.8" or "8.8.4.4" or "169.254.169.254")
             && !text.StartsWith("192.0.2.", StringComparison.Ordinal) && !text.StartsWith("198.51.100.", StringComparison.Ordinal) && !text.StartsWith("203.0.113.", StringComparison.Ordinal);
     }
