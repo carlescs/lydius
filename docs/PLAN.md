@@ -16,10 +16,10 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - CLI `lydius scan` that runs in CI, uploads results, and exits non-zero when the quality gate fails.
 - SCA for **NuGet** (`packages.lock.json`, or `obj/project.assets.json` after a restore), **npm** (`package-lock.json`) and **Maven** (`dependency-tree.txt` from `mvn dependency:tree`, else `pom.xml`; `gradle.lockfile`), matched against OSV advisories (see M11).
 - Secrets detection (regex rules + entropy check).
-- C# SAST using Roslyn, starting with 5 rules (see M5), now 95.
-- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 20.
-- Java SAST using tree-sitter, starting with 10 rules (see M11).
-- HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 21 HTML and 7 CSS.
+- C# SAST using Roslyn, starting with 5 rules (see M5), now 371.
+- TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 440.
+- Java SAST using tree-sitter, starting with 10 rules (see M11), now 517.
+- HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 71 HTML and 50 CSS.
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
 - ESLint results read from the reports the build writes, tracked as code issues (see M8).
 - Server API with PostgreSQL storage, issue tracking by fingerprint, quality gate "no new critical or high issues".
@@ -183,7 +183,9 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [x] Separate cyclomatic (`csharp/cyclomatic-complexity`) and cognitive (`csharp/cognitive-complexity`) complexity rules, each with its own per-project maximum (ADR 0046)
 - [x] Rules for correct use of `IDisposable`: disposed objects returned, tasks that outlive their `using`, use after dispose, `Dispose` overrides that skip the base class, and `Dispose` methods that leave a finalizer on (ADR 0062)
 - [x] Rule: `lock (this)` and `Monitor.Enter(this)`, which let code outside the class take the same lock (ADR 0075)
-- [x] Reliability and security rules covering most of SonarQube's C# bug and vulnerability rules: identical operands and branches, broken loops, ignored results, unsafe locks, invalid format strings and regexes, weak TLS, keys, password hashing and IVs, clear-text protocols and more; the mapping and remaining gaps are in `docs/sonarqube-csharp-rules.md`, code smells are future work (ADR 0076)
+- [x] Reliability and security rules covering most of SonarQube's C# bug and vulnerability rules: identical operands and branches, broken loops, ignored results, unsafe locks, invalid format strings and regexes, weak TLS, keys, password hashing and IVs, clear-text protocols and more; the mapping and remaining gaps are in `docs/sonarqube-csharp-rules.md` (ADR 0076)
+- [x] The rest of SonarQube's rules for C#, JavaScript, TypeScript, Java, HTML and CSS that one file can decide: bugs, vulnerabilities, hotspots and code smells, with those about style, names and sizes off by default; `docs/sonarqube-*-rules.md` list every rule covered, and why the others are left out (ADR 0079)
+- [ ] Rules that need data flow (always-true conditions, values never read, resources not closed on every path) for Java and TypeScript, or types from other files
 
 ### M6 — GitHub integration
 - [x] Check run with gate status (posted by the CLI with the workflow's `GITHUB_TOKEN`, on the pull request's head commit, new issues as annotations; see ADR 0009)

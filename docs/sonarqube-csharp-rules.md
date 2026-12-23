@@ -1,186 +1,442 @@
 # SonarQube C# rules and Lydius
 
 How Lydius's built-in C# rules (`lydius.csharp`) line up with SonarQube's C# analyzer (SonarAnalyzer.CSharp 10.38,
-December 2026), so the gaps are easy to see. The comparison covers SonarQube's **bug** and **vulnerability / security
-hotspot** rules; its code-smell rules are left for later (see the end). Rule keys link to SonarQube's descriptions at
-`https://rules.sonarsource.com/csharp/RSPEC-<number>`.
+December 2026): bugs, vulnerabilities, security hotspots and code smells.
 
-Of SonarQube's 135 bug and vulnerability rules, Lydius covers 81 (60%). Most of the
-remaining 54 need data flow Lydius's rules do not do yet, or target WCF, MEF, XAML, Blazor and EF Core
-specifics. ADR 0076 records the batch of rules that closed most of the gap.
-
-Lydius also has rules SonarQube's C# analyzer does not ship: taint-style checks (`csharp/path-traversal`, `csharp/ssrf`,
+Lydius also has rules that SonarQube's C# analyzer does not ship: taint-style checks (`csharp/path-traversal`, `csharp/ssrf`,
 `csharp/open-redirect`, `csharp/xss`, `csharp/command-injection`, `csharp/code-injection`,
 `csharp/unrestricted-file-upload`, which SonarQube runs in its commercial security engine), `csharp/missing-authorization`,
 `csharp/unobserved-task`, `csharp/task-outlives-using`, `csharp/use-after-dispose` and the architecture rules.
 
-## Bugs and vulnerabilities
+The keys link to SonarQube's own descriptions; Lydius's titles, texts and code are its own. A Lydius rule can be
+narrower than the one of SonarQube: where a rule would need types or data flow, Lydius reports only what one file shows
+to be wrong (ADR 0079). Rules about style, names and sizes are off by default (ADR 0069); the rule catalog shows which.
+
+## Covered
+
+405 of 478 rules.
 
 | SonarQube | Lydius |
 | --- | --- |
-| S1048 | `csharp/finalizer-throws` |
-| S1206 | `csharp/equals-without-gethashcode` |
-| S1226 | — parameter, caught exception or foreach variable overwritten before it is read (needs data flow) |
-| S1244 | `csharp/float-equality` |
-| S1656 | `csharp/self-assignment` |
-| S1751 | `csharp/single-iteration-loop` |
-| S1764 | `csharp/identical-operands` |
-| S1848 | — object created and dropped at once (partly `csharp/undisposed-local` for disposables) |
-| S1862 | `csharp/duplicate-condition` |
-| S2053 | `csharp/weak-password-hashing` |
-| S2068 | `csharp/hardcoded-credential` |
-| S2077 | `csharp/sql-injection` |
-| S2092 | `csharp/insecure-cookie` |
-| S2114 | `csharp/collection-passed-to-itself` |
-| S2115 | `csharp/empty-database-password` |
-| S2123 | `csharp/useless-increment` |
-| S2183 | `csharp/shift-out-of-range` |
-| S2184 | `csharp/integer-division-to-float` |
-| S2190 | `csharp/infinite-recursion` |
-| S2201 | `csharp/ignored-return-value` |
-| S2222 | `csharp/unreleased-lock` |
-| S2225 | `csharp/unexpected-null-return` |
-| S2245 | `csharp/insecure-random` |
-| S2251 | `csharp/broken-for-loop` |
-| S2252 | `csharp/broken-for-loop` |
-| S2257 | `csharp/custom-crypto` |
-| S2259 | `csharp/null-dereference` |
-| S2275 | `csharp/invalid-format-string` |
-| S2328 | — `GetHashCode` using mutable fields |
-| S2345 | `csharp/flags-enum-values` |
-| S2445 | `csharp/unsafe-lock-object` |
-| S2551 | `csharp/unsafe-lock-object`, `csharp/lock-on-this` |
-| S2583 | — condition always true or false, so code is unreachable (needs data flow) |
-| S2612 | `csharp/world-accessible-file` |
-| S2674 | `csharp/unchecked-stream-read` |
-| S2688 | `csharp/nan-comparison` |
-| S2755 | `csharp/xxe` |
-| S2757 | `csharp/reversed-operator` |
-| S2761 | `csharp/doubled-prefix-operator` |
-| S2857 | `csharp/sql-missing-whitespace` |
-| S2930 | `csharp/undisposed-local` |
-| S2931 | `csharp/undisposed-field` |
-| S2934 | — property set on a `readonly` field of a generic type not constrained to classes |
-| S2952 | `csharp/undisposed-field` |
-| S2955 | — unconstrained generic value compared with `null` |
-| S2995 | `csharp/value-type-reference-equals` |
-| S2996 | `csharp/thread-static-misuse` |
-| S2997 | `csharp/disposed-object-returned` |
-| S3005 | `csharp/thread-static-misuse` |
-| S3168 | `csharp/async-void` |
-| S3172 | — delegates subtracted |
-| S3244 | `csharp/anonymous-unsubscribe` |
-| S3249 | — `base.GetHashCode`/`base.Equals` in a class that derives straight from `object` |
-| S3263 | — static fields initialized from later static fields |
-| S3329 | `csharp/predictable-iv` |
-| S3330 | `csharp/insecure-cookie` |
-| S3343 | `csharp/caller-info-order` |
-| S3346 | `csharp/debug-assert-side-effect` |
-| S3363 | — `DateTime` used as a primary key |
-| S3397 | — `base.Equals` used for reference equality when the base is not `object` |
-| S3449 | — right operand of a shift that is not an integer (`dynamic`) |
-| S3453 | — class with only private constructors and no static members |
-| S3456 | — redundant `ToCharArray()`/`ToArray()` before iterating |
-| S3464 | — recursive type inheritance (a compiler error in most cases) |
-| S3466 | — optional parameters not passed on to `base` calls |
-| S3598 | — one-way WCF `OperationContract` that returns a value |
-| S3603 | — `[Pure]` method that returns `void` |
-| S3610 | — redundant comparison of a nullable value type |
-| S3655 | — empty `Nullable<T>.Value` read (needs data flow) |
-| S3869 | `csharp/dangerous-get-handle` |
-| S3887 | — mutable, non-private `readonly` fields |
-| S3889 | `csharp/thread-suspend-resume` |
-| S3903 | `csharp/missing-namespace` |
-| S3923 | `csharp/identical-branches` |
-| S3926 | — `[OptionalField]` members without deserialization callbacks |
-| S3927 | — serialization event handlers with the wrong signature |
-| S3949 | — arithmetic that overflows (needs value tracking) |
-| S3981 | `csharp/collection-size-check` |
-| S3984 | `csharp/exception-not-thrown` |
-| S4036 | — OS commands started without an absolute path |
-| S4143 | `csharp/overwritten-element` |
-| S4158 | — empty collection read or iterated (needs data flow) |
-| S4159 | — MEF `[Export]` of an interface the class does not implement |
-| S4210 | — Windows Forms entry point without `[STAThread]` |
-| S4211 | — conflicting security transparency attributes |
-| S4260 | — XAML `ConstructorArgument` naming a missing constructor parameter |
-| S4275 | — getters and setters that use another field than their property's |
-| S4277 | — MEF shared parts created with `new` |
-| S4347 | — seeded secure random generators (BouncyCastle) |
-| S4423 | `csharp/weak-tls-protocol` |
-| S4426 | `csharp/weak-crypto-key` |
-| S4428 | — `PartCreationPolicy` without `[Export]` |
-| S4433 | `csharp/unauthenticated-ldap` |
-| S4502 | `csharp/csrf-disabled` |
-| S4507 | `csharp/sensitive-data-exposure` |
-| S4583 | — `BeginInvoke` without `EndInvoke` |
-| S4586 | `csharp/unexpected-null-return` |
-| S4790 | `csharp/weak-hash` |
-| S4830 | `csharp/tls-validation-disabled` |
-| S5122 | `csharp/permissive-cors` |
-| S5332 | `csharp/cleartext-protocol` |
-| S5344 | `csharp/weak-password-hashing` |
-| S5443 | — files in publicly writable folders such as `/tmp` (partly `csharp/insecure-temp-file`) |
-| S5445 | `csharp/insecure-temp-file` |
-| S5542 | `csharp/weak-cipher` |
-| S5547 | `csharp/weak-cipher` |
-| S5659 | `csharp/jwt-validation-disabled` |
-| S5693 | `csharp/request-size-limit-disabled` |
-| S5753 | `csharp/input-validation-disabled` |
-| S5766 | — `[Serializable]` types that do not validate data when deserialized |
-| S5773 | `csharp/binary-formatter`, `csharp/type-name-handling` |
-| S5856 | `csharp/invalid-regex` |
-| S6377 | — XML signatures validated insecurely |
-| S6418 | the secrets plugin (`secret/*`) |
-| S6444 | `csharp/regex-dos` (partly: only runtime or nested-quantifier patterns) |
-| S6507 | `csharp/unsafe-lock-object` |
-| S6640 | `csharp/unsafe-code` (off by default) |
-| S6674 | — malformed logging message templates |
-| S6677 | — duplicate placeholders in logging message templates |
-| S6781 | `csharp/hardcoded-signing-key` |
-| S6797 | — unsupported Blazor query parameter types |
-| S6798 | — `[JSInvokable]` on non-public methods |
-| S6800 | — Blazor parameter type not matching its route constraint |
-| S6930 | — backslashes in route templates |
-| S7039 | — permissive Content Security Policy |
-| S7131 | — read lock released as a write lock, or the other way round |
-| S7133 | `csharp/unreleased-lock` |
-| S8717 | — several `[Key]` attributes instead of a composite key |
-| S8718 | — EF Core default values evaluated on the client |
-| S8733 | — EF Core queries with a Cartesian explosion |
-| S8747 | — EF Core migrations that narrow columns |
-| S8949 | — overload with a `CancellationToken` not used |
-| S9023 | — EF Core `Include` dropped by reshaping the query |
-| S9118 | — EF Core default values of the wrong type |
-| S9426 | — cancellation token not passed to `await foreach` |
+| [S100](https://rules.sonarsource.com/csharp/RSPEC-100) | `csharp/member-naming` |
+| [S101](https://rules.sonarsource.com/csharp/RSPEC-101) | `csharp/type-naming` |
+| [S104](https://rules.sonarsource.com/csharp/RSPEC-104) | `csharp/file-too-long` |
+| [S106](https://rules.sonarsource.com/csharp/RSPEC-106) | `csharp/console-output` |
+| [S107](https://rules.sonarsource.com/csharp/RSPEC-107) | `csharp/too-many-parameters` |
+| [S108](https://rules.sonarsource.com/csharp/RSPEC-108) | `csharp/empty-block`, `csharp/empty-catch` |
+| [S109](https://rules.sonarsource.com/csharp/RSPEC-109) | `csharp/magic-number` |
+| [S110](https://rules.sonarsource.com/csharp/RSPEC-110) | `csharp/deep-inheritance` |
+| [S112](https://rules.sonarsource.com/csharp/RSPEC-112) | `csharp/general-exception-thrown` |
+| [S121](https://rules.sonarsource.com/csharp/RSPEC-121) | `csharp/missing-braces` |
+| [S125](https://rules.sonarsource.com/csharp/RSPEC-125) | `csharp/commented-out-code` |
+| [S126](https://rules.sonarsource.com/csharp/RSPEC-126) | `csharp/else-if-without-else` |
+| [S127](https://rules.sonarsource.com/csharp/RSPEC-127) | `csharp/loop-counter-changed` |
+| [S131](https://rules.sonarsource.com/csharp/RSPEC-131) | `csharp/switch-without-default` |
+| [S134](https://rules.sonarsource.com/csharp/RSPEC-134) | `csharp/deep-nesting` |
+| [S138](https://rules.sonarsource.com/csharp/RSPEC-138) | `csharp/method-too-long` |
+| [S818](https://rules.sonarsource.com/csharp/RSPEC-818) | `csharp/lowercase-long-suffix` |
+| [S881](https://rules.sonarsource.com/csharp/RSPEC-881) | `csharp/increment-in-expression` |
+| [S907](https://rules.sonarsource.com/csharp/RSPEC-907) | `csharp/goto` |
+| [S927](https://rules.sonarsource.com/csharp/RSPEC-927) | `csharp/parameter-renamed-in-override` |
+| [S1006](https://rules.sonarsource.com/csharp/RSPEC-1006) | `csharp/override-default-changed` |
+| [S1048](https://rules.sonarsource.com/csharp/RSPEC-1048) | `csharp/finalizer-throws` |
+| [S1066](https://rules.sonarsource.com/csharp/RSPEC-1066) | `csharp/collapsible-if` |
+| [S1067](https://rules.sonarsource.com/csharp/RSPEC-1067) | `csharp/complex-condition` |
+| [S1075](https://rules.sonarsource.com/csharp/RSPEC-1075) | `csharp/hardcoded-uri` |
+| [S1104](https://rules.sonarsource.com/csharp/RSPEC-1104) | `csharp/public-field` |
+| [S1110](https://rules.sonarsource.com/csharp/RSPEC-1110) | `csharp/redundant-parentheses` |
+| [S1116](https://rules.sonarsource.com/csharp/RSPEC-1116) | `csharp/empty-statement` |
+| [S1117](https://rules.sonarsource.com/csharp/RSPEC-1117) | `csharp/shadowed-field` |
+| [S1118](https://rules.sonarsource.com/csharp/RSPEC-1118) | `csharp/utility-class-constructor` |
+| [S1121](https://rules.sonarsource.com/csharp/RSPEC-1121) | `csharp/assignment-in-expression` |
+| [S1123](https://rules.sonarsource.com/csharp/RSPEC-1123) | `csharp/obsolete-without-explanation` |
+| [S1125](https://rules.sonarsource.com/csharp/RSPEC-1125) | `csharp/redundant-boolean-literal` |
+| [S1133](https://rules.sonarsource.com/csharp/RSPEC-1133) | `csharp/obsolete-without-explanation` |
+| [S1134](https://rules.sonarsource.com/csharp/RSPEC-1134) | `csharp/todo-comment` |
+| [S1135](https://rules.sonarsource.com/csharp/RSPEC-1135) | `csharp/todo-comment` |
+| [S1144](https://rules.sonarsource.com/csharp/RSPEC-1144) | `csharp/unused-private-member` |
+| [S1147](https://rules.sonarsource.com/csharp/RSPEC-1147) | `csharp/exit-call` |
+| [S1151](https://rules.sonarsource.com/csharp/RSPEC-1151) | `csharp/long-switch-case` |
+| [S1155](https://rules.sonarsource.com/csharp/RSPEC-1155) | `csharp/count-instead-of-any` |
+| [S1163](https://rules.sonarsource.com/csharp/RSPEC-1163) | `csharp/throw-in-finally` |
+| [S1168](https://rules.sonarsource.com/csharp/RSPEC-1168) | `csharp/null-collection-returned` |
+| [S1172](https://rules.sonarsource.com/csharp/RSPEC-1172) | `csharp/unused-parameter` |
+| [S1185](https://rules.sonarsource.com/csharp/RSPEC-1185) | `csharp/useless-override` |
+| [S1186](https://rules.sonarsource.com/csharp/RSPEC-1186) | `csharp/empty-method` |
+| [S1192](https://rules.sonarsource.com/csharp/RSPEC-1192) | `csharp/duplicate-string-literal` |
+| [S1199](https://rules.sonarsource.com/csharp/RSPEC-1199) | `csharp/nested-block` |
+| [S1200](https://rules.sonarsource.com/csharp/RSPEC-1200) | `csharp/high-coupling` |
+| [S1206](https://rules.sonarsource.com/csharp/RSPEC-1206) | `csharp/equals-without-gethashcode` |
+| [S1210](https://rules.sonarsource.com/csharp/RSPEC-1210) | `csharp/comparable-without-operators` |
+| [S1215](https://rules.sonarsource.com/csharp/RSPEC-1215) | `csharp/gc-collect` |
+| [S1226](https://rules.sonarsource.com/csharp/RSPEC-1226) | `csharp/parameter-overwritten` |
+| [S1244](https://rules.sonarsource.com/csharp/RSPEC-1244) | `csharp/float-equality` |
+| [S1264](https://rules.sonarsource.com/csharp/RSPEC-1264) | `csharp/for-as-while` |
+| [S1301](https://rules.sonarsource.com/csharp/RSPEC-1301) | `csharp/small-switch` |
+| [S1309](https://rules.sonarsource.com/csharp/RSPEC-1309) | `csharp/suppressed-warning` |
+| [S1313](https://rules.sonarsource.com/csharp/RSPEC-1313) | `csharp/hardcoded-ip` |
+| [S1449](https://rules.sonarsource.com/csharp/RSPEC-1449) | `csharp/missing-string-comparison` |
+| [S1450](https://rules.sonarsource.com/csharp/RSPEC-1450) | `csharp/field-as-local` |
+| [S1479](https://rules.sonarsource.com/csharp/RSPEC-1479) | `csharp/too-many-switch-cases` |
+| [S1481](https://rules.sonarsource.com/csharp/RSPEC-1481) | `csharp/unused-local` |
+| [S1541](https://rules.sonarsource.com/csharp/RSPEC-1541) | `csharp/cyclomatic-complexity` |
+| [S1607](https://rules.sonarsource.com/csharp/RSPEC-1607) | `csharp/ignored-test` |
+| [S1643](https://rules.sonarsource.com/csharp/RSPEC-1643) | `csharp/string-concatenation-in-loop` |
+| [S1656](https://rules.sonarsource.com/csharp/RSPEC-1656) | `csharp/self-assignment` |
+| [S1659](https://rules.sonarsource.com/csharp/RSPEC-1659) | `csharp/several-declarations` |
+| [S1694](https://rules.sonarsource.com/csharp/RSPEC-1694) | `csharp/abstract-class-as-interface` |
+| [S1696](https://rules.sonarsource.com/csharp/RSPEC-1696) | `csharp/null-reference-caught` |
+| [S1698](https://rules.sonarsource.com/csharp/RSPEC-1698) | `csharp/reference-equality` |
+| [S1699](https://rules.sonarsource.com/csharp/RSPEC-1699) | `csharp/virtual-call-in-constructor` |
+| [S1751](https://rules.sonarsource.com/csharp/RSPEC-1751) | `csharp/single-iteration-loop` |
+| [S1764](https://rules.sonarsource.com/csharp/RSPEC-1764) | `csharp/identical-operands` |
+| [S1821](https://rules.sonarsource.com/csharp/RSPEC-1821) | `csharp/nested-switch` |
+| [S1848](https://rules.sonarsource.com/csharp/RSPEC-1848) | `csharp/dropped-object` |
+| [S1854](https://rules.sonarsource.com/csharp/RSPEC-1854) | `csharp/overwritten-assignment` |
+| [S1858](https://rules.sonarsource.com/csharp/RSPEC-1858) | `csharp/redundant-tostring` |
+| [S1862](https://rules.sonarsource.com/csharp/RSPEC-1862) | `csharp/duplicate-condition` |
+| [S1871](https://rules.sonarsource.com/csharp/RSPEC-1871) | `csharp/duplicate-branch` |
+| [S1905](https://rules.sonarsource.com/csharp/RSPEC-1905) | `csharp/redundant-cast` |
+| [S1939](https://rules.sonarsource.com/csharp/RSPEC-1939) | `csharp/redundant-base-type` |
+| [S1940](https://rules.sonarsource.com/csharp/RSPEC-1940) | `csharp/inverted-boolean-check` |
+| [S1994](https://rules.sonarsource.com/csharp/RSPEC-1994) | `csharp/loop-counter-changed` |
+| [S2053](https://rules.sonarsource.com/csharp/RSPEC-2053) | `csharp/weak-password-hashing` |
+| [S2068](https://rules.sonarsource.com/csharp/RSPEC-2068) | `csharp/hardcoded-credential` |
+| [S2077](https://rules.sonarsource.com/csharp/RSPEC-2077) | `csharp/sql-injection` |
+| [S2092](https://rules.sonarsource.com/csharp/RSPEC-2092) | `csharp/insecure-cookie` |
+| [S2094](https://rules.sonarsource.com/csharp/RSPEC-2094) | `csharp/empty-class` |
+| [S2114](https://rules.sonarsource.com/csharp/RSPEC-2114) | `csharp/collection-passed-to-itself` |
+| [S2115](https://rules.sonarsource.com/csharp/RSPEC-2115) | `csharp/empty-database-password` |
+| [S2123](https://rules.sonarsource.com/csharp/RSPEC-2123) | `csharp/useless-increment` |
+| [S2139](https://rules.sonarsource.com/csharp/RSPEC-2139) | `csharp/log-and-rethrow` |
+| [S2148](https://rules.sonarsource.com/csharp/RSPEC-2148) | `csharp/number-without-separators` |
+| [S2156](https://rules.sonarsource.com/csharp/RSPEC-2156) | `csharp/protected-in-sealed` |
+| [S2166](https://rules.sonarsource.com/csharp/RSPEC-2166) | `csharp/misleading-exception-name` |
+| [S2178](https://rules.sonarsource.com/csharp/RSPEC-2178) | `csharp/non-short-circuit` |
+| [S2183](https://rules.sonarsource.com/csharp/RSPEC-2183) | `csharp/shift-out-of-range` |
+| [S2184](https://rules.sonarsource.com/csharp/RSPEC-2184) | `csharp/integer-division-to-float` |
+| [S2187](https://rules.sonarsource.com/csharp/RSPEC-2187) | `csharp/test-class-without-tests` |
+| [S2190](https://rules.sonarsource.com/csharp/RSPEC-2190) | `csharp/infinite-recursion` |
+| [S2197](https://rules.sonarsource.com/csharp/RSPEC-2197) | `csharp/modulus-equality` |
+| [S2198](https://rules.sonarsource.com/csharp/RSPEC-2198) | `csharp/pointless-comparison` |
+| [S2201](https://rules.sonarsource.com/csharp/RSPEC-2201) | `csharp/ignored-return-value` |
+| [S2219](https://rules.sonarsource.com/csharp/RSPEC-2219) | `csharp/roundabout-type-check` |
+| [S2221](https://rules.sonarsource.com/csharp/RSPEC-2221) | `csharp/catch-all` |
+| [S2222](https://rules.sonarsource.com/csharp/RSPEC-2222) | `csharp/unreleased-lock` |
+| [S2223](https://rules.sonarsource.com/csharp/RSPEC-2223) | `csharp/mutable-public-field` |
+| [S2225](https://rules.sonarsource.com/csharp/RSPEC-2225) | `csharp/unexpected-null-return` |
+| [S2234](https://rules.sonarsource.com/csharp/RSPEC-2234) | `csharp/swapped-arguments` |
+| [S2245](https://rules.sonarsource.com/csharp/RSPEC-2245) | `csharp/insecure-random` |
+| [S2251](https://rules.sonarsource.com/csharp/RSPEC-2251) | `csharp/broken-for-loop` |
+| [S2252](https://rules.sonarsource.com/csharp/RSPEC-2252) | `csharp/broken-for-loop` |
+| [S2257](https://rules.sonarsource.com/csharp/RSPEC-2257) | `csharp/custom-crypto` |
+| [S2259](https://rules.sonarsource.com/csharp/RSPEC-2259) | `csharp/null-dereference` |
+| [S2275](https://rules.sonarsource.com/csharp/RSPEC-2275) | `csharp/invalid-format-string` |
+| [S2290](https://rules.sonarsource.com/csharp/RSPEC-2290) | `csharp/virtual-event` |
+| [S2291](https://rules.sonarsource.com/csharp/RSPEC-2291) | `csharp/unchecked-sum` |
+| [S2292](https://rules.sonarsource.com/csharp/RSPEC-2292) | `csharp/trivial-property` |
+| [S2302](https://rules.sonarsource.com/csharp/RSPEC-2302) | `csharp/wrong-argument-name` |
+| [S2306](https://rules.sonarsource.com/csharp/RSPEC-2306) | `csharp/keyword-as-name` |
+| [S2325](https://rules.sonarsource.com/csharp/RSPEC-2325) | `csharp/could-be-static` |
+| [S2326](https://rules.sonarsource.com/csharp/RSPEC-2326) | `csharp/unused-type-parameter` |
+| [S2327](https://rules.sonarsource.com/csharp/RSPEC-2327) | `csharp/mergeable-try` |
+| [S2328](https://rules.sonarsource.com/csharp/RSPEC-2328) | `csharp/hash-of-mutable-field` |
+| [S2330](https://rules.sonarsource.com/csharp/RSPEC-2330) | `csharp/array-covariance` |
+| [S2333](https://rules.sonarsource.com/csharp/RSPEC-2333) | `csharp/redundant-modifier` |
+| [S2339](https://rules.sonarsource.com/csharp/RSPEC-2339) | `csharp/public-constant` |
+| [S2342](https://rules.sonarsource.com/csharp/RSPEC-2342) | `csharp/type-naming` |
+| [S2344](https://rules.sonarsource.com/csharp/RSPEC-2344) | `csharp/type-suffix` |
+| [S2345](https://rules.sonarsource.com/csharp/RSPEC-2345) | `csharp/flags-enum-values` |
+| [S2346](https://rules.sonarsource.com/csharp/RSPEC-2346) | `csharp/flags-zero-name` |
+| [S2357](https://rules.sonarsource.com/csharp/RSPEC-2357) | `csharp/public-field` |
+| [S2365](https://rules.sonarsource.com/csharp/RSPEC-2365) | `csharp/collection-copied-by-property` |
+| [S2368](https://rules.sonarsource.com/csharp/RSPEC-2368) | `csharp/multidimensional-array` |
+| [S2372](https://rules.sonarsource.com/csharp/RSPEC-2372) | `csharp/throwing-getter` |
+| [S2376](https://rules.sonarsource.com/csharp/RSPEC-2376) | `csharp/write-only-property` |
+| [S2386](https://rules.sonarsource.com/csharp/RSPEC-2386) | `csharp/mutable-public-field` |
+| [S2436](https://rules.sonarsource.com/csharp/RSPEC-2436) | `csharp/too-many-type-parameters` |
+| [S2437](https://rules.sonarsource.com/csharp/RSPEC-2437) | `csharp/useless-bit-operation` |
+| [S2445](https://rules.sonarsource.com/csharp/RSPEC-2445) | `csharp/unsafe-lock-object` |
+| [S2479](https://rules.sonarsource.com/csharp/RSPEC-2479) | `csharp/control-character-in-literal` |
+| [S2486](https://rules.sonarsource.com/csharp/RSPEC-2486) | `csharp/empty-catch` |
+| [S2551](https://rules.sonarsource.com/csharp/RSPEC-2551) | `csharp/unsafe-lock-object`, `csharp/lock-on-this` |
+| [S2612](https://rules.sonarsource.com/csharp/RSPEC-2612) | `csharp/world-accessible-file` |
+| [S2629](https://rules.sonarsource.com/csharp/RSPEC-2629) | `csharp/log-template-not-constant` |
+| [S2674](https://rules.sonarsource.com/csharp/RSPEC-2674) | `csharp/unchecked-stream-read` |
+| [S2681](https://rules.sonarsource.com/csharp/RSPEC-2681) | `csharp/misleading-indentation` |
+| [S2688](https://rules.sonarsource.com/csharp/RSPEC-2688) | `csharp/nan-comparison` |
+| [S2692](https://rules.sonarsource.com/csharp/RSPEC-2692) | `csharp/index-of-positive` |
+| [S2696](https://rules.sonarsource.com/csharp/RSPEC-2696) | `csharp/static-written-by-instance` |
+| [S2699](https://rules.sonarsource.com/csharp/RSPEC-2699) | `csharp/test-without-assertion` |
+| [S2701](https://rules.sonarsource.com/csharp/RSPEC-2701) | `csharp/constant-assertion` |
+| [S2737](https://rules.sonarsource.com/csharp/RSPEC-2737) | `csharp/useless-catch` |
+| [S2743](https://rules.sonarsource.com/csharp/RSPEC-2743) | `csharp/static-in-generic-type` |
+| [S2755](https://rules.sonarsource.com/csharp/RSPEC-2755) | `csharp/xxe` |
+| [S2757](https://rules.sonarsource.com/csharp/RSPEC-2757) | `csharp/reversed-operator` |
+| [S2760](https://rules.sonarsource.com/csharp/RSPEC-2760) | `csharp/repeated-condition` |
+| [S2761](https://rules.sonarsource.com/csharp/RSPEC-2761) | `csharp/doubled-prefix-operator` |
+| [S2857](https://rules.sonarsource.com/csharp/RSPEC-2857) | `csharp/sql-missing-whitespace` |
+| [S2925](https://rules.sonarsource.com/csharp/RSPEC-2925) | `csharp/sleep-in-test` |
+| [S2930](https://rules.sonarsource.com/csharp/RSPEC-2930) | `csharp/undisposed-local` |
+| [S2931](https://rules.sonarsource.com/csharp/RSPEC-2931) | `csharp/undisposed-field` |
+| [S2933](https://rules.sonarsource.com/csharp/RSPEC-2933) | `csharp/field-could-be-readonly` |
+| [S2952](https://rules.sonarsource.com/csharp/RSPEC-2952) | `csharp/undisposed-field` |
+| [S2953](https://rules.sonarsource.com/csharp/RSPEC-2953) | `csharp/dispose-without-interface` |
+| [S2955](https://rules.sonarsource.com/csharp/RSPEC-2955) | `csharp/generic-compared-with-null` |
+| [S2970](https://rules.sonarsource.com/csharp/RSPEC-2970) | `csharp/incomplete-assertion` |
+| [S2971](https://rules.sonarsource.com/csharp/RSPEC-2971) | `csharp/roundabout-linq` |
+| [S2995](https://rules.sonarsource.com/csharp/RSPEC-2995) | `csharp/value-type-reference-equals` |
+| [S2996](https://rules.sonarsource.com/csharp/RSPEC-2996) | `csharp/thread-static-misuse` |
+| [S2997](https://rules.sonarsource.com/csharp/RSPEC-2997) | `csharp/disposed-object-returned` |
+| [S3005](https://rules.sonarsource.com/csharp/RSPEC-3005) | `csharp/thread-static-misuse` |
+| [S3010](https://rules.sonarsource.com/csharp/RSPEC-3010) | `csharp/static-written-by-instance` |
+| [S3011](https://rules.sonarsource.com/csharp/RSPEC-3011) | `csharp/reflection-of-private-members` |
+| [S3052](https://rules.sonarsource.com/csharp/RSPEC-3052) | `csharp/default-field-initializer` |
+| [S3060](https://rules.sonarsource.com/csharp/RSPEC-3060) | `csharp/type-test-on-this` |
+| [S3063](https://rules.sonarsource.com/csharp/RSPEC-3063) | `csharp/unused-stringbuilder` |
+| [S3168](https://rules.sonarsource.com/csharp/RSPEC-3168) | `csharp/async-void` |
+| [S3169](https://rules.sonarsource.com/csharp/RSPEC-3169) | `csharp/repeated-order-by` |
+| [S3172](https://rules.sonarsource.com/csharp/RSPEC-3172) | `csharp/delegate-subtraction` |
+| [S3215](https://rules.sonarsource.com/csharp/RSPEC-3215) | `csharp/cast-to-implementation` |
+| [S3216](https://rules.sonarsource.com/csharp/RSPEC-3216) | `csharp/missing-configure-await` |
+| [S3217](https://rules.sonarsource.com/csharp/RSPEC-3217) | `csharp/foreach-hidden-cast` |
+| [S3218](https://rules.sonarsource.com/csharp/RSPEC-3218) | `csharp/shadowed-outer-member` |
+| [S3234](https://rules.sonarsource.com/csharp/RSPEC-3234) | `csharp/useless-suppress-finalize` |
+| [S3235](https://rules.sonarsource.com/csharp/RSPEC-3235) | `csharp/redundant-parentheses` |
+| [S3236](https://rules.sonarsource.com/csharp/RSPEC-3236) | `csharp/caller-info-argument` |
+| [S3237](https://rules.sonarsource.com/csharp/RSPEC-3237) | `csharp/ignored-setter-value` |
+| [S3240](https://rules.sonarsource.com/csharp/RSPEC-3240) | `csharp/roundabout-null-default` |
+| [S3241](https://rules.sonarsource.com/csharp/RSPEC-3241) | `csharp/unused-return-value` |
+| [S3244](https://rules.sonarsource.com/csharp/RSPEC-3244) | `csharp/anonymous-unsubscribe` |
+| [S3247](https://rules.sonarsource.com/csharp/RSPEC-3247) | `csharp/duplicate-cast` |
+| [S3249](https://rules.sonarsource.com/csharp/RSPEC-3249) | `csharp/base-object-identity` |
+| [S3253](https://rules.sonarsource.com/csharp/RSPEC-3253) | `csharp/redundant-constructor` |
+| [S3254](https://rules.sonarsource.com/csharp/RSPEC-3254) | `csharp/default-argument` |
+| [S3256](https://rules.sonarsource.com/csharp/RSPEC-3256) | `csharp/empty-string-comparison` |
+| [S3260](https://rules.sonarsource.com/csharp/RSPEC-3260) | `csharp/private-class-not-sealed` |
+| [S3261](https://rules.sonarsource.com/csharp/RSPEC-3261) | `csharp/empty-namespace` |
+| [S3262](https://rules.sonarsource.com/csharp/RSPEC-3262) | `csharp/params-changed-in-override` |
+| [S3263](https://rules.sonarsource.com/csharp/RSPEC-3263) | `csharp/static-field-order` |
+| [S3264](https://rules.sonarsource.com/csharp/RSPEC-3264) | `csharp/event-never-raised` |
+| [S3265](https://rules.sonarsource.com/csharp/RSPEC-3265) | `csharp/non-flags-enum-bitwise` |
+| [S3267](https://rules.sonarsource.com/csharp/RSPEC-3267) | `csharp/loop-as-linq` |
+| [S3329](https://rules.sonarsource.com/csharp/RSPEC-3329) | `csharp/predictable-iv` |
+| [S3330](https://rules.sonarsource.com/csharp/RSPEC-3330) | `csharp/insecure-cookie` |
+| [S3343](https://rules.sonarsource.com/csharp/RSPEC-3343) | `csharp/caller-info-order` |
+| [S3346](https://rules.sonarsource.com/csharp/RSPEC-3346) | `csharp/debug-assert-side-effect` |
+| [S3353](https://rules.sonarsource.com/csharp/RSPEC-3353) | `csharp/could-be-const` |
+| [S3358](https://rules.sonarsource.com/csharp/RSPEC-3358) | `csharp/nested-ternary` |
+| [S3363](https://rules.sonarsource.com/csharp/RSPEC-3363) | `csharp/datetime-primary-key` |
+| [S3366](https://rules.sonarsource.com/csharp/RSPEC-3366) | `csharp/this-escapes-constructor` |
+| [S3376](https://rules.sonarsource.com/csharp/RSPEC-3376) | `csharp/type-suffix` |
+| [S3397](https://rules.sonarsource.com/csharp/RSPEC-3397) | `csharp/base-object-identity` |
+| [S3400](https://rules.sonarsource.com/csharp/RSPEC-3400) | `csharp/constant-method` |
+| [S3415](https://rules.sonarsource.com/csharp/RSPEC-3415) | `csharp/swapped-assertion-arguments` |
+| [S3416](https://rules.sonarsource.com/csharp/RSPEC-3416) | `csharp/logger-of-another-class` |
+| [S3427](https://rules.sonarsource.com/csharp/RSPEC-3427) | `csharp/overlapping-overloads` |
+| [S3431](https://rules.sonarsource.com/csharp/RSPEC-3431) | `csharp/expected-exception-attribute` |
+| [S3433](https://rules.sonarsource.com/csharp/RSPEC-3433) | `csharp/invalid-test-signature` |
+| [S3440](https://rules.sonarsource.com/csharp/RSPEC-3440) | `csharp/check-before-same-assignment` |
+| [S3441](https://rules.sonarsource.com/csharp/RSPEC-3441) | `csharp/redundant-property-name` |
+| [S3442](https://rules.sonarsource.com/csharp/RSPEC-3442) | `csharp/abstract-public-constructor` |
+| [S3443](https://rules.sonarsource.com/csharp/RSPEC-3443) | `csharp/roundabout-type-check` |
+| [S3445](https://rules.sonarsource.com/csharp/RSPEC-3445) | `csharp/rethrow-loses-stack` |
+| [S3447](https://rules.sonarsource.com/csharp/RSPEC-3447) | `csharp/misused-parameter-attribute` |
+| [S3450](https://rules.sonarsource.com/csharp/RSPEC-3450) | `csharp/misused-parameter-attribute` |
+| [S3451](https://rules.sonarsource.com/csharp/RSPEC-3451) | `csharp/misused-parameter-attribute` |
+| [S3453](https://rules.sonarsource.com/csharp/RSPEC-3453) | `csharp/uninstantiable-class` |
+| [S3456](https://rules.sonarsource.com/csharp/RSPEC-3456) | `csharp/redundant-collection-copy` |
+| [S3457](https://rules.sonarsource.com/csharp/RSPEC-3457) | `csharp/format-without-arguments` |
+| [S3458](https://rules.sonarsource.com/csharp/RSPEC-3458) | `csharp/redundant-default-case` |
+| [S3459](https://rules.sonarsource.com/csharp/RSPEC-3459) | `csharp/unassigned-field` |
+| [S3466](https://rules.sonarsource.com/csharp/RSPEC-3466) | `csharp/optional-argument-not-passed-to-base` |
+| [S3532](https://rules.sonarsource.com/csharp/RSPEC-3532) | `csharp/redundant-default-case` |
+| [S3600](https://rules.sonarsource.com/csharp/RSPEC-3600) | `csharp/params-changed-in-override` |
+| [S3603](https://rules.sonarsource.com/csharp/RSPEC-3603) | `csharp/pure-void-method` |
+| [S3604](https://rules.sonarsource.com/csharp/RSPEC-3604) | `csharp/overwritten-initializer` |
+| [S3626](https://rules.sonarsource.com/csharp/RSPEC-3626) | `csharp/redundant-jump` |
+| [S3717](https://rules.sonarsource.com/csharp/RSPEC-3717) | `csharp/not-implemented` |
+| [S3776](https://rules.sonarsource.com/csharp/RSPEC-3776) | `csharp/cognitive-complexity` |
+| [S3869](https://rules.sonarsource.com/csharp/RSPEC-3869) | `csharp/dangerous-get-handle` |
+| [S3871](https://rules.sonarsource.com/csharp/RSPEC-3871) | `csharp/hidden-exception-type` |
+| [S3872](https://rules.sonarsource.com/csharp/RSPEC-3872) | `csharp/parameter-named-like-method` |
+| [S3874](https://rules.sonarsource.com/csharp/RSPEC-3874) | `csharp/out-parameter` |
+| [S3875](https://rules.sonarsource.com/csharp/RSPEC-3875) | `csharp/equality-operator-on-class` |
+| [S3876](https://rules.sonarsource.com/csharp/RSPEC-3876) | `csharp/unusual-indexer` |
+| [S3877](https://rules.sonarsource.com/csharp/RSPEC-3877) | `csharp/unexpected-throw` |
+| [S3878](https://rules.sonarsource.com/csharp/RSPEC-3878) | `csharp/redundant-params-array` |
+| [S3880](https://rules.sonarsource.com/csharp/RSPEC-3880) | `csharp/empty-finalizer` |
+| [S3881](https://rules.sonarsource.com/csharp/RSPEC-3881) | `csharp/dispose-pattern` |
+| [S3885](https://rules.sonarsource.com/csharp/RSPEC-3885) | `csharp/assembly-load-from` |
+| [S3887](https://rules.sonarsource.com/csharp/RSPEC-3887) | `csharp/mutable-public-field` |
+| [S3889](https://rules.sonarsource.com/csharp/RSPEC-3889) | `csharp/thread-suspend-resume` |
+| [S3897](https://rules.sonarsource.com/csharp/RSPEC-3897) | `csharp/equals-without-iequatable` |
+| [S3898](https://rules.sonarsource.com/csharp/RSPEC-3898) | `csharp/struct-without-equatable` |
+| [S3902](https://rules.sonarsource.com/csharp/RSPEC-3902) | `csharp/get-executing-assembly` |
+| [S3903](https://rules.sonarsource.com/csharp/RSPEC-3903) | `csharp/missing-namespace` |
+| [S3906](https://rules.sonarsource.com/csharp/RSPEC-3906) | `csharp/event-handler-signature` |
+| [S3908](https://rules.sonarsource.com/csharp/RSPEC-3908) | `csharp/event-handler-signature` |
+| [S3909](https://rules.sonarsource.com/csharp/RSPEC-3909) | `csharp/outdated-base-type` |
+| [S3923](https://rules.sonarsource.com/csharp/RSPEC-3923) | `csharp/identical-branches` |
+| [S3928](https://rules.sonarsource.com/csharp/RSPEC-3928) | `csharp/wrong-argument-name` |
+| [S3937](https://rules.sonarsource.com/csharp/RSPEC-3937) | `csharp/irregular-digit-groups` |
+| [S3956](https://rules.sonarsource.com/csharp/RSPEC-3956) | `csharp/exposed-list` |
+| [S3962](https://rules.sonarsource.com/csharp/RSPEC-3962) | `csharp/could-be-const` |
+| [S3963](https://rules.sonarsource.com/csharp/RSPEC-3963) | `csharp/static-constructor` |
+| [S3966](https://rules.sonarsource.com/csharp/RSPEC-3966) | `csharp/disposed-twice` |
+| [S3967](https://rules.sonarsource.com/csharp/RSPEC-3967) | `csharp/multidimensional-array` |
+| [S3971](https://rules.sonarsource.com/csharp/RSPEC-3971) | `csharp/useless-suppress-finalize` |
+| [S3972](https://rules.sonarsource.com/csharp/RSPEC-3972) | `csharp/joined-conditionals` |
+| [S3973](https://rules.sonarsource.com/csharp/RSPEC-3973) | `csharp/misleading-indentation` |
+| [S3981](https://rules.sonarsource.com/csharp/RSPEC-3981) | `csharp/collection-size-check` |
+| [S3984](https://rules.sonarsource.com/csharp/RSPEC-3984) | `csharp/exception-not-thrown` |
+| [S3993](https://rules.sonarsource.com/csharp/RSPEC-3993) | `csharp/attribute-without-usage` |
+| [S3994](https://rules.sonarsource.com/csharp/RSPEC-3994) | `csharp/uri-as-string` |
+| [S3995](https://rules.sonarsource.com/csharp/RSPEC-3995) | `csharp/uri-as-string` |
+| [S3996](https://rules.sonarsource.com/csharp/RSPEC-3996) | `csharp/uri-as-string` |
+| [S3998](https://rules.sonarsource.com/csharp/RSPEC-3998) | `csharp/unsafe-lock-object` |
+| [S4000](https://rules.sonarsource.com/csharp/RSPEC-4000) | `csharp/exposed-pointer` |
+| [S4002](https://rules.sonarsource.com/csharp/RSPEC-4002) | `csharp/handle-without-finalizer` |
+| [S4004](https://rules.sonarsource.com/csharp/RSPEC-4004) | `csharp/exposed-list` |
+| [S4015](https://rules.sonarsource.com/csharp/RSPEC-4015) | `csharp/hidden-base-method` |
+| [S4016](https://rules.sonarsource.com/csharp/RSPEC-4016) | `csharp/reserved-enum-member` |
+| [S4017](https://rules.sonarsource.com/csharp/RSPEC-4017) | `csharp/nested-generic-parameter` |
+| [S4018](https://rules.sonarsource.com/csharp/RSPEC-4018) | `csharp/uninferable-type-parameter` |
+| [S4019](https://rules.sonarsource.com/csharp/RSPEC-4019) | `csharp/hidden-base-method` |
+| [S4022](https://rules.sonarsource.com/csharp/RSPEC-4022) | `csharp/enum-storage` |
+| [S4023](https://rules.sonarsource.com/csharp/RSPEC-4023) | `csharp/empty-interface` |
+| [S4025](https://rules.sonarsource.com/csharp/RSPEC-4025) | `csharp/field-differs-by-case` |
+| [S4027](https://rules.sonarsource.com/csharp/RSPEC-4027) | `csharp/exception-constructors` |
+| [S4035](https://rules.sonarsource.com/csharp/RSPEC-4035) | `csharp/unsealed-equatable` |
+| [S4036](https://rules.sonarsource.com/csharp/RSPEC-4036) | `csharp/command-from-path` |
+| [S4040](https://rules.sonarsource.com/csharp/RSPEC-4040) | `csharp/lowercase-normalization` |
+| [S4041](https://rules.sonarsource.com/csharp/RSPEC-4041) | `csharp/type-named-like-framework` |
+| [S4049](https://rules.sonarsource.com/csharp/RSPEC-4049) | `csharp/get-method-as-property` |
+| [S4052](https://rules.sonarsource.com/csharp/RSPEC-4052) | `csharp/outdated-base-type` |
+| [S4056](https://rules.sonarsource.com/csharp/RSPEC-4056) | `csharp/missing-string-comparison` |
+| [S4058](https://rules.sonarsource.com/csharp/RSPEC-4058) | `csharp/missing-string-comparison` |
+| [S4059](https://rules.sonarsource.com/csharp/RSPEC-4059) | `csharp/property-and-get-method` |
+| [S4060](https://rules.sonarsource.com/csharp/RSPEC-4060) | `csharp/unsealed-attribute` |
+| [S4061](https://rules.sonarsource.com/csharp/RSPEC-4061) | `csharp/varargs` |
+| [S4070](https://rules.sonarsource.com/csharp/RSPEC-4070) | `csharp/flags-on-plain-enum` |
+| [S4136](https://rules.sonarsource.com/csharp/RSPEC-4136) | `csharp/overloads-apart` |
+| [S4143](https://rules.sonarsource.com/csharp/RSPEC-4143) | `csharp/overwritten-element` |
+| [S4144](https://rules.sonarsource.com/csharp/RSPEC-4144) | `csharp/identical-methods` |
+| [S4200](https://rules.sonarsource.com/csharp/RSPEC-4200) | `csharp/public-native-method` |
+| [S4201](https://rules.sonarsource.com/csharp/RSPEC-4201) | `csharp/null-check-with-is` |
+| [S4210](https://rules.sonarsource.com/csharp/RSPEC-4210) | `csharp/missing-stathread` |
+| [S4220](https://rules.sonarsource.com/csharp/RSPEC-4220) | `csharp/null-event-arguments` |
+| [S4225](https://rules.sonarsource.com/csharp/RSPEC-4225) | `csharp/extension-on-object` |
+| [S4261](https://rules.sonarsource.com/csharp/RSPEC-4261) | `csharp/async-suffix` |
+| [S4275](https://rules.sonarsource.com/csharp/RSPEC-4275) | `csharp/accessor-of-another-field` |
+| [S4423](https://rules.sonarsource.com/csharp/RSPEC-4423) | `csharp/weak-tls-protocol` |
+| [S4426](https://rules.sonarsource.com/csharp/RSPEC-4426) | `csharp/weak-crypto-key` |
+| [S4433](https://rules.sonarsource.com/csharp/RSPEC-4433) | `csharp/unauthenticated-ldap` |
+| [S4456](https://rules.sonarsource.com/csharp/RSPEC-4456) | `csharp/late-iterator-check` |
+| [S4457](https://rules.sonarsource.com/csharp/RSPEC-4457) | `csharp/late-async-check` |
+| [S4462](https://rules.sonarsource.com/csharp/RSPEC-4462) | `csharp/sync-over-async` |
+| [S4487](https://rules.sonarsource.com/csharp/RSPEC-4487) | `csharp/unread-private-field` |
+| [S4502](https://rules.sonarsource.com/csharp/RSPEC-4502) | `csharp/csrf-disabled` |
+| [S4507](https://rules.sonarsource.com/csharp/RSPEC-4507) | `csharp/sensitive-data-exposure` |
+| [S4524](https://rules.sonarsource.com/csharp/RSPEC-4524) | `csharp/default-case-in-the-middle` |
+| [S4545](https://rules.sonarsource.com/csharp/RSPEC-4545) | `csharp/debugger-display-member` |
+| [S4581](https://rules.sonarsource.com/csharp/RSPEC-4581) | `csharp/empty-guid-creation` |
+| [S4586](https://rules.sonarsource.com/csharp/RSPEC-4586) | `csharp/unexpected-null-return` |
+| [S4635](https://rules.sonarsource.com/csharp/RSPEC-4635) | `csharp/substring-before-search` |
+| [S4663](https://rules.sonarsource.com/csharp/RSPEC-4663) | `csharp/empty-comment` |
+| [S4790](https://rules.sonarsource.com/csharp/RSPEC-4790) | `csharp/weak-hash` |
+| [S4830](https://rules.sonarsource.com/csharp/RSPEC-4830) | `csharp/tls-validation-disabled` |
+| [S5034](https://rules.sonarsource.com/csharp/RSPEC-5034) | `csharp/value-task-misuse` |
+| [S5122](https://rules.sonarsource.com/csharp/RSPEC-5122) | `csharp/permissive-cors` |
+| [S5332](https://rules.sonarsource.com/csharp/RSPEC-5332) | `csharp/cleartext-protocol` |
+| [S5344](https://rules.sonarsource.com/csharp/RSPEC-5344) | `csharp/weak-password-hashing` |
+| [S5443](https://rules.sonarsource.com/csharp/RSPEC-5443) | `csharp/public-writable-directory` |
+| [S5445](https://rules.sonarsource.com/csharp/RSPEC-5445) | `csharp/insecure-temp-file` |
+| [S5542](https://rules.sonarsource.com/csharp/RSPEC-5542) | `csharp/weak-cipher` |
+| [S5547](https://rules.sonarsource.com/csharp/RSPEC-5547) | `csharp/weak-cipher` |
+| [S5659](https://rules.sonarsource.com/csharp/RSPEC-5659) | `csharp/jwt-validation-disabled` |
+| [S5693](https://rules.sonarsource.com/csharp/RSPEC-5693) | `csharp/request-size-limit-disabled` |
+| [S5753](https://rules.sonarsource.com/csharp/RSPEC-5753) | `csharp/input-validation-disabled` |
+| [S5773](https://rules.sonarsource.com/csharp/RSPEC-5773) | `csharp/binary-formatter`, `csharp/type-name-handling` |
+| [S5856](https://rules.sonarsource.com/csharp/RSPEC-5856) | `csharp/invalid-regex` |
+| [S6354](https://rules.sonarsource.com/csharp/RSPEC-6354) | `csharp/local-time-stored` |
+| [S6377](https://rules.sonarsource.com/csharp/RSPEC-6377) | `csharp/xml-signature-key` |
+| [S6418](https://rules.sonarsource.com/csharp/RSPEC-6418) | `csharp/hardcoded-credential`, the secrets rules |
+| [S6422](https://rules.sonarsource.com/csharp/RSPEC-6422) | `csharp/sync-over-async` |
+| [S6444](https://rules.sonarsource.com/csharp/RSPEC-6444) | `csharp/regex-dos` |
+| [S6507](https://rules.sonarsource.com/csharp/RSPEC-6507) | `csharp/unsafe-lock-object` |
+| [S6513](https://rules.sonarsource.com/csharp/RSPEC-6513) | `csharp/coverage-exclusion-without-reason` |
+| [S6561](https://rules.sonarsource.com/csharp/RSPEC-6561) | `csharp/clock-for-timing` |
+| [S6562](https://rules.sonarsource.com/csharp/RSPEC-6562) | `csharp/datetime-without-kind` |
+| [S6563](https://rules.sonarsource.com/csharp/RSPEC-6563) | `csharp/local-time-stored` |
+| [S6566](https://rules.sonarsource.com/csharp/RSPEC-6566) | `csharp/prefer-datetimeoffset` |
+| [S6575](https://rules.sonarsource.com/csharp/RSPEC-6575) | `csharp/time-zone-converter` |
+| [S6580](https://rules.sonarsource.com/csharp/RSPEC-6580) | `csharp/parse-without-culture` |
+| [S6585](https://rules.sonarsource.com/csharp/RSPEC-6585) | `csharp/hardcoded-date-format` |
+| [S6588](https://rules.sonarsource.com/csharp/RSPEC-6588) | `csharp/unix-epoch` |
+| [S6602](https://rules.sonarsource.com/csharp/RSPEC-6602) | `csharp/list-method` |
+| [S6603](https://rules.sonarsource.com/csharp/RSPEC-6603) | `csharp/list-method` |
+| [S6605](https://rules.sonarsource.com/csharp/RSPEC-6605) | `csharp/list-method` |
+| [S6607](https://rules.sonarsource.com/csharp/RSPEC-6607) | `csharp/filter-after-sort` |
+| [S6608](https://rules.sonarsource.com/csharp/RSPEC-6608) | `csharp/linq-instead-of-index` |
+| [S6609](https://rules.sonarsource.com/csharp/RSPEC-6609) | `csharp/sorted-set-min-max` |
+| [S6610](https://rules.sonarsource.com/csharp/RSPEC-6610) | `csharp/single-character-string` |
+| [S6612](https://rules.sonarsource.com/csharp/RSPEC-6612) | `csharp/captured-dictionary-key` |
+| [S6613](https://rules.sonarsource.com/csharp/RSPEC-6613) | `csharp/linked-list-ends` |
+| [S6617](https://rules.sonarsource.com/csharp/RSPEC-6617) | `csharp/any-instead-of-contains` |
+| [S6618](https://rules.sonarsource.com/csharp/RSPEC-6618) | `csharp/formattable-string` |
+| [S6640](https://rules.sonarsource.com/csharp/RSPEC-6640) | `csharp/unsafe-code` |
+| [S6667](https://rules.sonarsource.com/csharp/RSPEC-6667) | `csharp/exception-not-logged` |
+| [S6668](https://rules.sonarsource.com/csharp/RSPEC-6668) | `csharp/log-placeholder-order` |
+| [S6670](https://rules.sonarsource.com/csharp/RSPEC-6670) | `csharp/console-output` |
+| [S6672](https://rules.sonarsource.com/csharp/RSPEC-6672) | `csharp/logger-of-another-class` |
+| [S6673](https://rules.sonarsource.com/csharp/RSPEC-6673) | `csharp/log-placeholder-order` |
+| [S6674](https://rules.sonarsource.com/csharp/RSPEC-6674) | `csharp/invalid-log-template` |
+| [S6677](https://rules.sonarsource.com/csharp/RSPEC-6677) | `csharp/duplicate-log-placeholder` |
+| [S6678](https://rules.sonarsource.com/csharp/RSPEC-6678) | `csharp/log-placeholder-naming` |
+| [S6781](https://rules.sonarsource.com/csharp/RSPEC-6781) | `csharp/hardcoded-signing-key` |
+| [S6797](https://rules.sonarsource.com/csharp/RSPEC-6797) | `csharp/unsupported-query-parameter-type` |
+| [S6798](https://rules.sonarsource.com/csharp/RSPEC-6798) | `csharp/js-invokable-not-public` |
+| [S6930](https://rules.sonarsource.com/csharp/RSPEC-6930) | `csharp/backslash-in-route` |
+| [S6931](https://rules.sonarsource.com/csharp/RSPEC-6931) | `csharp/absolute-action-route` |
+| [S6932](https://rules.sonarsource.com/csharp/RSPEC-6932) | `csharp/raw-request-data` |
+| [S6934](https://rules.sonarsource.com/csharp/RSPEC-6934) | `csharp/route-only-on-actions` |
+| [S6960](https://rules.sonarsource.com/csharp/RSPEC-6960) | `csharp/low-cohesion` |
+| [S6961](https://rules.sonarsource.com/csharp/RSPEC-6961) | `csharp/api-controller-base` |
+| [S6962](https://rules.sonarsource.com/csharp/RSPEC-6962) | `csharp/http-client-per-request` |
+| [S6965](https://rules.sonarsource.com/csharp/RSPEC-6965) | `csharp/action-without-verb` |
+| [S6966](https://rules.sonarsource.com/csharp/RSPEC-6966) | `csharp/prefer-async` |
+| [S6967](https://rules.sonarsource.com/csharp/RSPEC-6967) | `csharp/model-state-not-checked` |
+| [S6968](https://rules.sonarsource.com/csharp/RSPEC-6968) | `csharp/undocumented-response` |
+| [S7039](https://rules.sonarsource.com/csharp/RSPEC-7039) | `csharp/permissive-csp` |
+| [S7130](https://rules.sonarsource.com/csharp/RSPEC-7130) | `csharp/forgiven-default` |
+| [S7131](https://rules.sonarsource.com/csharp/RSPEC-7131) | `csharp/mismatched-lock-release` |
+| [S7133](https://rules.sonarsource.com/csharp/RSPEC-7133) | `csharp/unreleased-lock` |
+| [S8717](https://rules.sonarsource.com/csharp/RSPEC-8717) | `csharp/several-key-attributes` |
+| [S8718](https://rules.sonarsource.com/csharp/RSPEC-8718) | `csharp/default-value-evaluated-once` |
+| [S8733](https://rules.sonarsource.com/csharp/RSPEC-8733) | `csharp/several-collection-includes` |
+| [S8747](https://rules.sonarsource.com/csharp/RSPEC-8747) | `csharp/narrowing-migration` |
+| [S8949](https://rules.sonarsource.com/csharp/RSPEC-8949) | `csharp/cancellation-token-not-passed` |
+| [S9022](https://rules.sonarsource.com/csharp/RSPEC-9022) | `csharp/ignored-include` |
+| [S9023](https://rules.sonarsource.com/csharp/RSPEC-9023) | `csharp/ignored-include` |
+| [S9414](https://rules.sonarsource.com/csharp/RSPEC-9414) | `csharp/split-declaration` |
+| [S9415](https://rules.sonarsource.com/csharp/RSPEC-9415) | `csharp/local-function-not-static` |
+| [S9422](https://rules.sonarsource.com/csharp/RSPEC-9422) | `csharp/object-as-lock` |
+| [S9426](https://rules.sonarsource.com/csharp/RSPEC-9426) | `csharp/cancellation-token-not-passed` |
 
-Rules SonarQube has deprecated (S3884, S4212, S5042 and others) are not listed.
+## Left out
 
-## Code smells
+73 rules, each for one of these reasons.
 
-SonarQube has 343 C# code-smell rules (naming, unused code, redundant syntax, design guidelines and the like). Lydius
-classifies code smells with `IsCodeSmell = true` so they can be listed and gated apart from code issues (`CodeSmells`
-quality gate category). Covered rules include:
-
-| SonarQube | Lydius |
+| Reason | SonarQube |
 | --- | --- |
-| S107 | `csharp/too-many-parameters` |
-| S1066 | `csharp/collapsible-if` |
-| S1116 | `csharp/empty-statement` |
-| S1118 | `csharp/utility-class-constructor` |
-| S1125 | `csharp/redundant-boolean-literal` |
-| S1134, S1135 | `csharp/todo-comment` |
-| S1186 | `csharp/empty-method` |
-| S1200 | `csharp/high-coupling` |
-| S1541 | `csharp/cyclomatic-complexity` |
-| S1940 | `csharp/inverted-boolean-check` |
-| S2486, S108 | `csharp/empty-catch` |
-| S2737 | `csharp/useless-catch` |
-| S3052 | `csharp/default-field-initializer` |
-| S3265 | `csharp/non-flags-enum-bitwise` |
-| S3358 | `csharp/nested-ternary` |
-| S3442 | `csharp/abstract-public-constructor` |
-| S3626 | `csharp/redundant-jump` |
-| S3776 | `csharp/cognitive-complexity` |
-| S4462 | `csharp/sync-over-async` |
-| S6966 | `csharp/prefer-async` |
+| Reported by the compiler or when the file is read, not by a rule | [S1128](https://rules.sonarsource.com/csharp/RSPEC-1128), [S1944](https://rules.sonarsource.com/csharp/RSPEC-1944), [S3251](https://rules.sonarsource.com/csharp/RSPEC-3251), [S3449](https://rules.sonarsource.com/csharp/RSPEC-3449), [S3464](https://rules.sonarsource.com/csharp/RSPEC-3464), [S4050](https://rules.sonarsource.com/csharp/RSPEC-4050), [S8367](https://rules.sonarsource.com/csharp/RSPEC-8367), [S8368](https://rules.sonarsource.com/csharp/RSPEC-8368), [S8380](https://rules.sonarsource.com/csharp/RSPEC-8380), [S8381](https://rules.sonarsource.com/csharp/RSPEC-8381), [S8969](https://rules.sonarsource.com/csharp/RSPEC-8969), [S8970](https://rules.sonarsource.com/csharp/RSPEC-8970) |
+| Needs data flow: which values reach a place, on which path | [S2583](https://rules.sonarsource.com/csharp/RSPEC-2583), [S2589](https://rules.sonarsource.com/csharp/RSPEC-2589), [S3655](https://rules.sonarsource.com/csharp/RSPEC-3655), [S3949](https://rules.sonarsource.com/csharp/RSPEC-3949), [S4158](https://rules.sonarsource.com/csharp/RSPEC-4158), [S6964](https://rules.sonarsource.com/csharp/RSPEC-6964) |
+| The compiler's nullable analysis covers it (`csharp/null-dereference`) | [S3900](https://rules.sonarsource.com/csharp/RSPEC-3900) |
+| Layout of the code, which a formatter (`dotnet format`, Prettier, google-java-format, .editorconfig) settles | [S103](https://rules.sonarsource.com/csharp/RSPEC-103), [S105](https://rules.sonarsource.com/csharp/RSPEC-105), [S113](https://rules.sonarsource.com/csharp/RSPEC-113), [S122](https://rules.sonarsource.com/csharp/RSPEC-122), [S1109](https://rules.sonarsource.com/csharp/RSPEC-1109), [S3257](https://rules.sonarsource.com/csharp/RSPEC-3257) |
+| Finds what a project has first described (a header, a list, an expression); there is nothing to find without that | [S1451](https://rules.sonarsource.com/csharp/RSPEC-1451) |
+| Written by the SDK, or only for CLS, COM and security transparency, which .NET no longer has | [S3904](https://rules.sonarsource.com/csharp/RSPEC-3904), [S3990](https://rules.sonarsource.com/csharp/RSPEC-3990), [S3992](https://rules.sonarsource.com/csharp/RSPEC-3992), [S4026](https://rules.sonarsource.com/csharp/RSPEC-4026), [S4211](https://rules.sonarsource.com/csharp/RSPEC-4211) |
+| For .NET Framework: WCF, MEF, XAML, binary serialization, `BeginInvoke`, `TraceSwitch`, `DataSet` | [S3597](https://rules.sonarsource.com/csharp/RSPEC-3597), [S3598](https://rules.sonarsource.com/csharp/RSPEC-3598), [S3925](https://rules.sonarsource.com/csharp/RSPEC-3925), [S3926](https://rules.sonarsource.com/csharp/RSPEC-3926), [S3927](https://rules.sonarsource.com/csharp/RSPEC-3927), [S4057](https://rules.sonarsource.com/csharp/RSPEC-4057), [S4159](https://rules.sonarsource.com/csharp/RSPEC-4159), [S4260](https://rules.sonarsource.com/csharp/RSPEC-4260), [S4277](https://rules.sonarsource.com/csharp/RSPEC-4277), [S4428](https://rules.sonarsource.com/csharp/RSPEC-4428), [S4583](https://rules.sonarsource.com/csharp/RSPEC-4583), [S5766](https://rules.sonarsource.com/csharp/RSPEC-5766), [S6675](https://rules.sonarsource.com/csharp/RSPEC-6675) |
+| For one product: Azure Functions; and Razor files, which Lydius does not read | [S6419](https://rules.sonarsource.com/csharp/RSPEC-6419), [S6420](https://rules.sonarsource.com/csharp/RSPEC-6420), [S6421](https://rules.sonarsource.com/csharp/RSPEC-6421), [S6423](https://rules.sonarsource.com/csharp/RSPEC-6423), [S6424](https://rules.sonarsource.com/csharp/RSPEC-6424), [S6800](https://rules.sonarsource.com/csharp/RSPEC-6800), [S6802](https://rules.sonarsource.com/csharp/RSPEC-6802) |
+| Rare, and hard to tell apart from code that is meant that way | [S2934](https://rules.sonarsource.com/csharp/RSPEC-2934), [S3220](https://rules.sonarsource.com/csharp/RSPEC-3220), [S3444](https://rules.sonarsource.com/csharp/RSPEC-3444), [S3610](https://rules.sonarsource.com/csharp/RSPEC-3610), [S4055](https://rules.sonarsource.com/csharp/RSPEC-4055), [S4347](https://rules.sonarsource.com/csharp/RSPEC-4347), [S9118](https://rules.sonarsource.com/csharp/RSPEC-9118), [S9129](https://rules.sonarsource.com/csharp/RSPEC-9129) |
+| A matter of taste on which style guides disagree, or that the language has made obsolete | [S1312](https://rules.sonarsource.com/csharp/RSPEC-1312), [S2360](https://rules.sonarsource.com/csharp/RSPEC-2360), [S3059](https://rules.sonarsource.com/csharp/RSPEC-3059), [S3242](https://rules.sonarsource.com/csharp/RSPEC-3242), [S3246](https://rules.sonarsource.com/csharp/RSPEC-3246), [S3398](https://rules.sonarsource.com/csharp/RSPEC-3398), [S3997](https://rules.sonarsource.com/csharp/RSPEC-3997), [S4005](https://rules.sonarsource.com/csharp/RSPEC-4005), [S4039](https://rules.sonarsource.com/csharp/RSPEC-4039), [S4047](https://rules.sonarsource.com/csharp/RSPEC-4047), [S4069](https://rules.sonarsource.com/csharp/RSPEC-4069), [S4226](https://rules.sonarsource.com/csharp/RSPEC-4226), [S6664](https://rules.sonarsource.com/csharp/RSPEC-6664), [S6669](https://rules.sonarsource.com/csharp/RSPEC-6669) |
