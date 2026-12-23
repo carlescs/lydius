@@ -374,6 +374,79 @@ with positive and near-miss cases in `tests/Lydius.Rules.TypeScript.Tests/RuleTe
 | `typescript/label-without-control` | Low | JSX `<label>` without `htmlFor` and without a field inside, or without text |
 | `typescript/autofocus` | Info | JSX elements that take the focus when they appear |
 | `typescript/scope-on-cell` | Info | JSX `scope` attributes on `<td>` and others |
+| `typescript/constant-reassigned` | High | Assignments to a `const` or an imported name: they throw a `TypeError` |
+| `typescript/loop-with-several-jumps` | Info (off by default) | Loops with more than one `break` or `continue` of their own |
+| `typescript/magic-number` | Info (off by default) | Numbers other than -1, 0, 1, 2, 10 and 100 in the middle of the code, where a constant would say what they mean |
+| `typescript/undefined-assigned` | Info (off by default) | `a = undefined`: `null` says that a value was left out on purpose |
+| `typescript/flag-parameter` | Info (off by default) | Functions whose whole body is an `if`/`else` on a boolean parameter |
+| `typescript/prefer-destructuring` | Info (off by default) | `const name = user.name`, where `const { name } = user` says it once |
+| `typescript/repeated-union-type` | Info | A union of three or more types that a file writes three times or more |
+| `typescript/optional-boolean-parameter` | Info (off by default) | `flag?: boolean` has three values; with `flag = false` it has two |
+| `typescript/unused-prop` | Low | Members of the props type that a component's `{ … }` leaves out. Only types that this file uses once and does not export are checked |
+| `typescript/jsx-lost-space` | Info (off by default) | Text on one line and an inline element on the next: JSX drops the line break, so the words stick together |
+| `typescript/roundabout-date-copy` | Info | `new Date(date.getTime())`, where `new Date(date)` does the same |
+| `typescript/mixed-spread-types` | Info | `[...(a ? [b] : '')]`: an empty string instead of an empty array only works by accident |
+| `typescript/needlessly-nested-function` | Info (off by default) | Functions declared in another one that use none of its variables: they are made anew on each call |
+| `typescript/error-without-message` | Low | `throw new Error()`: the log says nothing about what went wrong |
+| `typescript/builtin-without-new` | Low | `Date()` gives a text, not a date; `Map()` and `Set()` throw; `Array(3)` works, but hides that it makes something |
+| `typescript/blanket-eslint-disable` | Info | `// eslint-disable-next-line` that names no rule: it also hides the next mistake |
+| `typescript/anonymous-default-export` | Info | `export default function () {}` and `export default () => {}`: stack traces and searches show no name |
+| `typescript/for-each-call` | Info (off by default) | `array.forEach(…)`: `for…of` also takes `break`, `return` and `await` |
+| `typescript/this-argument` | Info | `array.map(function (a) {…}, this)`: an arrow function already keeps `this` |
+| `typescript/member-of-await` | Info (off by default) | `(await f()).data`: easy to misread. Destructure, or use a variable |
+| `typescript/instanceof-builtin` | Low | `a instanceof Array` is false for arrays of another frame, and `'a' instanceof String` is always false |
+| `typescript/roundabout-default-import` | Info | `import { default as a }` and `export { a as default }` |
+| `typescript/negated-condition` | Info (off by default) | `if (!a) {…} else {…}`: turn it around, and the reader needs one step less |
+| `typescript/object-as-default` | Info (off by default) | `function f(options = { a: 1, b: 2 })`: who passes `{ a: 3 }` loses `b` |
+| `typescript/promise-of-one` | Info | `Promise.all([a])`: await the promise itself |
+| `typescript/typeof-undefined` | Info (off by default) | `typeof a === 'undefined'`: `a === undefined` does the same for declared names |
+| `typescript/empty-spread-fallback` | Info | `{ ...(a \|\| {}) }`: spreading `null` or `undefined` already adds nothing |
+| `typescript/redundant-length-check` | Info | `a.length > 0 && a.some(…)`: `some` is already false for an empty array |
+| `typescript/promise-in-async` | Info | `return Promise.resolve(a)` in an `async` function, which already wraps what it returns |
+| `typescript/useless-spread` | Info | `[...[a, b]]`, `{ ...{ a } }`, `new Set([...a])` and `[...a.map(b)]` |
+| `typescript/number-without-separators` | Info (off by default) | Numbers of seven digits or more without `_`: `1000000` or `10000000`? |
+| `typescript/filter-first` | Info | `a.filter(…)[0]`, `.at(0)`, `.shift()` and `.pop()` look at every element: `find` and `findLast` stop at the first |
+| `typescript/roundabout-flat` | Info | `[].concat(...a)` and `a.reduce((b, c) => b.concat(c), [])`, where `a.flat()` says it |
+| `typescript/map-then-flat` | Info | `a.map(…).flat()`, where `flatMap` does both in one go |
+| `typescript/find-index-of-value` | Info | `a.findIndex(b => b === c)`, where `a.indexOf(c)` says it |
+| `typescript/search-for-existence` | Info | `a.filter(…).length > 0` and `a.find(…) !== undefined`, where `some` stops at the first and says it |
+| `typescript/index-from-end` | Info | `a[a.length - 1]`, where `a.at(-1)` says it once |
+| `typescript/file-reader` | Info | `reader.readAsText(blob)` and `readAsArrayBuffer`, where `await blob.text()` and `arrayBuffer()` need no events |
+| `typescript/constant-set-in-constructor` | Info (off by default) | `this.count = 0` in a constructor, where the field itself can say `count = 0` |
+| `typescript/char-code` | Info (off by default) | `charCodeAt` and `String.fromCharCode` see an emoji as two characters: `codePointAt` and `fromCodePoint` see one |
+| `typescript/roundabout-now` | Info | `new Date().getTime()` and `+new Date()`, where `Date.now()` says it |
+| `typescript/default-set-in-body` | Info | `a = a \|\| 'b'` as the first use of a parameter, where `function f(a = 'b')` says it |
+| `typescript/data-attribute-access` | Info | `element.getAttribute('data-id')`, where `element.dataset.id` says it |
+| `typescript/remove-child` | Info | `a.parentNode.removeChild(a)`, where `a.remove()` says it |
+| `typescript/import-then-export` | Info | `import { a } from 'b'; export { a };`, where `export { a } from 'b'` says it |
+| `typescript/window-global` | Info (off by default) | `window.a`, `self.a` and `global.a` each work in some places; `globalThis` works everywhere |
+| `typescript/index-of-for-existence` | Info | `a.indexOf(b) !== -1`, where `a.includes(b)` says it |
+| `typescript/ternary-as-min-max` | Info | `a > b ? a : b`, where `Math.max(a, b)` says it |
+| `typescript/bitwise-truncation` | Info | `~~a` and `a \| 0`, which also cut numbers above 2³¹. `Math.trunc` says it and does not |
+| `typescript/legacy-dom-insertion` | Info (off by default) | `insertBefore`, `replaceChild` and `insertAdjacentElement`, where `before`, `replaceWith` and `append` read better |
+| `typescript/roundabout-math` | Info | `Math.sqrt(a * a + b * b)` (`Math.hypot`), `Math.log(a) / Math.LN10` (`Math.log10`) and `Math.log(a) * Math.LOG2E` (`Math.log2`) |
+| `typescript/wrapped-conversion` | Info | `a.filter(b => Boolean(b))`, where `a.filter(Boolean)` says it |
+| `typescript/length-minus-index` | Info | `a.slice(a.length - 2)`, where `a.slice(-2)` says it |
+| `typescript/node-protocol` | Info (off by default) | `import 'fs'`, where `node:fs` cannot be confused with a package |
+| `typescript/global-number-check` | Info | `isNaN('a')` is true: the global functions turn their argument into a number. `Number.isNaN` does not |
+| `typescript/borrowed-method` | Info | `[].slice.call(a)` and `{}.hasOwnProperty.call(a, b)` make a value to read its method |
+| `typescript/match-as-test` | Info | `if (a.match(/b/))`, where `/b/.test(a)` gives `true` or `false` and makes no array |
+| `typescript/array-as-set` | Info (off by default) | A `const` array that the file only calls `includes` on: a `Set` finds it at once |
+| `typescript/set-copied-for-size` | Info | `[...set].length` and `Array.from(new Set(a)).length`, where `size` says it |
+| `typescript/repeated-push` | Info | `a.push(b); a.push(c);`, where `a.push(b, c)` does it at once. The same for `classList.add` and `remove` |
+| `typescript/escaped-backslashes` | Info (off by default) | Strings with two or more `\\`, where `String.raw` writes them once |
+| `typescript/global-replace` | Info | `a.replace(/b/g, 'c')`, where `a.replaceAll('b', 'c')` says it |
+| `typescript/trim-left-right` | Info | Old names of `trimStart` and `trimEnd`: in Arabic and Hebrew the start is on the right |
+| `typescript/clone-through-json` | Low | `JSON.parse(JSON.stringify(a))` turns dates into text and drops `undefined`, `Map` and `Set`. `structuredClone` keeps them |
+| `typescript/generic-error-for-type` | Info | `if (typeof a !== 'string') throw new Error(…)` |
+| `typescript/empty-import` | Info | `import {} from 'a'`: write `import 'a'` if it is there for its effects, or remove it |
+| `typescript/lodash-for-native` | Info (off by default) | `_.map`, `_.isArray`, `_.keys` and others that arrays and objects have themselves |
+| `typescript/shallow-clone-mutated` | Medium | `const b = _.clone(a); b.c.d = 1`: the copy shares its nested objects, so `a` changes too. The same for `{ ...a }` |
+| `typescript/jquery-for-native` | Info | `$.trim`, `$.isArray`, `$.parseJSON`, `$.now` and others, which jQuery itself deprecated |
+| `typescript/axios-for-native` | Info | `axios.all` and `axios.spread`, which Axios itself deprecated for `Promise.all` |
+| `typescript/test-timeout-disabled` | Low | `this.timeout(0)` in Mocha, and numbers too large for a timer, which turn the limit off too |
+| `typescript/ambiguous-link` | Info (off by default) | Two links of a file with the same text and different targets (WCAG 2.4.4) |
+| `typescript/hardcoded-wallet-phrase` | High | Texts of 12, 15, 18, 21 or 24 words given to `fromMnemonic`, `fromPhrase` or `mnemonicToSeed`, or kept in a variable named after a mnemonic |
 
 `StringFlow` decides whether a string is built at run time (templates, `+`, `concat`/`join`, through local
 variables), `RequestData` whether a value comes from an HTTP request, `Urls` whether a URL's start fixes where it points, and `Calls` names calls and functions; sinks are found through `TsSyntaxTree.Resolve`, so only `child_process`'s `exec` counts as a command.

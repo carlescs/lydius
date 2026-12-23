@@ -1793,6 +1793,373 @@ public sealed partial class RuleTests
         [
             """function A() { return <td scope="col">b</td>; }""",
         ]),
+
+        ("typescript/constant-reassigned",
+        [
+            "const a = 1; a = 2;",
+            "import { b } from 'c'; b++;",
+        ]),
+
+        ("typescript/loop-with-several-jumps",
+        [
+            "for (const a of b) { if (a) { continue; } if (c) { break; } d(a); }",
+        ]),
+
+        ("typescript/magic-number",
+        [
+            "function f(a) { return a * 37; }",
+        ]),
+
+        ("typescript/undefined-assigned",
+        [
+            "let a = undefined;",
+        ]),
+
+        ("typescript/flag-parameter",
+        [
+            "function f(a: boolean) { if (a) { b(); } else { c(); } }",
+        ]),
+
+        ("typescript/prefer-destructuring",
+        [
+            "const a = b.a;",
+        ]),
+
+        ("typescript/repeated-union-type",
+        [
+            "let a: string | number | Date; let b: string | number | Date; let c: string | number | Date;",
+        ]),
+
+        ("typescript/optional-boolean-parameter",
+        [
+            "function f(a?: boolean) { b(a); }",
+        ]),
+
+        ("typescript/unused-prop",
+        [
+            "interface Props { a: string; b: string } function C({ a }: Props) { return <p>{a}</p>; }",
+        ]),
+
+        ("typescript/jsx-lost-space",
+        [
+            "function f() { return <p>\n  Read the\n  <a href=\"/b\">manual</a>\n</p>; }",
+        ]),
+
+        ("typescript/roundabout-date-copy",
+        [
+            "const a = new Date(b.getTime());",
+        ]),
+
+        ("typescript/mixed-spread-types",
+        [
+            "const a = [...(b ? [c] : '')];",
+        ]),
+
+        ("typescript/needlessly-nested-function",
+        [
+            "function f(a) { function g(b) { return b + 1; } return g(a); }",
+        ]),
+
+        ("typescript/error-without-message",
+        [
+            "function f() { throw new Error(); }",
+        ]),
+
+        ("typescript/builtin-without-new",
+        [
+            "const a = Date();",
+        ]),
+
+        ("typescript/blanket-eslint-disable",
+        [
+            "// eslint-disable-next-line\nf();",
+        ]),
+
+        ("typescript/anonymous-default-export",
+        [
+            "export default () => { a(); };",
+        ]),
+
+        ("typescript/for-each-call",
+        [
+            "a.forEach(b => c(b));",
+        ]),
+
+        ("typescript/this-argument",
+        [
+            "a.map(function (b) { return b; }, this);",
+        ]),
+
+        ("typescript/member-of-await",
+        [
+            "async function f() { return (await g()).data; }",
+        ]),
+
+        ("typescript/instanceof-builtin",
+        [
+            "if (a instanceof Array) { b(); }",
+        ]),
+
+        ("typescript/roundabout-default-import",
+        [
+            "import { default as a } from 'b';",
+        ]),
+
+        ("typescript/negated-condition",
+        [
+            "if (!a) { b(); } else { c(); }",
+        ]),
+
+        ("typescript/object-as-default",
+        [
+            "function f(a = { b: 1 }) { c(a); }",
+        ]),
+
+        ("typescript/promise-of-one",
+        [
+            "async function f() { await Promise.all([a()]); }",
+        ]),
+
+        ("typescript/typeof-undefined",
+        [
+            "if (typeof a.b === 'undefined') { c(); }",
+        ]),
+
+        ("typescript/empty-spread-fallback",
+        [
+            "const a = { ...(b || {}) };",
+        ]),
+
+        ("typescript/redundant-length-check",
+        [
+            "if (a.length > 0 && a.some(b)) { c(); }",
+        ]),
+
+        ("typescript/promise-in-async",
+        [
+            "async function f() { return Promise.resolve(1); }",
+        ]),
+
+        ("typescript/useless-spread",
+        [
+            "const a = new Set([...b]);",
+            "const a = [...[1, 2], 3];",
+        ]),
+
+        ("typescript/number-without-separators",
+        [
+            "const a = 10000000;",
+        ]),
+
+        ("typescript/filter-first",
+        [
+            "const a = b.filter(c => c.d)[0];",
+        ]),
+
+        ("typescript/roundabout-flat",
+        [
+            "const a = [].concat(...b);",
+        ]),
+
+        ("typescript/map-then-flat",
+        [
+            "const a = b.map(c => c.d).flat();",
+        ]),
+
+        ("typescript/find-index-of-value",
+        [
+            "const a = b.findIndex(c => c === d);",
+        ]),
+
+        ("typescript/search-for-existence",
+        [
+            "if (a.filter(b => b.c).length > 0) { d(); }",
+        ]),
+
+        ("typescript/index-from-end",
+        [
+            "const a = b[b.length - 1];",
+        ]),
+
+        ("typescript/file-reader",
+        [
+            "const r = new FileReader(); r.readAsText(a);",
+        ]),
+
+        ("typescript/constant-set-in-constructor",
+        [
+            "class A { constructor() { this.b = 0; } }",
+        ]),
+
+        ("typescript/char-code",
+        [
+            "const a = b.charCodeAt(0);",
+        ]),
+
+        ("typescript/roundabout-now",
+        [
+            "const a = new Date().getTime();",
+        ]),
+
+        ("typescript/default-set-in-body",
+        [
+            "function f(a?: string) { a = a ?? 'b'; c(a); }",
+        ]),
+
+        ("typescript/data-attribute-access",
+        [
+            "const a = b.getAttribute('data-id');",
+        ]),
+
+        ("typescript/remove-child",
+        [
+            "a.parentNode.removeChild(a);",
+        ]),
+
+        ("typescript/import-then-export",
+        [
+            "import { a } from 'b'; export { a };",
+        ]),
+
+        ("typescript/window-global",
+        [
+            "window.a = 1;",
+        ]),
+
+        ("typescript/index-of-for-existence",
+        [
+            "if (a.indexOf(b) !== -1) { c(); }",
+        ]),
+
+        ("typescript/ternary-as-min-max",
+        [
+            "const a = b > c ? b : c;",
+        ]),
+
+        ("typescript/bitwise-truncation",
+        [
+            "const a = ~~b;",
+        ]),
+
+        ("typescript/legacy-dom-insertion",
+        [
+            "a.insertBefore(b, c);",
+        ]),
+
+        ("typescript/roundabout-math",
+        [
+            "const a = Math.sqrt(b * b + c * c);",
+        ]),
+
+        ("typescript/wrapped-conversion",
+        [
+            "const a = b.filter(c => Boolean(c));",
+        ]),
+
+        ("typescript/length-minus-index",
+        [
+            "const a = b.slice(b.length - 2);",
+        ]),
+
+        ("typescript/node-protocol",
+        [
+            "import fs from 'fs';",
+        ]),
+
+        ("typescript/global-number-check",
+        [
+            "if (isNaN(a)) { b(); }",
+        ]),
+
+        ("typescript/borrowed-method",
+        [
+            "const a = [].slice.call(b);",
+        ]),
+
+        ("typescript/match-as-test",
+        [
+            "if (a.match(/b/)) { c(); }",
+        ]),
+
+        ("typescript/array-as-set",
+        [
+            "const a = [1, 2, 3, 4, 5]; if (a.includes(b)) { c(); }",
+        ]),
+
+        ("typescript/set-copied-for-size",
+        [
+            "const a = [...new Set(b)].length;",
+        ]),
+
+        ("typescript/repeated-push",
+        [
+            "a.push(1); a.push(2);",
+        ]),
+
+        ("typescript/escaped-backslashes",
+        [
+            """const a = 'c:\\b\\c';""",
+        ]),
+
+        ("typescript/global-replace",
+        [
+            "const a = b.replace(/-/g, '');",
+        ]),
+
+        ("typescript/trim-left-right",
+        [
+            "const a = b.trimLeft();",
+        ]),
+
+        ("typescript/clone-through-json",
+        [
+            "const a = JSON.parse(JSON.stringify(b));",
+        ]),
+
+        ("typescript/generic-error-for-type",
+        [
+            "function f(a) { if (typeof a !== 'string') { throw new Error('No text'); } }",
+        ]),
+
+        ("typescript/empty-import",
+        [
+            "import {} from 'a';",
+        ]),
+
+        ("typescript/lodash-for-native",
+        [
+            "const a = _.map(b, c);",
+        ]),
+
+        ("typescript/shallow-clone-mutated",
+        [
+            "const a = _.clone(b); a.c.d = 1;",
+        ]),
+
+        ("typescript/jquery-for-native",
+        [
+            "const a = $.trim(b);",
+        ]),
+
+        ("typescript/axios-for-native",
+        [
+            "axios.all([a, b]);",
+        ]),
+
+        ("typescript/test-timeout-disabled",
+        [
+            "it('a', function () { this.timeout(0); expect(b()).toBe(1); });",
+        ]),
+
+        ("typescript/ambiguous-link",
+        [
+            """function f() { return <p><a href="/b">More</a><a href="/c">More</a></p>; }""",
+        ]),
+
+        ("typescript/hardcoded-wallet-phrase",
+        [
+            "const mnemonic = 'one two three four five six seven eight nine ten eleven twelve';",
+        ]),
     ];
 
     private static readonly (string Rule, string[] Snippets)[] SonarQubeNearMisses =
@@ -3520,6 +3887,371 @@ public sealed partial class RuleTests
         ("typescript/scope-on-cell",
         [
             """function A() { return <th scope="col">b</th>; }""",
+        ]),
+
+        ("typescript/constant-reassigned",
+        [
+            "const a = 1; let b = a; b = 2; function f(c) { c = 1; } const c = 3;",
+        ]),
+
+        ("typescript/loop-with-several-jumps",
+        [
+            "for (const a of b) { if (a) { continue; } d(a); }",
+        ]),
+
+        ("typescript/magic-number",
+        [
+            "const Limit = 37; function f(a) { return a * Limit + 1; }",
+        ]),
+
+        ("typescript/undefined-assigned",
+        [
+            "let a = null; let b;",
+        ]),
+
+        ("typescript/flag-parameter",
+        [
+            "function f(a: boolean) { if (a) { b(); } c(); }",
+        ]),
+
+        ("typescript/prefer-destructuring",
+        [
+            "const { a } = b; const c = b.d;",
+        ]),
+
+        ("typescript/repeated-union-type",
+        [
+            "type T = string | number | Date; let a: T; let b: T; let c: string | null; let d: string | null; let e: string | null;",
+        ]),
+
+        ("typescript/optional-boolean-parameter",
+        [
+            "function f(a = false, c?: string) { b(a, c); }",
+        ]),
+
+        ("typescript/unused-prop",
+        [
+            "interface Props { a: string; b: string } function C({ a, b }: Props) { return <p>{a}{b}</p>; }",
+        ]),
+
+        ("typescript/jsx-lost-space",
+        [
+            "function f() { return <p>\n  Read the{' '}\n  <a href=\"/b\">manual</a>\n</p>; }",
+        ]),
+
+        ("typescript/roundabout-date-copy",
+        [
+            "const a = new Date(b); const c = new Date(b.getTime() + 1);",
+        ]),
+
+        ("typescript/mixed-spread-types",
+        [
+            "const a = [...(b ? [c] : [])];",
+        ]),
+
+        ("typescript/needlessly-nested-function",
+        [
+            "function f(a) { function g(b) { return b + a; } return g(1); }",
+        ]),
+
+        ("typescript/error-without-message",
+        [
+            "function f() { throw new Error('No file'); } const s = new Error().stack;",
+        ]),
+
+        ("typescript/builtin-without-new",
+        [
+            "const a = new Date(); const b = new Map(); const c = String(a);",
+        ]),
+
+        ("typescript/blanket-eslint-disable",
+        [
+            "// eslint-disable-next-line no-console\nf();",
+        ]),
+
+        ("typescript/anonymous-default-export",
+        [
+            "export default function f() { a(); }",
+        ]),
+
+        ("typescript/for-each-call",
+        [
+            "for (const b of a) { c(b); }",
+        ]),
+
+        ("typescript/this-argument",
+        [
+            "a.map(b => b + this.c);",
+        ]),
+
+        ("typescript/member-of-await",
+        [
+            "async function f() { const { data } = await g(); return data; }",
+        ]),
+
+        ("typescript/instanceof-builtin",
+        [
+            "if (Array.isArray(a) || a instanceof Date) { b(); }",
+        ]),
+
+        ("typescript/roundabout-default-import",
+        [
+            "import a from 'b'; export { default as c } from 'd';",
+        ]),
+
+        ("typescript/negated-condition",
+        [
+            "if (a) { c(); } else { b(); } if (!a) { b(); }",
+        ]),
+
+        ("typescript/object-as-default",
+        [
+            "function f({ b = 1 } = {}) { c(b); } function g(a = {}) { c(a); }",
+        ]),
+
+        ("typescript/promise-of-one",
+        [
+            "async function f() { await Promise.all([a(), b()]); await Promise.all([...c]); }",
+        ]),
+
+        ("typescript/typeof-undefined",
+        [
+            "if (typeof window === 'undefined') { c(); } if (a.b === undefined) { c(); }",
+        ]),
+
+        ("typescript/empty-spread-fallback",
+        [
+            "const a = { ...b }; const c = [...(b || [])]; const d = { ...(b || { e: 1 }) };",
+        ]),
+
+        ("typescript/redundant-length-check",
+        [
+            "if (a.length > 0 && a.every(b)) { c(); } if (a.some(b)) { c(); }",
+        ]),
+
+        ("typescript/promise-in-async",
+        [
+            "async function f() { return 1; } function g() { return Promise.resolve(1); }",
+        ]),
+
+        ("typescript/useless-spread",
+        [
+            "const a = [...b, 3]; const c = new Set([...b, 4]); const d = [...b];",
+        ]),
+
+        ("typescript/number-without-separators",
+        [
+            "const a = 10_000_000; const b = 1000;",
+        ]),
+
+        ("typescript/filter-first",
+        [
+            "const a = b.find(c => c.d); const e = b.filter(c => c.d)[1];",
+        ]),
+
+        ("typescript/roundabout-flat",
+        [
+            "const a = b.flat(); const c = [].concat(b, d);",
+        ]),
+
+        ("typescript/map-then-flat",
+        [
+            "const a = b.flatMap(c => c.d); const e = b.map(c => c.d).flat(2);",
+        ]),
+
+        ("typescript/find-index-of-value",
+        [
+            "const a = b.indexOf(d); const e = b.findIndex(c => c.f === d);",
+        ]),
+
+        ("typescript/search-for-existence",
+        [
+            "if (a.some(b => b.c)) { d(); } if (a.filter(b => b.c).length > 3) { d(); }",
+        ]),
+
+        ("typescript/index-from-end",
+        [
+            "const a = b.at(-1); b[b.length - 1] = c;",
+        ]),
+
+        ("typescript/file-reader",
+        [
+            "const t = await a.text(); const r = new FileReader(); r.readAsDataURL(a);",
+        ]),
+
+        ("typescript/constant-set-in-constructor",
+        [
+            "class A { b = 0; constructor(c) { this.d = c; } }",
+        ]),
+
+        ("typescript/char-code",
+        [
+            "const a = b.codePointAt(0);",
+        ]),
+
+        ("typescript/roundabout-now",
+        [
+            "const a = Date.now(); const b = new Date().getFullYear();",
+        ]),
+
+        ("typescript/default-set-in-body",
+        [
+            "function f(a = 'b') { c(a); } function g(a: string | null) { a = a ?? 'b'; c(a); }",
+        ]),
+
+        ("typescript/data-attribute-access",
+        [
+            "const a = b.dataset.id; const c = b.getAttribute('href');",
+        ]),
+
+        ("typescript/remove-child",
+        [
+            "a.remove(); b.removeChild(a);",
+        ]),
+
+        ("typescript/import-then-export",
+        [
+            "export { a } from 'b'; import { c } from 'd'; c(); export { c };",
+        ]),
+
+        ("typescript/window-global",
+        [
+            "globalThis.a = 1;",
+        ]),
+
+        ("typescript/index-of-for-existence",
+        [
+            "if (a.includes(b)) { c(); } if (a.indexOf(b) === 0) { c(); }",
+        ]),
+
+        ("typescript/ternary-as-min-max",
+        [
+            "const a = Math.max(b, c); const d = b > c ? b : 0;",
+        ]),
+
+        ("typescript/bitwise-truncation",
+        [
+            "const a = Math.trunc(b); const c = b | 4;",
+        ]),
+
+        ("typescript/legacy-dom-insertion",
+        [
+            "c.before(b); a.append(b);",
+        ]),
+
+        ("typescript/roundabout-math",
+        [
+            "const a = Math.hypot(b, c); const d = Math.sqrt(b * b + c);",
+        ]),
+
+        ("typescript/wrapped-conversion",
+        [
+            "const a = b.filter(Boolean); const d = b.map(c => parseInt(c));",
+        ]),
+
+        ("typescript/length-minus-index",
+        [
+            "const a = b.slice(-2); const c = b.slice(d.length - 2);",
+        ]),
+
+        ("typescript/node-protocol",
+        [
+            "import fs from 'node:fs'; import a from './path';",
+        ]),
+
+        ("typescript/global-number-check",
+        [
+            "if (Number.isNaN(a)) { b(); }",
+        ]),
+
+        ("typescript/borrowed-method",
+        [
+            "const a = Array.prototype.slice.call(b); const c = Array.from(b);",
+        ]),
+
+        ("typescript/match-as-test",
+        [
+            "if (/b/.test(a)) { c(); } const d = a.match(/b/);",
+        ]),
+
+        ("typescript/array-as-set",
+        [
+            "const a = [1, 2, 3, 4, 5]; if (a.includes(b)) { c(a[0]); }",
+        ]),
+
+        ("typescript/set-copied-for-size",
+        [
+            "const a = new Set(b).size; const c = [...b].length;",
+        ]),
+
+        ("typescript/repeated-push",
+        [
+            "a.push(1, 2); b.push(3);",
+        ]),
+
+        ("typescript/escaped-backslashes",
+        [
+            """const a = String.raw`c:\b\c`; const d = '\\';""",
+        ]),
+
+        ("typescript/global-replace",
+        [
+            """const a = b.replaceAll('-', ''); const c = b.replace(/\d/g, ''); const d = b.replace(/-/, '');""",
+        ]),
+
+        ("typescript/trim-left-right",
+        [
+            "const a = b.trimStart();",
+        ]),
+
+        ("typescript/clone-through-json",
+        [
+            "const a = structuredClone(b); const c = JSON.parse(d);",
+        ]),
+
+        ("typescript/generic-error-for-type",
+        [
+            "function f(a) { if (typeof a !== 'string') { throw new TypeError('No text'); } if (!a) { throw new Error('b'); } }",
+        ]),
+
+        ("typescript/empty-import",
+        [
+            "import 'a'; import { b } from 'c'; export {};",
+        ]),
+
+        ("typescript/lodash-for-native",
+        [
+            "const a = b.map(c); const d = _.debounce(e, 100);",
+        ]),
+
+        ("typescript/shallow-clone-mutated",
+        [
+            "const a = _.cloneDeep(b); a.c.d = 1; const e = { ...b }; e.f = 2; const g = { ...b, c: {} }; g.c.d = 1;",
+        ]),
+
+        ("typescript/jquery-for-native",
+        [
+            "const a = b.trim(); $('a').hide(); $.ajax(c);",
+        ]),
+
+        ("typescript/axios-for-native",
+        [
+            "Promise.all([a, b]); axios.get(c);",
+        ]),
+
+        ("typescript/test-timeout-disabled",
+        [
+            "it('a', function () { this.timeout(5000); expect(b()).toBe(1); });",
+        ]),
+
+        ("typescript/ambiguous-link",
+        [
+            """function f() { return <p><a href="/b">More on b</a><a href="/c">More on c</a></p>; }""",
+        ]),
+
+        ("typescript/hardcoded-wallet-phrase",
+        [
+            "const mnemonic = process.env.MNEMONIC; const text = 'one two three four five six seven eight nine ten eleven twelve';",
         ]),
     ];
 }
