@@ -312,3 +312,67 @@ with `CSharpAnalyzer`. Add a rule by adding a class here, with positive and nega
 | `csharp/unchecked-sum` | Low | LINQ's `Sum` inside `unchecked`: it always checks for overflow, so it throws all the same |
 | `csharp/varargs` | Info | Methods that take `__arglist` instead of `params` |
 | `csharp/coverage-exclusion-without-reason` | Info (off by default) | `[ExcludeFromCodeCoverage]` without a `Justification` |
+| `csharp/empty-block` | Low | Blocks of `if`, `else`, loops, `using`, `lock` and `finally` with nothing in them, not even a comment |
+| `csharp/magic-number` | Info (off by default) | Numbers other than -1, 0, 1, 2, 10 and 100 in the middle of the code, where a constant would say what they mean |
+| `csharp/suppressed-warning` | Info (off by default) | `#pragma warning disable` and `[SuppressMessage]`, to find them all |
+| `csharp/field-as-local` | Low | Private fields that one method uses, and always sets before it reads them |
+| `csharp/abstract-class-as-interface` | Info (off by default) | Without fields, a constructor or a method with a body, an interface says the same and can be added to any class |
+| `csharp/number-without-separators` | Info (off by default) | Numbers of seven digits or more without `_`: `1000000` or `10000000`? |
+| `csharp/keyword-as-name` | Low | Variables, parameters and members called `async` or `await`, which read as the keywords |
+| `csharp/mergeable-try` | Info | `try` statements right after each other whose `catch` and `finally` parts are the same |
+| `csharp/array-covariance` | Low | `object[] a = new string[1]`: `a[0] = 1` then throws an `ArrayTypeMismatchException` |
+| `csharp/redundant-modifier` | Info | `sealed` on a member of a sealed class |
+| `csharp/public-constant` | Info (off by default) | The compiler copies a `public const` into the programs that use it: they keep the old value until they are built again |
+| `csharp/multidimensional-array` | Info (off by default) | `int[,]`, and `int[][]` as a parameter of a public method: hard to fill in and to pass on |
+| `csharp/cast-to-implementation` | Info (off by default) | `(List<int>)collection`: it breaks when somebody passes another implementation |
+| `csharp/useless-suppress-finalize` | Info | `GC.SuppressFinalize(this)` in a sealed class without a finalizer, and outside `Dispose` |
+| `csharp/roundabout-null-default` | Info | `a != null ? a : b`, and `if (a == null) { a = b; }` |
+| `csharp/loop-as-linq` | Info (off by default) | `foreach` whose whole body is an `if`: `Where` says so in the first line |
+| `csharp/overlapping-overloads` | Low | A method with default values next to an overload without those parameters: calls without them take the overload, and the defaults are never used |
+| `csharp/redundant-property-name` | Info | `new { Name = user.Name }`, where `new { user.Name }` gives the same |
+| `csharp/misused-parameter-attribute` | Low | `[Optional]` on `ref` and `out` parameters, `[DefaultParameterValue]` without `[Optional]`, and `[DefaultValue]` on a parameter |
+| `csharp/format-without-arguments` | Info | `string.Format("text")` and `$"text"` without a placeholder |
+| `csharp/overwritten-initializer` | Low | Fields and properties with an initial value that the only constructor sets again |
+| `csharp/parameter-named-like-method` | Info (off by default) | `void Name(string name)`: the call reads twice |
+| `csharp/out-parameter` | Info (off by default) | `out` and `ref` parameters of public methods. `Try…` methods and `Deconstruct` are left out |
+| `csharp/unusual-indexer` | Info (off by default) | Indexers that take something else than a number, a text, an `Index`, a `Range`, a `Guid`, an enum or a type parameter |
+| `csharp/struct-without-equatable` | Info (off by default) | Public structs that do not implement `IEquatable<T>`: `Equals` and dictionaries then compare them by reflection |
+| `csharp/get-executing-assembly` | Info (off by default) | It looks through the call stack; `typeof(MyType).Assembly` is known at once |
+| `csharp/event-handler-signature` | Info (off by default) | Events whose delegate does not take `(object sender, … e)`, and delegates of that form where `EventHandler<T>` would do |
+| `csharp/outdated-base-type` | Low | Classes deriving from `CollectionBase`, `DictionaryBase`, `ReadOnlyCollectionBase`, `ApplicationException`, `Hashtable`, `ArrayList`, `Queue`, `Stack`, `SortedList` or `XmlDocument` |
+| `csharp/static-constructor` | Info | Written as initial values, the class needs no check on every access |
+| `csharp/disposed-twice` | Low | `Dispose` in a `using` that calls it at its end |
+| `csharp/uri-as-string` | Info (off by default) | Public parameters, return values and properties named `…Url` or `…Uri` of the type `string` |
+| `csharp/exposed-pointer` | Medium | Public and protected fields of the type `IntPtr`, `nint` or a pointer that are not `readonly` |
+| `csharp/handle-without-finalizer` | Low | Disposable classes that keep an `IntPtr` they got from native code, without a finalizer: when nobody calls `Dispose`, it leaks |
+| `csharp/hidden-base-method` | Low | A private method with the signature of a public one of the base class, and a method whose parameters are more general: calls that meant the base method end up here |
+| `csharp/reserved-enum-member` | Info | A name for later: giving it a meaning then breaks who used it |
+| `csharp/nested-generic-parameter` | Info (off by default) | `ICollection<ICollection<int>>` in a public method: hard to make and to read |
+| `csharp/uninferable-type-parameter` | Info (off by default) | Generic methods whose type parameter is in none of the parameters: `Get<User>()` |
+| `csharp/enum-storage` | Info (off by default) | `enum Color : byte`: it saves nothing outside large arrays and native structures |
+| `csharp/field-differs-by-case` | Medium | `protected int Count` in the base class and `count` in this one: easy to pick the wrong one |
+| `csharp/exception-constructors` | Info (off by default) | Public exceptions without `(string message)` and `(string message, Exception innerException)` |
+| `csharp/lowercase-normalization` | Info (off by default) | `ToLowerInvariant()` before a comparison: a few letters do not come back from lower case. Upper case, or a comparison that ignores case, is safe |
+| `csharp/type-named-like-framework` | Info (off by default) | Public types called `Collections`, `Drawing`, `IO`, `Linq`, `Net`, `Text`, `Threading`, `Xml`… |
+| `csharp/get-method-as-property` | Info (off by default) | Public `GetName()` methods that take nothing and only give back a field |
+| `csharp/property-and-get-method` | Low | A type with both `Name` and `GetName()`: which one is the right one? |
+| `csharp/flags-on-plain-enum` | Low | Members with values that are neither one bit nor a combination of the others |
+| `csharp/public-native-method` | Low | Public `extern` methods: wrap them, so that arguments and errors are checked in one place |
+| `csharp/prefer-datetimeoffset` | Info (off by default) | `DateTime.Now` and `new DateTime(…)`, where a `DateTimeOffset` says which moment is meant |
+| `csharp/time-zone-converter` | Info | `TZConvert.GetTimeZoneInfo(…)`: `TimeZoneInfo.FindSystemTimeZoneById` knows both kinds of name since .NET 6 |
+| `csharp/hardcoded-date-format` | Info (off by default) | `date.ToString("dd/MM/yyyy")`: the order of day and month depends on the reader. ISO formats are left out |
+| `csharp/formattable-string` | Info | `FormattableString.Invariant($"…")`, where `string.Create(CultureInfo.InvariantCulture, $"…")` makes no array |
+| `csharp/log-placeholder-naming` | Info (off by default) | `logger.LogInformation("{userId}", id)`: searches in the log are by name, so all should be written alike |
+| `csharp/raw-request-data` | Info | `Request.Form["a"]`, `Request.Query["a"]` and `Request.Headers["a"]`, where a parameter is converted and checked |
+| `csharp/route-only-on-actions` | Low | A template on `[HttpGet("…")]` in a controller without `[Route]`: its other actions follow the conventional routes |
+| `csharp/undocumented-response` | Info (off by default) | API actions that return `IActionResult` with a value and have no `[ProducesResponseType]`: OpenAPI does not show the type |
+| `csharp/forgiven-default` | Low | `items.FirstOrDefault()!`: `First()` fails here with a clear message, this fails later with a `NullReferenceException` |
+| `csharp/several-collection-includes` | Low | Two `Include` calls for collections in a query without `AsSplitQuery`: the database sends every row of one for every row of the other |
+| `csharp/narrowing-migration` | Medium | `AlterColumn` with a smaller `maxLength` than `oldMaxLength`, or a narrower number type: the migration fails, or cuts data that is there |
+| `csharp/ignored-include` | Low | `Include` before `Select`, `GroupBy`, `Count`, `Any` or `Sum`: the result is not the entity, so nothing is loaded |
+| `csharp/split-declaration` | Info | `int a; a = 1;`, where `int a = 1;` says it |
+| `csharp/local-function-not-static` | Info (off by default) | Local functions that use nothing of the method around them: `static` says so, and keeps it so |
+| `csharp/object-as-lock` | Info (off by default) | `private readonly object gate = new();` that is only locked on: `System.Threading.Lock` (.NET 9) is faster and cannot be used for anything else |
+| `csharp/hash-of-mutable-field` | Low (off by default) | An object in a dictionary or `HashSet` cannot be found any more after the field changes |
+| `csharp/generic-compared-with-null` | Low | `T value` where `T` can be a number: `value == null` is then never true |
+| `csharp/missing-stathread` | Medium | `Main` with `Application.Run(…)` and without `[STAThread]`: the clipboard, dialogs and drag and drop then fail |

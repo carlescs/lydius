@@ -1060,6 +1060,330 @@ public sealed partial class RuleTests
         [
             "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage] class C { }",
         ]),
+
+        ("csharp/empty-block",
+        [
+            "class C { void M(bool a) { if (a) { } } }",
+        ]),
+
+        ("csharp/magic-number",
+        [
+            "class C { int M(int a) => a * 1; int N(int a) { return a * 37; } }",
+        ]),
+
+        ("csharp/suppressed-warning",
+        [
+            """class C { [SuppressMessage("a", "b")] void M() { } }""",
+        ]),
+
+        ("csharp/field-as-local",
+        [
+            "class C { int a; int M() { a = 3; return a + 1; } }",
+        ]),
+
+        ("csharp/abstract-class-as-interface",
+        [
+            "abstract class C { public abstract void M(); }",
+        ]),
+
+        ("csharp/number-without-separators",
+        [
+            "class C { const int A = 10000000; }",
+        ]),
+
+        ("csharp/keyword-as-name",
+        [
+            "class C { void M() { int async = 3; } }",
+        ]),
+
+        ("csharp/mergeable-try",
+        [
+            "class C { void M() { try { A(); } catch (E) { throw new F(); } try { B(); } catch (E) { throw new F(); } } }",
+        ]),
+
+        ("csharp/array-covariance",
+        [
+            "class A { } class B : A { } class C { A[] a = new B[1]; }",
+        ]),
+
+        ("csharp/redundant-modifier",
+        [
+            """sealed class C { public sealed override string ToString() => "a"; }""",
+        ]),
+
+        ("csharp/public-constant",
+        [
+            "public class C { public const int A = 3; }",
+        ]),
+
+        ("csharp/multidimensional-array",
+        [
+            "class C { int[,] a; }",
+        ]),
+
+        ("csharp/cast-to-implementation",
+        [
+            "interface I { } class A : I { } class C { void M(I i) { var a = (A)i; } }",
+        ]),
+
+        ("csharp/useless-suppress-finalize",
+        [
+            "sealed class C : IDisposable { public void Dispose() { GC.SuppressFinalize(this); } }",
+        ]),
+
+        ("csharp/roundabout-null-default",
+        [
+            """class C { string M(string a) => a != null ? a : "b"; }""",
+            """class C { void M(string a) { if (a == null) { a = "b"; } } }""",
+        ]),
+
+        ("csharp/loop-as-linq",
+        [
+            "class C { void M(int[] a) { foreach (var b in a) { if (b > 1) { N(b); } } } }",
+        ]),
+
+        ("csharp/overlapping-overloads",
+        [
+            "class C { void M(int a) { } void M(int a, int b = 3) { } }",
+        ]),
+
+        ("csharp/redundant-property-name",
+        [
+            "class C { object M(D d) => new { A = d.A }; }",
+        ]),
+
+        ("csharp/misused-parameter-attribute",
+        [
+            "class C { void M([Optional] ref int a) { } }",
+        ]),
+
+        ("csharp/format-without-arguments",
+        [
+            """class C { string a = string.Format("b"); }""",
+            """class C { string a = $"b"; }""",
+        ]),
+
+        ("csharp/overwritten-initializer",
+        [
+            "class C { int a = 3; C(int b) { a = b; } int M() => a; }",
+        ]),
+
+        ("csharp/parameter-named-like-method",
+        [
+            "class C { void Name(string name) { } }",
+        ]),
+
+        ("csharp/out-parameter",
+        [
+            "class C { public void M(out int a) { a = 1; } }",
+        ]),
+
+        ("csharp/unusual-indexer",
+        [
+            "class A { } class C { public int this[A a] => 1; }",
+        ]),
+
+        ("csharp/struct-without-equatable",
+        [
+            "public struct S { public int A; }",
+        ]),
+
+        ("csharp/get-executing-assembly",
+        [
+            "class C { object a = Assembly.GetExecutingAssembly(); }",
+        ]),
+
+        ("csharp/event-handler-signature",
+        [
+            "delegate void ChangedHandler(object sender, ChangedEventArgs e);",
+            "delegate int D(int a); class C { event D E; }",
+        ]),
+
+        ("csharp/outdated-base-type",
+        [
+            "class C : CollectionBase { }",
+        ]),
+
+        ("csharp/static-constructor",
+        [
+            "class C { static int a; static C() { a = 3; } }",
+        ]),
+
+        ("csharp/disposed-twice",
+        [
+            "class C { void M() { using (var a = N()) { a.Dispose(); } } }",
+        ]),
+
+        ("csharp/uri-as-string",
+        [
+            "class C { public string HomeUrl { get; set; } }",
+        ]),
+
+        ("csharp/exposed-pointer",
+        [
+            "class C { public IntPtr Handle; }",
+        ]),
+
+        ("csharp/handle-without-finalizer",
+        [
+            """class C : IDisposable { IntPtr a; [DllImport("b")] private static extern void Free(IntPtr a); public void Dispose() { Free(a); } }""",
+        ]),
+
+        ("csharp/hidden-base-method",
+        [
+            "class A { public void M(string a) { } } class B : A { public void M(object a) { } }",
+            "class A { public void M() { } } class B : A { private new void M() { } }",
+        ]),
+
+        ("csharp/reserved-enum-member",
+        [
+            "enum E { A, Reserved }",
+        ]),
+
+        ("csharp/nested-generic-parameter",
+        [
+            "class C { public void M(ICollection<ICollection<int>> a) { } }",
+        ]),
+
+        ("csharp/uninferable-type-parameter",
+        [
+            "class C { public void M<T>(int a) { } }",
+        ]),
+
+        ("csharp/enum-storage",
+        [
+            "enum E : byte { A }",
+        ]),
+
+        ("csharp/field-differs-by-case",
+        [
+            "class A { protected int Count; } class B : A { int count; }",
+        ]),
+
+        ("csharp/exception-constructors",
+        [
+            "public class BadException : Exception { }",
+        ]),
+
+        ("csharp/lowercase-normalization",
+        [
+            """class C { bool M(string a) => a.ToLowerInvariant() == "b"; }""",
+        ]),
+
+        ("csharp/type-named-like-framework",
+        [
+            "public class Drawing { }",
+        ]),
+
+        ("csharp/get-method-as-property",
+        [
+            "class C { int a; public int GetA() => a; }",
+        ]),
+
+        ("csharp/property-and-get-method",
+        [
+            "class C { public int A { get; set; } public int GetA() => 1; }",
+        ]),
+
+        ("csharp/flags-on-plain-enum",
+        [
+            "[System.Flags] enum E { A = 1, B = 2, C = 8, D = 7 }",
+        ]),
+
+        ("csharp/public-native-method",
+        [
+            """public class C { [DllImport("a")] public static extern int F(int b); }""",
+        ]),
+
+        ("csharp/prefer-datetimeoffset",
+        [
+            "class C { object a = DateTime.Now; }",
+        ]),
+
+        ("csharp/time-zone-converter",
+        [
+            """class C { object a = TZConvert.GetTimeZoneInfo("b"); }""",
+        ]),
+
+        ("csharp/hardcoded-date-format",
+        [
+            """class C { string M(DateTime a) => a.ToString("dd/MM/yyyy"); }""",
+        ]),
+
+        ("csharp/formattable-string",
+        [
+            """class C { string M(double a) => FormattableString.Invariant($"{a}"); }""",
+        ]),
+
+        ("csharp/log-placeholder-naming",
+        [
+            """class C { void M(ILogger logger, int id) { logger.LogInformation("{userId}", id); } }""",
+        ]),
+
+        ("csharp/raw-request-data",
+        [
+            """class AController : Controller { public IActionResult Get() { var a = Request.Query["b"]; return Ok(a); } }""",
+        ]),
+
+        ("csharp/route-only-on-actions",
+        [
+            """class AController : Controller { [HttpGet("b")] public IActionResult Get() => Ok(); [HttpGet] public IActionResult Other() => Ok(); }""",
+        ]),
+
+        ("csharp/undocumented-response",
+        [
+            "[ApiController] class AController : ControllerBase { [HttpGet] public IActionResult Get() => Ok(1); }",
+        ]),
+
+        ("csharp/forgiven-default",
+        [
+            "class C { int M(List<string> a) => a.FirstOrDefault()!.Length; }",
+        ]),
+
+        ("csharp/several-collection-includes",
+        [
+            "class A { public List<int> B { get; set; } public List<int> D { get; set; } } static class X { public static IQueryable<A> Include(this IQueryable<A> q, Func<A, object> f) => q; } class C { object M(IQueryable<A> q) => q.Include(a => a.B).Include(a => a.D); }",
+        ]),
+
+        ("csharp/narrowing-migration",
+        [
+            """class C : Migration { protected override void Up(MigrationBuilder b) { b.AlterColumn<string>(name: "A", table: "B", maxLength: 50, oldClrType: typeof(string), oldMaxLength: 100); } }""",
+        ]),
+
+        ("csharp/ignored-include",
+        [
+            "class C { object M(D db) => db.Orders.Include(o => o.Lines).Where(o => o.Id > 1).Select(o => o.Id); }",
+        ]),
+
+        ("csharp/split-declaration",
+        [
+            "class C { int M() { int a; a = N(); return a; } int N() => 1; }",
+        ]),
+
+        ("csharp/local-function-not-static",
+        [
+            "class C { int M(int a) { int N(int b) { return b + 1; } return N(a); } }",
+        ]),
+
+        ("csharp/object-as-lock",
+        [
+            "class C { private readonly object gate = new(); void M() { lock (gate) { N(); } } }",
+        ]),
+
+        ("csharp/hash-of-mutable-field",
+        [
+            "class C { int a; public override int GetHashCode() => a; }",
+        ]),
+
+        ("csharp/generic-compared-with-null",
+        [
+            "class C<T> { bool M(T a) => a == null; }",
+        ]),
+
+        ("csharp/missing-stathread",
+        [
+            "using System.Windows.Forms; class P { static void Main() { Application.Run(new F()); } }",
+        ]),
     ];
 
     private static readonly (string Rule, string[] Snippets)[] SonarQubeNearMisses =
@@ -2087,6 +2411,326 @@ public sealed partial class RuleTests
         ("csharp/coverage-exclusion-without-reason",
         [
             """[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Generated")] class C { } class D { [Fact] public void M() { } }""",
+        ]),
+
+        ("csharp/empty-block",
+        [
+            "class C { void M(bool a) { if (a) { /* nothing to do */ } } void N() { } }",
+        ]),
+
+        ("csharp/magic-number",
+        [
+            "class C { const int Limit = 37; int N(int a) { return a * Limit + 1; } }",
+        ]),
+
+        ("csharp/suppressed-warning",
+        [
+            """class C { [Obsolete("a")] void M() { } }""",
+        ]),
+
+        ("csharp/field-as-local",
+        [
+            "class C { int a; int b; int M() { a = 3; return a + 1; } int N() => a; int O() { b++; return b; } }",
+        ]),
+
+        ("csharp/abstract-class-as-interface",
+        [
+            "abstract class C { public abstract void M(); public void N() { } } interface I { void M(); }",
+        ]),
+
+        ("csharp/number-without-separators",
+        [
+            "class C { const int A = 10_000_000; const int B = 1000; }",
+        ]),
+
+        ("csharp/keyword-as-name",
+        [
+            "class C { async Task M() { await N(); } }",
+        ]),
+
+        ("csharp/mergeable-try",
+        [
+            "class C { void M() { try { A(); } catch (E) { throw new F(); } try { B(); } catch (G) { throw new F(); } } }",
+        ]),
+
+        ("csharp/array-covariance",
+        [
+            "class A { } class B : A { } class C { A[] a = new A[1]; B[] b = new B[1]; }",
+        ]),
+
+        ("csharp/redundant-modifier",
+        [
+            """class C { public sealed override string ToString() => "a"; }""",
+        ]),
+
+        ("csharp/public-constant",
+        [
+            "public class C { public static readonly int A = 3; const int B = 4; } class D { public const int A = 3; }",
+        ]),
+
+        ("csharp/multidimensional-array",
+        [
+            "class C { int[] a; int[][] b; }",
+        ]),
+
+        ("csharp/cast-to-implementation",
+        [
+            "interface I { } class A : I { } class C { void M(A i) { var a = (I)i; } }",
+        ]),
+
+        ("csharp/useless-suppress-finalize",
+        [
+            "class C : IDisposable { public void Dispose() { GC.SuppressFinalize(this); } ~C() { } }",
+        ]),
+
+        ("csharp/roundabout-null-default",
+        [
+            """class C { string M(string a) => a ?? "b"; string N(string a) => a != null ? a + "c" : "b"; }""",
+        ]),
+
+        ("csharp/loop-as-linq",
+        [
+            "class C { void M(int[] a) { foreach (var b in a) { if (b > 1) { N(b); } else { O(); } } } }",
+        ]),
+
+        ("csharp/overlapping-overloads",
+        [
+            "class C { void M(string a) { } void M(int a, int b = 3) { } }",
+        ]),
+
+        ("csharp/redundant-property-name",
+        [
+            "class C { object M(D d) => new { d.A, B = d.C }; }",
+        ]),
+
+        ("csharp/misused-parameter-attribute",
+        [
+            "class C { void M([Optional, DefaultParameterValue(3)] int a, ref int b) { } }",
+        ]),
+
+        ("csharp/format-without-arguments",
+        [
+            """class C { string M(int a) => string.Format("{0}", a) + $"{a}"; }""",
+        ]),
+
+        ("csharp/overwritten-initializer",
+        [
+            "class C { int a = 3; C(int b) { if (b > 0) { a = b; } } int c = 4; int M() => a + c; }",
+        ]),
+
+        ("csharp/parameter-named-like-method",
+        [
+            "class C { void Rename(string name) { } }",
+        ]),
+
+        ("csharp/out-parameter",
+        [
+            "class C { public bool TryM(out int a) { a = 1; return true; } public int N() => 1; }",
+        ]),
+
+        ("csharp/unusual-indexer",
+        [
+            "class C { public int this[int a] => 1; public int this[string a] => 2; }",
+        ]),
+
+        ("csharp/struct-without-equatable",
+        [
+            "public struct S : IEquatable<S> { public int A; public bool Equals(S o) => o.A == A; } public record struct R(int A);",
+        ]),
+
+        ("csharp/get-executing-assembly",
+        [
+            "class C { object a = typeof(C).Assembly; }",
+        ]),
+
+        ("csharp/event-handler-signature",
+        [
+            "class C { event EventHandler<ChangedEventArgs> E; } delegate void D(int a);",
+        ]),
+
+        ("csharp/outdated-base-type",
+        [
+            "class C : Collection<int> { } class D : Exception { }",
+        ]),
+
+        ("csharp/static-constructor",
+        [
+            "class C { static int a; static C() { a = 3; M(); } static void M() { } }",
+        ]),
+
+        ("csharp/disposed-twice",
+        [
+            "class C { void M() { using (var a = N()) { a.Flush(); } var b = N(); b.Dispose(); } }",
+        ]),
+
+        ("csharp/uri-as-string",
+        [
+            "class C { public Uri HomeUrl { get; set; } public string Name { get; set; } }",
+        ]),
+
+        ("csharp/exposed-pointer",
+        [
+            "class C { private IntPtr handle; public readonly IntPtr Other; }",
+        ]),
+
+        ("csharp/handle-without-finalizer",
+        [
+            """class C : IDisposable { IntPtr a; [DllImport("b")] private static extern void Free(IntPtr a); public void Dispose() { Free(a); } ~C() { Free(a); } }""",
+        ]),
+
+        ("csharp/hidden-base-method",
+        [
+            "class A { public virtual void M(string a) { } } class B : A { public override void M(string a) { } public void M(int a) { } }",
+        ]),
+
+        ("csharp/reserved-enum-member",
+        [
+            "enum E { A, Reservation }",
+        ]),
+
+        ("csharp/nested-generic-parameter",
+        [
+            "class C { public void M(ICollection<int> a) { } }",
+        ]),
+
+        ("csharp/uninferable-type-parameter",
+        [
+            "class C { public void M<T>(T a) { } }",
+        ]),
+
+        ("csharp/enum-storage",
+        [
+            "enum E { A } enum F : int { A }",
+        ]),
+
+        ("csharp/field-differs-by-case",
+        [
+            "class A { protected int Count; } class B : A { int size; }",
+        ]),
+
+        ("csharp/exception-constructors",
+        [
+            "public class BadException : Exception { public BadException(string message) : base(message) { } public BadException(string message, Exception inner) : base(message, inner) { } }",
+        ]),
+
+        ("csharp/lowercase-normalization",
+        [
+            """class C { bool M(string a) => a.Equals("b", StringComparison.OrdinalIgnoreCase); }""",
+        ]),
+
+        ("csharp/type-named-like-framework",
+        [
+            "public class DrawingBoard { } class Text { }",
+        ]),
+
+        ("csharp/get-method-as-property",
+        [
+            "class C { int a; public int A => a; public int GetB() => N(); int N() => a; }",
+        ]),
+
+        ("csharp/property-and-get-method",
+        [
+            "class C { public int A { get; set; } public int GetB() => 1; }",
+        ]),
+
+        ("csharp/flags-on-plain-enum",
+        [
+            "[System.Flags] enum E { A = 1, B = 2, C = 3, D = 4 }",
+        ]),
+
+        ("csharp/public-native-method",
+        [
+            """public class C { [DllImport("a")] private static extern int F(int b); } static class N { [DllImport("a")] public static extern int F(int b); }""",
+        ]),
+
+        ("csharp/prefer-datetimeoffset",
+        [
+            "class C { object a = DateTimeOffset.Now; }",
+        ]),
+
+        ("csharp/time-zone-converter",
+        [
+            """class C { object a = TimeZoneInfo.FindSystemTimeZoneById("b"); }""",
+        ]),
+
+        ("csharp/hardcoded-date-format",
+        [
+            """class C { string M(DateTime a) => a.ToString("d") + a.ToString("yyyy-MM-dd"); }""",
+        ]),
+
+        ("csharp/formattable-string",
+        [
+            """class C { string M(double a) => string.Create(CultureInfo.InvariantCulture, $"{a}"); }""",
+        ]),
+
+        ("csharp/log-placeholder-naming",
+        [
+            """class C { void M(ILogger logger, int id) { logger.LogInformation("{UserId}", id); } }""",
+        ]),
+
+        ("csharp/raw-request-data",
+        [
+            "class AController : Controller { public IActionResult Get([FromQuery] string b) => Ok(b); }",
+        ]),
+
+        ("csharp/route-only-on-actions",
+        [
+            """[Route("a")] class AController : Controller { [HttpGet("b")] public IActionResult Get() => Ok(); [HttpGet] public IActionResult Other() => Ok(); }""",
+        ]),
+
+        ("csharp/undocumented-response",
+        [
+            "[ApiController] class AController : ControllerBase { [HttpGet] public ActionResult<int> Get() => Ok(1); }",
+        ]),
+
+        ("csharp/forgiven-default",
+        [
+            "class C { int M(List<string> a) => a.First().Length; }",
+        ]),
+
+        ("csharp/several-collection-includes",
+        [
+            "class A { public List<int> B { get; set; } public string D { get; set; } } static class X { public static IQueryable<A> Include(this IQueryable<A> q, Func<A, object> f) => q; } class C { object M(IQueryable<A> q) => q.Include(a => a.B).Include(a => a.D); }",
+        ]),
+
+        ("csharp/narrowing-migration",
+        [
+            """class C : Migration { protected override void Up(MigrationBuilder b) { b.AlterColumn<long>(name: "A", table: "B", oldClrType: typeof(int)); } }""",
+        ]),
+
+        ("csharp/ignored-include",
+        [
+            "class C { object M(D db) => db.Orders.Include(o => o.Lines).Where(o => o.Id > 1).ToList(); object N(D db) => db.Orders.Include(o => o.Lines).Select(o => F(o)); }",
+        ]),
+
+        ("csharp/split-declaration",
+        [
+            "class C { int M(bool b) { int a; if (b) { a = 1; } else { a = 2; } return a; } }",
+        ]),
+
+        ("csharp/local-function-not-static",
+        [
+            "class C { int M(int a) { int N(int b) { return b + a; } static int O(int b) => b; return N(1) + O(1); } }",
+        ]),
+
+        ("csharp/object-as-lock",
+        [
+            "class C { private readonly Lock gate = new(); void M() { lock (gate) { N(); } } }",
+        ]),
+
+        ("csharp/hash-of-mutable-field",
+        [
+            "class C { readonly int a; public override int GetHashCode() => a; }",
+        ]),
+
+        ("csharp/generic-compared-with-null",
+        [
+            "class C<T> where T : class { bool M(T a) => a == null; }",
+        ]),
+
+        ("csharp/missing-stathread",
+        [
+            "using System.Windows.Forms; class P { [STAThread] static void Main() { Application.Run(new F()); } }",
         ]),
     ];
 }
