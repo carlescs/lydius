@@ -5,22 +5,25 @@ using Lydius.Data.Entities;
 
 namespace Lydius.Api.Issues;
 
+/// <summary>What <see cref="FindingQueries.Matching"/> filters by.</summary>
+/// <param name="PathPrefix">Start of the file path (relative to the scanned directory), e.g. <c>src/Api/</c>.</param>
+internal sealed record FindingCriteria(
+    IReadOnlyCollection<Severity>? Severities = null,
+    IReadOnlyCollection<FindingKind>? Kinds = null,
+    string? RuleId = null,
+    string? PathPrefix = null,
+    bool NewOnly = false,
+    string? Search = null,
+    bool? Hotspot = null,
+    bool? CodeSmell = null);
+
 /// <summary>Filters and order of an analysis's findings, shared by the dashboard and the project issue list.</summary>
 internal static class FindingQueries
 {
     /// <summary>Keeps the findings that match every filter given; null or empty filters keep everything.</summary>
-    /// <param name="pathPrefix">Start of the file path (relative to the scanned directory), e.g. <c>src/Api/</c>.</param>
-    public static IQueryable<FindingRecord> Matching(
-        this IQueryable<FindingRecord> findings,
-        IReadOnlyCollection<Severity>? severities = null,
-        IReadOnlyCollection<FindingKind>? kinds = null,
-        string? ruleId = null,
-        string? pathPrefix = null,
-        bool newOnly = false,
-        string? search = null,
-        bool? hotspot = null,
-        bool? codeSmell = null)
+    public static IQueryable<FindingRecord> Matching(this IQueryable<FindingRecord> findings, FindingCriteria criteria)
     {
+        var (severities, kinds, ruleId, pathPrefix, newOnly, search, hotspot, codeSmell) = criteria;
         if (severities is { Count: > 0 })
         {
             findings = findings.Where(f => severities.Contains(f.Severity));

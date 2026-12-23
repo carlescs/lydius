@@ -85,37 +85,42 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     [Fact]
     public Task Conditions_count_security_hotspots_separately_from_code_issues() =>
         AssertCategorySeparatedAsync(
-            QualityGateCategory.Hotspots,
-            Severity.Medium,
-            "security hotspots",
-            "hotspot",
-            ["csharp/weak-hash", "csharp/insecure-random", "csharp/permissive-cors"],
-            isHotspot: true,
-            isCodeSmell: false,
+            new CategoryCase(
+                QualityGateCategory.Hotspots,
+                Severity.Medium,
+                "security hotspots",
+                "hotspot",
+                ["csharp/weak-hash", "csharp/insecure-random", "csharp/permissive-cors"],
+                IsHotspot: true,
+                IsCodeSmell: false),
             r => (r.HotspotNewIssues, r.HotspotExistingIssues));
 
     [Fact]
     public Task Quality_gate_can_gate_code_smells_independently_from_code_issues() =>
         AssertCategorySeparatedAsync(
-            QualityGateCategory.CodeSmells,
-            Severity.Low,
-            "code smells",
-            "codeSmell",
-            ["csharp/empty-statement", "csharp/useless-catch", "csharp/collapsible-if"],
-            isHotspot: false,
-            isCodeSmell: true,
+            new CategoryCase(
+                QualityGateCategory.CodeSmells,
+                Severity.Low,
+                "code smells",
+                "codeSmell",
+                ["csharp/empty-statement", "csharp/useless-catch", "csharp/collapsible-if"],
+                IsHotspot: false,
+                IsCodeSmell: true),
             r => (r.CodeSmellNewIssues, r.CodeSmellExistingIssues));
 
+    private sealed record CategoryCase(
+        QualityGateCategory Category,
+        Severity Severity,
+        string PluralNoun,
+        string QueryParam,
+        string[] RuleIds,
+        bool IsHotspot,
+        bool IsCodeSmell);
+
     private async Task AssertCategorySeparatedAsync(
-        QualityGateCategory category,
-        Severity severity,
-        string pluralNoun,
-        string queryParam,
-        string[] ruleIds,
-        bool isHotspot,
-        bool isCodeSmell,
-        Func<AnalysisUploadResponse, (int New, int Existing)> categoryCounts)
+        CategoryCase testCase, Func<AnalysisUploadResponse, (int New, int Existing)> categoryCounts)
     {
+        var (category, severity, pluralNoun, queryParam, ruleIds, isHotspot, isCodeSmell) = testCase;
         var (projectId, token) = await server.CreateProjectAsync();
         await SetProjectGateAsync(
             projectId,

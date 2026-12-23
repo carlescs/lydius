@@ -17,6 +17,7 @@ using Lydius.Cli.AzureDevOps;
 using Lydius.Cli.GitHub;
 using Lydius.Cli.GitLab;
 using Lydius.Cli.Output;
+using Lydius.Cli.Reporting;
 using Lydius.Cli.Server;
 using Lydius.Cli.Snippets;
 using Lydius.Core.Analysis;
@@ -241,32 +242,18 @@ internal static class ScanCommand
         ScanReport.WritePlugins(context.Output, context.Error, catalog);
 
         var (sca, findings, snippets, architectureMetrics) = await AnalyzeAsync(
-            context.Workspace,
-            analyzerOptions,
-            catalog,
-            projectRules,
-            context.Server,
-            parseResult.GetValue(options.Solution),
-            eslintReports,
-            trivyReports,
-            collectSnippets: !parseResult.GetValue(options.NoSnippets),
-            context.Output,
-            context.Error,
+            context,
+            new AnalysisInputs(
+                analyzerOptions,
+                catalog,
+                projectRules,
+                parseResult.GetValue(options.Solution),
+                eslintReports,
+                trivyReports,
+                CollectSnippets: !parseResult.GetValue(options.NoSnippets)),
             ct);
 
-        var coverage = await CollectCoverageAsync(
-            parseResult,
-            options.Coverage,
-            options.NoCoverage,
-            context.Workspace,
-            analyzerOptions,
-            coverageOptions,
-            context.Server,
-            context.Branch,
-            context.MergeRequest,
-            context.Output,
-            context.Error,
-            ct);
+        var coverage = await CollectCoverageAsync(parseResult, options, context, analyzerOptions, coverageOptions, ct);
 
         var result = await context.Server.UploadAnalysisAsync(
             new AnalysisUploadRequest(
@@ -281,8 +268,7 @@ internal static class ScanCommand
 
         if (!parseResult.GetValue(options.NoSnippets) && result.FixedCode is { Count: > 0 } fixedCode)
         {
-            await UploadFixesAsync(context.Server, context.Workspace.RootPath, catalog, projectRules, result.AnalysisId, fixedCode, findings,
-                context.Output, context.Error, ct);
+            await UploadFixesAsync(context, catalog, projectRules, result.AnalysisId, fixedCode, findings, ct);
         }
 
         ScanReport.WriteFindings(context.Output, findings, result.NewFingerprints.ToHashSet(StringComparer.OrdinalIgnoreCase));
@@ -292,7 +278,11 @@ internal static class ScanCommand
             GitHub: !parseResult.GetValue(options.NoGitHub),
             GitLab: !parseResult.GetValue(options.NoGitLab),
             AzureDevOps: !parseResult.GetValue(options.NoAzureDevOps));
-        await ReportToCiAsync(reportTo, environment, context.Workspace.RootPath, context.Commit, findings, result, context.Output, context.Error, ct);
+        await ReportToCiAsync(
+            reportTo,
+            environment,
+            new CiReport(context.Workspace.RootPath, context.Commit, findings, result, context.Output, context.Error),
+            ct);
 
         return result.Gate == GateStatus.Passed ? ExitCodes.Success : ExitCodes.GateFailed;
     }
@@ -328,25 +318,29 @@ internal static class ScanCommand
     /// <summary>The coverage to upload, unless <c>--no-coverage</c> (ADR 0051).</summary>
     private static async Task<UploadedCoverage?> CollectCoverageAsync(
         ParseResult parseResult,
-        Option<string[]> coverageOption,
-        Option<bool> noCoverageOption,
-        Workspace workspace,
-        AnalyzerOptions options,
+        ScanOptions options,
+        ScanContext context,
+        AnalyzerOptions analyzerOptions,
         CoverageOptions coverageOptions,
-        ILydiusServer lydius,
-        string branch,
-        MergeRequestRef? mergeRequest,
-        TextWriter output,
-        TextWriter error,
         CancellationToken ct)
     {
-        if (parseResult.GetValue(noCoverageOption))
+        if (parseResult.GetValue(options.NoCoverage))
         {
             return null;
         }
 
         return await CoverageCollector.CollectAsync(
-            workspace, options, coverageOptions, parseResult.GetValue(coverageOption) ?? [], lydius, branch, mergeRequest, output, error, ct);
+            new CoverageRequest(
+                context.Workspace,
+                analyzerOptions,
+                coverageOptions,
+                parseResult.GetValue(options.Coverage) ?? [],
+                context.Branch,
+                context.MergeRequest),
+            context.Server,
+            context.Output,
+            context.Error,
+            ct);
     }
 
     /// <summary>
@@ -456,17 +450,9 @@ internal static class ScanCommand
     private sealed record CiReporting(bool GitHub, bool GitLab, bool AzureDevOps);
 
     /// <summary>Reports the gate to the CI the scan runs in: a check run, commit status or pull request status, and comments.</summary>
-    private static async Task ReportToCiAsync(
-        CiReporting reportTo,
-        CliEnvironment environment,
-        string rootPath,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+    private static async Task ReportToCiAsync(CiReporting reportTo, CliEnvironment environment, CiReport report, CancellationToken ct)
     {
+        var output = report.Output;
         if (reportTo.GitHub && GitHubContext.Detect(environment) is { } github)
         {
             if (github.Token is null)
@@ -478,8 +464,7 @@ internal static class ScanCommand
             }
             else
             {
-                await GitHubReporter.ReportAsync(
-                    github, environment.CreateGitHub(github), rootPath, commit, findings, result, output, error, ct);
+                await GitHubReporter.ReportAsync(github, environment.CreateGitHub(github), report, ct);
             }
         }
 
@@ -494,8 +479,7 @@ internal static class ScanCommand
             }
             else
             {
-                await GitLabReporter.ReportAsync(
-                    gitlab, environment.CreateGitLab(gitlab), rootPath, commit, findings, result, output, error, ct);
+                await GitLabReporter.ReportAsync(gitlab, environment.CreateGitLab(gitlab), report, ct);
             }
         }
 
@@ -510,11 +494,20 @@ internal static class ScanCommand
             }
             else
             {
-                await AzureDevOpsReporter.ReportAsync(
-                    azure, environment.CreateAzureDevOps(azure), rootPath, commit, findings, result, output, error, ct);
+                await AzureDevOpsReporter.ReportAsync(azure, environment.CreateAzureDevOps(azure), report, ct);
             }
         }
     }
+
+    /// <summary>What the analyzers run with.</summary>
+    private sealed record AnalysisInputs(
+        AnalyzerOptions Options,
+        PluginCatalog Catalog,
+        ProjectRulesResponse ProjectRules,
+        string? Solution,
+        IReadOnlyList<string> ESLintReports,
+        IReadOnlyList<string> TrivyReports,
+        bool CollectSnippets);
 
     /// <summary>
     /// Loads the plugins, runs every analyzer and collects the snippets, then unloads the plugins: nothing of theirs
@@ -524,20 +517,10 @@ internal static class ScanCommand
         ScaResult Sca,
         List<Finding> Findings,
         IReadOnlyDictionary<Finding, CodeSnippet> Snippets,
-        UploadedArchitectureMetrics? ArchitectureMetrics)> AnalyzeAsync(
-        Workspace workspace,
-        AnalyzerOptions options,
-        PluginCatalog catalog,
-        ProjectRulesResponse projectRules,
-        ILydiusServer lydius,
-        string? solution,
-        IReadOnlyList<string> eslintReports,
-        IReadOnlyList<string> trivyReports,
-        bool collectSnippets,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+        UploadedArchitectureMetrics? ArchitectureMetrics)> AnalyzeAsync(ScanContext context, AnalysisInputs inputs, CancellationToken ct)
     {
+        var (options, catalog, projectRules, solution, eslintReports, trivyReports, collectSnippets) = inputs;
+        var (workspace, lydius, output, error) = (context.Workspace, context.Server, context.Output, context.Error);
         var disabled = projectRules.DisabledRules.ToHashSet(StringComparer.Ordinal);
         using var plugins = LoadedPlugins.Load(catalog);
         RuleParameters ParametersOf(RuleDefinition rule) => new(rule.Parameters, projectRules.RuleSettings?.For(rule.Id));
@@ -603,17 +586,15 @@ internal static class ScanCommand
     /// failure here is a warning, not a failed scan.
     /// </summary>
     private static async Task UploadFixesAsync(
-        ILydiusServer lydius,
-        string rootPath,
+        ScanContext context,
         PluginCatalog catalog,
         ProjectRulesResponse projectRules,
         Guid analysisId,
         IReadOnlyList<FixedFindingCode> fixedCode,
         IReadOnlyList<Finding> findings,
-        TextWriter output,
-        TextWriter error,
         CancellationToken ct)
     {
+        var (lydius, rootPath, output, error) = (context.Server, context.Workspace.RootPath, context.Output, context.Error);
         using var plugins = LoadedPlugins.Load(catalog);
         var secretRules = plugins.CreateRules<ISecretRule>(rule => new(rule.Parameters, projectRules.RuleSettings?.For(rule.Id)));
         if (secretRules.Count == 0)

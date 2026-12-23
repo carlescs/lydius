@@ -135,8 +135,7 @@ internal sealed partial class ProjectAdvisoryChecker(
         }
 
         var qualityGate = target.Project.QualityGate ?? serverGate;
-        return await CreateSnapshotAsync(
-            target.Project, target.BranchId, target.LatestAnalysisId, ecoManifestPaths, exclusions, newEcoFindings, qualityGate, ct);
+        return await CreateSnapshotAsync(new SnapshotInput(target, ecoManifestPaths, exclusions, newEcoFindings, qualityGate), ct);
     }
 
     private async Task<bool> HasRelevantChangesAsync(
@@ -250,16 +249,19 @@ internal sealed partial class ProjectAdvisoryChecker(
         }
     }
 
-    private async Task<(Guid AnalysisId, int NewAdvisoryCount)?> CreateSnapshotAsync(
-        Project project,
-        Guid branchId,
-        Guid expectedLatestId,
-        HashSet<string> ecoManifestPaths,
-        PathExclusions exclusions,
-        IReadOnlyList<Finding> newEcoFindings,
-        QualityGatePolicy qualityGate,
-        CancellationToken ct)
+    /// <summary>A branch whose advisories changed, and what its new snapshot replaces them with.</summary>
+    private sealed record SnapshotInput(
+        BranchTarget Target,
+        HashSet<string> ManifestPaths,
+        PathExclusions Exclusions,
+        IReadOnlyList<Finding> Findings,
+        QualityGatePolicy QualityGate);
+
+    private async Task<(Guid AnalysisId, int NewAdvisoryCount)?> CreateSnapshotAsync(SnapshotInput input, CancellationToken ct)
     {
+        var (target, ecoManifestPaths, exclusions, newEcoFindings, qualityGate) = input;
+        var project = target.Project;
+        var branchId = target.BranchId;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
         // Same lock as AnalysisService.ProcessAsync so concurrent CI uploads on this branch never race.
@@ -271,7 +273,7 @@ internal sealed partial class ProjectAdvisoryChecker(
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.Id)
             .FirstOrDefaultAsync(ct);
-        if (latest is null || latest.Id != expectedLatestId)
+        if (latest is null || latest.Id != target.LatestAnalysisId)
         {
             return null;
         }

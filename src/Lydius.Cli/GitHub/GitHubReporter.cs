@@ -17,26 +17,17 @@ internal static class GitHubReporter
     public const int MaxAnnotations = 500;
     private const int MaxSummaryLength = 65_000; // check run summaries allow 65,535 characters
 
-    public static async Task ReportAsync(
-        GitHubContext context,
-        IGitHubClient github,
-        string scanRoot,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+    public static async Task ReportAsync(GitHubContext context, IGitHubClient github, CiReport report, CancellationToken ct)
     {
-        var summary = MergeRequestReporter.Truncate(result.Summary, MaxSummaryLength);
+        var summary = MergeRequestReporter.Truncate(report.Result.Summary, MaxSummaryLength);
 
         try
         {
-            await CreateCheckRunAsync(context, github, scanRoot, commit, findings, result, summary, output, error, ct);
+            await CreateCheckRunAsync(context, github, report, summary, ct);
         }
         catch (CodeHostException ex)
         {
-            MergeRequestReporter.Warn(github, error, "could not create the check run", ex);
+            MergeRequestReporter.Warn(github, report.Error, "could not create the check run", ex);
         }
 
         if (context.PullRequest is { } number)
@@ -44,28 +35,16 @@ internal static class GitHubReporter
             await MergeRequestReporter.ReportAsync(
                 github,
                 number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                RepositoryPaths.Prefix(context.Workspace, scanRoot),
-                context.PullRequestHeadSha ?? commit,
-                findings,
-                result,
-                output,
-                error,
+                RepositoryPaths.Prefix(context.Workspace, report.ScanRoot),
+                report with { Commit = context.PullRequestHeadSha ?? report.Commit },
                 ct);
         }
     }
 
     private static async Task CreateCheckRunAsync(
-        GitHubContext context,
-        IGitHubClient github,
-        string scanRoot,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        string summary,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+        GitHubContext context, IGitHubClient github, CiReport report, string summary, CancellationToken ct)
     {
+        var (scanRoot, commit, findings, result, output, error) = report;
         var headSha = context.PullRequestHeadSha ?? commit;
         var annotations = new List<CheckRunAnnotation>();
         var prefix = RepositoryPaths.Prefix(context.Workspace, scanRoot);

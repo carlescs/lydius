@@ -25,7 +25,7 @@ public sealed class IssuesCommandTests
     [Fact]
     public async Task Lists_the_open_issues_of_the_main_branch()
     {
-        server.Issues.Add(Issue(7, Severity.High, "csharp/sql-injection", "src/Db.cs", 42, isNew: true, message: "SQL built from `input`\nin a loop"));
+        server.Issues.Add(Issue(7, Severity.High, "csharp/sql-injection", "src/Db.cs", 42) with { IsNew = true, Message = "SQL built from `input`\nin a loop" });
         server.Issues.Add(Issue(8, Severity.Medium, "csharp/weak-hash", "src/Hash.cs", 3, endLine: 5));
         server.Issues.Add(Issue(9, Severity.Critical, "GHSA-aaaa-bbbb-cccc", "package-lock.json", null, kind: FindingKind.Sca));
 
@@ -93,7 +93,7 @@ public sealed class IssuesCommandTests
     public async Task Shows_one_issue_with_its_code()
     {
         server.IssueDetails[7] = new ProjectIssueDetail(
-            Issue(7, Severity.High, "csharp/sql-injection", "src/Db.cs", 11, endLine: 12, isNew: true, message: "SQL built from input"),
+            Issue(7, Severity.High, "csharp/sql-injection", "src/Db.cs", 11, endLine: 12) with { IsNew = true, Message = "SQL built from input" },
             new CodeSnippet(9, "var a = 1;\nvar b = 2;\nvar sql = \"select \" + input;\ndb.Run(sql);\nreturn;"),
             [],
             server.IssueAnalysis,
@@ -220,10 +220,8 @@ public sealed class IssuesCommandTests
         string path,
         int? line,
         int? endLine = null,
-        bool isNew = false,
-        FindingKind kind = FindingKind.Sast,
-        string message = "Message") =>
-        new(id, new string('a', 64), ruleId, kind, severity, path, line, endLine, message, $"https://lydius.test/rules/{ruleId}", isNew);
+        FindingKind kind = FindingKind.Sast) =>
+        new(id, new string('a', 64), ruleId, kind, severity, path, line, endLine, "Message", $"https://lydius.test/rules/{ruleId}", IsNew: false);
 
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(
         string[] args, Dictionary<string, string>? variables = null, CliEnvironment? environment = null)

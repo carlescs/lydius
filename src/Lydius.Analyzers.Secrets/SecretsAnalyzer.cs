@@ -106,7 +106,7 @@ public sealed class SecretsAnalyzer : IAnalyzer
     /// <summary>Findings in one file's text, deduplicated per rule and value, in order of appearance.</summary>
     internal IEnumerable<(Finding Finding, bool InlineAllowed)> ScanText(string relativePath, string text, List<string> problems)
     {
-        var lines = LineIndex.Create(text);
+        var file = new ScannedText(relativePath, text, LineIndex.Create(text));
         var claimed = new List<(int Start, int End)>();
         var seen = new HashSet<(string RuleId, string Secret)>();
         var results = new List<(int Index, Finding Finding, bool InlineAllowed)>();
@@ -123,7 +123,7 @@ public sealed class SecretsAnalyzer : IAnalyzer
                 var (secret, start, end) = SecretOf(match);
                 if (Claim(rule, secret, start, end, claimed) && seen.Add((rule.Id, secret)))
                 {
-                    results.Add(Result(rule, relativePath, text, lines, match, secret, start, end));
+                    results.Add(Result(rule, file, match, secret, start, end));
                 }
             }
         }
@@ -196,9 +196,13 @@ public sealed class SecretsAnalyzer : IAnalyzer
         return true;
     }
 
+    /// <summary>A file's text as the rules see it.</summary>
+    private sealed record ScannedText(string RelativePath, string Text, LineIndex Lines);
+
     private static (int Index, Finding Finding, bool InlineAllowed) Result(
-        ISecretRule rule, string relativePath, string text, LineIndex lines, Match match, string secret, int start, int end)
+        ISecretRule rule, ScannedText file, Match match, string secret, int start, int end)
     {
+        var (relativePath, text, lines) = file;
         var line = lines.LineOf(start);
         var finding = new Finding
         {

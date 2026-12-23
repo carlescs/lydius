@@ -1,6 +1,5 @@
 using Lydius.Cli.Reporting;
 using Lydius.Core.Contracts;
-using Lydius.Core.Findings;
 
 namespace Lydius.Cli.GitLab;
 
@@ -14,17 +13,9 @@ internal static class GitLabReporter
 
     private const int MaxDescriptionLength = 255;
 
-    public static async Task ReportAsync(
-        GitLabContext context,
-        IGitLabClient gitlab,
-        string scanRoot,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+    public static async Task ReportAsync(GitLabContext context, IGitLabClient gitlab, CiReport report, CancellationToken ct)
     {
+        var (scanRoot, commit, _, result, output, error) = report;
         var passed = result.Gate == GateStatus.Passed;
         try
         {
@@ -50,11 +41,7 @@ internal static class GitLabReporter
                 gitlab,
                 iid.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 RepositoryPaths.Prefix(context.ProjectDir, scanRoot),
-                commit,
-                findings,
-                result,
-                output,
-                error,
+                report,
                 ct);
         }
     }

@@ -30,16 +30,9 @@ internal static class MergeRequestReporter
     /// the scanned directory is outside the checkout, which leaves the diff alone.
     /// </param>
     public static async Task ReportAsync(
-        IMergeRequestHost host,
-        string mergeRequest,
-        string? pathPrefix,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+        IMergeRequestHost host, string mergeRequest, string? pathPrefix, CiReport report, CancellationToken ct)
     {
+        var (_, _, _, result, output, error) = report;
         try
         {
             await UpsertSummaryAsync(host, mergeRequest, result, output, ct);
@@ -51,7 +44,7 @@ internal static class MergeRequestReporter
 
         try
         {
-            await CommentOnChangesAsync(host, mergeRequest, pathPrefix, commit, findings, result, output, error, ct);
+            await CommentOnChangesAsync(host, mergeRequest, pathPrefix, report, ct);
         }
         catch (CodeHostException ex)
         {
@@ -78,16 +71,9 @@ internal static class MergeRequestReporter
     }
 
     private static async Task CommentOnChangesAsync(
-        IMergeRequestHost host,
-        string mergeRequest,
-        string? pathPrefix,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+        IMergeRequestHost host, string mergeRequest, string? pathPrefix, CiReport report, CancellationToken ct)
     {
+        var (_, commit, findings, result, output, error) = report;
         if (result.BaselineAnalysisId is null)
         {
             return; // nothing is new on a first analysis
@@ -128,8 +114,8 @@ internal static class MergeRequestReporter
             .Where(x => x.Line is not null)
             .ToList();
 
-        var (created, reopened, skipped) = await CommentOnLinesAsync(host, mergeRequest, changes, onAddedLines, ours, commit, result, ct);
-        var (resolved, fixedCount) = await ResolveThreadsAsync(host, mergeRequest, ours, isNew, findings, commit, result, ct);
+        var (created, reopened, skipped) = await CommentOnLinesAsync(host, mergeRequest, changes, onAddedLines, ours, report, ct);
+        var (resolved, fixedCount) = await ResolveThreadsAsync(host, mergeRequest, ours, isNew, report, ct);
         var summary =
             $"{host.Name}: {created} new comment(s) on the changed lines of {host.Describe(mergeRequest)}"
             + (reopened > 0 ? $", {reopened} reopened" : string.Empty)
@@ -154,10 +140,10 @@ internal static class MergeRequestReporter
         ChangedLines changes,
         List<(Finding Finding, string Path, int? Line)> onAddedLines,
         Dictionary<string, HostThread> ours,
-        string commit,
-        AnalysisUploadResponse result,
+        CiReport report,
         CancellationToken ct)
     {
+        var (_, commit, _, result, _, _) = report;
         int created = 0, reopened = 0, skipped = 0;
         foreach (var (finding, path, line) in onAddedLines)
         {
@@ -192,11 +178,10 @@ internal static class MergeRequestReporter
         string mergeRequest,
         Dictionary<string, HostThread> ours,
         HashSet<string> isNew,
-        IReadOnlyList<Finding> findings,
-        string commit,
-        AnalysisUploadResponse result,
+        CiReport report,
         CancellationToken ct)
     {
+        var (_, commit, findings, result, _, _) = report;
         var found = findings.Select(f => f.Fingerprint.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
         int resolved = 0, fixedCount = 0;
         foreach (var (fingerprint, thread) in ours.Where(x => !isNew.Contains(x.Key) && !x.Value.Resolved))

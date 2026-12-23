@@ -14,21 +14,10 @@ namespace Lydius.Cli.Coverage;
 /// </summary>
 internal static class CoverageCollector
 {
-    /// <param name="options">The analysis's options: files they leave out have no coverage.</param>
-    /// <param name="coverageOptions">What the report search skips, and the paths left out of coverage only (ADR 0060).</param>
-    /// <param name="patterns">The <c>--coverage</c> values; empty to look for well-known report names.</param>
     public static async Task<UploadedCoverage?> CollectAsync(
-        Workspace workspace,
-        AnalyzerOptions options,
-        CoverageOptions coverageOptions,
-        IReadOnlyList<string> patterns,
-        ILydiusServer lydius,
-        string branch,
-        MergeRequestRef? mergeRequest,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+        CoverageRequest request, ILydiusServer lydius, TextWriter output, TextWriter error, CancellationToken ct)
     {
+        var (workspace, options, coverageOptions, patterns, branch, mergeRequest) = request;
         var reports = await FindReportsAsync(workspace, coverageOptions.ReportSearch, patterns, output, error, ct);
         if (reports.Count == 0)
         {
@@ -186,6 +175,18 @@ internal static class CoverageCollector
         _ => format.ToString(),
     };
 }
+
+/// <summary>What a scan collects coverage for.</summary>
+/// <param name="Options">The analysis's options: files they leave out have no coverage.</param>
+/// <param name="CoverageOptions">What the report search skips, and the paths left out of coverage only (ADR 0060).</param>
+/// <param name="Patterns">The <c>--coverage</c> values; empty to look for well-known report names.</param>
+internal sealed record CoverageRequest(
+    Workspace Workspace,
+    AnalyzerOptions Options,
+    CoverageOptions CoverageOptions,
+    IReadOnlyList<string> Patterns,
+    string Branch,
+    MergeRequestRef? MergeRequest);
 
 /// <summary>Coverage settings of a scan beside the analysis's options (ADR 0060).</summary>
 /// <param name="ReportSearch">What the search for well-known reports skips: <c>--exclude</c>, not the project's exclusions.</param>

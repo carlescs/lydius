@@ -55,7 +55,7 @@ internal sealed class IssueQueryService(LydiusDbContext db, IRuleRegistry rules)
 
         var (page, size) = FindingQueries.Paging(query.Page, query.PageSize, ProjectIssuesResponse.DefaultPageSize, ProjectIssuesResponse.MaxPageSize);
         var findings = Open(analysis)
-            .Matching(query.Severities, query.Kinds, query.RuleId, query.PathPrefix, query.NewOnly);
+            .Matching(new FindingCriteria(query.Severities, query.Kinds, query.RuleId, query.PathPrefix, query.NewOnly));
         var rows = await findings
             .NewAndSevereFirst()
             .Skip((page - 1) * size).Take(size)

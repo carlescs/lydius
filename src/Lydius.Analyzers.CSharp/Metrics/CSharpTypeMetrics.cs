@@ -240,10 +240,11 @@ public static class CSharpTypeMetrics
             [.. Enumerable.Range(0, members.Count).Select(_ => new HashSet<int>())],
             new bool[members.Count]);
         var fieldToMembers = new Dictionary<ISymbol, List<int>>(SymbolEqualityComparer.Default);
+        var scan = new MemberScan(fields, memberIndex, fieldToMembers, graph);
 
         for (var i = 0; i < members.Count; i++)
         {
-            ScanMemberReferences(i, members[i].Syntax, fields, memberIndex, fieldToMembers, graph, model, ct);
+            ScanMemberReferences(i, members[i].Syntax, scan, model, ct);
         }
 
         ConnectSharedFieldUsers(fieldToMembers, graph.Adjacency);
@@ -264,16 +265,16 @@ public static class CSharpTypeMetrics
         return index;
     }
 
-    private static void ScanMemberReferences(
-        int memberIdx,
-        SyntaxNode syntax,
-        HashSet<ISymbol> fields,
-        Dictionary<ISymbol, int> memberIndex,
-        Dictionary<ISymbol, List<int>> fieldToMembers,
-        MemberGraph graph,
-        SemanticModel model,
-        CancellationToken ct)
+    /// <summary>What scanning a type's members reads (its state and members) and fills (who uses what).</summary>
+    private sealed record MemberScan(
+        HashSet<ISymbol> Fields,
+        Dictionary<ISymbol, int> MemberIndex,
+        Dictionary<ISymbol, List<int>> FieldToMembers,
+        MemberGraph Graph);
+
+    private static void ScanMemberReferences(int memberIdx, SyntaxNode syntax, MemberScan scan, SemanticModel model, CancellationToken ct)
     {
+        var (fields, memberIndex, fieldToMembers, graph) = scan;
         // SimpleNameSyntax covers plain names and generic ones (Get<T>()); OriginalDefinition maps a call of a generic
         // method back to its declaration.
         foreach (var name in syntax.DescendantNodes().OfType<SimpleNameSyntax>())
