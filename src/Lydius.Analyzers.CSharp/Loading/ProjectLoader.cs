@@ -114,19 +114,7 @@ internal static class ProjectLoader
         foreach (var project in projects.Values.OrderBy(p => p.FilePath, StringComparer.Ordinal))
         {
             ct.ThrowIfCancellationRequested();
-            var isComplete = true;
-            if (project.FilePath is { } projectFile && !IsRestored(projectFile))
-            {
-                isComplete = false;
-                problems.Add($"{workspace.GetRelativePath(projectFile)} is not restored: types from its NuGet packages are matched by name only. Run `dotnet restore` before `lydius scan`.");
-            }
-
-            if (isComplete && WhyIncomplete(project, brokenGenerators) is { } reason)
-            {
-                isComplete = false;
-                problems.Add($"{project.Name}: {reason}, so compiler errors and warnings are not reported for it.");
-            }
-
+            var isComplete = CheckComplete(workspace, project, brokenGenerators, problems);
             var compilation = await project.GetCompilationAsync(ct);
             if (compilation is null)
             {
@@ -144,6 +132,24 @@ internal static class ProjectLoader
 
         AddOrphans(workspace, sources, seen, projects.Values, units, problems, ct);
         return new LoadResult(LoadMode.MSBuild, units, projects.Count, problems);
+    }
+
+    /// <summary>Whether a project loaded with everything its build has; if not, <paramref name="problems"/> says why.</summary>
+    private static bool CheckComplete(Workspace workspace, Project project, HashSet<string> brokenGenerators, List<string> problems)
+    {
+        if (project.FilePath is { } projectFile && !IsRestored(projectFile))
+        {
+            problems.Add($"{workspace.GetRelativePath(projectFile)} is not restored: types from its NuGet packages are matched by name only. Run `dotnet restore` before `lydius scan`.");
+            return false;
+        }
+
+        if (WhyIncomplete(project, brokenGenerators) is { } reason)
+        {
+            problems.Add($"{project.Name}: {reason}, so compiler errors and warnings are not reported for it.");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
