@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Lydius.Analyzers.TypeScript.Rules;
 using Lydius.Analyzers.TypeScript.Syntax;
 using Lydius.Core.Findings;
@@ -22,17 +23,21 @@ public sealed class NeedlesslyNestedFunctionRule() : TypeScriptNodeRule("functio
 {
     protected override TsRuleMatch? Check(TsNode node)
     {
-        if (node.Ancestors().FirstOrDefault(Calls.IsFunction) is not { } outer || Ts.IsInTest(node) || node.Descendants().Any(d => d.Kind is "this" or "super" || d.Kind == "identifier" && d.Text == "arguments"))
+        if (node.Ancestors().LastOrDefault(Calls.IsFunction) is not { } outer || Ts.IsInTest(node) || node.Descendants().Any(d => d.Kind is "this" or "super" || d.Kind == "identifier" && d.Text == "arguments"))
         {
             return null;
         }
 
-        var outside = node.Ancestors().Where(Calls.IsFunction).SelectMany(f => f.Descendants()).Where(d => d.Kind is "identifier" or "shorthand_property_identifier_pattern" && !Contains(node, d)
-            && d.Ancestors().TakeWhile(a => !a.Equals(outer)).Any(a => a.Kind is "variable_declarator" or "formal_parameters" or "function_declaration" or "class_declaration" or "for_in_statement" or "catch_clause")).Select(d => d.Text).ToHashSet(StringComparer.Ordinal);
-        outside.UnionWith(node.Ancestors().Where(Calls.IsFunction).SelectMany(Ts.Parameters).SelectMany(p => p.Descendants().Prepend(p)).Select(p => p.Text));
-        outside.Remove(node.Field("name")!.Text);
-        return node.Descendants().Any(d => d.Kind is "identifier" or "shorthand_property_identifier" && outside.Contains(d.Text)) ? null : At(node.Field("name")!, "It uses nothing of the function around it. Move it out.");
+        var declared = Declared.GetValue(node.Tree, Declarations);
+        var own = node.Field("name")!;
+        return node.Descendants().Where(d => d.Kind is "identifier" or "shorthand_property_identifier").Select(d => d.Text).Distinct(StringComparer.Ordinal)
+            .Any(n => n != own.Text && declared[n].Any(at => at >= outer.StartIndex && at < outer.EndIndex && (at < node.StartIndex || at >= node.EndIndex))) ? null : At(own, "It uses nothing of the function around it. Move it out.");
     }
 
-    private static bool Contains(TsNode outer, TsNode inner) => inner.StartIndex >= outer.StartIndex && inner.EndIndex <= outer.EndIndex;
+    private static readonly ConditionalWeakTable<TsSyntaxTree, ILookup<string, int>> Declared = [];
+    /// <summary>Where each name of the file is declared.</summary>
+    private static ILookup<string, int> Declarations(TsSyntaxTree tree) => tree
+        .Nodes("variable_declarator", "function_declaration", "generator_function_declaration", "class_declaration", "formal_parameters", "arrow_function", "for_in_statement", "catch_clause")
+        .SelectMany(d => (d.Kind switch { "formal_parameters" => d, "arrow_function" or "catch_clause" => d.Field("parameter"), "for_in_statement" => d.Field("left"), _ => d.Field("name") }) is { } names ? names.Descendants().Prepend(names) : [])
+        .Where(n => n.Kind is "identifier" or "type_identifier" or "shorthand_property_identifier_pattern").ToLookup(n => n.Text, n => n.StartIndex, StringComparer.Ordinal);
 }

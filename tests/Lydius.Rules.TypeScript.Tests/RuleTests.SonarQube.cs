@@ -3952,6 +3952,7 @@ public sealed partial class RuleTests
         ("typescript/needlessly-nested-function",
         [
             "function f(a) { function g(b) { return b + a; } return g(1); }",
+            "const f = a => { const { c, d: [e] } = a; function g(b) { return b + e; } return g(c); };",
         ]),
 
         ("typescript/error-without-message",
