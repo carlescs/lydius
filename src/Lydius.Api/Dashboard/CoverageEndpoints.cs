@@ -30,16 +30,12 @@ internal static class CoverageEndpoints
         return api;
     }
 
-    private static async Task<IResult> ListFilesAsync(
-        Guid id,
-        string? path,
-        bool? newOnly,
-        CoverageSort? sort,
-        int? page,
-        int? pageSize,
-        LydiusDbContext db,
-        CancellationToken ct)
+    /// <summary>Query string of the file list: <c>?path=src&amp;newOnly=true&amp;sort=Coverage&amp;page=2&amp;pageSize=50</c>.</summary>
+    private sealed record CoverageFilter(string? Path, bool? NewOnly, CoverageSort? Sort, int? Page, int? PageSize);
+
+    private static async Task<IResult> ListFilesAsync(Guid id, [AsParameters] CoverageFilter filter, LydiusDbContext db, CancellationToken ct)
     {
+        var (path, newOnly, sort, page, pageSize) = filter;
         if (await LoadAsync(db, id, ct) is not var (totals, files))
         {
             return Results.NotFound();

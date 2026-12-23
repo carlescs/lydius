@@ -115,7 +115,7 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
         {
             foreach (var match in rule.Analyze(tree, ct))
             {
-                findings.Add(ToFinding(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, rule.IsCodeSmell, path, match, HtmlSymbol(match.Node)));
+                findings.Add(ToFinding(RuleInfo.Of(rule), path, match, HtmlSymbol(match.Node)));
             }
         }
 
@@ -140,22 +140,30 @@ public sealed partial class WebAnalyzer(IReadOnlyList<IHtmlRule> htmlRules, IRea
         {
             foreach (var match in rule.Analyze(tree, ct))
             {
-                findings.Add(ToFinding(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, rule.IsCodeSmell, path, match, CssSymbol(match.Node)));
+                findings.Add(ToFinding(RuleInfo.Of(rule), path, match, CssSymbol(match.Node)));
             }
         }
     }
 
-    private static Finding ToFinding(string id, Severity severity, Uri? helpUri, bool isSecurityHotspot, bool isCodeSmell, string path, WebRuleMatch match, string? symbol) => new()
+    /// <summary>What a finding takes from its rule, HTML or CSS.</summary>
+    private readonly record struct RuleInfo(string Id, Severity Severity, Uri? HelpUri, bool IsSecurityHotspot, bool IsCodeSmell)
     {
-        RuleId = id,
+        public static RuleInfo Of(IHtmlRule rule) => new(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, rule.IsCodeSmell);
+
+        public static RuleInfo Of(ICssRule rule) => new(rule.Id, rule.Severity, rule.HelpUri, rule.IsSecurityHotspot, rule.IsCodeSmell);
+    }
+
+    private static Finding ToFinding(RuleInfo rule, string path, WebRuleMatch match, string? symbol) => new()
+    {
+        RuleId = rule.Id,
         Kind = FindingKind.Sast,
-        IsSecurityHotspot = isSecurityHotspot,
-        IsCodeSmell = isCodeSmell,
-        Severity = match.Severity ?? severity,
+        IsSecurityHotspot = rule.IsSecurityHotspot,
+        IsCodeSmell = rule.IsCodeSmell,
+        Severity = match.Severity ?? rule.Severity,
         Message = match.Message,
         Location = new SourceLocation(path, match.Node.StartLine, match.Node.EndLine),
-        Fingerprint = Fingerprint.Compute(id, path, symbol, match.Node.Text),
-        HelpUri = helpUri,
+        Fingerprint = Fingerprint.Compute(rule.Id, path, symbol, match.Node.Text),
+        HelpUri = rule.HelpUri,
     };
 
     /// <summary>

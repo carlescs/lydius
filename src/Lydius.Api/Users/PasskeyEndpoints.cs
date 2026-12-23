@@ -47,6 +47,15 @@ internal static partial class PasskeyEndpoints
         return api;
     }
 
+    /// <summary>What finishing a passkey ceremony needs.</summary>
+    private sealed record CeremonyServices(
+        HttpContext Context,
+        IPasskeyHandler<User> Handler,
+        PasskeyCeremonies Ceremonies,
+        LydiusDbContext Db,
+        TimeProvider Time,
+        ILogger<PasskeyUserStore> Logger);
+
     /// <summary>Refuses passkey sign-in and registration while an admin has turned passkeys off (ADR 0054).</summary>
     private static async ValueTask<object?> RequirePasskeysEnabled(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
@@ -72,8 +81,9 @@ internal static partial class PasskeyEndpoints
         return Results.Text(options.RequestOptionsJson, "application/json");
     }
 
-    private static async Task<IResult> SignInWithPasskeyAsync(JsonElement credential, HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, TimeProvider time, ILogger<PasskeyUserStore> logger, CancellationToken ct)
+    private static async Task<IResult> SignInWithPasskeyAsync(JsonElement credential, [AsParameters] CeremonyServices services, CancellationToken ct)
     {
+        var (context, handler, ceremonies, db, time, logger) = services;
         var state = ceremonies.Take(context, PasskeyCeremonies.SignIn);
         if (state is null)
         {
@@ -138,8 +148,9 @@ internal static partial class PasskeyEndpoints
         return Results.Text(options.CreationOptionsJson, "application/json");
     }
 
-    private static async Task<IResult> AddPasskeyAsync(AddPasskeyRequest request, HttpContext context, IPasskeyHandler<User> handler, PasskeyCeremonies ceremonies, LydiusDbContext db, TimeProvider time, ILogger<PasskeyUserStore> logger, CancellationToken ct)
+    private static async Task<IResult> AddPasskeyAsync(AddPasskeyRequest request, [AsParameters] CeremonyServices services, CancellationToken ct)
     {
+        var (context, handler, ceremonies, db, time, logger) = services;
         var id = UserAccounts.GetUserId(context.User);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
         if (user is null)

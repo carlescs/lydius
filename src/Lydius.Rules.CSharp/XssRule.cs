@@ -88,15 +88,13 @@ public sealed partial class XssRule : ICSharpRule
                 : null;
         }
 
-        if (call.Name is "WriteAsync" or "Write" && ResponseWriteArgument(call, invocation, model, ct) is { } body)
+        if (call.Name is "WriteAsync" or "Write" && ResponseWriteArgument(call, invocation, model, ct) is { } body
+            && UnencodedHowBuilt(body, model, ct) is { } written
+            && (ContainsHtmlTag(body, model, ct) || SetsHtmlContentType(invocation)))
         {
-            if (UnencodedHowBuilt(body, model, ct) is { } how
-                && (ContainsHtmlTag(body, model, ct) || SetsHtmlContentType(invocation)))
-            {
-                return new RuleMatch(
-                    invocation,
-                    $"HTML written to the HTTP response via {call.Name} is built with {how} without encoding, allowing script injection (CWE-79). Encode runtime values with WebUtility.HtmlEncode or HtmlEncoder.Default.Encode.");
-            }
+            return new RuleMatch(
+                invocation,
+                $"HTML written to the HTTP response via {call.Name} is built with {written} without encoding, allowing script injection (CWE-79). Encode runtime values with WebUtility.HtmlEncode or HtmlEncoder.Default.Encode.");
         }
 
         return null;

@@ -111,8 +111,8 @@ public sealed class GitHubReportingTests : IDisposable
         var context = new GitHubContext("owner/repo", GitHubContext.DefaultApiUrl, "t", 7, FakeMergeRequestHost.HeadSha, "/w/repo");
         using var output = new StringWriter();
 
-        await GitHubReporter.ReportAsync(
-            context, github, "/w/repo/services/api", "0000000000", [finding], Response([finding.Fingerprint.Value]), output, TextWriter.Null, TestContext.Current.CancellationToken);
+        var report = new CiReport("/w/repo/services/api", "0000000000", [finding], Response([finding.Fingerprint.Value]), output, TextWriter.Null);
+        await GitHubReporter.ReportAsync(context, github, report, TestContext.Current.CancellationToken);
 
         Assert.Equal(("services/api/src/A.cs", 4), (github.CreatedThreads.Single().Path, github.CreatedThreads[0].Line));
         Assert.Contains("GitHub: 1 new comment(s) on the changed lines of pull request #7.", output.ToString(), StringComparison.Ordinal);
@@ -171,7 +171,8 @@ public sealed class GitHubReportingTests : IDisposable
         var context = new GitHubContext("owner/repo", GitHubContext.DefaultApiUrl, "t", null, null, Workspace: null);
         var github = new FakeGitHub();
 
-        await GitHubReporter.ReportAsync(context, github, "/src", "abc", findings, result, TextWriter.Null, TextWriter.Null, TestContext.Current.CancellationToken);
+        var report = new CiReport("/src", "abc", findings, result, TextWriter.Null, TextWriter.Null);
+        await GitHubReporter.ReportAsync(context, github, report, TestContext.Current.CancellationToken);
 
         var run = Assert.Single(github.CheckRuns);
         Assert.Equal(50, run.Output.Annotations.Count);

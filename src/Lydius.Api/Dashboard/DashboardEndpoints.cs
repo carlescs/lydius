@@ -623,15 +623,15 @@ internal static class DashboardEndpoints
         var dismissed = DismissedFindings(db, id, dismissedIssues, filter.Scope ?? FindingScope.Analysis);
 
         // Code issues, code smells, security hotspots and dependency advisories are listed apart (ADR 0057).
-        counted = counted.Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell);
-        dismissed = dismissed.Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell);
+        counted = counted.Matching(new FindingCriteria(Kinds: filter.Kind, Hotspot: filter.Hotspot, CodeSmell: filter.CodeSmell));
+        dismissed = dismissed.Matching(new FindingCriteria(Kinds: filter.Kind, Hotspot: filter.Hotspot, CodeSmell: filter.CodeSmell));
 
         // Blocking issues (ADR 0070): those the failed gate conditions counted. Dismissed ones never count.
         var listed = Listed(filter, counted, dismissed, id, analysis.GateFailures);
 
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed
-            .Matching(filter.Severity, ruleId: filter.RuleId, newOnly: filter.NewOnly == true, search: filter.Q)
+            .Matching(new FindingCriteria(filter.Severity, RuleId: filter.RuleId, NewOnly: filter.NewOnly == true, Search: filter.Q))
             .Where(f => filter.NewOnly != true || f.AnalysisId == id)
             // "Existing" is what the panels count besides the new ones: everything that was in the baseline.
             .Where(f => filter.ExistingOnly != true || !f.IsNew);
@@ -751,7 +751,7 @@ internal static class DashboardEndpoints
         var fixedFindings = (await db.Findings
                 .AsNoTracking()
                 .Where(f => f.AnalysisId == baselineId && !db.Findings.Any(c => c.AnalysisId == id && c.Fingerprint == f.Fingerprint))
-                .Matching(kinds: filter.Kind, hotspot: filter.Hotspot, codeSmell: filter.CodeSmell)
+                .Matching(new FindingCriteria(Kinds: filter.Kind, Hotspot: filter.Hotspot, CodeSmell: filter.CodeSmell))
                 .Select(f => new FindingItem(f.Id, f.Fingerprint, f.RuleId, f.Kind, f.Severity, f.FilePath, f.Line, f.Message, f.HelpUri, false))
                 .ToListAsync(ct))
             .Where(f => scope.Includes(f.Kind, f.RuleId, f.FilePath))

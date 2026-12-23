@@ -157,7 +157,7 @@ public sealed class MergeRequestReporterTests
         using var error = new StringWriter();
 
         await MergeRequestReporter.ReportAsync(
-            host, "12", string.Empty, HeadSha, [kept], Response(kept), TextWriter.Null, error, TestContext.Current.CancellationToken);
+            host, "12", string.Empty, Report([kept], Response(kept), TextWriter.Null, error), TestContext.Current.CancellationToken);
 
         Assert.Equal(
             "warning: GitLab: could not resolve or reopen the threads on merge request !12; they only carry Lydius's reply. GraphQL said no."
@@ -198,7 +198,7 @@ public sealed class MergeRequestReporterTests
         var finding = Sast("r/x", Severity.High, "a.cs", 1);
 
         await MergeRequestReporter.ReportAsync(
-            host, "12", "services/api/", HeadSha, [finding], Response(finding), TextWriter.Null, TextWriter.Null, TestContext.Current.CancellationToken);
+            host, "12", "services/api/", Report([finding], Response(finding), TextWriter.Null, TextWriter.Null), TestContext.Current.CancellationToken);
 
         Assert.Equal("services/api/a.cs", host.CreatedThreads.Single().Path);
     }
@@ -225,9 +225,13 @@ public sealed class MergeRequestReporterTests
     private async Task<string> ReportAsync(IReadOnlyList<Finding> findings, AnalysisUploadResponse result)
     {
         using var output = new StringWriter();
-        await MergeRequestReporter.ReportAsync(host, "12", string.Empty, HeadSha, findings, result, output, TextWriter.Null, TestContext.Current.CancellationToken);
+        await MergeRequestReporter.ReportAsync(
+            host, "12", string.Empty, Report(findings, result, output, TextWriter.Null), TestContext.Current.CancellationToken);
         return output.ToString();
     }
+
+    private static CiReport Report(IReadOnlyList<Finding> findings, AnalysisUploadResponse result, TextWriter output, TextWriter error) =>
+        new("/src", HeadSha, findings, result, output, error);
 
     private static Finding Sast(string ruleId, Severity severity, string path, int line, string message = "m") => new()
     {

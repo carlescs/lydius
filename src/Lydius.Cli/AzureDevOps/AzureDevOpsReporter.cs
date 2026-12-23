@@ -1,6 +1,5 @@
 using Lydius.Cli.Reporting;
 using Lydius.Core.Contracts;
-using Lydius.Core.Findings;
 
 namespace Lydius.Cli.AzureDevOps;
 
@@ -14,17 +13,9 @@ internal static class AzureDevOpsReporter
     /// <summary>Status name; the genre groups it under "code-analysis" in the pull request.</summary>
     public const string StatusName = "lydius";
 
-    public static async Task ReportAsync(
-        AzureDevOpsContext context,
-        IAzureDevOpsClient azure,
-        string scanRoot,
-        string commit,
-        IReadOnlyList<Finding> findings,
-        AnalysisUploadResponse result,
-        TextWriter output,
-        TextWriter error,
-        CancellationToken ct)
+    public static async Task ReportAsync(AzureDevOpsContext context, IAzureDevOpsClient azure, CiReport report, CancellationToken ct)
     {
+        var (scanRoot, commit, _, result, output, error) = report;
         var passed = result.Gate == GateStatus.Passed;
         try
         {
@@ -46,7 +37,7 @@ internal static class AzureDevOpsReporter
         if (context.PullRequestId is { } pullRequest)
         {
             await MergeRequestReporter.ReportAsync(
-                azure, pullRequest, RepositoryPaths.Prefix(context.SourcesDirectory, scanRoot), commit, findings, result, output, error, ct);
+                azure, pullRequest, RepositoryPaths.Prefix(context.SourcesDirectory, scanRoot), report, ct);
         }
     }
 }

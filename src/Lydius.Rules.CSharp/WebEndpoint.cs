@@ -217,12 +217,10 @@ internal static class WebEndpoint
             return true;
         }
 
-        if (model.GetDeclaredSymbol(typeDecl, ct) is INamedTypeSymbol symbol)
+        if (model.GetDeclaredSymbol(typeDecl, ct) is INamedTypeSymbol symbol
+            && TypeRef.SelfAndBases(symbol).Any(t => t.IsAny(ControllerBases)))
         {
-            if (TypeRef.SelfAndBases(symbol).Any(t => t.IsAny(ControllerBases)))
-            {
-                return true;
-            }
+            return true;
         }
 
         if (typeDecl.Identifier.ValueText.EndsWith("Controller", StringComparison.Ordinal)
