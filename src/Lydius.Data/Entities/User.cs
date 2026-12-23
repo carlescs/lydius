@@ -39,6 +39,9 @@ public sealed class User
     /// added later show until the user hides them.
     /// </summary>
     public List<Guid> HiddenOverviewProjectIds { get; set; } = [];
+
+    /// <summary>Where the user put the overview's panels (ADR 0080); null for the default layout.</summary>
+    public List<OverviewPanel>? OverviewLayout { get; set; }
 }
 
 /// <summary>The values of <see cref="User.Theme"/>.</summary>

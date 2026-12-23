@@ -216,6 +216,81 @@ public sealed class UserTests(LydiusTestServer server) : IClassFixture<LydiusTes
     }
 
     [Fact]
+    public async Task Users_arrange_their_own_overview()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = $"layout-{Guid.NewGuid():N}";
+        var otherName = $"layout-{Guid.NewGuid():N}";
+        await server.CreateUserAsync(name, Password);
+        await server.CreateUserAsync(otherName, Password);
+        using var client = await server.SignInAsync(name, Password);
+        using var otherDevice = await server.SignInAsync(name, Password);
+        using var otherUser = await server.SignInAsync(otherName, Password);
+        async Task<OverviewPreferences> OverviewOf(HttpClient c) =>
+            (await c.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!.Overview;
+        // A half, then a third, and a hidden panel.
+        Panel[] layout = [new("scans", 0, 0, 3, 2, false), new("projects", 3, 0, 2, 4, false), new("recent", 0, 0, 6, 1, true)];
+
+        Assert.Empty((await OverviewOf(client)).Layout);
+
+        var saved = await client.PutAsJsonAsync("/api/auth/preferences", new { overview = new { layout } }, ct);
+
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(layout, (await saved.Content.ReadFromJsonAsync<SessionUser>(ct))!.Overview.Layout);
+        Assert.Equal(layout, (await OverviewOf(otherDevice)).Layout);
+        Assert.Empty((await OverviewOf(otherUser)).Layout);
+
+        // Other preferences leave the layout alone; an empty one goes back to the default.
+        await client.PutAsJsonAsync("/api/auth/preferences", new { overview = new { hiddenProjects = Array.Empty<Guid>() } }, ct);
+        Assert.Equal(layout, (await OverviewOf(client)).Layout);
+        await client.PutAsJsonAsync("/api/auth/preferences", new { overview = new { layout = Array.Empty<Panel>() } }, ct);
+        Assert.Empty((await OverviewOf(client)).Layout);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"x":0,"y":0,"w":2,"h":1}""")] // no id
+    [InlineData("""{"id":"","x":0,"y":0,"w":2,"h":1}""")]
+    [InlineData("""{"id":"Scans","x":0,"y":0,"w":2,"h":1}""")]
+    [InlineData("""{"id":"a","x":0,"y":0,"w":2,"h":1},{"id":"a","x":2,"y":0,"w":2,"h":1}""")]
+    [InlineData("""{"id":"a","x":0,"y":0,"w":5,"h":1}""")]
+    [InlineData("""{"id":"a","x":0,"y":0,"w":2,"h":0}""")]
+    [InlineData("""{"id":"a","x":0,"y":0,"w":2,"h":5}""")]
+    [InlineData("""{"id":"a","x":1,"y":0,"w":2,"h":1}""")]
+    [InlineData("""{"id":"a","x":4,"y":0,"w":3,"h":1}""")]
+    [InlineData("""{"id":"a","x":0,"y":-1,"w":2,"h":1}""")]
+    [InlineData("""{"id":"a","x":0,"y":5000,"w":2,"h":1}""")]
+    public async Task Rejects_invalid_overview_layouts(string panels)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = $"layout-{Guid.NewGuid():N}";
+        await server.CreateUserAsync(name, Password);
+        using var client = await server.SignInAsync(name, Password);
+        using var body = new StringContent($$$"""{"theme":"dark","overview":{"layout":[{{{panels}}}]}}""", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await client.PutAsync("/api/auth/preferences", body, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var user = (await client.GetFromJsonAsync<Session>("/api/auth/session", ct))!.User!;
+        Assert.Equal("system", user.Theme); // nothing was saved
+        Assert.Empty(user.Overview.Layout);
+    }
+
+    [Fact]
+    public async Task Rejects_an_overview_with_too_many_panels()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = $"layout-{Guid.NewGuid():N}";
+        await server.CreateUserAsync(name, Password);
+        using var client = await server.SignInAsync(name, Password);
+        var layout = Enumerable.Range(0, 33).Select(i => new Panel($"p{i}", 0, i, 2, 1, false));
+
+        var response = await client.PutAsJsonAsync("/api/auth/preferences", new { overview = new { layout } }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Sign_in_attempts_are_rate_limited()
     {
         using var limited = server.WithWebHostBuilder(b => b.UseSetting("Lydius:SignInAttemptsPerMinute", "2"));
@@ -235,7 +310,9 @@ public sealed class UserTests(LydiusTestServer server) : IClassFixture<LydiusTes
 
     private sealed record SessionUser(Guid Id, string UserName, string? DisplayName, bool IsAdmin, string Theme, OverviewPreferences Overview);
 
-    private sealed record OverviewPreferences(IReadOnlyList<Guid> HiddenProjects);
+    private sealed record OverviewPreferences(IReadOnlyList<Guid> HiddenProjects, IReadOnlyList<Panel> Layout);
+
+    private sealed record Panel(string Id, int X, int Y, int W, int H, bool Hidden);
 
     private sealed record UserSummary(Guid Id, string UserName, string? DisplayName, bool IsAdmin);
 }

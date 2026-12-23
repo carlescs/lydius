@@ -34,6 +34,7 @@ import {
 import { PageSlideDirective } from '../../../../directives/page-slide.directive';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
+import { DialogService } from '../../../../services/dialog.service';
 import {
   DEFAULT_FEED_SCOPE,
   FeedScope,
@@ -44,6 +45,8 @@ import {
   VulnerabilityFeedItem,
 } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
+import { GridPanel, normalizeLayout } from '../../models/panel-layout';
+import { PanelGridComponent } from '../panel-grid/panel-grid.component';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { DotPagerComponent } from '../../../../components/dot-pager/dot-pager.component';
@@ -128,11 +131,12 @@ function projectGateMetric(
 }
 
 /**
- * `/?days=30`: the status of every project at a glance (ADR 0078). Top to bottom: headline numbers
- * (gates, and what is open of each kind by severity), a row per project (gate, open counts and
- * coverage), how the open counts and the scans evolve over the chosen range, then the latest
- * analyses next to a feed of the newest advisories: all of them, or only those open on the main
- * branches (ADR 0065). Each figure shows once. The full, filterable list is `/projects`.
+ * `/?days=30`: the status of every project at a glance (ADR 0078), in panels each user can move,
+ * resize and hide (ADR 0080). By default, top to bottom: headline numbers (gates, and what is open
+ * of each kind by severity), a row per project (gate, open counts and coverage), how the open counts
+ * and the scans evolve over the chosen range, then the latest analyses next to a feed of the newest
+ * advisories: all of them, or only those open on the main branches (ADR 0065). Each figure shows
+ * once. The full, filterable list is `/projects`.
  */
 @Component({
   selector: 'app-home-page',
@@ -149,6 +153,7 @@ function projectGateMetric(
     GateBadgeComponent,
     IconComponent,
     LineChartComponent,
+    PanelGridComponent,
     ProjectPickerComponent,
     SegmentedBarComponent,
     SeverityBadgeComponent,
@@ -161,6 +166,7 @@ export class HomePageComponent {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   private readonly auth = inject(AuthService);
+  private readonly dialogs = inject(DialogService);
   protected readonly isAdmin = this.auth.isAdmin;
 
   /** Query parameter: the trend's range in days, one of `OVERVIEW_RANGES`. */
@@ -177,7 +183,7 @@ export class HomePageComponent {
   protected readonly trendLabel = computed(() => CATEGORY_NOUNS[this.trendOf()]);
   protected readonly sort = signal<ProjectSort>('status');
   /** Columns shared by the table's header and rows. */
-  protected readonly cols = 'gap-x-5 lg:grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))]';
+  protected readonly cols = 'gap-x-5 @2xl:grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))]';
   protected readonly columns: readonly { key: ProjectSort; label: string }[] = [
     { key: 'status', label: 'Project, failing first' },
     { key: 'code', label: 'Code issues' },
@@ -249,6 +255,19 @@ export class HomePageComponent {
     () => this.hiddenDraft() ?? this.auth.user()?.overview.hiddenProjects ?? [],
   );
   protected readonly hiddenSaveFailed = signal(false);
+
+  protected readonly signedIn = computed(() => this.auth.user() !== null);
+  private readonly savedLayout = computed(() => normalizeLayout(this.auth.user()?.overview.layout));
+  /** The layout being edited; undefined outside edit mode. */
+  protected readonly draft = signal<readonly GridPanel[] | undefined>(undefined);
+  protected readonly editing = computed(() => this.draft() !== undefined);
+  protected readonly layout = computed(() => this.draft() ?? this.savedLayout());
+  protected readonly layoutSaving = signal(false);
+  protected readonly layoutSaveFailed = signal(false);
+  /** Whether a panel that follows the trend range is shown. */
+  protected readonly hasTrends = computed(() =>
+    this.layout().some((p) => !p.hidden && (p.id === 'open-trend' || p.id === 'scans')),
+  );
 
   protected readonly view = computed(() => {
     if (!this.overview.hasValue()) return undefined;
@@ -484,5 +503,46 @@ export class HomePageComponent {
       .finally(() => {
         if (--this.pendingSaves === 0) this.hiddenDraft.set(undefined);
       });
+  }
+
+  /** The chart fills its panel: rows of 160px with gaps of 24px, less the card's padding and heading. */
+  protected chartHeight(panel: GridPanel): number {
+    return Math.max(120, panel.h * 184 - 158);
+  }
+
+  protected customize(): void {
+    this.draft.set(this.savedLayout());
+  }
+
+  protected stopEditing(): void {
+    this.draft.set(undefined);
+    this.layoutSaveFailed.set(false);
+  }
+
+  protected saveLayout(): Promise<void> {
+    return this.storeLayout(this.layout());
+  }
+
+  protected async resetLayout(): Promise<void> {
+    const confirmed = await this.dialogs.confirm({
+      title: 'Reset the overview?',
+      message: 'Every panel goes back to its default place and size.',
+      confirmLabel: 'Reset to default',
+    });
+    if (confirmed) await this.storeLayout([]);
+  }
+
+  /** Saves the layout for the user and leaves edit mode; when it fails, the draft stays to try again. */
+  private async storeLayout(layout: readonly GridPanel[]): Promise<void> {
+    this.layoutSaving.set(true);
+    this.layoutSaveFailed.set(false);
+    try {
+      await this.auth.setOverviewLayout(layout);
+      this.stopEditing();
+    } catch {
+      this.layoutSaveFailed.set(true);
+    } finally {
+      this.layoutSaving.set(false);
+    }
   }
 }

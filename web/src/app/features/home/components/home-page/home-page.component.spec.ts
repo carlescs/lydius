@@ -4,7 +4,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { PagedResult } from '../../../../models/analysis.model';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
+import { clickDialogButton } from '../../../../testing/dialogs';
 import { loadSession } from '../../../../testing/session';
+import { OverviewPanelLayout } from '../../../../models/session.model';
 import { Overview, VulnerabilityFeedItem } from '../../models/overview.model';
 import { HomePageComponent } from './home-page.component';
 
@@ -487,7 +489,7 @@ describe('HomePageComponent', () => {
   });
 
   it("hides the projects the user hid, and saves the user's pick", async () => {
-    await loadSession(http, currentUser({ overview: { hiddenProjects: ['p-zeta'] } }));
+    await loadSession(http, currentUser({ overview: { hiddenProjects: ['p-zeta'], layout: [] } }));
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
     const shown = () => projectLinks(element);
@@ -513,8 +515,10 @@ describe('HomePageComponent', () => {
     await Promise.resolve();
     const save = http.expectOne('/api/auth/preferences');
     expect(save.request.method).toBe('PUT');
-    expect(save.request.body).toEqual({ overview: { hiddenProjects: ['p-zeta', 'p-idle'] } });
-    save.flush(currentUser({ overview: { hiddenProjects: ['p-zeta', 'p-idle'] } }));
+    expect(save.request.body).toEqual({
+      overview: { hiddenProjects: ['p-zeta', 'p-idle'] },
+    });
+    save.flush(currentUser({ overview: { hiddenProjects: ['p-zeta', 'p-idle'], layout: [] } }));
     await fixture.whenStable();
     expect(shown()).toEqual(['/projects/p-alpha']);
   });
@@ -542,7 +546,7 @@ describe('HomePageComponent', () => {
   it('says so when every project is hidden', async () => {
     await loadSession(
       http,
-      currentUser({ overview: { hiddenProjects: ['p-alpha', 'p-idle', 'p-zeta'] } }),
+      currentUser({ overview: { hiddenProjects: ['p-alpha', 'p-idle', 'p-zeta'], layout: [] } }),
     );
     const element = (await render()).nativeElement as HTMLElement;
 
@@ -589,5 +593,109 @@ describe('HomePageComponent', () => {
     expect(text(element.querySelector('h2'))).toBe('No projects yet');
     expect(element.querySelector('a.btn')?.getAttribute('href')).toBe('/settings/projects');
     expect(element.querySelector('app-line-chart')).toBeNull();
+  });
+
+  describe('with a layout of the user', () => {
+    const layout: OverviewPanelLayout[] = [
+      { id: 'recent', x: 0, y: 0, w: 6, h: 1, hidden: false },
+      { id: 'open-trend', x: 0, y: 1, w: 3, h: 2, hidden: true },
+      { id: 'scans', x: 0, y: 1, w: 3, h: 2, hidden: true },
+    ];
+    const withLayout = (saved: OverviewPanelLayout[]) =>
+      currentUser({ overview: { hiddenProjects: [], layout: saved } });
+    const panels = (element: HTMLElement) =>
+      [...element.querySelectorAll<HTMLElement>('[data-panel]')].map((p) => p.dataset['panel']);
+
+    async function renderFor(saved: OverviewPanelLayout[]) {
+      await loadSession(http, withLayout(saved));
+      const fixture = await render();
+      return { fixture, element: fixture.nativeElement as HTMLElement };
+    }
+
+    function click(fixture: ComponentFixture<HomePageComponent>, name: string) {
+      button(fixture.nativeElement, name).click();
+      fixture.detectChanges();
+    }
+
+    /** Lets the save's promises run, then draws the page. */
+    async function settle(fixture: ComponentFixture<HomePageComponent>) {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    }
+
+    it('applies it', async () => {
+      const { element } = await renderFor(layout);
+
+      expect(panels(element)).toEqual(['recent', 'summary', 'projects', 'feed']);
+      // Nothing follows the range.
+      expect(element.querySelector('[aria-label="Trend range"]')).toBeNull();
+    });
+
+    it('uses the default when none is saved', async () => {
+      const { element } = await renderFor([]);
+
+      expect(panels(element)).toEqual([
+        'summary',
+        'projects',
+        'open-trend',
+        'scans',
+        'recent',
+        'feed',
+      ]);
+    });
+
+    it('saves the changes', async () => {
+      const { fixture, element } = await renderFor([]);
+      click(fixture, 'Customize');
+      element.querySelector<HTMLButtonElement>('[aria-label="Hide Projects"]')!.click();
+      fixture.detectChanges();
+      click(fixture, 'Save');
+
+      const save = http.expectOne('/api/auth/preferences');
+      const sent = save.request.body.overview.layout as OverviewPanelLayout[];
+      expect(Object.keys(save.request.body.overview)).toEqual(['layout']);
+      expect(sent).toHaveLength(6);
+      expect(sent.find((p) => p.id === 'projects')?.hidden).toBe(true);
+      save.flush(withLayout(sent));
+      await settle(fixture);
+
+      expect(panels(element)).not.toContain('projects');
+      expect(button(element, 'Customize')).toBeDefined();
+    });
+
+    it('keeps the changes to try again when they could not be saved', async () => {
+      const { fixture, element } = await renderFor([]);
+      click(fixture, 'Customize');
+      element.querySelector<HTMLButtonElement>('[aria-label="Hide Projects"]')!.click();
+      click(fixture, 'Save');
+      http
+        .expectOne('/api/auth/preferences')
+        .flush(null, { status: 500, statusText: 'Server error' });
+      await settle(fixture);
+
+      expect(text(element.querySelector('[role=alert]'))).toBe(
+        'Could not save the layout of the page.',
+      );
+      expect(panels(element)).not.toContain('projects');
+
+      click(fixture, 'Cancel');
+      expect(element.querySelector('[role=alert]')).toBeNull();
+      expect(panels(element)).toContain('projects');
+    });
+
+    it('goes back to the default once confirmed', async () => {
+      const { fixture, element } = await renderFor(layout);
+      click(fixture, 'Customize');
+      click(fixture, 'Reset to default');
+      await clickDialogButton('Reset to default');
+
+      const save = http.expectOne('/api/auth/preferences');
+      expect(save.request.body).toEqual({ overview: { layout: [] } });
+      save.flush(withLayout([]));
+      await settle(fixture);
+
+      expect(panels(element)[0]).toBe('summary');
+      expect(panels(element)).toHaveLength(6);
+    });
   });
 });

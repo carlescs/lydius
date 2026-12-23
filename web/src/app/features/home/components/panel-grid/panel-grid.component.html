@@ -1,0 +1,105 @@
+<div
+  #grid
+  class="grid grid-cols-1 gap-6 xl:auto-rows-[10rem] xl:grid-cols-6"
+  data-testid="panel-grid"
+>
+  @if (target(); as cell) {
+    <div
+      class="pointer-events-none hidden rounded-lg border-2 border-dashed border-primary/60 bg-primary/5 xl:block"
+      [style.grid-column]="column(cell)"
+      [style.grid-row]="row(cell)"
+      data-testid="drop-target"
+    ></div>
+  }
+  @for (p of panels(); track p.id) {
+    @let active = gesture()?.id === p.id;
+    <!-- Placed by variables, so only the wide-screen grid uses them. -->
+    <div
+      #panel
+      class="@container relative min-w-0 rounded-lg xl:[grid-column:var(--panel-column)] xl:[grid-row:var(--panel-row)]"
+      [class]="active ? 'z-20 bg-surface shadow-2xl ring-2 ring-primary' : ''"
+      [style.--panel-column]="column(p)"
+      [style.--panel-row]="row(p)"
+      [style.transform]="transform(p)"
+      [attr.data-panel]="p.id"
+    >
+      <!-- Inert while editing, so moving a panel never follows one of its links. -->
+      <div
+        class="h-full"
+        [class]="editing() ? 'opacity-60 select-none' : ''"
+        [attr.inert]="editing() ? '' : null"
+      >
+        <ng-container [ngTemplateOutlet]="content()" [ngTemplateOutletContext]="{ $implicit: p }" />
+      </div>
+      @if (editing()) {
+        <div
+          class="absolute inset-x-1 top-1 z-10 flex items-center gap-2 rounded-md border border-primary/50 bg-surface px-1.5 py-1 shadow-md select-none"
+          data-testid="panel-toolbar"
+        >
+          <button
+            type="button"
+            class="hidden cursor-grab touch-none rounded p-1 text-fg-muted hover:bg-surface-muted hover:text-fg active:cursor-grabbing xl:inline-flex"
+            title="Drag to move, or use the arrow keys"
+            [attr.aria-label]="
+              'Move ' + panelTitle(p.id) + ': row ' + (p.y + 1) + ', column ' + (p.x + 1)
+            "
+            (pointerdown)="begin($event, 'move', p.id, panel)"
+            (pointermove)="follow($event)"
+            (pointerup)="end($event)"
+            (pointercancel)="end($event)"
+            (lostpointercapture)="end($event)"
+            (keydown)="moveByKey($event, p)"
+          >
+            <app-icon name="grip" class="size-4" />
+          </button>
+          <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ panelTitle(p.id) }}</span>
+          <span class="hidden shrink-0 text-xs text-fg-muted xl:inline">{{ sizeLabel(p) }}</span>
+          <button
+            type="button"
+            class="btn px-2 py-0.5"
+            [attr.aria-label]="'Hide ' + panelTitle(p.id)"
+            (click)="hide(p.id)"
+          >
+            Hide
+          </button>
+        </div>
+        <button
+          type="button"
+          class="absolute -right-2 -bottom-2 z-10 hidden size-7 cursor-nwse-resize touch-none items-center justify-center rounded-md border border-primary bg-surface text-primary shadow-md hover:bg-primary hover:text-on-primary xl:flex"
+          title="Drag to resize, or use the arrow keys"
+          [attr.aria-label]="'Resize ' + panelTitle(p.id) + ': ' + sizeLabel(p)"
+          (pointerdown)="begin($event, 'resize', p.id, panel)"
+          (pointermove)="follow($event)"
+          (pointerup)="end($event)"
+          (pointercancel)="end($event)"
+          (lostpointercapture)="end($event)"
+          (keydown)="resizeByKey($event, p)"
+        >
+          <app-icon name="resize" class="size-4" />
+        </button>
+      }
+    </div>
+  } @empty {
+    <p class="message xl:col-span-6">Every panel is hidden. Use Customize to show some.</p>
+  }
+</div>
+
+@if (editing() && hiddenPanels().length > 0) {
+  <div
+    class="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-4 py-3"
+    role="group"
+    aria-label="Hidden panels"
+  >
+    <span class="text-sm text-fg-muted">Hidden:</span>
+    @for (p of hiddenPanels(); track p.id) {
+      <button
+        type="button"
+        class="btn"
+        [attr.aria-label]="'Show ' + panelTitle(p.id)"
+        (click)="show(p.id)"
+      >
+        <app-icon name="plus" class="size-4" />{{ panelTitle(p.id) }}
+      </button>
+    }
+  </div>
+}

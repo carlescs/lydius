@@ -14,8 +14,11 @@ public sealed record CurrentUser(Guid Id, string UserName, string? DisplayName, 
 /// <summary>Which events the user's devices are notified of (ADR 0028).</summary>
 public sealed record NotificationPreferences(bool MainGateFailed, bool MergeRequestGateFailed);
 
-/// <summary>How the user set up the overview page: the projects hidden from its "open issues by project" chart.</summary>
-public sealed record OverviewPreferences(IReadOnlyList<Guid> HiddenProjects);
+/// <summary>
+/// How the user set up the overview page: the projects hidden from its table (ADR 0042) and where its panels are
+/// (ADR 0080; empty for the default layout).
+/// </summary>
+public sealed record OverviewPreferences(IReadOnlyList<Guid> HiddenProjects, IReadOnlyList<OverviewPanel> Layout);
 
 /// <summary>A user in the admin list.</summary>
 public sealed record UserSummary(
@@ -43,7 +46,7 @@ internal sealed class UserAccounts(LydiusDbContext db, TimeProvider time)
         user.IsAdmin,
         user.Theme,
         new NotificationPreferences(user.NotifyMainGateFailed, user.NotifyMergeRequestGateFailed),
-        new OverviewPreferences(user.HiddenOverviewProjectIds),
+        new OverviewPreferences(user.HiddenOverviewProjectIds, user.OverviewLayout ?? []),
         HasPassword(user));
 
     /// <summary>Users created by an OpenID Connect sign-in have no password (an empty hash) until they set one.</summary>
