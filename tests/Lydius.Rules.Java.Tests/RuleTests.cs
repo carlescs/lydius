@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lydius.Analyzers.Java;
 using Lydius.Core.Findings;
 
@@ -8,9 +9,9 @@ namespace Lydius.Rules.Java.Tests;
 /// <c>@@</c>, removed before analysis, so neither the secrets analyzer nor the C# rules flag this file when Lydius scans
 /// its own repository.
 /// </summary>
-public sealed class RuleTests
+public sealed partial class RuleTests
 {
-    public static TheoryData<string, string> Positives => Cases(
+    public static TheoryData<string, string> Positives => Cases(SonarQubePositives,
         ("java/sql-injection",
         [
             "void f(Connection c, String id) throws Exception { c.createStatement().executeQuery(\"SELECT * FROM users WHERE id = \" + id); }",
@@ -107,7 +108,7 @@ public sealed class RuleTests
             "void f() { try (var in = open()) { read(in); } catch (Exception ex) { } finally { done(); } }",
         ]));
 
-    public static TheoryData<string, string> NearMisses => Cases(
+    public static TheoryData<string, string> NearMisses => Cases(SonarQubeNearMisses,
         ("java/sql-injection",
         [
             "void f(Connection c, String id) throws Exception { PreparedStatement ps = c.prepareStatement(\"SELECT * FROM users WHERE id = ?\"); ps.setString(1, id); }",
@@ -223,12 +224,12 @@ public sealed class RuleTests
     [InlineData("Cipher f() throws Exception { return Cipher.getInstance(\"DESede\"); }", Severity.Medium)]
     [InlineData("Cipher f() throws Exception { return Cipher.getInstance(\"AES/ECB/NoPadding\"); }", Severity.Medium)]
     public void Broken_ciphers_are_high_and_weak_ones_medium(string code, Severity severity) =>
-        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+        Assert.Equal(severity, Assert.Single(AnalyzeAlone(code)).Severity);
 
     [Fact]
     public void A_local_connection_string_is_low()
     {
-        var finding = Assert.Single(Analyze("String conn = \"Server=localhost;Database=x;Pass@@word=Winter2025;\";"));
+        var finding = Assert.Single(AnalyzeAlone("String conn = \"Server=localhost;Database=x;Pass@@word=Winter2025;\";"));
 
         Assert.Equal(Severity.Low, finding.Severity);
     }
@@ -244,18 +245,18 @@ public sealed class RuleTests
     [Fact]
     public void Findings_name_their_class_and_method_in_the_fingerprint_not_the_line()
     {
-        var first = Assert.Single(Analyze("byte[] f() throws Exception { return MessageDigest.getInstance(\"MD5\").digest(); }"));
-        var moved = Assert.Single(Analyze("\n\n\nbyte[] f() throws Exception { return MessageDigest.getInstance(\"MD5\").digest(); }"));
+        var first = Assert.Single(AnalyzeAlone("byte[] f() throws Exception { return MessageDigest.getInstance(\"MD5\").digest(); }"));
+        var moved = Assert.Single(AnalyzeAlone("\n\n\nbyte[] f() throws Exception { return MessageDigest.getInstance(\"MD5\").digest(); }"));
 
         Assert.Equal(first.Fingerprint, moved.Fingerprint);
         Assert.NotEqual(first.Location.StartLine, moved.Location.StartLine);
     }
 
     /// <summary>One row per code snippet, for each rule.</summary>
-    private static TheoryData<string, string> Cases(params (string Rule, string[] Snippets)[] rules)
+    private static TheoryData<string, string> Cases((string Rule, string[] Snippets)[] more, params (string Rule, string[] Snippets)[] rules)
     {
         var data = new TheoryData<string, string>();
-        foreach (var (rule, snippets) in rules)
+        foreach (var (rule, snippets) in rules.Concat(more))
         {
             foreach (var snippet in snippets)
             {
@@ -266,20 +267,48 @@ public sealed class RuleTests
         return data;
     }
 
-    /// <summary>The snippet as the members of a class, or as a whole class when it declares one, after the usual imports.</summary>
+    /// <summary>
+    /// The findings of the rules under test in this file: its snippets were written for one rule each, and the rules in
+    /// <c>RuleTests.SonarQube.cs</c> also find code smells in them.
+    /// </summary>
+    private static List<Finding> AnalyzeAlone(string code) =>
+        [.. Analyze(code).Where(f => !SonarQubePositives.Any(r => r.Rule == f.RuleId))];
+
+    /// <summary>
+    /// The snippet as the members of a class; as the statements of a method when it is a block; or as a whole file (after the
+    /// usual imports, unless it has its own) when it declares a type.
+    /// </summary>
     internal static List<Finding> Analyze(string code)
     {
         code = code.Replace("@@", string.Empty, StringComparison.Ordinal);
-        var body = code.StartsWith("class ", StringComparison.Ordinal) ? code : $"class Sample {{\n{code}\n}}";
-        var source = Imports + body;
+        var isFile = TypeDeclaration().IsMatch(code);
+        var members = code.StartsWith("{ ", StringComparison.Ordinal) ? $"void sample() throws Exception {code}" : code;
+        var source = code.StartsWith("import ", StringComparison.Ordinal) || code.StartsWith("package ", StringComparison.Ordinal) ? code
+            : Imports + (isFile ? code : $"class Sample {{\n{members}\n}}");
         return new JavaAnalyzer(TestRules.All).Analyze("src/main/java/Sample.java", source, TestContext.Current.CancellationToken);
     }
+
+    [GeneratedRegex(@"^(?:@\w+(?:\([^)]*\))? )*(?:(?:public|final|abstract|sealed) )*(?:class|interface|enum|record|@interface) \w")]
+    private static partial Regex TypeDeclaration();
 
     private const string Imports = """
         import java.io.*;
         import java.sql.*;
         import java.util.*;
-        import java.util.concurrent.ThreadLocalRandom;
+        import java.util.concurrent.*;
+        import java.util.concurrent.atomic.*;
+        import java.util.concurrent.locks.*;
+        import java.util.function.*;
+        import java.util.regex.*;
+        import java.util.stream.*;
+        import java.math.*;
+        import java.net.*;
+        import java.nio.charset.*;
+        import java.nio.file.*;
+        import java.text.*;
+        import java.time.*;
+        import java.time.format.*;
+        import java.time.temporal.ChronoUnit;
         import java.security.MessageDigest;
         import java.security.SecureRandom;
         import java.security.cert.X509Certificate;
@@ -301,6 +330,11 @@ public sealed class RuleTests
         import com.google.common.hash.Hashing;
         import com.thoughtworks.xstream.XStream;
         import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
+        import javax.persistence.*;
+        import javax.servlet.http.*;
+        import org.junit.jupiter.api.*;
+        import org.springframework.stereotype.*;
+        import org.springframework.web.bind.annotation.*;
         import static org.apache.commons.codec.digest.DigestUtils.md5Hex;
 
         """;
