@@ -26,7 +26,7 @@ public sealed partial class OrientationLockRule : ICssRule
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        foreach (var media in tree.Root.Descendants("media_statement"))
+        foreach (var media in tree.Nodes("media_statement"))
         {
             ct.ThrowIfCancellationRequested();
             if (!media.Descendants("feature_name").Any(f => string.Equals(f.Text, "orientation", StringComparison.OrdinalIgnoreCase)))

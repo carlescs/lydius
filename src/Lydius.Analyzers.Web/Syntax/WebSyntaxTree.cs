@@ -17,6 +17,7 @@ public sealed class WebSyntaxTree : IDisposable
     private readonly TreeSitter.Parser parser;
     private readonly TreeSitter.Tree tree;
     private Dictionary<string, List<WebNode>>? nodesByKind;
+    private List<HtmlElement>? elements;
 
     private WebSyntaxTree(WebLanguage kind, string text, int lineOffset)
     {
@@ -50,10 +51,9 @@ public sealed class WebSyntaxTree : IDisposable
     };
 
     /// <summary>Every HTML element of the document, <c>&lt;script&gt;</c> and <c>&lt;style&gt;</c> included, in document order.</summary>
-    public IEnumerable<HtmlElement> Elements() =>
-        Language == WebLanguage.Html
-            ? Root.Descendants().Where(n => n.Kind is "element" or "script_element" or "style_element").Select(HtmlElement.Create).OfType<HtmlElement>()
-            : [];
+    public IEnumerable<HtmlElement> Elements() => elements ??= Language == WebLanguage.Html
+        ? [.. Root.Descendants().Where(n => n.Kind is "element" or "script_element" or "style_element").Select(HtmlElement.Create).OfType<HtmlElement>()]
+        : [];
 
     /// <summary>
     /// The named nodes of the given kinds, in document order within each kind. The tree is walked once, however many

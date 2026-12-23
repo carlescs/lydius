@@ -11,8 +11,8 @@ namespace Lydius.Analyzers.Web.Tests;
 /// <summary>The whole analyzer on a copy of <c>tests/fixtures/web/site</c> (its README lists the findings).</summary>
 public sealed class WebAnalyzerTests : IDisposable
 {
-    private static readonly IReadOnlyList<IHtmlRule> HtmlRules = RuleFactory.Create<IHtmlRule>(typeof(MissingAltRule).Assembly);
-    private static readonly IReadOnlyList<ICssRule> CssRules = RuleFactory.Create<ICssRule>(typeof(MissingAltRule).Assembly);
+    private static readonly IReadOnlyList<IHtmlRule> HtmlRules = RuleFactory.Create<IHtmlRule>(typeof(MissingAltRule).Assembly, include: r => r.EnabledByDefault);
+    private static readonly IReadOnlyList<ICssRule> CssRules = RuleFactory.Create<ICssRule>(typeof(MissingAltRule).Assembly, include: r => r.EnabledByDefault);
 
     private static readonly (string File, int Line, string Rule, Severity Severity)[] Expected =
     [

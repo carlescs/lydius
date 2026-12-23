@@ -22,7 +22,7 @@ public sealed class EmptyBlockRule : ICssRule
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        foreach (var block in tree.Root.Descendants("block"))
+        foreach (var block in tree.Nodes("block"))
         {
             ct.ThrowIfCancellationRequested();
             if (block.Parent is { Kind: "rule_set" or "media_statement" or "supports_statement" } owner

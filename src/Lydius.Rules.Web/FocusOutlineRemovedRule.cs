@@ -34,7 +34,7 @@ public sealed partial class FocusOutlineRemovedRule : ICssRule
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        var rules = tree.Root.Descendants("rule_set")
+        var rules = tree.Nodes("rule_set")
             .Select(r => (Rule: r, Selectors: Split(r.NamedChildren.FirstOrDefault(c => c.Kind == "selectors")?.Text ?? string.Empty)))
             .ToList();
         var focusVisible = rules.SelectMany(r => r.Selectors)

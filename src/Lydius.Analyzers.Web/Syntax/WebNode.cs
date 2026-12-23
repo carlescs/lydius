@@ -10,11 +10,15 @@ public sealed class WebNode : IEquatable<WebNode>
 {
     private readonly TreeSitter.Node node;
     private string? kind;
+    private WebNode? parent;
+    private WebNode[]? namedChildren;
 
-    internal WebNode(WebSyntaxTree tree, TreeSitter.Node node)
+    /// <param name="parent">The node this one was reached from: tree-sitter itself looks for a parent from the root down.</param>
+    internal WebNode(WebSyntaxTree tree, TreeSitter.Node node, WebNode? parent = null)
     {
         Tree = tree;
         this.node = node;
+        this.parent = parent;
     }
 
     public WebSyntaxTree Tree { get; }
@@ -42,15 +46,18 @@ public sealed class WebNode : IEquatable<WebNode>
     /// <summary>1-based, in the file.</summary>
     public int EndLine => node.EndPosition.Row + 1 + Tree.LineOffset;
 
-    public WebNode? Parent => node.Parent is { } parent ? new WebNode(Tree, parent) : null;
+    public WebNode? Parent => parent ??= node.Parent is { } found ? new WebNode(Tree, found) : null;
 
     public IEnumerable<WebNode> Children => node.Children.Select(Wrap);
 
-    public IEnumerable<WebNode> NamedChildren => node.NamedChildren.Select(Wrap);
+    public IEnumerable<WebNode> NamedChildren => CachedChildren;
+
+    /// <summary>Kept, as many rules ask for the children of the same nodes.</summary>
+    private WebNode[] CachedChildren => namedChildren ??= [.. node.NamedChildren.Select(Wrap)];
 
     /// <summary>The named nodes below this one, in document order.</summary>
     public IEnumerable<WebNode> Descendants() =>
-        Lydius.Core.Analysis.TreeWalk.Descendants(node, n => n.NamedChildren).Select(Wrap);
+        Lydius.Core.Analysis.TreeWalk.Descendants(this, n => n.CachedChildren);
 
     /// <summary>The named nodes of kind <paramref name="kind"/> below this one.</summary>
     public IEnumerable<WebNode> Descendants(string kind) => Descendants().Where(n => n.Kind == kind);
@@ -72,5 +79,5 @@ public sealed class WebNode : IEquatable<WebNode>
 
     public override string ToString() => $"{Kind} ({StartLine}): {Text}";
 
-    private WebNode Wrap(TreeSitter.Node child) => new(Tree, child);
+    private WebNode Wrap(TreeSitter.Node child) => new(Tree, child, this);
 }
