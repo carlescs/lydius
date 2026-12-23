@@ -3,8 +3,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
+  linkedSignal,
   LOCALE_ID,
   signal,
 } from '@angular/core';
@@ -16,7 +18,12 @@ import { SegmentedBarComponent } from '../../../../components/charts/segmented-b
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
-import { AnalysisSummary, SEVERITIES, Severity } from '../../../../models/analysis.model';
+import {
+  AnalysisSummary,
+  PagedResult,
+  SEVERITIES,
+  Severity,
+} from '../../../../models/analysis.model';
 import {
   BarPart,
   ChartSeries,
@@ -33,6 +40,7 @@ import {
   OverviewDay,
   ProjectHealth,
   SeverityCount,
+  VulnerabilityFeedItem,
 } from '../../models/overview.model';
 import { OverviewService } from '../../services/overview.service';
 import { PickerProject, ProjectPickerComponent } from '../project-picker/project-picker.component';
@@ -208,7 +216,28 @@ export class HomePageComponent {
       { scope: 'all', label: 'All advisories' },
       { scope: 'projects', label: 'Affecting my projects' },
     ];
-  protected readonly feed = this.overviewService.vulnerabilities(this.feedScope);
+  /** The feed's page, from 0; a new scope starts at the first one. */
+  protected readonly feedPage = linkedSignal({ source: this.feedScope, computation: () => 0 });
+  protected readonly feed = this.overviewService.vulnerabilities(
+    this.feedScope,
+    computed(() => this.feedPage() + 1),
+  );
+  /** The scope's last loaded page: stays on screen, with its pager, while another one loads. */
+  protected readonly feedView = linkedSignal<
+    { scope: FeedScope; value: PagedResult<VulnerabilityFeedItem> | undefined },
+    PagedResult<VulnerabilityFeedItem> | undefined
+  >({
+    source: () => ({
+      scope: this.feedScope(),
+      value: this.feed.hasValue() ? this.feed.value() : undefined,
+    }),
+    computation: ({ scope, value }, previous) =>
+      value ?? (previous?.source.scope === scope ? previous.value : undefined),
+  });
+  protected readonly feedPageCount = computed(() => {
+    const view = this.feedView();
+    return view ? Math.max(1, Math.ceil(view.total / view.pageSize)) : 1;
+  });
   /** The user's pick while it is being saved; then their saved list. */
   private readonly hiddenDraft = signal<readonly string[] | undefined>(undefined);
   private pendingSaves = 0;
@@ -403,6 +432,15 @@ export class HomePageComponent {
       scansPerDay,
     };
   });
+
+  constructor() {
+    // The feed can shrink under the open page (a live update): go back to its last page.
+    effect(() => {
+      if (this.feed.hasValue() && this.feedPage() >= this.feedPageCount()) {
+        this.feedPage.set(this.feedPageCount() - 1);
+      }
+    });
+  }
 
   protected sortBy(key: ProjectSort): void {
     this.sort.set(key);
