@@ -104,6 +104,71 @@ function labelMetrics(scale: number): { fontPx: number; offsetPx: number; stroke
   };
 }
 
+/** What the graph highlights right now. */
+interface Highlight {
+  readonly activeId: number | null;
+  readonly selectedId: number | null;
+  /** The active package and its neighbours. */
+  readonly connectedIds: ReadonlySet<number>;
+  readonly hasSearch: boolean;
+  readonly searchMatches: ReadonlySet<number>;
+  readonly showAllLabels: boolean;
+  readonly emphasizeLabels: boolean;
+}
+
+/** How a package is drawn under the current highlight. */
+interface NodeLook {
+  readonly opacity: string;
+  readonly isMatch: boolean;
+  readonly haloStroke: string;
+  readonly haloWidth: string;
+  readonly haloDash: string | null;
+  readonly labelShown: boolean;
+  readonly labelStrong: boolean;
+  readonly labelFill: string;
+}
+
+function nodeOpacity(
+  data: DiagramNode,
+  { activeId, hasSearch }: Highlight,
+  isMatch: boolean,
+  isConnected: boolean,
+): string {
+  if (activeId !== null) return isConnected || isMatch ? '1' : '0.18';
+  if (hasSearch) return isMatch ? '1' : '0.22';
+  return data.isMatch ? '1' : '0.65';
+}
+
+function haloStroke(data: DiagramNode, isFocused: boolean, isMatch: boolean): string {
+  if (isFocused) return 'var(--color-fg)';
+  if (isMatch) {
+    return data.item.isDirect && !data.worstAdvisory ? 'var(--color-fg)' : 'var(--color-primary)';
+  }
+  return data.worstBelow ? SEVERITY_CSS_VAR[data.worstBelow] : 'none';
+}
+
+function nodeLook({ id, data }: SimNode, highlight: Highlight): NodeLook {
+  const isMatch = highlight.hasSearch && highlight.searchMatches.has(id);
+  const isConnected = highlight.activeId !== null && highlight.connectedIds.has(id);
+  const isFocused = id === highlight.selectedId || id === highlight.activeId;
+  const labelStrong = isMatch || isConnected;
+  return {
+    opacity: nodeOpacity(data, highlight, isMatch, isConnected),
+    isMatch,
+    haloStroke: haloStroke(data, isFocused, isMatch),
+    haloWidth: isFocused || isMatch ? '2.25' : '1.5',
+    haloDash: isFocused || isMatch || !data.worstBelow ? null : '3 2',
+    labelShown:
+      highlight.showAllLabels ||
+      labelStrong ||
+      data.item.isDirect ||
+      data.worstAdvisory !== undefined,
+    labelStrong,
+    labelFill:
+      highlight.emphasizeLabels || labelStrong ? 'var(--color-fg)' : 'var(--color-fg-muted)',
+  };
+}
+
 /** Sets an attribute or inline style only when it differs from what was last written. */
 function setAttr(el: Element, name: string, value: string | null): void {
   if (value === null) {
@@ -261,7 +326,7 @@ export class DependencyGraphComponent {
   private nodeElements: SVGGElement[] = [];
   private linkElements: SVGLineElement[] = [];
   /** Last highlight state written to each element, so updates touch only what changed. */
-  private renderedState = new WeakMap<Element, string>();
+  private readonly renderedState = new WeakMap<Element, string>();
   private renderPositionsFn: (() => void) | null = null;
   private refitFrameId: number | null = null;
 
@@ -800,80 +865,54 @@ export class DependencyGraphComponent {
     zoomEmphasizesLabels: boolean,
   ): void {
     const activeNode = activeId === null ? undefined : this.graphData().byId.get(activeId);
-    const connectedIds = new Set<number>();
-    if (activeNode) {
-      connectedIds.add(activeNode.id);
-      for (const id of activeNode.childIds) connectedIds.add(id);
-      for (const id of activeNode.parentIds) connectedIds.add(id);
-    }
-    const rendered = this.renderedState;
+    const highlight: Highlight = {
+      activeId,
+      selectedId: this.selectedId(),
+      connectedIds: new Set(
+        activeNode ? [activeNode.id, ...activeNode.childIds, ...activeNode.parentIds] : [],
+      ),
+      hasSearch,
+      searchMatches,
+      showAllLabels:
+        showAllLabels || this.simNodes.length <= AUTO_LABEL_THRESHOLD || zoomRevealsLabels,
+      emphasizeLabels: zoomEmphasizesLabels,
+    };
+    this.simLinks.forEach((link, i) =>
+      this.applyLinkState(
+        this.linkElements[i],
+        this.linkState(link, activeId, hasSearch, searchMatches),
+      ),
+    );
+    this.simNodes.forEach((node, i) =>
+      this.applyNodeLook(this.nodeElements[i], nodeLook(node, highlight)),
+    );
+  }
 
-    for (let i = 0; i < this.simLinks.length; i++) {
-      const l = this.simLinks[i];
-      const el = this.linkElements[i];
-      const state = this.linkState(l, activeId, hasSearch, searchMatches);
-      if (rendered.get(el) === state) continue;
-      rendered.set(el, state);
-      const style = LINK_STYLES[state];
-      el.setAttribute('stroke', style.stroke);
-      el.setAttribute('stroke-width', style.width);
-      el.setAttribute('stroke-opacity', style.opacity);
-      el.setAttribute('marker-end', `url(#dep-arrow-${style.marker})`);
-    }
+  private applyLinkState(el: SVGLineElement, state: LinkState): void {
+    if (this.renderedState.get(el) === state) return;
+    this.renderedState.set(el, state);
+    const style = LINK_STYLES[state];
+    el.setAttribute('stroke', style.stroke);
+    el.setAttribute('stroke-width', style.width);
+    el.setAttribute('stroke-opacity', style.opacity);
+    el.setAttribute('marker-end', `url(#dep-arrow-${style.marker})`);
+  }
 
-    const selected = this.selectedId();
-    const showAll =
-      showAllLabels || this.simNodes.length <= AUTO_LABEL_THRESHOLD || zoomRevealsLabels;
+  private applyNodeLook(el: SVGGElement, look: NodeLook): void {
+    const state = Object.values(look).join('|');
+    if (this.renderedState.get(el) === state) return;
+    this.renderedState.set(el, state);
 
-    for (let i = 0; i < this.simNodes.length; i++) {
-      const d = this.simNodes[i];
-      const el = this.nodeElements[i];
-      const isMatch = hasSearch && searchMatches.has(d.id);
-      const isConnected = activeId !== null && connectedIds.has(d.id);
-      const isFocused = d.id === selected || d.id === activeId;
-
-      let opacity: string;
-      if (activeId !== null) opacity = isConnected || isMatch ? '1' : '0.18';
-      else if (hasSearch) opacity = isMatch ? '1' : '0.22';
-      else opacity = d.data.isMatch ? '1' : '0.65';
-
-      let haloStroke: string;
-      if (isFocused) haloStroke = 'var(--color-fg)';
-      else if (isMatch) {
-        haloStroke =
-          d.data.item.isDirect && !d.data.worstAdvisory
-            ? 'var(--color-fg)'
-            : 'var(--color-primary)';
-      } else if (d.data.worstBelow) haloStroke = SEVERITY_CSS_VAR[d.data.worstBelow];
-      else haloStroke = 'none';
-      const haloWidth = isFocused || isMatch ? '2.25' : '1.5';
-      const haloDash = isFocused || isMatch || !d.data.worstBelow ? null : '3 2';
-
-      const labelShown =
-        showAll ||
-        isMatch ||
-        isConnected ||
-        d.data.item.isDirect ||
-        d.data.worstAdvisory !== undefined;
-      const labelStrong = isMatch || isConnected;
-      const labelFill =
-        zoomEmphasizesLabels || labelStrong ? 'var(--color-fg)' : 'var(--color-fg-muted)';
-
-      const state = `${opacity}|${isMatch}|${haloStroke}|${haloWidth}|${haloDash}|${labelShown}|${labelStrong}|${labelFill}`;
-      if (rendered.get(el) === state) continue;
-      rendered.set(el, state);
-
-      setAttr(el, 'data-search-match', isMatch ? 'true' : null);
-      el.style.opacity = opacity;
-      const halo = el.firstElementChild as SVGCircleElement;
-      setAttr(halo, 'stroke', haloStroke);
-      setAttr(halo, 'stroke-width', haloWidth);
-      setAttr(halo, 'stroke-dasharray', haloDash);
-      const label = el.lastElementChild as SVGTextElement;
-      label.style.display = labelShown ? '' : 'none';
-      label.style.fontWeight = labelStrong ? '600' : '500';
-      setAttr(label, 'fill', labelFill);
-    }
+    setAttr(el, 'data-search-match', look.isMatch ? 'true' : null);
+    el.style.opacity = look.opacity;
+    const halo = el.firstElementChild as SVGCircleElement;
+    setAttr(halo, 'stroke', look.haloStroke);
+    setAttr(halo, 'stroke-width', look.haloWidth);
+    setAttr(halo, 'stroke-dasharray', look.haloDash);
+    const label = el.lastElementChild as SVGTextElement;
+    label.style.display = look.labelShown ? '' : 'none';
+    label.style.fontWeight = look.labelStrong ? '600' : '500';
+    setAttr(label, 'fill', look.labelFill);
   }
 
   private linkState(

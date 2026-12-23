@@ -115,15 +115,13 @@ export const ADVISORY_KINDS: readonly FindingKind[] = ['Sca'];
 export const kindsOf = (category: FindingCategory): readonly FindingKind[] =>
   category === 'advisories' ? ADVISORY_KINDS : CODE_KINDS;
 
+/** The `hotspot` filter of a category; undefined for advisories, which are never hotspots. */
 export const hotspotOf = (category: FindingCategory): boolean | undefined =>
-  category === 'hotspots'
-    ? true
-    : category === 'code' || category === 'code-smells'
-      ? false
-      : undefined;
+  category === 'advisories' ? undefined : category === 'hotspots';
 
+/** The `codeSmell` filter of a category; undefined where code smells are not told apart. */
 export const codeSmellOf = (category: FindingCategory): boolean | undefined =>
-  category === 'code-smells' ? true : category === 'code' ? false : undefined;
+  category === 'code' || category === 'code-smells' ? category === 'code-smells' : undefined;
 
 /** Findings filter, mirrored in the page's query string. Empty values mean "any". */
 export interface FindingFilter {
@@ -240,12 +238,18 @@ export interface FixedFindingDetail {
 
 /** Query parameter parsers shared by the pages that list findings. */
 /** `?blocking=`: true or false when set; missing lets the analysis page decide (ADR 0070). */
-export const toBlocking = (value: unknown): boolean | undefined =>
-  value === true || value === 'true'
-    ? true
-    : value === false || value === 'false'
-      ? false
-      : undefined;
+export const toBlocking = (value: unknown): boolean | undefined => {
+  if (value === true || value === 'true') return true;
+  return value === false || value === 'false' ? false : undefined;
+};
+/** The `blocking` query parameter: true when on, false when it was turned off, else left out. */
+export const blockingParam = (
+  blocking: boolean | undefined,
+  turnedOff: boolean,
+): boolean | null => {
+  if (blocking) return true;
+  return turnedOff ? false : null;
+};
 export const toFindingSort = (value: unknown): FindingSort | undefined =>
   FINDING_SORTS.find((s) => s === value);
 export const toFindingGroupBy = (value: unknown): FindingGroupBy =>

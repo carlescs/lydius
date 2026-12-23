@@ -291,7 +291,8 @@ export class FindingPageComponent {
 
   protected onKeydown(event: KeyboardEvent): void {
     if (!isShortcutKey(event)) return;
-    const target = event.key === 'j' ? this.next() : event.key === 'k' ? this.previous() : null;
+    if (event.key !== 'j' && event.key !== 'k') return;
+    const target = event.key === 'j' ? this.next() : this.previous();
     if (!target) return;
     event.preventDefault();
     this.focusHeading = true;

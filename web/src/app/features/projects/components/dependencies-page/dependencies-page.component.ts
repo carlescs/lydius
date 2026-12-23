@@ -39,7 +39,7 @@ import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toView = (value: unknown): DependencyView =>
-  value === 'tree' ? 'tree' : value === 'graph' ? 'graph' : 'grid';
+  value === 'tree' || value === 'graph' ? value : 'grid';
 const toSort = (value: unknown): DependencySort => (value === 'severity' ? 'severity' : 'name');
 const toEcosystem = (value: unknown): Ecosystem | undefined =>
   ECOSYSTEMS.find((e) => e.toLowerCase() === String(value ?? '').toLowerCase());

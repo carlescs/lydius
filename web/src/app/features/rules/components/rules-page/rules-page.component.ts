@@ -171,12 +171,12 @@ export class RulesPageComponent {
 
   /** "Maximum complexity: 15 (1 to 1000)". */
   protected describe(parameter: RuleParameterDefinition): string {
-    const range =
-      parameter.minimum !== null && parameter.maximum !== null
-        ? ` (${parameter.minimum} to ${parameter.maximum})`
-        : parameter.options
-          ? ` (${parameter.options.join(', ')})`
-          : '';
+    let range = '';
+    if (parameter.minimum !== null && parameter.maximum !== null) {
+      range = ` (${parameter.minimum} to ${parameter.maximum})`;
+    } else if (parameter.options) {
+      range = ` (${parameter.options.join(', ')})`;
+    }
     const fallback = parameter.default === null ? '' : `: ${String(parameter.default)}`;
     return `${parameter.label}${fallback}${range}`;
   }

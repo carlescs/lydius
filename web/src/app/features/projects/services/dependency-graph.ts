@@ -307,6 +307,21 @@ export function buildDiagramData(
   };
 }
 
+/** `ids` and every package they depend on, directly or not. */
+function withDependencies(data: DiagramData, ids: ReadonlySet<number>): ReadonlySet<number> {
+  const reached = new Set(ids);
+  const stack = [...ids];
+  while (stack.length > 0) {
+    for (const childId of data.byId.get(stack.pop()!)?.childIds ?? []) {
+      if (!reached.has(childId)) {
+        reached.add(childId);
+        stack.push(childId);
+      }
+    }
+  }
+  return reached;
+}
+
 /**
  * Filters `data` to packages whose name matches `query` (case-insensitive) and, when
  * `includeDependencies` is true, all direct and transitive packages they depend on.
@@ -326,21 +341,7 @@ export function filterDiagramData(
     }
   }
 
-  const shownIds = new Set<number>(matchingIds);
-  if (includeDependencies) {
-    const stack = [...matchingIds];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      const node = data.byId.get(id);
-      if (!node) continue;
-      for (const childId of node.childIds) {
-        if (!shownIds.has(childId)) {
-          shownIds.add(childId);
-          stack.push(childId);
-        }
-      }
-    }
-  }
+  const shownIds = includeDependencies ? withDependencies(data, matchingIds) : matchingIds;
 
   const nodes: DiagramNode[] = data.nodes
     .filter((n) => shownIds.has(n.id))

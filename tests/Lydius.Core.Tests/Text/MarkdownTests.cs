@@ -5,7 +5,7 @@ namespace Lydius.Core.Tests.Text;
 public sealed class MarkdownTests
 {
     [Theory]
-    [InlineData("ping @octocat", "ping @​octocat")]
+    [InlineData("ping @octocat", "ping @\u200boctocat")]
     [InlineData("<img src=x onerror=alert(1)>", "&lt;img src=x onerror=alert(1)&gt;")]
     [InlineData("see [here](https://evil.example)", "see \\[here\\](https://evil.example)")]
     [InlineData("a | b\nc", "a \\| b c")]

@@ -50,16 +50,7 @@ export class CodeDiffComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    this.loader.load().then(
-      (monaco) => {
-        if (destroyRef.destroyed) return;
-        this.monaco = monaco;
-        this.ready.set(true);
-      },
-      () => {
-        // Keep the plain-text fallback.
-      },
-    );
+    void this.loadMonaco(destroyRef);
 
     effect(() => {
       if (!this.ready()) return;
@@ -84,6 +75,18 @@ export class CodeDiffComponent {
       model?.original.dispose();
       model?.modified.dispose();
     });
+  }
+
+  private async loadMonaco(destroyRef: DestroyRef): Promise<void> {
+    let monaco: Monaco;
+    try {
+      monaco = await this.loader.load();
+    } catch {
+      return; // Keep the plain-text fallback.
+    }
+    if (destroyRef.destroyed) return;
+    this.monaco = monaco;
+    this.ready.set(true);
   }
 
   private render(

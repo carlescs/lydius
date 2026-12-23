@@ -16,7 +16,6 @@ import { RouterLink } from '@angular/router';
 import { select, zoom, ZoomBehavior, zoomIdentity, ZoomTransform } from 'd3';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import {
-  ArchitectureHealth,
   DISTANCE_FAR,
   DISTANCE_NEAR,
   languageLabel,
@@ -36,6 +35,7 @@ import {
   buildArchitectureMapLayout,
   MapEdge,
   MapNode,
+  MapRect,
 } from './architecture-map-layout';
 
 interface Palette {
@@ -49,6 +49,21 @@ interface Palette {
   near: string;
   over: string;
 }
+
+/** What the map brings forward right now: the focus with its edges, and the search's matches. */
+interface MapView {
+  /** The leaves of the selected or hovered node; null when there is none. */
+  readonly focusLeafIds: ReadonlySet<string> | null;
+  /** The edges from or to those leaves. */
+  readonly focusEdges: readonly MapEdge[];
+  /** Those leaves and the ones their edges lead to; null when nothing is focused. */
+  readonly connectedLeafIds: ReadonlySet<string> | null;
+  /** The leaves the search finds; null when not searching. */
+  readonly matchingLeafIds: ReadonlySet<string> | null;
+}
+
+const matchesQuery = (n: MapNode, query: string): boolean =>
+  n.label.toLowerCase().includes(query) || n.fullName.toLowerCase().includes(query);
 
 interface MapNeighbour {
   readonly id: string;
@@ -497,10 +512,6 @@ export class ArchitectureMapComponent {
     });
   }
 
-  private healthColor(health: ArchitectureHealth): string {
-    return this.palette[health];
-  }
-
   private draw(): void {
     const canvas = this.canvasRef()?.nativeElement;
     if (!canvas) return;
@@ -522,200 +533,205 @@ export class ArchitectureMapComponent {
     ctx.translate(this.transform.x, this.transform.y);
     ctx.scale(this.transform.k, this.transform.k);
 
-    const k = this.transform.k;
-    const focus = this.selectedNode() ?? this.hoveredNode();
-    const query = this.searchQuery().trim().toLowerCase();
-
-    // Determine highlighted leaf ids when focused or searching
-    const focusLeafSet = focus ? new Set(focus.leafIds) : null;
-    const activeLeafIds = new Set<string>(focusLeafSet ?? []);
-    const activeEdges: MapEdge[] = [];
-
-    if (focusLeafSet) {
-      for (const e of l.edges) {
-        if (focusLeafSet.has(e.source) || focusLeafSet.has(e.target)) {
-          activeEdges.push(e);
-          activeLeafIds.add(e.source);
-          activeLeafIds.add(e.target);
-        }
-      }
+    const view = this.currentView(l);
+    // Sorted by depth, so parents are behind their children.
+    for (const c of [...l.containers].sort((a, b) => a.depth - b.depth)) {
+      this.drawContainer(ctx, c, view);
     }
-
-    const matchesSearch = (n: MapNode): boolean =>
-      Boolean(
-        query &&
-        (n.label.toLowerCase().includes(query) || n.fullName.toLowerCase().includes(query)),
-      );
-
-    // 1. Draw containers (sorted by depth ascending so parents are behind children)
-    const sortedContainers = [...l.containers].sort((a, b) => a.depth - b.depth);
-    for (const c of sortedContainers) {
-      const isSelected = c.id === this.selectedNode()?.id;
-      const isHovered = c.id === this.hoveredNode()?.id;
-      const dimmed =
-        (focusLeafSet !== null && !c.leafIds.some((id) => activeLeafIds.has(id))) ||
-        (query !== '' && !c.leafIds.some((id) => matchesSearch(l.nodeById.get(id)!)));
-
-      ctx.save();
-      ctx.globalAlpha = dimmed ? 0.28 : 1;
-
-      this.roundRect(ctx, c.rect.x, c.rect.y, c.rect.width, c.rect.height, 8);
-      ctx.fillStyle = this.palette.surfaceMuted;
-      ctx.globalAlpha = dimmed ? 0.15 : Math.min(0.85, 0.35 + c.depth * 0.12);
-      ctx.fill();
-
-      ctx.globalAlpha = dimmed ? 0.28 : 1;
-      ctx.lineWidth = isSelected || isHovered ? 2 / Math.max(0.5, k) : 1 / Math.max(0.5, k);
-      ctx.strokeStyle = isSelected
-        ? this.palette.primary
-        : c.cycle !== undefined
-          ? this.palette.over
-          : this.palette.line;
-      if (c.cycle !== undefined && !isSelected) {
-        ctx.setLineDash([5 / Math.max(0.5, k), 3 / Math.max(0.5, k)]);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Container header text when readable on screen
-      const screenH = c.rect.height * k;
-      if (screenH >= 28) {
-        const fontSize = Math.min(12, Math.max(9, 11.5 / Math.min(1.2, Math.max(0.5, k))));
-        ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
-        ctx.fillStyle = isSelected ? this.palette.primary : this.palette.fg;
-        ctx.textBaseline = 'middle';
-        const headerY = c.rect.y + 13;
-        const maxLabelW = c.rect.width - 20;
-        if (maxLabelW > 24) {
-          const text = this.truncateText(ctx, c.label, maxLabelW);
-          ctx.fillText(text, c.rect.x + 10, headerY);
-        }
-      }
-
-      ctx.restore();
-    }
-
-    // 2. Draw background edges (cycle edges always visible, or all edges when toggled)
-    if (!focus) {
-      const showAll = this.showAllEdges();
-      for (const e of l.edges) {
-        if (!showAll && !e.inCycle) continue;
-        const s = l.nodeById.get(e.source);
-        const t = l.nodeById.get(e.target);
-        if (!s || !t) continue;
-
-        ctx.save();
-        ctx.strokeStyle = e.inCycle ? this.palette.over : this.palette.line;
-        ctx.globalAlpha = e.inCycle ? 0.7 : 0.45;
-        ctx.lineWidth = (e.inCycle ? 1.5 : 1) / Math.max(0.5, k);
-        if (e.inCycle) {
-          ctx.setLineDash([5 / Math.max(0.5, k), 3 / Math.max(0.5, k)]);
-        }
-        this.drawEdge(ctx, s, t, e.isBackward, false, k);
-        ctx.restore();
-      }
-    }
-
-    // 3. Draw leaves
+    if (!view.focusLeafIds) this.drawBackgroundEdges(ctx, l);
     for (const n of l.leaves) {
-      const isSelected = n.id === this.selectedNode()?.id;
-      const isHovered = n.id === this.hoveredNode()?.id;
-      const isSearchMatch = matchesSearch(n);
-      const dimmed =
-        (focusLeafSet !== null && !activeLeafIds.has(n.id)) || (query !== '' && !isSearchMatch);
-
-      ctx.save();
-      ctx.globalAlpha = dimmed ? 0.25 : 1;
-
-      // Card fill
-      this.roundRect(ctx, n.rect.x, n.rect.y, n.rect.width, n.rect.height, 6);
-      ctx.fillStyle = this.palette.surface;
-      ctx.fill();
-
-      // Left health accent bar
-      if (!n.isolated) {
-        ctx.save();
-        this.roundRect(ctx, n.rect.x, n.rect.y, n.rect.width, n.rect.height, 6);
-        ctx.clip();
-        ctx.fillStyle = this.healthColor(n.health);
-        ctx.fillRect(n.rect.x, n.rect.y, 4, n.rect.height);
-        ctx.restore();
-      }
-
-      // Card border
-      this.roundRect(ctx, n.rect.x, n.rect.y, n.rect.width, n.rect.height, 6);
-      ctx.lineWidth =
-        isSelected || isHovered || isSearchMatch ? 2 / Math.max(0.5, k) : 1 / Math.max(0.5, k);
-      ctx.strokeStyle =
-        isSelected || isSearchMatch
-          ? this.palette.primary
-          : n.cycle !== undefined
-            ? this.palette.over
-            : n.health === 'over'
-              ? this.palette.fg
-              : this.palette.line;
-      if (n.cycle !== undefined && !isSelected) {
-        ctx.setLineDash([4 / Math.max(0.5, k), 3 / Math.max(0.5, k)]);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Progressive detail labels
-      const screenW = n.rect.width * k;
-      if (screenW >= 46) {
-        ctx.font = `600 11px system-ui, -apple-system, sans-serif`;
-        ctx.fillStyle = this.palette.fg;
-        ctx.textBaseline = 'middle';
-        const maxW = n.rect.width - 18;
-        const label = this.truncateText(ctx, n.label, maxW);
-        ctx.fillText(label, n.rect.x + 10, n.rect.y + (screenW >= 84 ? 17 : n.rect.height / 2));
-
-        if (screenW >= 84) {
-          ctx.font = `500 10px ui-monospace, SFMono-Regular, monospace`;
-          ctx.fillStyle = this.palette.fgMuted;
-          const meta = `Ca ${n.ca} · Ce ${n.ce}`;
-          ctx.fillText(this.truncateText(ctx, meta, maxW), n.rect.x + 10, n.rect.y + 34);
-        }
-      }
-
-      ctx.restore();
+      this.drawLeaf(ctx, n, view);
     }
-
-    // 4. Draw focused/selected edges on top with directional arrowheads
-    if (focusLeafSet) {
-      for (const e of activeEdges) {
-        const s = l.nodeById.get(e.source);
-        const t = l.nodeById.get(e.target);
-        if (!s || !t) continue;
-        const isOutgoing = focusLeafSet.has(e.source);
-
-        ctx.save();
-        ctx.strokeStyle = e.inCycle
-          ? this.palette.over
-          : isOutgoing
-            ? this.palette.primary
-            : this.palette.fgMuted;
-        ctx.fillStyle = ctx.strokeStyle;
-        ctx.lineWidth = 1.75 / Math.max(0.5, k);
-        if (e.inCycle || !isOutgoing) {
-          ctx.setLineDash([5 / Math.max(0.5, k), 3 / Math.max(0.5, k)]);
-        }
-        this.drawEdge(ctx, s, t, e.isBackward, true, k);
-        ctx.restore();
-      }
-    }
+    this.drawFocusedEdges(ctx, l, view);
 
     ctx.restore();
   }
 
+  /** What is focused or searched for, which dims the rest. */
+  private currentView(l: ArchitectureMapLayout): MapView {
+    const focus = this.selectedNode() ?? this.hoveredNode();
+    const query = this.searchQuery().trim().toLowerCase();
+    const focusLeafIds = focus ? new Set(focus.leafIds) : null;
+    const focusEdges = focusLeafIds
+      ? l.edges.filter((e) => focusLeafIds.has(e.source) || focusLeafIds.has(e.target))
+      : [];
+    return {
+      focusLeafIds,
+      focusEdges,
+      connectedLeafIds: focusLeafIds
+        ? new Set([...focusLeafIds, ...focusEdges.flatMap((e) => [e.source, e.target])])
+        : null,
+      matchingLeafIds: query
+        ? new Set(l.leaves.filter((n) => matchesQuery(n, query)).map((n) => n.id))
+        : null,
+    };
+  }
+
+  private isDimmed(node: MapNode, view: MapView): boolean {
+    return [view.connectedLeafIds, view.matchingLeafIds].some(
+      (shown) => shown !== null && !node.leafIds.some((id) => shown.has(id)),
+    );
+  }
+
+  /** Line widths and dashes are in screen pixels, up to a point: they grow when zoomed far out. */
+  private onScreen(px: number): number {
+    return px / Math.max(0.5, this.transform.k);
+  }
+
+  private drawContainer(ctx: CanvasRenderingContext2D, c: MapNode, view: MapView): void {
+    const isSelected = c.id === this.selectedNode()?.id;
+    const isHovered = c.id === this.hoveredNode()?.id;
+    const dimmed = this.isDimmed(c, view);
+
+    ctx.save();
+    this.roundRect(ctx, c.rect, 8);
+    ctx.fillStyle = this.palette.surfaceMuted;
+    ctx.globalAlpha = dimmed ? 0.15 : Math.min(0.85, 0.35 + c.depth * 0.12);
+    ctx.fill();
+
+    ctx.globalAlpha = dimmed ? 0.28 : 1;
+    ctx.lineWidth = this.onScreen(isSelected || isHovered ? 2 : 1);
+    ctx.strokeStyle = this.containerBorder(c, isSelected);
+    if (c.cycle !== undefined && !isSelected) {
+      ctx.setLineDash([this.onScreen(5), this.onScreen(3)]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    this.drawContainerLabel(ctx, c, isSelected);
+    ctx.restore();
+  }
+
+  private containerBorder(c: MapNode, isSelected: boolean): string {
+    if (isSelected) return this.palette.primary;
+    return c.cycle !== undefined ? this.palette.over : this.palette.line;
+  }
+
+  /** The container's header text, when readable on screen. */
+  private drawContainerLabel(ctx: CanvasRenderingContext2D, c: MapNode, isSelected: boolean): void {
+    const k = this.transform.k;
+    const maxWidth = c.rect.width - 20;
+    if (c.rect.height * k < 28 || maxWidth <= 24) return;
+    const fontSize = Math.min(12, Math.max(9, 11.5 / Math.min(1.2, Math.max(0.5, k))));
+    ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = isSelected ? this.palette.primary : this.palette.fg;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.truncateText(ctx, c.label, maxWidth), c.rect.x + 10, c.rect.y + 13);
+  }
+
+  /** The edges behind the leaves: those in a cycle, or all of them when the user asks for them. */
+  private drawBackgroundEdges(ctx: CanvasRenderingContext2D, l: ArchitectureMapLayout): void {
+    const edges = this.showAllEdges() ? l.edges : l.edges.filter((e) => e.inCycle);
+    for (const e of edges) {
+      ctx.save();
+      ctx.strokeStyle = e.inCycle ? this.palette.over : this.palette.line;
+      ctx.globalAlpha = e.inCycle ? 0.7 : 0.45;
+      ctx.lineWidth = this.onScreen(e.inCycle ? 1.5 : 1);
+      if (e.inCycle) {
+        ctx.setLineDash([this.onScreen(5), this.onScreen(3)]);
+      }
+      this.drawEdge(ctx, l, e, false);
+      ctx.restore();
+    }
+  }
+
+  private drawLeaf(ctx: CanvasRenderingContext2D, n: MapNode, view: MapView): void {
+    const isSelected = n.id === this.selectedNode()?.id;
+    const isHovered = n.id === this.hoveredNode()?.id;
+    const isMatch = view.matchingLeafIds?.has(n.id) ?? false;
+
+    ctx.save();
+    ctx.globalAlpha = this.isDimmed(n, view) ? 0.25 : 1;
+
+    // Card fill
+    this.roundRect(ctx, n.rect, 6);
+    ctx.fillStyle = this.palette.surface;
+    ctx.fill();
+
+    // Left health accent bar
+    if (!n.isolated) {
+      ctx.save();
+      this.roundRect(ctx, n.rect, 6);
+      ctx.clip();
+      ctx.fillStyle = this.palette[n.health];
+      ctx.fillRect(n.rect.x, n.rect.y, 4, n.rect.height);
+      ctx.restore();
+    }
+
+    // Card border
+    this.roundRect(ctx, n.rect, 6);
+    ctx.lineWidth = this.onScreen(isSelected || isHovered || isMatch ? 2 : 1);
+    ctx.strokeStyle = this.leafBorder(n, isSelected || isMatch);
+    if (n.cycle !== undefined && !isSelected) {
+      ctx.setLineDash([this.onScreen(4), this.onScreen(3)]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    this.drawLeafLabels(ctx, n);
+    ctx.restore();
+  }
+
+  private leafBorder(n: MapNode, emphasized: boolean): string {
+    if (emphasized) return this.palette.primary;
+    if (n.cycle !== undefined) return this.palette.over;
+    return n.health === 'over' ? this.palette.fg : this.palette.line;
+  }
+
+  /** The leaf's name once it is wide enough on screen, and its coupling once there is room for a second line. */
+  private drawLeafLabels(ctx: CanvasRenderingContext2D, n: MapNode): void {
+    const screenWidth = n.rect.width * this.transform.k;
+    if (screenWidth < 46) return;
+    const hasDetails = screenWidth >= 84;
+    const maxWidth = n.rect.width - 18;
+    const x = n.rect.x + 10;
+    ctx.font = `600 11px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = this.palette.fg;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      this.truncateText(ctx, n.label, maxWidth),
+      x,
+      n.rect.y + (hasDetails ? 17 : n.rect.height / 2),
+    );
+    if (!hasDetails) return;
+    ctx.font = `500 10px ui-monospace, SFMono-Regular, monospace`;
+    ctx.fillStyle = this.palette.fgMuted;
+    ctx.fillText(this.truncateText(ctx, `Ca ${n.ca} · Ce ${n.ce}`, maxWidth), x, n.rect.y + 34);
+  }
+
+  /** The edges of what is focused, on top and with arrowheads. */
+  private drawFocusedEdges(
+    ctx: CanvasRenderingContext2D,
+    l: ArchitectureMapLayout,
+    view: MapView,
+  ): void {
+    for (const e of view.focusEdges) {
+      const isOutgoing = view.focusLeafIds?.has(e.source) ?? false;
+      const color = this.focusedEdgeColor(e, isOutgoing);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = this.onScreen(1.75);
+      if (e.inCycle || !isOutgoing) {
+        ctx.setLineDash([this.onScreen(5), this.onScreen(3)]);
+      }
+      this.drawEdge(ctx, l, e, true);
+      ctx.restore();
+    }
+  }
+
+  private focusedEdgeColor(e: MapEdge, isOutgoing: boolean): string {
+    if (e.inCycle) return this.palette.over;
+    return isOutgoing ? this.palette.primary : this.palette.fgMuted;
+  }
+
   private drawEdge(
     ctx: CanvasRenderingContext2D,
-    s: MapNode,
-    t: MapNode,
-    isBackward: boolean,
+    { nodeById }: ArchitectureMapLayout,
+    { source, target, isBackward }: MapEdge,
     withArrow: boolean,
-    k: number,
   ): void {
+    const s = nodeById.get(source);
+    const t = nodeById.get(target);
+    if (!s || !t) return;
     const sx = isBackward ? s.rect.x : s.rect.x + s.rect.width;
     const sy = s.rect.y + s.rect.height / 2;
     const tx = isBackward ? t.rect.x + t.rect.width : t.rect.x;
@@ -734,7 +750,7 @@ export class ArchitectureMapComponent {
     if (withArrow) {
       ctx.setLineDash([]);
       const angle = Math.atan2(ty - (ty + arcLift), tx - cp2x) || (isBackward ? Math.PI : 0);
-      const len = 7 / Math.max(0.6, k);
+      const len = 7 / Math.max(0.6, this.transform.k);
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(tx - len * Math.cos(angle - 0.42), ty - len * Math.sin(angle - 0.42));
@@ -746,10 +762,7 @@ export class ArchitectureMapComponent {
 
   private roundRect(
     ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
+    { x, y, width: w, height: h }: MapRect,
     r: number,
   ): void {
     const radius = Math.min(r, w / 2, h / 2);

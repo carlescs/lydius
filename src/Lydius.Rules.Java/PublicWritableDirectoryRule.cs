@@ -23,6 +23,7 @@ public sealed class PublicWritableDirectoryRule() : JavaNodeRule("string_literal
     {
         if (node.Kind == "string_literal")
         {
+            // lydius:allow csharp/public-writable-directory: the folders this rule looks for; nothing is written there.
             return J.Text(node) is { } text && (text.StartsWith("/tmp/", StringComparison.Ordinal) || text.StartsWith("/var/tmp/", StringComparison.Ordinal) || text.StartsWith("/dev/shm/", StringComparison.Ordinal)) && J.Outer(node) is { Kind: "argument_list" } && !J.HasTests(node.Tree) ? At(node, "Others can create or replace this file first (CWE-377). Use Files.createTempDirectory.") : null;
         }
 

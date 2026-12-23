@@ -22,6 +22,7 @@ public sealed class PublicWritableDirectoryRule() : TypeScriptNodeRule("call_exp
 {
     protected override TsRuleMatch? Check(TsNode node) =>
         Calls.CalleeName(node) is "writeFile" or "writeFileSync" or "createWriteStream" or "open" or "openSync" or "appendFile" or "appendFileSync" or "mkdir" or "mkdirSync" && Ts.Args(node) is [var path, ..] && (TsSyntaxTree.StringValue(path) ?? path.Text.TrimStart('`')) is { } text
+            // lydius:allow csharp/public-writable-directory: the folders this rule looks for; nothing is written there.
             && (text.StartsWith("/tmp/", StringComparison.Ordinal) || text.StartsWith("/var/tmp/", StringComparison.Ordinal) || text.StartsWith("/dev/shm/", StringComparison.Ordinal))
             ? At(path, "Other users can put a file or link there first. Create a folder of your own with fs.mkdtemp.")
             : null;

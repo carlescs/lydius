@@ -39,6 +39,20 @@ const toLevel = (value: unknown): ArchitectureLevel | undefined =>
   value === 'types' ? value : undefined;
 
 /**
+ * A filter's new query parameter: undefined (kept as it is) when the patch does not have it, null (removed) when it is
+ * not set or has its default.
+ */
+function changedParam<K extends keyof ArchitectureFilter>(
+  patch: Partial<ArchitectureFilter>,
+  key: K,
+  defaultValue?: ArchitectureFilter[K],
+): ArchitectureFilter[K] | null | undefined {
+  if (!(key in patch)) return undefined;
+  const value = patch[key];
+  return value === undefined || value === defaultValue ? null : value;
+}
+
+/**
  * `/projects/:projectId/architecture?branch=…&q=…&language=…&sort=…&page=…&view=…&level=…&node=…&cycles=true`:
  * the architecture tab of a project: coupling and cohesion diagrams and metrics from the latest
  * analysis of a branch (the main branch by default).
@@ -114,19 +128,11 @@ export class ArchitecturePageComponent {
       q: patch.q === undefined && 'q' in patch ? null : patch.q,
       language: patch.language === undefined && 'language' in patch ? null : patch.language,
       sort: patch.sort === 'Coupling' ? null : patch.sort,
-      page: patch.page === undefined ? undefined : patch.page <= 1 ? null : patch.page,
-      view: !('view' in patch)
-        ? undefined
-        : patch.view && patch.view !== 'graph'
-          ? patch.view
-          : null,
-      level: !('level' in patch)
-        ? undefined
-        : patch.level && patch.level !== 'modules'
-          ? patch.level
-          : null,
-      node: !('node' in patch) ? undefined : (patch.node ?? null),
-      cycles: !('cycles' in patch) ? undefined : patch.cycles ? 'true' : null,
+      page: patch.page !== undefined && patch.page <= 1 ? null : patch.page,
+      view: changedParam(patch, 'view', 'graph'),
+      level: changedParam(patch, 'level', 'modules'),
+      node: changedParam(patch, 'node'),
+      cycles: changedParam(patch, 'cycles', false) && 'true',
     });
   }
 

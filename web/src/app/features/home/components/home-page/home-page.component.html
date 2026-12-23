@@ -6,7 +6,68 @@
         Quality gates and open issues across your projects, from their main branches.
       </p>
     </div>
+    @if (view()?.projectCount) {
+      <div class="flex flex-wrap items-center gap-2">
+        @if (editing()) {
+          <button type="button" class="btn" [disabled]="layoutSaving()" (click)="resetLayout()">
+            Reset to default
+          </button>
+          <button type="button" class="btn" [disabled]="layoutSaving()" (click)="stopEditing()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="layoutSaving()"
+            (click)="saveLayout()"
+          >
+            Save
+          </button>
+        } @else {
+          @if (hasTrends()) {
+            <!-- Shared by both trend panels. -->
+            <div
+              class="inline-flex rounded-md border border-line p-0.5"
+              role="group"
+              aria-label="Trend range"
+            >
+              @for (d of ranges; track d) {
+                <button
+                  type="button"
+                  class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
+                  [class]="
+                    d === days() ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'
+                  "
+                  [attr.aria-pressed]="d === days()"
+                  (click)="selectRange(d)"
+                >
+                  {{ d }} days
+                </button>
+              }
+            </div>
+          }
+          @if (signedIn()) {
+            <button type="button" class="btn" (click)="customize()">Customize</button>
+          }
+        }
+      </div>
+    }
   </header>
+
+  @if (layoutSaveFailed()) {
+    <p class="message-error text-sm" role="alert">Could not save the layout of the page.</p>
+  }
+  @if (editing()) {
+    <p class="text-sm text-fg-muted">
+      <span class="hidden xl:inline"
+        >Drag a panel by its handle to move it and by its corner to resize it; the arrow keys work
+        on both. Panels move up to fill gaps.</span
+      >
+      <span class="xl:hidden"
+        >Hide or show panels here; move and resize them on a wider screen.</span
+      >
+    </p>
+  }
 
   @if (overview.error()) {
     <app-load-error (retry)="overview.reload()">Could not load the overview.</app-load-error>
@@ -25,454 +86,482 @@
         }
       </div>
     } @else {
-      <!-- Headline numbers: the state now, plus the scans of the chosen range. -->
-      <dl
-        class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-        [class.opacity-60]="overview.isLoading()"
-      >
-        <!-- Full width on phones, so the five tiles fill rows of two with none left alone. -->
-        <div class="metric-tile col-span-2 items-stretch gap-1.5 sm:col-span-1 sm:gap-1.5">
-          <dt class="metric-label">Projects passing the gate</dt>
-          <dd class="metric-value">
-            {{ v.passing
-            }}<span class="text-base font-normal text-fg-muted"> of {{ v.projectCount }}</span>
-          </dd>
-          <dd>
-            <app-segmented-bar
-              variant="thin"
-              [parts]="v.gateParts"
-              label="Projects by quality gate"
-            />
-          </dd>
-          <dd class="text-[0.8125rem] text-fg-muted">
-            @if (v.failing > 0) {
-              <a
-                class="font-semibold text-danger hover:underline"
-                routerLink="/projects"
-                [queryParams]="{ status: 'failed' }"
-                ><app-icon name="close" class="mr-0.5 inline-block size-3.5 align-[-0.125em]" />{{
-                  v.failing
-                }}
-                failing</a
+      <app-panel-grid [layout]="layout()" (layoutChange)="draft.set($event)" [editing]="editing()">
+        <ng-template let-panel>
+          @switch (panel.id) {
+            @case ('summary') {
+              <!-- Headline numbers: the gates, and what is open of each kind. -->
+              <dl
+                class="grid h-full grid-cols-2 gap-3 overflow-y-auto @lg:grid-cols-3 @3xl:grid-cols-5"
+                [class.opacity-60]="overview.isLoading()"
               >
-            } @else if (v.analyzed > 0) {
-              <span class="font-semibold text-success"
-                ><app-icon name="check" class="mr-0.5 inline-block size-3.5 align-[-0.125em]" />none
-                failing</span
-              >
-            }
-            @if (v.unanalyzed > 0) {
-              @if (v.analyzed > 0) {
-                ·
-              }
-              {{ v.unanalyzed }} not analyzed
-            }
-          </dd>
-        </div>
-        @for (t of v.tiles; track t.key) {
-          <div class="metric-tile items-stretch gap-1.5 sm:gap-1.5">
-            <dt class="metric-label">{{ t.label }}</dt>
-            <dd class="metric-value">{{ format(t.open) }}</dd>
-            <dd>
-              <app-segmented-bar
-                variant="thin"
-                [parts]="t.parts"
-                [label]="t.label + ' by severity'"
-              />
-            </dd>
-            <dd class="text-[0.8125rem] text-fg-muted">
-              @if (t.severe > 0) {
-                <span class="font-semibold text-danger"
-                  >{{ format(t.severe) }} critical &amp; high</span
-                >
-              } @else {
-                {{ t.open > 0 ? 'no critical or high' : 'nothing open' }}
-              }
-              @if (t.newCount > 0) {
-                &ngsp;<span class="whitespace-nowrap">· +{{ format(t.newCount) }} new</span>
-              }
-            </dd>
-          </div>
-        }
-      </dl>
-
-      <!-- One row per project: its gate, what is open and its coverage. -->
-      <div class="card min-w-0" [class.opacity-60]="overview.isLoading()">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2>Projects</h2>
-          <div class="flex items-center gap-4">
-            <app-project-picker
-              label="Projects in the table"
-              [projects]="v.pickable"
-              [hidden]="hiddenProjects()"
-              (hiddenChange)="setHiddenProjects($event)"
-            />
-            <a class="inline-flex items-center gap-0.5 text-sm" routerLink="/projects"
-              >All projects<app-icon name="chevron-right" class="size-4"
-            /></a>
-          </div>
-        </div>
-        @if (hiddenSaveFailed()) {
-          <p class="message-error mb-3 text-sm" role="alert">
-            Could not save which projects to show.
-          </p>
-        }
-        <div role="table" aria-label="Projects">
-          <div
-            role="row"
-            [class]="
-              'hidden border-b border-line pb-2 text-xs font-semibold text-fg-muted lg:grid ' + cols
-            "
-          >
-            @for (c of columns; track c.key) {
-              <span role="columnheader" [attr.aria-sort]="ariaSort(c.key)">
-                <button
-                  type="button"
-                  class="cursor-pointer hover:text-fg"
-                  [class.text-fg]="sort() === c.key"
-                  (click)="sortBy(c.key)"
-                >
-                  {{ c.label }}
-                  @if (sort() === c.key) {
-                    <span aria-hidden="true"> {{ c.key === 'coverage' ? '↑' : '↓' }}</span>
-                  }
-                </button>
-              </span>
-            }
-          </div>
-          <div [appPageSlide]="projectPage()">
-            <div role="rowgroup" class="divide-y divide-line">
-              @for (row of pagedProjects(); track row.project.id) {
-                <div role="row" [class]="'grid grid-cols-2 gap-y-3 py-3 lg:items-center ' + cols">
-                  <div role="cell" class="col-span-2 min-w-0 lg:col-span-1">
-                    <div class="flex items-center gap-2">
+                <!-- Full width in narrow panels, so the five tiles fill rows of two with none left alone. -->
+                <div class="metric-tile col-span-2 items-stretch gap-1.5 sm:gap-1.5 @lg:col-span-1">
+                  <dt class="metric-label">Projects passing the gate</dt>
+                  <dd class="metric-value">
+                    {{ v.passing
+                    }}<span class="text-base font-normal text-fg-muted">
+                      of {{ v.projectCount }}</span
+                    >
+                  </dd>
+                  <dd>
+                    <app-segmented-bar
+                      variant="thin"
+                      [parts]="v.gateParts"
+                      label="Projects by quality gate"
+                    />
+                  </dd>
+                  <dd class="text-[0.8125rem] text-fg-muted">
+                    @if (v.failing > 0) {
                       <a
-                        class="truncate font-semibold"
-                        [routerLink]="['/projects', row.project.id]"
-                        >{{ row.project.name }}</a
+                        class="font-semibold text-danger hover:underline"
+                        routerLink="/projects"
+                        [queryParams]="{ status: 'failed' }"
+                        ><app-icon
+                          name="close"
+                          class="mr-0.5 inline-block size-3.5 align-[-0.125em]"
+                        />{{ v.failing }} failing</a
                       >
-                      @if (row.analysis; as a) {
-                        <app-gate-badge [status]="a.gate" [reason]="a.gateReason" />
+                    } @else if (v.analyzed > 0) {
+                      <span class="font-semibold text-success"
+                        ><app-icon
+                          name="check"
+                          class="mr-0.5 inline-block size-3.5 align-[-0.125em]"
+                        />none failing</span
+                      >
+                    }
+                    @if (v.unanalyzed > 0) {
+                      @if (v.analyzed > 0) {
+                        ·
+                      }
+                      {{ v.unanalyzed }} not analyzed
+                    }
+                  </dd>
+                </div>
+                @for (t of v.tiles; track t.key) {
+                  <div class="metric-tile items-stretch gap-1.5 sm:gap-1.5">
+                    <dt class="metric-label">{{ t.label }}</dt>
+                    <dd class="metric-value">{{ format(t.open) }}</dd>
+                    <dd>
+                      <app-segmented-bar
+                        variant="thin"
+                        [parts]="t.parts"
+                        [label]="t.label + ' by severity'"
+                      />
+                    </dd>
+                    <dd class="text-[0.8125rem] text-fg-muted">
+                      @if (t.severe > 0) {
+                        <span class="font-semibold text-danger"
+                          >{{ format(t.severe) }} critical &amp; high</span
+                        >
+                      } @else {
+                        {{ t.open > 0 ? 'no critical or high' : 'nothing open' }}
+                      }
+                      @if (t.newCount > 0) {
+                        &ngsp;<span class="whitespace-nowrap">· +{{ format(t.newCount) }} new</span>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            }
+            @case ('projects') {
+              <!-- One row per project: its gate, what is open and its coverage. -->
+              <div
+                class="card flex h-full min-w-0 flex-col"
+                [class.opacity-60]="overview.isLoading()"
+              >
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2>Projects</h2>
+                  <div class="flex items-center gap-4">
+                    <app-project-picker
+                      label="Projects in the table"
+                      [projects]="v.pickable"
+                      [hidden]="hiddenProjects()"
+                      (hiddenChange)="setHiddenProjects($event)"
+                    />
+                    <a class="inline-flex items-center gap-0.5 text-sm" routerLink="/projects"
+                      >All projects<app-icon name="chevron-right" class="size-4"
+                    /></a>
+                  </div>
+                </div>
+                @if (hiddenSaveFailed()) {
+                  <p class="message-error mb-3 text-sm" role="alert">
+                    Could not save which projects to show.
+                  </p>
+                }
+                <div class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+                  <div role="table" aria-label="Projects">
+                    <div
+                      role="row"
+                      [class]="
+                        'hidden border-b border-line pb-2 text-xs font-semibold text-fg-muted @2xl:grid ' +
+                        cols
+                      "
+                    >
+                      @for (c of columns; track c.key) {
+                        <span role="columnheader" [attr.aria-sort]="ariaSort(c.key)">
+                          <button
+                            type="button"
+                            class="cursor-pointer hover:text-fg"
+                            [class.text-fg]="sort() === c.key"
+                            (click)="sortBy(c.key)"
+                          >
+                            {{ c.label }}
+                            @if (sort() === c.key) {
+                              <span aria-hidden="true">
+                                {{ c.key === 'coverage' ? '↑' : '↓' }}</span
+                              >
+                            }
+                          </button>
+                        </span>
                       }
                     </div>
-                    @if (row.analysis; as a) {
-                      <p class="sub truncate" [title]="a.gateReason">
-                        @if (row.failed) {
-                          <a
-                            class="text-danger"
-                            [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
-                            >{{ a.gateReason }}</a
+                    <div [appPageSlide]="projectPage()">
+                      <div role="rowgroup" class="divide-y divide-line">
+                        @for (row of pagedProjects(); track row.project.id) {
+                          <div
+                            role="row"
+                            [class]="'grid grid-cols-2 gap-y-3 py-3 @2xl:items-center ' + cols"
                           >
+                            <div role="cell" class="col-span-2 min-w-0 @2xl:col-span-1">
+                              <div class="flex items-center gap-2">
+                                <a
+                                  class="truncate font-semibold"
+                                  [routerLink]="['/projects', row.project.id]"
+                                  >{{ row.project.name }}</a
+                                >
+                                @if (row.analysis; as a) {
+                                  <app-gate-badge [status]="a.gate" [reason]="a.gateReason" />
+                                }
+                              </div>
+                              @if (row.analysis; as a) {
+                                <p class="sub truncate" [title]="a.gateReason">
+                                  @if (row.failed) {
+                                    <a
+                                      class="text-danger"
+                                      [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
+                                      >{{ a.gateReason }}</a
+                                    >
+                                  } @else {
+                                    {{ a.createdAt | when }} ·
+                                    <code>{{ a.commitSha | shortSha }}</code>
+                                  }
+                                </p>
+                              } @else {
+                                <p class="sub">No main-branch analysis yet</p>
+                              }
+                            </div>
+                            @if (row.analysis; as a) {
+                              @for (m of row.metrics; track m.id) {
+                                <div role="cell" class="min-w-0">
+                                  <a
+                                    class="flex min-w-0 flex-col gap-1 text-fg no-underline hover:no-underline"
+                                    [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
+                                    [queryParams]="{
+                                      tab: m.tab,
+                                      blocking: row.failed ? false : null,
+                                    }"
+                                  >
+                                    <span class="text-xs text-fg-muted @2xl:sr-only">{{
+                                      m.label
+                                    }}</span>
+                                    <span class="flex items-baseline gap-1.5">
+                                      <span
+                                        class="text-lg leading-tight font-semibold tabular-nums"
+                                        [class.text-fg-muted]="m.open === 0"
+                                        >{{ format(m.open) }}</span
+                                      >
+                                      @if (m.newCount > 0) {
+                                        <span class="text-xs font-medium text-danger tabular-nums"
+                                          >+{{ m.newCount }} new</span
+                                        >
+                                      }
+                                    </span>
+                                    <app-segmented-bar
+                                      class="w-full max-w-28"
+                                      variant="thin"
+                                      [parts]="m.parts"
+                                      [label]="m.label + ' of ' + row.project.name + ' by severity'"
+                                    />
+                                  </a>
+                                </div>
+                              }
+                              <div role="cell" class="min-w-0">
+                                <a
+                                  class="flex min-w-0 flex-col text-fg no-underline hover:no-underline"
+                                  [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
+                                  [queryParams]="{ tab: 'coverage' }"
+                                >
+                                  <span class="text-xs text-fg-muted @2xl:sr-only">Coverage</span>
+                                  <span
+                                    class="text-lg leading-tight font-semibold tabular-nums"
+                                    [class.text-fg-muted]="a.coverage?.linePercent == null"
+                                    >{{ a.coverage?.linePercent | coveragePercent }}</span
+                                  >
+                                  <span class="text-xs text-fg-muted">
+                                    @if (a.coverage?.newLinePercent != null) {
+                                      {{ a.coverage?.newLinePercent | coveragePercent }} of new code
+                                    } @else if (a.coverage?.linePercent == null) {
+                                      not reported
+                                    }
+                                  </span>
+                                </a>
+                              </div>
+                            }
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                  @if (pagedProjects().length === 0) {
+                    <p class="message py-8 text-center">
+                      Every project is hidden. Pick the projects to show with the selector above.
+                    </p>
+                  }
+                </div>
+                @if (projectPageCount() > 1) {
+                  <app-dot-pager
+                    class="mt-3"
+                    [(page)]="projectPage"
+                    [count]="projectPageCount()"
+                    label="Projects"
+                  />
+                }
+              </div>
+            }
+            @case ('open-trend') {
+              <!-- What is open over the chosen range. -->
+              <div
+                class="card flex h-full min-w-0 flex-col"
+                [class.opacity-60]="overview.isLoading()"
+              >
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2>Open over time</h2>
+                  <div
+                    class="inline-flex rounded-md border border-line p-0.5"
+                    role="group"
+                    aria-label="What to chart"
+                  >
+                    @for (t of v.tiles; track t.key) {
+                      <button
+                        type="button"
+                        class="cursor-pointer rounded px-2 py-0.5 text-[0.8125rem] font-medium"
+                        [class]="
+                          t.key === trendOf()
+                            ? 'bg-surface-muted text-fg'
+                            : 'text-fg-muted hover:text-fg'
+                        "
+                        [attr.aria-pressed]="t.key === trendOf()"
+                        (click)="trendOf.set(t.key)"
+                      >
+                        {{ t.short }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+                  <app-line-chart
+                    [height]="chartHeight(panel)"
+                    [data]="v.openTrend[trendOf()]"
+                    [label]="'Open ' + trendLabel() + ' on main branches over time'"
+                    [valueLabel]="'open ' + trendLabel()"
+                    categoryLabel="Day"
+                  />
+                </div>
+              </div>
+            }
+            @case ('scans') {
+              <!-- How many scans ran over the chosen range, and how they went. -->
+              <div
+                class="card flex h-full min-w-0 flex-col"
+                [class.opacity-60]="overview.isLoading()"
+              >
+                <h2>Scans per day</h2>
+                <p class="mb-3 text-[0.8125rem] text-fg-muted">
+                  <span class="font-semibold text-fg">{{ format(v.scans) }} scans</span> in
+                  {{ v.overview.days }} days
+                  @if (v.scanPassRate !== undefined) {
+                    · {{ v.scanPassRate | percent }} passed the gate · {{ v.failedScans }} failed
+                  }
+                </p>
+                <div class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+                  <app-column-chart
+                    [series]="gateSeries"
+                    [data]="v.scansPerDay"
+                    label="Scans per day by quality gate"
+                    categoryLabel="Day"
+                    [height]="chartHeight(panel) - 30"
+                  />
+                </div>
+              </div>
+            }
+            @case ('recent') {
+              <!-- What happened last. -->
+              <div class="card flex h-full min-w-0 flex-col">
+                <h2 class="mb-2">Recent analyses</h2>
+                <div class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+                  @if (v.overview.recentAnalyses.length === 0) {
+                    <p class="message">No analyses yet.</p>
+                  } @else {
+                    <ul class="flex flex-col divide-y divide-line" aria-label="Recent analyses">
+                      @for (r of v.overview.recentAnalyses; track r.analysis.id) {
+                        <li class="flex items-start justify-between gap-3 py-2.5">
+                          <div class="min-w-0">
+                            <a
+                              class="break-words"
+                              [routerLink]="['/projects', r.projectId, 'analyses', r.analysis.id]"
+                              >{{ r.projectName }}</a
+                            >
+                            <p class="sub break-words">
+                              {{ r.analysis.branchName }} ·
+                              <code>{{ r.analysis.commitSha | shortSha }}</code> ·
+                              {{ r.analysis.createdAt | when }}
+                            </p>
+                          </div>
+                          <div class="flex shrink-0 flex-col items-end gap-0.5">
+                            <app-gate-badge
+                              [status]="r.analysis.gate"
+                              [reason]="r.analysis.gateReason"
+                            />
+                            <span class="sub tabular-nums"
+                              >{{ r.analysis.codeNewIssues }} new
+                              @if ((r.analysis.codeSmellNewIssues ?? 0) > 0) {
+                                · {{ r.analysis.codeSmellNewIssues }} code smells
+                              }
+                              @if ((r.analysis.hotspotNewIssues ?? 0) > 0) {
+                                · {{ r.analysis.hotspotNewIssues }} hotspots
+                              }
+                              @if (r.analysis.advisoryNewIssues > 0) {
+                                · {{ r.analysis.advisoryNewIssues }} advisories
+                              }
+                            </span>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </div>
+              </div>
+            }
+            @case ('feed') {
+              <!-- The newest advisories: all of them, or those open on the main branches. -->
+              <div class="card flex h-full min-w-0 flex-col">
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h2>Vulnerability feed</h2>
+                  <div
+                    class="inline-flex rounded-md border border-line p-0.5"
+                    role="group"
+                    aria-label="Vulnerability feed scope"
+                  >
+                    @for (option of feedScopes; track option.scope) {
+                      <button
+                        type="button"
+                        class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
+                        [class]="
+                          option.scope === feedScope()
+                            ? 'bg-surface-muted text-fg'
+                            : 'text-fg-muted hover:text-fg'
+                        "
+                        [attr.aria-pressed]="option.scope === feedScope()"
+                        (click)="selectFeedScope(option.scope)"
+                      >
+                        {{ option.label }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+                  @if (feed.error()) {
+                    <app-load-error (retry)="feed.reload()"
+                      >Could not load the vulnerability feed.</app-load-error
+                    >
+                  } @else if (feedView(); as page) {
+                    @if (page.total === 0) {
+                      <p class="message">
+                        @if (feedScope() === 'all') {
+                          No advisories have been synced yet.
                         } @else {
-                          {{ a.createdAt | when }} · <code>{{ a.commitSha | shortSha }}</code>
+                          No dependency vulnerabilities are open on your main branches.
                         }
                       </p>
                     } @else {
-                      <p class="sub">No main-branch analysis yet</p>
-                    }
-                  </div>
-                  @if (row.analysis; as a) {
-                    @for (m of row.metrics; track m.id) {
-                      <div role="cell" class="min-w-0">
-                        <a
-                          class="flex min-w-0 flex-col gap-1 text-fg no-underline hover:no-underline"
-                          [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
-                          [queryParams]="{ tab: m.tab, blocking: row.failed ? false : null }"
+                      <div [appPageSlide]="page.page">
+                        <ul
+                          class="flex flex-col divide-y divide-line"
+                          aria-label="Vulnerability feed"
+                          [class.opacity-60]="feed.isLoading()"
                         >
-                          <span class="text-xs text-fg-muted lg:sr-only">{{ m.label }}</span>
-                          <span class="flex items-baseline gap-1.5">
-                            <span
-                              class="text-lg leading-tight font-semibold tabular-nums"
-                              [class.text-fg-muted]="m.open === 0"
-                              >{{ format(m.open) }}</span
-                            >
-                            @if (m.newCount > 0) {
-                              <span class="text-xs font-medium text-danger tabular-nums"
-                                >+{{ m.newCount }} new</span
-                              >
-                            }
-                          </span>
-                          <app-segmented-bar
-                            class="w-full max-w-28"
-                            variant="thin"
-                            [parts]="m.parts"
-                            [label]="m.label + ' of ' + row.project.name + ' by severity'"
-                          />
-                        </a>
+                          @for (item of page.items; track item.advisoryId) {
+                            <li class="flex items-start justify-between gap-3 py-2.5">
+                              <div class="min-w-0">
+                                @if (item.helpUri) {
+                                  <a
+                                    class="font-medium break-words"
+                                    [href]="item.helpUri"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    >{{ item.advisoryId }}</a
+                                  >
+                                } @else {
+                                  <span class="font-medium break-words">{{ item.advisoryId }}</span>
+                                }
+                                @if (item.summary) {
+                                  <p class="break-words">{{ item.summary }}</p>
+                                }
+                                @for (a of item.affected; track a.findingId) {
+                                  <p class="sub break-words">
+                                    <a [routerLink]="['/projects', a.projectId]">{{
+                                      a.projectName
+                                    }}</a>
+                                    ·
+                                    <a
+                                      [routerLink]="[
+                                        '/projects',
+                                        a.projectId,
+                                        'analyses',
+                                        a.analysisId,
+                                        'findings',
+                                        a.findingId,
+                                      ]"
+                                      >{{ a.message }}</a
+                                    >
+                                    @if (a.isNew) {
+                                      · new
+                                    }
+                                  </p>
+                                } @empty {
+                                  <p class="sub">Does not affect your projects.</p>
+                                }
+                              </div>
+                              <div class="flex shrink-0 flex-col items-end gap-0.5">
+                                <app-severity-badge [severity]="item.severity" />
+                                @if (item.published) {
+                                  <span class="sub">{{ item.published | when }}</span>
+                                }
+                              </div>
+                            </li>
+                          }
+                        </ul>
                       </div>
                     }
-                    <div role="cell" class="min-w-0">
-                      <a
-                        class="flex min-w-0 flex-col text-fg no-underline hover:no-underline"
-                        [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
-                        [queryParams]="{ tab: 'coverage' }"
-                      >
-                        <span class="text-xs text-fg-muted lg:sr-only">Coverage</span>
-                        <span
-                          class="text-lg leading-tight font-semibold tabular-nums"
-                          [class.text-fg-muted]="a.coverage?.linePercent == null"
-                          >{{ a.coverage?.linePercent | coveragePercent }}</span
-                        >
-                        <span class="text-xs text-fg-muted">
-                          @if (a.coverage?.newLinePercent != null) {
-                            {{ a.coverage?.newLinePercent | coveragePercent }} of new code
-                          } @else if (a.coverage?.linePercent == null) {
-                            not reported
-                          }
-                        </span>
-                      </a>
-                    </div>
+                  } @else {
+                    <app-skeleton />
                   }
                 </div>
-              }
-            </div>
-          </div>
-        </div>
-        @if (pagedProjects().length === 0) {
-          <p class="message py-8 text-center">
-            Every project is hidden. Pick the projects to show with the selector above.
-          </p>
-        }
-        @if (projectPageCount() > 1) {
-          <app-dot-pager
-            class="mt-3"
-            [(page)]="projectPage"
-            [count]="projectPageCount()"
-            label="Projects"
-          />
-        }
-      </div>
-
-      <!-- How things evolve over the chosen range. -->
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2>Trends</h2>
-          <div
-            class="inline-flex rounded-md border border-line p-0.5"
-            role="group"
-            aria-label="Trend range"
-          >
-            @for (d of ranges; track d) {
-              <button
-                type="button"
-                class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
-                [class]="d === days() ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'"
-                [attr.aria-pressed]="d === days()"
-                (click)="selectRange(d)"
-              >
-                {{ d }} days
-              </button>
-            }
-          </div>
-        </div>
-        <div class="grid gap-4 lg:grid-cols-2" [class.opacity-60]="overview.isLoading()">
-          <div class="card min-w-0">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold">Open over time</h3>
-              <div
-                class="inline-flex rounded-md border border-line p-0.5"
-                role="group"
-                aria-label="What to chart"
-              >
-                @for (t of v.tiles; track t.key) {
-                  <button
-                    type="button"
-                    class="cursor-pointer rounded px-2 py-0.5 text-[0.8125rem] font-medium"
-                    [class]="
-                      t.key === trendOf()
-                        ? 'bg-surface-muted text-fg'
-                        : 'text-fg-muted hover:text-fg'
-                    "
-                    [attr.aria-pressed]="t.key === trendOf()"
-                    (click)="trendOf.set(t.key)"
-                  >
-                    {{ t.short }}
-                  </button>
+                @if (feedPageCount() > 1) {
+                  <app-dot-pager
+                    class="mt-3"
+                    [(page)]="feedPage"
+                    [count]="feedPageCount()"
+                    label="Vulnerability feed"
+                  />
                 }
               </div>
-            </div>
-            <app-line-chart
-              [data]="v.openTrend[trendOf()]"
-              [label]="'Open ' + trendLabel() + ' on main branches over time'"
-              [valueLabel]="'open ' + trendLabel()"
-              categoryLabel="Day"
-            />
-          </div>
-          <div class="card min-w-0">
-            <h3 class="font-semibold">Scans per day</h3>
-            <p class="mb-3 text-[0.8125rem] text-fg-muted">
-              <span class="font-semibold text-fg">{{ format(v.scans) }} scans</span> in
-              {{ v.overview.days }} days
-              @if (v.scanPassRate !== undefined) {
-                · {{ v.scanPassRate | percent }} passed the gate · {{ v.failedScans }} failed
-              }
-            </p>
-            <app-column-chart
-              [series]="gateSeries"
-              [data]="v.scansPerDay"
-              label="Scans per day by quality gate"
-              categoryLabel="Day"
-              [height]="180"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- What happened last. -->
-      <div class="grid gap-6 xl:grid-cols-2">
-        <div class="min-w-0">
-          <h2 class="mb-2">Recent analyses</h2>
-          @if (v.overview.recentAnalyses.length === 0) {
-            <p class="message">No analyses yet.</p>
-          } @else {
-            <ul
-              class="flex flex-col divide-y divide-line border-y border-line"
-              aria-label="Recent analyses"
-            >
-              @for (r of v.overview.recentAnalyses; track r.analysis.id) {
-                <li class="flex items-start justify-between gap-3 py-2.5">
-                  <div class="min-w-0">
-                    <a
-                      class="break-words"
-                      [routerLink]="['/projects', r.projectId, 'analyses', r.analysis.id]"
-                      >{{ r.projectName }}</a
-                    >
-                    <p class="sub break-words">
-                      {{ r.analysis.branchName }} ·
-                      <code>{{ r.analysis.commitSha | shortSha }}</code> ·
-                      {{ r.analysis.createdAt | when }}
-                    </p>
-                  </div>
-                  <div class="flex shrink-0 flex-col items-end gap-0.5">
-                    <app-gate-badge [status]="r.analysis.gate" [reason]="r.analysis.gateReason" />
-                    <span class="sub tabular-nums"
-                      >{{ r.analysis.codeNewIssues }} new
-                      @if ((r.analysis.codeSmellNewIssues ?? 0) > 0) {
-                        · {{ r.analysis.codeSmellNewIssues }} code smells
-                      }
-                      @if ((r.analysis.hotspotNewIssues ?? 0) > 0) {
-                        · {{ r.analysis.hotspotNewIssues }} hotspots
-                      }
-                      @if (r.analysis.advisoryNewIssues > 0) {
-                        · {{ r.analysis.advisoryNewIssues }} advisories
-                      }
-                    </span>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-        <!-- The newest advisories: all of them, or those open on the main branches. -->
-        <div class="min-w-0">
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2>Vulnerability feed</h2>
-            <div
-              class="inline-flex rounded-md border border-line p-0.5"
-              role="group"
-              aria-label="Vulnerability feed scope"
-            >
-              @for (option of feedScopes; track option.scope) {
-                <button
-                  type="button"
-                  class="cursor-pointer rounded px-2.5 py-1 text-sm font-medium transition-colors"
-                  [class]="
-                    option.scope === feedScope()
-                      ? 'bg-surface-muted text-fg'
-                      : 'text-fg-muted hover:text-fg'
-                  "
-                  [attr.aria-pressed]="option.scope === feedScope()"
-                  (click)="selectFeedScope(option.scope)"
-                >
-                  {{ option.label }}
-                </button>
-              }
-            </div>
-          </div>
-          @if (feed.error()) {
-            <app-load-error (retry)="feed.reload()"
-              >Could not load the vulnerability feed.</app-load-error
-            >
-          } @else if (feedView(); as page) {
-            @if (page.total === 0) {
-              <p class="message">
-                @if (feedScope() === 'all') {
-                  No advisories have been synced yet.
-                } @else {
-                  No dependency vulnerabilities are open on your main branches.
-                }
-              </p>
-            } @else {
-              <div [appPageSlide]="page.page">
-                <ul
-                  class="flex flex-col divide-y divide-line border-y border-line"
-                  aria-label="Vulnerability feed"
-                  [class.opacity-60]="feed.isLoading()"
-                >
-                  @for (item of page.items; track item.advisoryId) {
-                    <li class="flex items-start justify-between gap-3 py-2.5">
-                      <div class="min-w-0">
-                        @if (item.helpUri) {
-                          <a
-                            class="font-medium break-words"
-                            [href]="item.helpUri"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            >{{ item.advisoryId }}</a
-                          >
-                        } @else {
-                          <span class="font-medium break-words">{{ item.advisoryId }}</span>
-                        }
-                        @if (item.summary) {
-                          <p class="break-words">{{ item.summary }}</p>
-                        }
-                        @for (a of item.affected; track a.findingId) {
-                          <p class="sub break-words">
-                            <a [routerLink]="['/projects', a.projectId]">{{ a.projectName }}</a>
-                            ·
-                            <a
-                              [routerLink]="[
-                                '/projects',
-                                a.projectId,
-                                'analyses',
-                                a.analysisId,
-                                'findings',
-                                a.findingId,
-                              ]"
-                              >{{ a.message }}</a
-                            >
-                            @if (a.isNew) {
-                              · new
-                            }
-                          </p>
-                        } @empty {
-                          <p class="sub">Does not affect your projects.</p>
-                        }
-                      </div>
-                      <div class="flex shrink-0 flex-col items-end gap-0.5">
-                        <app-severity-badge [severity]="item.severity" />
-                        @if (item.published) {
-                          <span class="sub">{{ item.published | when }}</span>
-                        }
-                      </div>
-                    </li>
-                  }
-                </ul>
-              </div>
             }
-          } @else {
-            <app-skeleton />
           }
-          @if (feedPageCount() > 1) {
-            <app-dot-pager
-              class="mt-3"
-              [(page)]="feedPage"
-              [count]="feedPageCount()"
-              label="Vulnerability feed"
-            />
-          }
-        </div>
-      </div>
+        </ng-template>
+      </app-panel-grid>
     }
   } @else {
     <app-skeleton />

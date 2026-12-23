@@ -18,8 +18,24 @@ export interface CurrentUser {
 
 /** The user's overview page (`OverviewPreferences` in the API). */
 export interface OverviewPreferences {
-  /** Ids of the projects hidden from the "open issues by project" chart; new projects show. */
+  /** Ids of the projects hidden from the projects table; new projects show. */
   readonly hiddenProjects: readonly string[];
+  /** Where the panels are (ADR 0080); empty for the default layout. */
+  readonly layout: readonly OverviewPanelLayout[];
+}
+
+/** One panel of the user's overview (`OverviewPanel` in the API), on a grid of six units across. */
+export interface OverviewPanelLayout {
+  readonly id: string;
+  /** Column, in units from 0. */
+  readonly x: number;
+  /** Row, from 0. */
+  readonly y: number;
+  /** Width in units. */
+  readonly w: number;
+  /** Height in rows. */
+  readonly h: number;
+  readonly hidden: boolean;
 }
 
 /** Push notifications the user wants (`NotificationPreferences` in the API). */

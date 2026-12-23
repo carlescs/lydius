@@ -1,5 +1,5 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
-import { formatDate, DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -22,13 +22,7 @@ import { InfiniteScrollFooterComponent } from '../../../../components/virtual-sc
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { AnalysisSummary, hasBlockingIssues, SEVERITIES } from '../../../../models/analysis.model';
-import {
-  BarPart,
-  ColumnDatum,
-  LineDatum,
-  SEVERITY_SERIES,
-  severityParts,
-} from '../../../../models/chart.model';
+import { BarPart, SEVERITY_SERIES, severityParts } from '../../../../models/chart.model';
 import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';

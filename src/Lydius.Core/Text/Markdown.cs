@@ -45,7 +45,7 @@ public static class Markdown
         '<' => "&lt;",
         '>' => "&gt;",
         '&' => "&amp;",
-        '@' => "@​", // breaks @-mentions and team mentions
+        '@' => "@\u200b", // breaks @-mentions and team mentions
         _ => null,
     };
 
