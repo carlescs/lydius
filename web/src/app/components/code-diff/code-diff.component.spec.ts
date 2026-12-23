@@ -37,7 +37,7 @@ describe('CodeDiffComponent', () => {
       fileName: 'src/Hashing.cs',
     });
 
-    expect(diffEditors.length).toBe(1);
+    expect(diffEditors).toHaveLength(1);
     const [diff] = diffEditors;
     expect(diff.original.value).toBe('MD5.HashData(b);');
     expect(diff.modified.value).toBe('SHA256.HashData(b);');
@@ -73,7 +73,7 @@ describe('CodeDiffComponent', () => {
     fixture.componentRef.setInput('highlight', null);
     await fixture.whenStable();
 
-    expect(diffEditors.length).toBe(1);
+    expect(diffEditors).toHaveLength(1);
     expect(diffEditors[0].modified.value).toBe('c');
   });
 
@@ -83,7 +83,7 @@ describe('CodeDiffComponent', () => {
       { fail: true },
     );
 
-    expect(diffEditors.length).toBe(0);
+    expect(diffEditors).toHaveLength(0);
     const fallback = element.querySelector('[data-testid="diff-fallback"]');
     expect(fallback?.textContent).toContain('before()');
     expect(fallback?.textContent).toContain('after()');

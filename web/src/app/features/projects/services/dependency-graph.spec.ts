@@ -62,7 +62,7 @@ describe('dependency graph', () => {
 
   it('builds diagram nodes and directed links for all packages and filtered subgraphs', () => {
     const all = buildDiagramData(items, { vulnerableOnly: false });
-    expect(all.nodes.length).toBe(7);
+    expect(all.nodes).toHaveLength(7);
     expect(all.links.map((l) => l.id)).toEqual(['1->2', '6->5', '5->6', '4->3']);
     expect(all.byId.get(1)?.worstBelow).toBe('Critical');
     expect(all.byId.get(2)?.parentIds).toEqual([1]);

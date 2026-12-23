@@ -29,7 +29,7 @@ describe('ColumnChartComponent', () => {
   });
 
   it('stacks one mark per non-zero value, with a legend and axis ticks', () => {
-    expect(element.querySelectorAll('svg path').length).toBe(3);
+    expect(element.querySelectorAll('svg path')).toHaveLength(3);
     expect([...element.querySelectorAll('ul li')].map((li) => li.textContent?.trim())).toEqual([
       'Failed',
       'Passed',

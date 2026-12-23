@@ -80,7 +80,7 @@ public sealed class UndisposedLocalRule : ICSharpRule
     private static bool NeverDisposed(ILocalSymbol local, LocalDeclarationStatementSyntax declaration, SemanticModel model, CancellationToken ct)
     {
         var function = AsyncCode.EnclosingFunction(declaration);
-        var scope = (SyntaxNode?)function ?? declaration.Parent!;
+        var scope = function ?? declaration.Parent!;
         foreach (var reference in scope.DescendantNodes().OfType<IdentifierNameSyntax>())
         {
             if (reference.Identifier.ValueText != local.Name

@@ -68,7 +68,7 @@ describe('UsersPageComponent', () => {
     const [self, other] = rows();
 
     expect(self.textContent).toContain('(you)');
-    expect(self.querySelectorAll('button').length).toBe(0);
+    expect(self.querySelectorAll('button')).toHaveLength(0);
     expect(other.textContent).toContain('Never');
     expect(button(other, 'Make admin')).toBeTruthy();
   });

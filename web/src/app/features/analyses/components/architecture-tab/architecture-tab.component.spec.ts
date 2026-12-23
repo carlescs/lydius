@@ -178,7 +178,7 @@ describe('ArchitectureTabComponent', () => {
     expect(el.textContent).toContain('cycle 1');
     expect(el.textContent).toContain('Ce up to 2, LCOM4 up to 1');
     // Ce 3 is over 2 and LCOM4 2 is over 1.
-    expect(el.querySelectorAll('td span[style*="--color-chart-over"]').length).toBe(2);
+    expect(el.querySelectorAll('td span[style*="--color-chart-over"]')).toHaveLength(2);
 
     const show = [...el.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('2 modules · show'),

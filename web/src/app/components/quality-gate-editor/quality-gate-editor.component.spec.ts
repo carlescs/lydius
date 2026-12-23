@@ -23,7 +23,7 @@ describe('QualityGateEditorComponent', () => {
   });
 
   it('renders existing conditions and allows adding, editing, and removing them', async () => {
-    expect(element.querySelectorAll('li[data-condition-index]').length).toBe(1);
+    expect(element.querySelectorAll('li[data-condition-index]')).toHaveLength(1);
 
     const addButton = [...element.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Add condition'),
@@ -31,7 +31,7 @@ describe('QualityGateEditorComponent', () => {
     addButton.click();
     await fixture.whenStable();
 
-    expect(element.querySelectorAll('li[data-condition-index]').length).toBe(2);
+    expect(element.querySelectorAll('li[data-condition-index]')).toHaveLength(2);
     expect(fixture.componentInstance.policy().conditions[1]).toEqual({
       category: 'Code',
       scope: 'New',
@@ -53,7 +53,7 @@ describe('QualityGateEditorComponent', () => {
     removeButtons[0].click();
     await fixture.whenStable();
 
-    expect(element.querySelectorAll('li[data-condition-index]').length).toBe(1);
+    expect(element.querySelectorAll('li[data-condition-index]')).toHaveLength(1);
 
     element.querySelector<HTMLButtonElement>('button[aria-label="Remove condition"]')!.click();
     await fixture.whenStable();

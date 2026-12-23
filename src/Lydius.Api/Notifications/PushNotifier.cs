@@ -30,7 +30,7 @@ internal sealed class PushNotifier(LydiusDbContext db, WebPushKeys keys, WebPush
                 a.TargetBranch,
                 Branch = a.Branch!.Name,
                 a.Branch.IsMain,
-                ProjectId = a.Branch.ProjectId,
+                a.Branch.ProjectId,
                 Project = a.Branch.Project!.Name,
             })
             .SingleOrDefaultAsync(ct);
@@ -79,7 +79,7 @@ internal sealed class PushNotifier(LydiusDbContext db, WebPushKeys keys, WebPush
                 a.GateStatus,
                 a.GateReason,
                 Branch = a.Branch!.Name,
-                ProjectId = a.Branch.ProjectId,
+                a.Branch.ProjectId,
                 Project = a.Branch.Project!.Name,
             })
             .SingleOrDefaultAsync(ct);

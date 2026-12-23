@@ -160,7 +160,7 @@ describe('ComplexityBreakdownComponent', () => {
     expect(tooltip.textContent).toContain('Sum: 0');
 
     const rows = [...element.querySelectorAll('details table tbody tr')];
-    expect(rows.length).toBe(4);
+    expect(rows).toHaveLength(4);
     expect(rows[0].textContent).not.toContain('Base path');
     expect(rows[2].textContent).toContain('+3');
     expect(rows[2].textContent).toContain('6');

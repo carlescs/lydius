@@ -42,7 +42,7 @@ describe('AppearanceCardComponent', () => {
     TestBed.tick();
 
     expect(pressed('Dark')).toBe(true);
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
   });
 
   it('says so when the theme cannot be saved, and keeps the old one', async () => {

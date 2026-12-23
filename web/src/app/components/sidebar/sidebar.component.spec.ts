@@ -265,7 +265,7 @@ describe('SidebarComponent', () => {
 
     it('keeps the closed drawer out of reach', () => {
       expect(aside().hasAttribute('inert')).toBe(true);
-      expect(aside().hasAttribute('data-open')).toBe(false);
+      expect('open' in aside().dataset).toBe(false);
     });
 
     it('opens the drawer and closes it with Escape', async () => {
@@ -273,13 +273,13 @@ describe('SidebarComponent', () => {
       sidebar.toggleOpen();
       await fixture.whenStable();
 
-      expect(aside().hasAttribute('data-open')).toBe(true);
+      expect('open' in aside().dataset).toBe(true);
       expect(aside().hasAttribute('inert')).toBe(false);
       expect(aside().getAttribute('role')).toBe('dialog');
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await fixture.whenStable();
-      expect(aside().hasAttribute('data-open')).toBe(false);
+      expect('open' in aside().dataset).toBe(false);
     });
 
     it('closes the drawer from the backdrop and after navigating', async () => {
@@ -288,13 +288,13 @@ describe('SidebarComponent', () => {
       await fixture.whenStable();
       element.querySelector<HTMLElement>('[aria-hidden="true"].fixed')!.click();
       await fixture.whenStable();
-      expect(aside().hasAttribute('data-open')).toBe(false);
+      expect('open' in aside().dataset).toBe(false);
 
       sidebar.toggleOpen();
       await fixture.whenStable();
       await TestBed.inject(Router).navigateByUrl('/projects');
       await fixture.whenStable();
-      expect(aside().hasAttribute('data-open')).toBe(false);
+      expect('open' in aside().dataset).toBe(false);
     });
   });
 
@@ -306,7 +306,7 @@ describe('SidebarComponent', () => {
       button('Collapse sidebar').click();
       await fixture.whenStable();
 
-      expect(aside().hasAttribute('data-compact')).toBe(true);
+      expect('compact' in aside().dataset).toBe(true);
       const projects = element.querySelector<HTMLAnchorElement>('a[href="/projects"]')!;
       expect(projects.getAttribute('title')).toBe('Projects');
       expect(projects.querySelector('span')!.classList).toContain('opacity-0');
@@ -314,7 +314,7 @@ describe('SidebarComponent', () => {
 
       button('Expand sidebar').click();
       await fixture.whenStable();
-      expect(aside().hasAttribute('data-compact')).toBe(false);
+      expect('compact' in aside().dataset).toBe(false);
       expect(localStorage.getItem('lydius.sidebar.collapsed')).toBe('false');
     });
   });

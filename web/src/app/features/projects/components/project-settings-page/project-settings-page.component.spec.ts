@@ -83,7 +83,7 @@ describe('ProjectSettingsPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('app-project-settings')).toBeNull();
-    expect(element.querySelectorAll('app-project-rules select[data-rule]').length).toBe(6);
+    expect(element.querySelectorAll('app-project-rules select[data-rule]')).toHaveLength(6);
     expect(TestBed.inject(Title).getTitle()).toBe('Rules · alpha · Lydius');
   });
 

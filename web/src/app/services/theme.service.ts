@@ -51,7 +51,9 @@ export class ThemeService {
     }
 
     effect(() => writeStored(this.theme()));
-    effect(() => this.root.setAttribute('data-theme', this.scheme()));
+    effect(() => {
+      this.root.dataset['theme'] = this.scheme();
+    });
   }
 
   /** Shows `theme` at once and saves it for the signed-in user; goes back if saving fails. */

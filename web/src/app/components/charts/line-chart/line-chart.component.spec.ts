@@ -42,7 +42,7 @@ describe('LineChartComponent', () => {
       'Tuesday',
       '9 open issues',
     ]);
-    expect(element.querySelectorAll('svg circle').length).toBe(2);
+    expect(element.querySelectorAll('svg circle')).toHaveLength(2);
   });
 
   it('lists every value in the table view', () => {

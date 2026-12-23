@@ -236,7 +236,7 @@ describe('FindingPageComponent', () => {
   it('shows the affected code with the finding lines highlighted', async () => {
     await render();
 
-    expect(editors.length).toBe(1);
+    expect(editors).toHaveLength(1);
     expect(editors[0].value).toBe(detail.snippet!.text);
     expect(editors[0].language).toBe('csharp');
     expect((editors[0].options['lineNumbers'] as (n: number) => string)(1)).toBe('8');
@@ -248,7 +248,7 @@ describe('FindingPageComponent', () => {
   it('explains why there is no code', async () => {
     const withoutCode = await render({ ...detail, snippet: null });
     expect(withoutCode.textContent).toContain('did not upload code');
-    expect(editors.length).toBe(0);
+    expect(editors).toHaveLength(0);
   });
 
   it('shows the graphical complexity breakdown and full method when complexity is present', async () => {
@@ -280,7 +280,7 @@ describe('FindingPageComponent', () => {
     expect(element.querySelector('[data-testid="complexity-breakdown"]')).toBeTruthy();
     expect(element.textContent).toContain('Full method');
     expect(element.textContent).toContain('Lines 10–17');
-    expect(editors.length).toBe(1);
+    expect(editors).toHaveLength(1);
 
     const badges = editors[0].decorations.filter((d) => d.options['after']);
     expect(badges.map((b) => (b.options['after'] as { content: string }).content)).toEqual([
@@ -428,7 +428,7 @@ describe('FindingPageComponent', () => {
     expect(items[1].textContent).not.toContain('(direct dependency)');
     expect(items[2].textContent).toContain('(project)');
     expect(element.textContent).not.toContain('Affected code');
-    expect(editors.length).toBe(0);
+    expect(editors).toHaveLength(0);
   });
 
   it('explains a vulnerable dependency without paths', async () => {

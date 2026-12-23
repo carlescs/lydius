@@ -68,7 +68,7 @@ describe('ProjectBranchRetentionComponent', () => {
     const days = element.querySelectorAll<HTMLInputElement>(
       'input[aria-label="Days without an analysis"]',
     );
-    expect(days.length).toBe(2);
+    expect(days).toHaveLength(2);
     days[0].value = '3';
     days[0].dispatchEvent(new Event('input'));
     await fixture.whenStable();

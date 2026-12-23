@@ -10,6 +10,6 @@ describe('SkeletonComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Loading…');
-    expect(element.querySelectorAll('.divide-y > div').length).toBe(4);
+    expect(element.querySelectorAll('.divide-y > div')).toHaveLength(4);
   });
 });

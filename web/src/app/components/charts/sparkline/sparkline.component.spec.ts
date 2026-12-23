@@ -15,7 +15,7 @@ describe('SparklineComponent', () => {
 
     const svg = element.querySelector('svg[role="img"]');
     expect(svg?.getAttribute('aria-label')).toBe('Open issues over last 4 analyses');
-    expect(element.querySelectorAll('path').length).toBe(2);
+    expect(element.querySelectorAll('path')).toHaveLength(2);
     expect(element.querySelector('circle')).toBeTruthy();
   });
 
@@ -30,7 +30,7 @@ describe('SparklineComponent', () => {
   it('draws only the endpoint dot for a single value', async () => {
     const element = await render([4]);
 
-    expect(element.querySelectorAll('path').length).toBe(0);
+    expect(element.querySelectorAll('path')).toHaveLength(0);
     expect(element.querySelector('circle')).toBeTruthy();
   });
 });

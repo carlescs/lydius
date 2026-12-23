@@ -50,8 +50,8 @@ describe('DependencyGraphComponent', () => {
 
     const nodes = element(fixture).querySelectorAll('g.graph-node');
     const links = element(fixture).querySelectorAll('line.graph-link');
-    expect(nodes.length).toBe(3);
-    expect(links.length).toBe(1);
+    expect(nodes).toHaveLength(3);
+    expect(links).toHaveLength(1);
     expect(element(fixture).querySelector('svg[role="img"]')?.getAttribute('aria-label')).toContain(
       '3 packages and 1 dependency relationships, 1 with advisories',
     );
@@ -62,8 +62,8 @@ describe('DependencyGraphComponent', () => {
 
   it('filters from page inputs and shows an empty message when nothing matches', () => {
     const fixture = render({ vulnerableOnly: true });
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(2);
-    expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(1);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(2);
+    expect(element(fixture).querySelectorAll('line.graph-link')).toHaveLength(1);
 
     fixture.componentRef.setInput('filter', { query: 'missing', vulnerableOnly: false });
     fixture.detectChanges();
@@ -77,12 +77,12 @@ describe('DependencyGraphComponent', () => {
     fixture.detectChanges();
 
     // All 3 nodes stay visible; only minimist is marked as a search match.
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(3);
-    expect(findNode(fixture, 'minimist')?.getAttribute('data-search-match')).toBe('true');
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(3);
+    expect(findNode(fixture, 'minimist')?.dataset['searchMatch']).toBe('true');
     expect(findNode(fixture, 'minimist')?.style.opacity).toBe('1');
-    expect(findNode(fixture, 'lodash')?.getAttribute('data-search-match')).toBeNull();
+    expect(findNode(fixture, 'lodash')?.dataset['searchMatch']).toBeUndefined();
     expect(findNode(fixture, 'lodash')?.style.opacity).toBe('0.22');
-    expect(fixture.componentInstance.searchMatches().length).toBe(1);
+    expect(fixture.componentInstance.searchMatches()).toHaveLength(1);
 
     // Stepping to next match selects and opens the inspector for minimist.
     fixture.componentInstance.stepMatch(1);
@@ -94,7 +94,7 @@ describe('DependencyGraphComponent', () => {
     // Clearing the search removes search highlights while preserving selection; closing details restores full opacity.
     fixture.componentRef.setInput('searchQuery', '');
     fixture.detectChanges();
-    expect(findNode(fixture, 'minimist')?.getAttribute('data-search-match')).toBeNull();
+    expect(findNode(fixture, 'minimist')?.dataset['searchMatch']).toBeUndefined();
     expect(findNode(fixture, 'lodash')?.style.opacity).toBe('0.18');
 
     element(fixture)
@@ -114,18 +114,18 @@ describe('DependencyGraphComponent', () => {
     fixture.detectChanges();
 
     // Filter without dependencies: only mkdirp is shown.
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(1);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(1);
     expect(findNode(fixture, 'mkdirp')).toBeDefined();
     expect(findNode(fixture, 'minimist')).toBeUndefined();
-    expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(0);
+    expect(element(fixture).querySelectorAll('line.graph-link')).toHaveLength(0);
 
     // Enable Dependencies: mkdirp and its outgoing dependency minimist are shown.
     fixture.componentRef.setInput('includeDependencies', true);
     fixture.detectChanges();
-    expect(element(fixture).querySelectorAll('g.graph-node').length).toBe(2);
-    expect(findNode(fixture, 'mkdirp')?.getAttribute('data-search-match')).toBe('true');
-    expect(findNode(fixture, 'minimist')?.getAttribute('data-search-match')).toBeNull();
-    expect(element(fixture).querySelectorAll('line.graph-link').length).toBe(1);
+    expect(element(fixture).querySelectorAll('g.graph-node')).toHaveLength(2);
+    expect(findNode(fixture, 'mkdirp')?.dataset['searchMatch']).toBe('true');
+    expect(findNode(fixture, 'minimist')?.dataset['searchMatch']).toBeUndefined();
+    expect(element(fixture).querySelectorAll('line.graph-link')).toHaveLength(1);
 
     // Searching a non-existent name in Filter mode keeps the canvas empty overlay visible and offers recovery.
     fixture.componentRef.setInput('searchQuery', 'nonexistent');

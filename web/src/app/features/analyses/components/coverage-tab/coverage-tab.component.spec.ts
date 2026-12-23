@@ -70,7 +70,7 @@ describe('CoverageTabComponent', () => {
     expect(stats).toContain('75%');
     expect(stats).toContain('6 of 10 changed lines covered');
     const rows = element.querySelectorAll('tbody tr');
-    expect(rows.length).toBe(2);
+    expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('src/Calc.cs');
     expect(rows[0].textContent).toContain('60%');
     expect(rows[0].textContent).toContain('3 / 4');
@@ -132,7 +132,7 @@ describe('CoverageTabComponent', () => {
     fixture.detectChanges();
 
     const rows = element.querySelectorAll('tbody tr');
-    expect(rows.length).toBe(2);
+    expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('a.cs');
     expect(rows[1].textContent).toContain('b.cs');
   });
@@ -185,7 +185,7 @@ describe('CoverageTabComponent', () => {
 
     toggle.click();
     await fixture.whenStable();
-    expect(element.querySelectorAll('tbody tr').length).toBe(2);
+    expect(element.querySelectorAll('tbody tr')).toHaveLength(2);
   });
 
   it('hides new-code columns when the scan could not tell what changed', async () => {
@@ -202,7 +202,7 @@ describe('CoverageTabComponent', () => {
     ).nativeElement as HTMLElement;
 
     expect(element.querySelector('input[type="checkbox"]')).toBeNull();
-    expect(element.querySelectorAll('thead th').length).toBe(4);
+    expect(element.querySelectorAll('thead th')).toHaveLength(4);
     expect(element.textContent).toContain('Not measured');
   });
 

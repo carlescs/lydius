@@ -47,7 +47,7 @@ export class SparklineComponent {
 
     const points = values.map((v, i) => ({ x: left + step * i, y: y(v) }));
     const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join('');
-    const area = `${line}L${points[points.length - 1].x},${bottom}L${points[0].x},${bottom}Z`;
-    return { points, line, area, end: points[points.length - 1] };
+    const area = `${line}L${points.at(-1)!.x},${bottom}L${points[0].x},${bottom}Z`;
+    return { points, line, area, end: points.at(-1)! };
   });
 }

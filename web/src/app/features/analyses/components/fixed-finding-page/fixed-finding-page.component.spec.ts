@@ -78,14 +78,14 @@ describe('FixedFindingPageComponent', () => {
     expect(element.querySelector('h1')?.textContent).toContain('csharp/weak-hash');
     expect(element.querySelector('h1')?.textContent).toContain('Fixed');
     expect(element.textContent).toContain('src/Hashing.cs:12');
-    expect(diffEditors.length).toBe(1);
+    expect(diffEditors).toHaveLength(1);
     const [diff] = diffEditors;
     expect(diff.original.value).toContain('MD5.HashData');
     expect(diff.modified.value).toContain('SHA256.HashData');
     expect((diff.original.options['lineNumbers'] as (n: number) => string)(1)).toBe('8');
     expect((diff.modified.options['lineNumbers'] as (n: number) => string)(1)).toBe('9');
     expect(diff.original.decorations.map((d) => d.range.startLineNumber)).toEqual([5]);
-    expect(editors.length).toBe(0);
+    expect(editors).toHaveLength(0);
   });
 
   it('links to the baseline finding and the fixing analysis', async () => {
@@ -103,8 +103,8 @@ describe('FixedFindingPageComponent', () => {
     expect(element.querySelector('[data-testid="file-removed"]')?.textContent).toContain(
       'deleted src/Hashing.cs',
     );
-    expect(diffEditors.length).toBe(0);
-    expect(editors.length).toBe(1);
+    expect(diffEditors).toHaveLength(0);
+    expect(editors).toHaveLength(1);
     expect(editors[0].value).toContain('MD5.HashData');
   });
 
@@ -112,8 +112,8 @@ describe('FixedFindingPageComponent', () => {
     const element = await render({ ...detail, after: null, fixUploaded: false });
 
     expect(element.querySelector('[data-testid="no-fix"]')?.textContent).toContain('--no-snippets');
-    expect(editors.length).toBe(1);
-    expect(diffEditors.length).toBe(0);
+    expect(editors).toHaveLength(1);
+    expect(diffEditors).toHaveLength(0);
   });
 
   it('explains that the code that replaced a secret is not uploaded', async () => {

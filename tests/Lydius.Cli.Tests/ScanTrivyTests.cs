@@ -85,7 +85,7 @@ public sealed class ScanTrivyTests : IDisposable
                         PkgName = v.Package,
                         InstalledVersion = "1.0",
                         FixedVersion = "1.1",
-                        Severity = v.Severity,
+                        v.Severity,
                         Title = $"{v.Package}: {v.Id}",
                     }),
                 },

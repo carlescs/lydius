@@ -61,7 +61,7 @@ describe('ProjectListPageComponent', () => {
     ]);
 
     const rows = element.querySelectorAll('tbody tr');
-    expect(rows.length).toBe(2);
+    expect(rows).toHaveLength(2);
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/projects/p1');
     expect(rows[0].textContent).toContain('Failed');
     expect(rows[0].textContent).toContain('0123456');
@@ -260,7 +260,7 @@ describe('ProjectListPageComponent', () => {
     const element = await render([]);
 
     const links = element.querySelectorAll('a[href="/settings/projects"]');
-    expect(links.length).toBe(2);
+    expect(links).toHaveLength(2);
     expect(links[0].textContent).toContain('Manage projects');
     expect(element.textContent).not.toContain('Add project');
   });

@@ -13,13 +13,13 @@ const SLIDE: KeyframeAnimationOptions = {
  */
 @Directive({ selector: '[appPageSlide]', host: { class: 'relative block' } })
 export class PageSlideDirective implements OnChanges {
-  readonly page = input.required<number>({ alias: 'appPageSlide' });
+  readonly appPageSlide = input.required<number>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private stop?: () => void;
 
   /** Runs before the list inside gets its new rows, so the old page can still be copied. */
-  ngOnChanges({ page }: SimpleChanges<PageSlideDirective>): void {
+  ngOnChanges({ appPageSlide: page }: SimpleChanges<PageSlideDirective>): void {
     if (!page || page.firstChange) return;
     this.stop?.();
     const list = this.host.firstElementChild as HTMLElement | null;

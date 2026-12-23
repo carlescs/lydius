@@ -112,7 +112,7 @@ describe('AnalysisPageComponent', () => {
       'dismissed',
     );
     const rows = element.querySelectorAll('app-findings-table tbody tr');
-    expect(rows.length).toBe(2);
+    expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('New');
     expect(rows[0].textContent).toContain('Critical');
     expect(rows[1].textContent).toContain('package-lock.json:12');
@@ -486,7 +486,7 @@ describe('AnalysisPageComponent', () => {
     expect(tabs[0].getAttribute('href')).toBe('/');
     expect(tabs[4].getAttribute('aria-current')).toBe('page');
     const rows = element.querySelectorAll('app-findings-table tbody tr');
-    expect(rows.length).toBe(1);
+    expect(rows).toHaveLength(1);
     expect(rows[0].textContent).not.toContain('New');
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
       '/projects/p1/analyses/a2/fixed/7',
@@ -622,7 +622,7 @@ describe('AnalysisPageComponent', () => {
     const element = (await render({ severity: 'Critical' })).nativeElement as HTMLElement;
 
     const panels = [...element.querySelectorAll('[data-testid="issue-type-panels"] section')];
-    expect(panels.length).toBe(4);
+    expect(panels).toHaveLength(4);
     const codeLinks = [...panels[0].querySelectorAll('a')].map((t) => t.getAttribute('href'));
     expect(codeLinks).toEqual([
       '/',
