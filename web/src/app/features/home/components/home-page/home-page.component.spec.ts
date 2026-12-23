@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { PagedResult } from '../../../../models/analysis.model';
 import { analysisSummary, currentUser } from '../../../../testing/fixtures';
 import { loadSession } from '../../../../testing/session';
 import { Overview, VulnerabilityFeedItem } from '../../models/overview.model';
@@ -127,14 +128,21 @@ describe('HomePageComponent', () => {
     const request = http.expectOne((r) => r.url === '/api/overview');
     expect(request.request.params.get('days')).toBe(days ?? '30');
     request.flush(response);
-    expectFeed('projects').flush(feed);
+    expectFeed('projects').flush(feedOf(feed));
     await fixture.whenStable();
     return fixture;
   }
 
-  function expectFeed(scope: string) {
+  const feedOf = (
+    items: VulnerabilityFeedItem[],
+    page = 1,
+    total = items.length,
+  ): PagedResult<VulnerabilityFeedItem> => ({ items, total, page, pageSize: 10 });
+
+  function expectFeed(scope: string, page = 1) {
     const request = http.expectOne((r) => r.url === '/api/vulnerabilities');
     expect(request.request.params.get('scope')).toBe(scope);
+    expect(request.request.params.get('page')).toBe(String(page));
     return request;
   }
 
@@ -331,7 +339,7 @@ describe('HomePageComponent', () => {
     feedButtons(element)[0].click();
     fixture.detectChanges();
     TestBed.tick();
-    expectFeed('all').flush(feed);
+    expectFeed('all').flush(feedOf(feed));
     await fixture.whenStable();
 
     expect(feedButtons(element).map((b) => b.getAttribute('aria-pressed'))).toEqual([
@@ -343,6 +351,99 @@ describe('HomePageComponent', () => {
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[1])).toContain('GHSA-other');
     expect(text(items[1])).toContain('Does not affect your projects.');
+  });
+
+  describe('with several pages of advisories', () => {
+    const advisories = Array.from({ length: 25 }, (_, i) => ({
+      ...feed[1],
+      advisoryId: `GHSA-${i + 1}`,
+    }));
+    const pageOf = (page: number, all = advisories) =>
+      feedOf(all.slice((page - 1) * 10, page * 10), page, all.length);
+    const ids = (element: HTMLElement) =>
+      [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')].map((li) =>
+        text(li.querySelector('.font-medium')),
+      );
+    const pager = (element: HTMLElement) =>
+      element.querySelector<HTMLElement>('[aria-label="Vulnerability feed pages"]');
+    const go = (fixture: ComponentFixture<HomePageComponent>, label: string) => {
+      pager(fixture.nativeElement)!
+        .querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+        .click();
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+
+    async function renderPages() {
+      const fixture = await render(overview);
+      feedButtons(fixture.nativeElement)[0].click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expectFeed('all').flush(pageOf(1));
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    it('pages through them, keeping the page shown while the next one loads', async () => {
+      const fixture = await renderPages();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(ids(element)).toHaveLength(10);
+
+      go(fixture, 'Next page');
+      const request = expectFeed('all', 2);
+      expect(ids(element)[0]).toBe('GHSA-1');
+      request.flush(pageOf(2));
+      await fixture.whenStable();
+      expect(ids(element)[0]).toBe('GHSA-11');
+
+      go(fixture, 'Page 3 of 3');
+      expectFeed('all', 3).flush(pageOf(3));
+      await fixture.whenStable();
+      expect(ids(element)).toHaveLength(5);
+    });
+
+    it('starts at the first page of another scope', async () => {
+      const fixture = await renderPages();
+      const element = fixture.nativeElement as HTMLElement;
+      go(fixture, 'Next page');
+      expectFeed('all', 2).flush(pageOf(2));
+      await fixture.whenStable();
+
+      feedButtons(element)[1].click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expectFeed('projects', 1).flush(feedOf([feed[0]]));
+      await fixture.whenStable();
+
+      expect(ids(element)).toEqual(['GHSA-new']);
+      expect(pager(element)).toBeNull();
+    });
+
+    it('keeps the pager when a page fails to load', async () => {
+      const fixture = await renderPages();
+      const element = fixture.nativeElement as HTMLElement;
+      go(fixture, 'Next page');
+      expectFeed('all', 2).flush(null, { status: 500, statusText: 'Server error' });
+      await fixture.whenStable();
+
+      expect(element.textContent).toContain('Could not load the vulnerability feed.');
+      go(fixture, 'Previous page');
+      expectFeed('all', 1).flush(pageOf(1));
+      await fixture.whenStable();
+      expect(ids(element)[0]).toBe('GHSA-1');
+    });
+
+    it('goes back to the last page when the feed shrank', async () => {
+      const fixture = await renderPages();
+      go(fixture, 'Page 3 of 3');
+      expectFeed('all', 3).flush(pageOf(3, advisories.slice(0, 15)));
+      await Promise.resolve();
+      TestBed.tick();
+      expectFeed('all', 2).flush(pageOf(2, advisories.slice(0, 15)));
+      await fixture.whenStable();
+
+      expect(ids(fixture.nativeElement)).toHaveLength(5);
+    });
   });
 
   it('says so when there is no advisory', async () => {
@@ -357,7 +458,7 @@ describe('HomePageComponent', () => {
     feedButtons(element)[0].click();
     fixture.detectChanges();
     TestBed.tick();
-    expectFeed('all').flush([]);
+    expectFeed('all').flush(feedOf([]));
     await fixture.whenStable();
 
     expect(element.textContent).toContain('No advisories have been synced yet.');

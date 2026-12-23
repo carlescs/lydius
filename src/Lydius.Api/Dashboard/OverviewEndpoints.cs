@@ -12,7 +12,7 @@ internal static class OverviewEndpoints
     public const int DefaultDays = 30;
     public const int MaxDays = 90;
     public const int RecentAnalysisCount = 8;
-    public const int VulnerabilityFeedCount = 10;
+    public const int VulnerabilityFeedPageSize = 10;
     public const int DefaultTrendLimit = 30;
     public const int MaxTrendLimit = 100;
 
@@ -20,7 +20,7 @@ internal static class OverviewEndpoints
     {
         api.MapGet("/overview", GetOverviewAsync);
 
-        // The newest advisories: all synced ones, or only those open on a project's main branch.
+        // The newest advisories, a page at a time: all synced ones, or only those open on a project's main branch.
         api.MapGet("/vulnerabilities", GetVulnerabilityFeedAsync);
 
         // A branch's latest analyses, oldest first, with their findings per severity: the project page's chart.
@@ -99,11 +99,12 @@ internal static class OverviewEndpoints
             .Select(g => new SeverityCount(g.Key, g.Sum(c => c.Count)))];
 
     /// <summary>
-    /// The feed, newest published first (unknown dates last), then most severe. Each advisory lists the projects whose
+    /// A page of the feed, newest published first (unknown dates last), then most severe. Each advisory lists the projects whose
     /// latest main-branch analysis has it open (dismissed findings do not count, ADR 0033). Withdrawn advisories never show.
     /// </summary>
     private static async Task<IResult> GetVulnerabilityFeedAsync(
         string? scope,
+        int? page,
         LydiusDbContext db,
         CancellationToken ct)
     {
@@ -148,12 +149,14 @@ internal static class OverviewEndpoints
             advisories = advisories.Where(a => openIds.Contains(a.Id));
         }
 
-        var page = await advisories
+        var (pageNumber, size) = FindingQueries.Paging(page, null, VulnerabilityFeedPageSize, VulnerabilityFeedPageSize);
+        var total = await advisories.CountAsync(ct);
+        var rows = await advisories
             .OrderBy(a => a.Published == null).ThenByDescending(a => a.Published).ThenByDescending(a => a.Severity).ThenBy(a => a.Id)
-            .Take(VulnerabilityFeedCount)
+            .Skip((pageNumber - 1) * size).Take(size)
             .Select(a => new { a.Id, a.Summary, a.Severity, a.Published })
             .ToListAsync(ct);
-        var pageIds = page.Select(a => a.Id).ToList();
+        var pageIds = rows.Select(a => a.Id).ToList();
         var affected = (await openFindings
                 .Where(f => pageIds.Contains(f.RuleId))
                 .OrderBy(f => f.Id)
@@ -161,7 +164,7 @@ internal static class OverviewEndpoints
                 .ToListAsync(ct))
             .ToLookup(f => f.RuleId);
 
-        IReadOnlyList<VulnerabilityFeedItem> feed = [.. page.Select(a => new VulnerabilityFeedItem(
+        IReadOnlyList<VulnerabilityFeedItem> items = [.. rows.Select(a => new VulnerabilityFeedItem(
             a.Id,
             a.Summary,
             a.Severity,
@@ -176,7 +179,7 @@ internal static class OverviewEndpoints
                     f.IsNew))
                 .OrderBy(p => p.ProjectName, StringComparer.OrdinalIgnoreCase)],
             Core.Rules.RuleCatalog.AdvisoryHelpUri(a.Id)))];
-        return Results.Ok(feed);
+        return Results.Ok(new PagedResult<VulnerabilityFeedItem>(items, total, pageNumber, size));
     }
 
     private static async Task<Overview> GetOverviewAsync(int? days, LydiusDbContext db, TimeProvider time, CancellationToken ct)
