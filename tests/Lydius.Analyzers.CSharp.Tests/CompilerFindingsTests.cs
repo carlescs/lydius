@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using Lydius.Analyzers.CSharp.Rules;
 using Lydius.Core.Analysis;
 using Lydius.Core.Findings;
+using Lydius.Testing;
 
 namespace Lydius.Analyzers.CSharp.Tests;
 
@@ -195,19 +195,10 @@ public sealed class CompilerFindingsTests : IDisposable
     private async Task WriteProjectAsync(string name, string properties = "", string items = "", bool restore = true)
     {
         Write($"{name}/{name}.csproj", ProjectFile(properties, items));
-        if (!restore)
+        if (restore)
         {
-            return;
+            await DotnetRestore.RunAsync(Path.Combine(root, name, $"{name}.csproj"), TestContext.Current.CancellationToken);
         }
-
-        using var process = Process.Start(new ProcessStartInfo("dotnet", ["restore", $"{name}/{name}.csproj"])
-        {
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-        })!;
-        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-        Assert.True(process.ExitCode == 0, output);
     }
 
     private void Write(string relativePath, string content)

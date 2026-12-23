@@ -1,6 +1,6 @@
 using System.CommandLine;
-using System.Diagnostics;
 using Lydius.Core.Findings;
+using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
 
@@ -64,10 +64,7 @@ public sealed class ScanCompilerTests : IDisposable
             }
             """,
             ct);
-        using var restore = Process.Start(new ProcessStartInfo("dotnet", ["restore"]) { WorkingDirectory = repo, RedirectStandardOutput = true })!;
-        var output = await restore.StandardOutput.ReadToEndAsync(ct);
-        await restore.WaitForExitAsync(ct);
-        Assert.True(restore.ExitCode == 0, output);
+        await DotnetRestore.RunAsync(Path.Combine(repo, "App.csproj"), ct);
     }
 
     private async Task<(int ExitCode, string Output)> ScanAsync(params string[] extra)
