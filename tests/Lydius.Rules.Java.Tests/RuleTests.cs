@@ -281,11 +281,23 @@ public sealed partial class RuleTests
     internal static List<Finding> Analyze(string code)
     {
         code = code.Replace("@@", string.Empty, StringComparison.Ordinal);
-        var isFile = TypeDeclaration().IsMatch(code);
+        return new JavaAnalyzer(TestRules.All).Analyze("src/main/java/Sample.java", Source(code), TestContext.Current.CancellationToken);
+    }
+
+    private static string Source(string code)
+    {
+        if (code.StartsWith("import ", StringComparison.Ordinal) || code.StartsWith("package ", StringComparison.Ordinal))
+        {
+            return code;
+        }
+
+        if (TypeDeclaration().IsMatch(code))
+        {
+            return Imports + code;
+        }
+
         var members = code.StartsWith("{ ", StringComparison.Ordinal) ? $"void sample() throws Exception {code}" : code;
-        var source = code.StartsWith("import ", StringComparison.Ordinal) || code.StartsWith("package ", StringComparison.Ordinal) ? code
-            : Imports + (isFile ? code : $"class Sample {{\n{members}\n}}");
-        return new JavaAnalyzer(TestRules.All).Analyze("src/main/java/Sample.java", source, TestContext.Current.CancellationToken);
+        return Imports + $"class Sample {{\n{members}\n}}";
     }
 
     [GeneratedRegex(@"^(?:@\w+(?:\([^)]*\))? )*(?:(?:public|final|abstract|sealed) )*(?:class|interface|enum|record|@interface) \w")]
