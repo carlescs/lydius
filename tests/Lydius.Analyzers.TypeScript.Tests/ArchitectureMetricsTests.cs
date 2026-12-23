@@ -87,4 +87,28 @@ public sealed class ArchitectureMetricsTests
             dir.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public async Task Counts_merged_declarations_once()
+    {
+        var dir = Directory.CreateTempSubdirectory("lydius-ts-merged-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(dir.FullName, "blob.ts"), """
+                export interface Blob { size: number; }
+                export class Blob { read() { return this.size; } }
+                """, TestContext.Current.CancellationToken);
+
+            var workspace = new Workspace(dir.FullName);
+            var analyzer = new TypeScriptAnalyzer(Array.Empty<ITypeScriptRule>());
+            var result = await analyzer.ScanAsync(workspace, AnalyzerOptions.Default, TestContext.Current.CancellationToken);
+
+            var type = Assert.Single(result.ArchitectureMetrics!.Types);
+            Assert.Equal(("Blob", "class"), (type.Name, type.Kind));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
 }

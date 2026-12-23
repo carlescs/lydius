@@ -26,6 +26,7 @@ internal sealed class TsArchitectureCollector
         HashSet<string> ReferencedModulesOrKeys);
 
     private readonly List<CollectedType> types = [];
+    private readonly Dictionary<string, int> typeIndexes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> moduleImports = new(StringComparer.Ordinal);
     private readonly HashSet<string> allModules = new(StringComparer.Ordinal);
 
@@ -80,7 +81,7 @@ internal sealed class TsArchitectureCollector
                 _ => "class",
             };
 
-            types.Add(new CollectedType(
+            var type = new CollectedType(
                 $"{NoExt(normalizedPath)}:{name}",
                 name,
                 module,
@@ -92,7 +93,17 @@ internal sealed class TsArchitectureCollector
                 metrics.FieldCount,
                 metrics.EfferentCoupling,
                 metrics.Lcom4,
-                ResolveReferencedKeys(normalizedPath, metrics.ReferencedKeys)));
+                ResolveReferencedKeys(normalizedPath, metrics.ReferencedKeys));
+
+            // Declarations with one name merge (an interface and a class, two interfaces), and a.js and a.ts share a key: the class counts.
+            if (typeIndexes.TryAdd(type.Key, types.Count))
+            {
+                types.Add(type);
+            }
+            else if (types[typeIndexes[type.Key]].Kind == "interface")
+            {
+                types[typeIndexes[type.Key]] = type;
+            }
         }
     }
 
