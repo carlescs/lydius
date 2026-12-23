@@ -468,3 +468,61 @@ against third-party sources (for example the `-sources.jar` of a few large libra
 | `java/main-not-started` | Low | `main` methods that miss `public`, `static` or `String[]` next to one that has them, or that throw |
 | `java/ignored-pool-maximum` | Low | `ScheduledThreadPoolExecutor.setMaximumPoolSize` does nothing: its queue has no limit |
 | `java/float-counter` | Low | `++` on a `float` or `double` |
+| `java/regex-as-text` | Medium | `"a.b".split(".")` and `replaceAll(".", "")`: the dot is any character, so nothing is left |
+| `java/wait-with-two-locks` | Medium | `wait` gives back one lock and keeps the other: who should wake it up may wait for that one |
+| `java/assertion-on-empty` | Low | `assertThat(list).allMatch(…)` and `doesNotContain(…)` without a check that there is something in it |
+| `java/consumer-without-assertion` | Medium | `satisfies(a -> a.isOpen())`: the result of the lambda is thrown away |
+| `java/value-type-identity` | Medium | `==` on `LocalDate`, `Instant`, `Optional` and other value types asks whether it is the same object, not the same value |
+| `java/float-order-by-subtraction` | Medium | `return (int) (a - b)` in a comparator: a difference below 1 becomes 0, so the values count as equal |
+| `java/equals-mixes-fields` | High | `a == other.b` in `equals`, next to a field `a` in both |
+| `java/hash-of-uncompared-field` | High | Two equal objects then have different hash codes, so sets and maps do not find them |
+| `java/duplicate-data-provider` | Medium | Two TestNG `@DataProvider` methods of a class with the same name: only one is used |
+| `java/duration-get-unit` | Medium | `duration.get(ChronoUnit.MINUTES)` throws: only `SECONDS` and `NANOS` work |
+| `java/not-a-comparator` | High | `sorted(Math::max)` and `sort(Integer::sum)` compile, but give an order that makes no sense |
+| `java/constant-instance-field` | Info | `final` fields with a constant value that are not `static` |
+| `java/enumeration-implemented` | Info | `Iterator` does the same, with shorter names and a place in every loop |
+| `java/missing-javadoc` | Info (off by default) | Public types, and public methods that do not override, without a `/** … */` comment |
+| `java/member-order` | Info (off by default) | Fields after constructors, and constructors after methods |
+| `java/default-package` | Low | Classes in packages cannot import it, and frameworks do not find it |
+| `java/field-as-local` | Low | Private fields that one method uses, and always sets before it reads them |
+| `java/abstract-class-as-interface` | Info (off by default) | An interface says the same and can be added to any class |
+| `java/field-named-like-class` | Info | `class Address { String address; }`: which of the two does the code mean? |
+| `java/package-private-field` | Info (off by default) | Fields that every class of the package can change, perhaps by accident |
+| `java/useless-transient` | Info | Classes without a superclass or an interface are not `Serializable`, so the word does nothing |
+| `java/result-set-is-last` | Low | Drivers need not support it, and some read the next row to know: use the answer of `next()` |
+| `java/control-character-in-literal` | Low | Tabs, zero-width spaces and other characters in a literal that nobody can see |
+| `java/long-inner-class` | Info (off by default) | Inner classes with more lines than the maximum |
+| `java/unextendable-class-not-final` | Info | Nobody outside can derive from it: `final` says so |
+| `java/too-many-static-imports` | Info (off by default) | More static imports than the maximum: readers cannot tell where a name comes from |
+| `java/test-class-naming` | Info (off by default) | Classes with tests whose name does not start or end with `Test`, `Tests`, `TestCase` or `IT`: Maven does not run them |
+| `java/test-method-naming` | Info (off by default) | Test methods whose name starts with a capital, or has `_` in it |
+| `java/private-request-mapping` | Medium | Spring calls it on its proxy, on which the injected fields are `null` |
+| `java/boxed-functional-interface` | Info | `Function<A, Boolean>`, `Supplier<Integer>` and `BinaryOperator<Integer>`, where `Predicate`, `IntSupplier` and `IntBinaryOperator` make no objects |
+| `java/byte-by-byte-stream` | Low | Subclasses of `OutputStream`, `InputStream` and their filters that write `write(int)` or `read()` and not the method for arrays |
+| `java/equals-parameter-not-null` | Low | `equals(@Nonnull Object o)`: the contract says that `equals(null)` is `false` |
+| `java/constructor-takes-key` | Low | `map.computeIfAbsent(id, ArrayList::new)` with a number as the key makes a list with that many places |
+| `java/boxed-boolean-condition` | Low | `if (flag)` with a `Boolean` that can be `null` throws a `NullPointerException` |
+| `java/needless-text-block` | Info | `"""…"""` for a single line without quotes in it, and `\"` or `\n` in one, which can be written as they are |
+| `java/junit4-test` | Info (off by default) | Files that import `org.junit.Test`: JUnit 5 has parameters, nested classes and its own assertions |
+| `java/assertions-to-chain` | Info | `assertThat(a).isNotNull(); assertThat(a).hasSize(1);`, where one chain says it |
+| `java/thrown-by-alone` | Low | Any exception passes, even a `NullPointerException` of the test itself |
+| `java/concatenated-lines` | Info | `"a\n" + "b\n"`: a text block (Java 15) shows the text as it is |
+| `java/needless-switch-block` | Info | `case A -> { yield 1; }` and `case A -> { f(); break; }`, where the arrow says it |
+| `java/class-as-record` | Info (off by default) | Final classes with only private final fields, one constructor that sets them all, and getters |
+| `java/stacked-case-labels` | Info (off by default) | `case 1: case 2:`, where `case 1, 2:` says it (Java 14) |
+| `java/repeated-type` | Info (off by default) | `Order order = new Order()`, where `var` says it once (Java 10) |
+| `java/redundant-permits` | Info | A `sealed` type whose subclasses are all in the same file needs no `permits` |
+| `java/collection-sized-by-elements` | Info (off by default) | `new HashMap<>(list.size())` grows before all are in: it is full at three quarters. `HashMap.newHashMap(n)` (Java 19) is not |
+| `java/bean-naming` | Info (off by default) | `@Component("my-bean")`, `@Service("MyBean")` and `@Qualifier("my.bean")` |
+| `java/dirties-context-mode` | Low | `methodMode` on a class and `classMode` on a method do nothing |
+| `java/comment-with-extra-slashes` | Info | `/// text`: Java 23 reads it as Markdown documentation |
+| `java/scoped-value-dropped` | Medium | It gives back a carrier; without `run` or `call` nothing happens |
+| `java/dangling-javadoc` | Info | `/** … */` comments inside a method, or before another one: `javadoc` drops them |
+| `java/now-without-zone` | Info (off by default) | `LocalDate.now()` takes the zone of the computer; `now(zone)` or `now(clock)` says which, and can be tested |
+| `java/month-as-number` | Info (off by default) | `LocalDate.of(2026, 3, 4)`: is it March or April? `Month.MARCH` says it |
+| `java/roundabout-now` | Info | `new Date(System.currentTimeMillis())` and `Instant.ofEpochMilli(System.currentTimeMillis())`, where `new Date()` and `Instant.now()` say it |
+| `java/mock-in-then-return` | Info | `when(a.b()).thenReturn(mock(B.class))`: when the mock is itself stubbed there, Mockito throws `UnfinishedStubbingException` |
+| `java/octal-escape-before-digit` | Low | `"\128"` is the character `\12` and then an 8 |
+| `java/static-lock-for-instance` | Low | `synchronized` on a `static` lock around fields of one object: all objects wait for each other |
+| `java/magic-number` | Info (off by default) | Numbers other than -1, 0, 1, 2, 10 and 100 in the middle of the code, where a constant would say what they mean |
+| `java/hardcoded-uri` | Info (off by default) | `http://…`, `C:\…` and `/home/…` in a text: it differs between computers and environments |

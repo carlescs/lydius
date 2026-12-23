@@ -2273,6 +2273,296 @@ public sealed partial class RuleTests
         [
             "void f(double a) { a++; }",
         ]),
+
+        ("java/regex-as-text",
+        [
+            """class C { String[] f(String a) { return a.split("."); } }""",
+        ]),
+
+        ("java/wait-with-two-locks",
+        [
+            "class C { void f() throws Exception { synchronized (a) { synchronized (b) { while (c) { b.wait(); } } } } }",
+        ]),
+
+        ("java/assertion-on-empty",
+        [
+            "class C { @Test void f() { List<String> a = g(); assertThat(a).allMatch(b -> b.isBlank()); } }",
+        ]),
+
+        ("java/consumer-without-assertion",
+        [
+            "class C { @Test void f() { assertThat(a).satisfies(b -> b.isOpen()); } }",
+        ]),
+
+        ("java/value-type-identity",
+        [
+            "import java.time.LocalDate; class C { boolean f(LocalDate a, LocalDate b) { return a == b; } }",
+        ]),
+
+        ("java/float-order-by-subtraction",
+        [
+            "class C { double a; public int compareTo(C o) { double b = o.a; return (int) (b - 1.5); } }",
+        ]),
+
+        ("java/equals-mixes-fields",
+        [
+            "class C { int a; int b; public boolean equals(Object o) { C c = (C) o; return a == c.a && b == c.a; } }",
+        ]),
+
+        ("java/hash-of-uncompared-field",
+        [
+            "class C { int a; int b; public boolean equals(Object o) { C c = (C) o; return a == c.a; } public int hashCode() { return a + b; } }",
+        ]),
+
+        ("java/duplicate-data-provider",
+        [
+            """class C { @DataProvider(name = "a") Object[][] f() { return x; } @DataProvider(name = "a") Object[][] g() { return y; } }""",
+        ]),
+
+        ("java/duration-get-unit",
+        [
+            "import java.time.Duration; import java.time.temporal.ChronoUnit; class C { long f(Duration a) { return a.get(ChronoUnit.MINUTES); } }",
+        ]),
+
+        ("java/not-a-comparator",
+        [
+            "class C { void f(Stream<Integer> a) { a.sorted(Math::max); } }",
+        ]),
+
+        ("java/constant-instance-field",
+        [
+            "class C { private final int max = 3; }",
+        ]),
+
+        ("java/enumeration-implemented",
+        [
+            "import java.util.Enumeration; class C implements Enumeration<String> { }",
+        ]),
+
+        ("java/missing-javadoc",
+        [
+            "public class C { }",
+        ]),
+
+        ("java/member-order",
+        [
+            "class C { void f() { } int a; }",
+        ]),
+
+        ("java/default-package",
+        [
+            "public class C { }",
+        ]),
+
+        ("java/field-as-local",
+        [
+            "class C { private int a; int f() { a = 3; return a + 1; } }",
+        ]),
+
+        ("java/abstract-class-as-interface",
+        [
+            "abstract class C { public abstract void f(); }",
+        ]),
+
+        ("java/field-named-like-class",
+        [
+            "class Address { String address; }",
+        ]),
+
+        ("java/package-private-field",
+        [
+            "class C { int a; }",
+        ]),
+
+        ("java/useless-transient",
+        [
+            "class C { private transient int a; }",
+        ]),
+
+        ("java/result-set-is-last",
+        [
+            "import java.sql.ResultSet; class C { void f(ResultSet a) throws Exception { if (a.isLast()) { b(); } } }",
+        ]),
+
+        ("java/control-character-in-literal",
+        [
+            "class C { String a = \"b\tc\"; }",
+        ]),
+
+        ("java/long-inner-class",
+        [
+            "class C { class D {" + string.Concat(Enumerable.Repeat("\n", 1100)) + "} }",
+        ]),
+
+        ("java/unextendable-class-not-final",
+        [
+            "class C { private C() { } static C of() { return new C(); } }",
+        ]),
+
+        ("java/too-many-static-imports",
+        [
+            "import static a.B.c; import static a.B.d; import static a.B.e; import static a.B.f; import static a.B.g; class C { }",
+        ]),
+
+        ("java/test-class-naming",
+        [
+            "class Orders { @Test void f() { assertTrue(a()); } }",
+        ]),
+
+        ("java/test-method-naming",
+        [
+            "class CTest { @Test void Finds_it() { assertTrue(a()); } }",
+        ]),
+
+        ("java/private-request-mapping",
+        [
+            """class C { @GetMapping("/a") private String f() { return a; } }""",
+        ]),
+
+        ("java/boxed-functional-interface",
+        [
+            "class C { void f(Function<String, Boolean> a) { } }",
+        ]),
+
+        ("java/byte-by-byte-stream",
+        [
+            "import java.io.OutputStream; class C extends OutputStream { public void write(int b) { a.add(b); } }",
+        ]),
+
+        ("java/equals-parameter-not-null",
+        [
+            "class C { public boolean equals(@Nonnull Object o) { return o == this; } }",
+        ]),
+
+        ("java/constructor-takes-key",
+        [
+            "class C { Map<Integer, List<String>> a; void f(int b) { a.computeIfAbsent(b, ArrayList::new).add(c); } }",
+        ]),
+
+        ("java/boxed-boolean-condition",
+        [
+            "class C { void f(Boolean a) { if (a) { b(); } } }",
+        ]),
+
+        ("java/needless-text-block",
+        [
+            "class C { String a = \"\"\"\n  b\"\"\" ; }",
+        ]),
+
+        ("java/junit4-test",
+        [
+            "import org.junit.Test; class CTest { @Test void f() { assertTrue(a()); } }",
+        ]),
+
+        ("java/assertions-to-chain",
+        [
+            "class CTest { @Test void f() { assertThat(a).isNotNull(); assertThat(a).hasSize(1); } }",
+        ]),
+
+        ("java/thrown-by-alone",
+        [
+            "class CTest { @Test void f() { assertThatThrownBy(() -> a()); } }",
+        ]),
+
+        ("java/concatenated-lines",
+        [
+            """class C { String a = "b\n" + "c\n" + "d"; }""",
+        ]),
+
+        ("java/needless-switch-block",
+        [
+            "class C { int f(int a) { return switch (a) { case 1 -> { yield 2; } default -> 3; }; } }",
+        ]),
+
+        ("java/class-as-record",
+        [
+            "final class P { private final int a; P(int a) { this.a = a; } int getA() { return a; } }",
+        ]),
+
+        ("java/stacked-case-labels",
+        [
+            "class C { void f(int a) { switch (a) { case 1: case 2: b(); break; default: c(); } } }",
+        ]),
+
+        ("java/repeated-type",
+        [
+            "class C { void f() { Order a = new Order(); } }",
+        ]),
+
+        ("java/redundant-permits",
+        [
+            "sealed interface A permits B { } record B() implements A { }",
+        ]),
+
+        ("java/collection-sized-by-elements",
+        [
+            "import java.util.*; class C { void f(List<String> a) { Map<String, String> b = new HashMap<>(a.size()); } }",
+        ]),
+
+        ("java/bean-naming",
+        [
+            """@Component("my-bean") class C { }""",
+        ]),
+
+        ("java/dirties-context-mode",
+        [
+            "@DirtiesContext(methodMode = MethodMode.AFTER_METHOD) class CTest { }",
+        ]),
+
+        ("java/comment-with-extra-slashes",
+        [
+            "class C { void f() { /// Adds one\n a(); } }",
+        ]),
+
+        ("java/scoped-value-dropped",
+        [
+            "class C { void f() { ScopedValue.where(A, b); } }",
+        ]),
+
+        ("java/dangling-javadoc",
+        [
+            "class C { void f() { /** Adds one */ a(); } }",
+        ]),
+
+        ("java/now-without-zone",
+        [
+            "import java.time.LocalDate; class C { Object a = LocalDate.now(); }",
+        ]),
+
+        ("java/month-as-number",
+        [
+            "import java.time.LocalDate; class C { Object a = LocalDate.of(2026, 3, 4); }",
+        ]),
+
+        ("java/roundabout-now",
+        [
+            "import java.util.Date; class C { Object a = new Date(System.currentTimeMillis()); }",
+        ]),
+
+        ("java/mock-in-then-return",
+        [
+            "class CTest { void f() { when(a.b()).thenReturn(mock(B.class)); } }",
+        ]),
+
+        ("java/octal-escape-before-digit",
+        [
+            """class C { String a = "\128"; }""",
+        ]),
+
+        ("java/static-lock-for-instance",
+        [
+            "class C { private static final Object GATE = new Object(); private int a; void f() { synchronized (GATE) { a++; } } }",
+        ]),
+
+        ("java/magic-number",
+        [
+            "class C { int f(int a) { return a * 37; } }",
+        ]),
+
+        ("java/hardcoded-uri",
+        [
+            """class C { String a = "https://api.example.com/v1"; }""",
+        ]),
     ];
 
     private static readonly (string Rule, string[] Snippets)[] SonarQubeNearMisses =
@@ -4520,6 +4810,296 @@ public sealed partial class RuleTests
         ("java/float-counter",
         [
             "void f(int a) { a++; }",
+        ]),
+
+        ("java/regex-as-text",
+        [
+            """class C { String[] f(String a) { return a.split("\\."); } String g(String a) { return a.replace(".", ""); } }""",
+        ]),
+
+        ("java/wait-with-two-locks",
+        [
+            "class C { void f() throws Exception { synchronized (a) { while (c) { a.wait(); } } } }",
+        ]),
+
+        ("java/assertion-on-empty",
+        [
+            "class C { @Test void f() { List<String> a = g(); assertThat(a).isNotEmpty().allMatch(b -> b.isBlank()); } }",
+        ]),
+
+        ("java/consumer-without-assertion",
+        [
+            "class C { @Test void f() { assertThat(a).satisfies(b -> assertThat(b.isOpen()).isTrue()); assertThat(a).matches(b -> b.isOpen()); } }",
+        ]),
+
+        ("java/value-type-identity",
+        [
+            "import java.time.LocalDate; class C { boolean f(LocalDate a, LocalDate b) { return a.equals(b) || a == null; } }",
+        ]),
+
+        ("java/float-order-by-subtraction",
+        [
+            "class C { double a; public int compareTo(C o) { return Double.compare(a, o.a); } }",
+        ]),
+
+        ("java/equals-mixes-fields",
+        [
+            "class C { int a; int b; public boolean equals(Object o) { C c = (C) o; return a == c.a && b == c.b; } }",
+        ]),
+
+        ("java/hash-of-uncompared-field",
+        [
+            "class C { int a; int b; public boolean equals(Object o) { C c = (C) o; return a == c.a && b == c.b; } public int hashCode() { return a; } }",
+        ]),
+
+        ("java/duplicate-data-provider",
+        [
+            """class C { @DataProvider(name = "a") Object[][] f() { return x; } @DataProvider(name = "b") Object[][] g() { return y; } }""",
+        ]),
+
+        ("java/duration-get-unit",
+        [
+            "import java.time.Duration; import java.time.temporal.ChronoUnit; class C { long f(Duration a) { return a.toMinutes() + a.get(ChronoUnit.SECONDS); } }",
+        ]),
+
+        ("java/not-a-comparator",
+        [
+            "class C { void f(Stream<Integer> a) { a.sorted(Integer::compare); a.reduce(Math::max); } }",
+        ]),
+
+        ("java/constant-instance-field",
+        [
+            "class C { private static final int MAX = 3; private final int a = f(); }",
+        ]),
+
+        ("java/enumeration-implemented",
+        [
+            "import java.util.Iterator; class C implements Iterator<String> { }",
+        ]),
+
+        ("java/missing-javadoc",
+        [
+            "/** A thing. */\npublic class C { /** Does it. */ public void f() { } @Override public String toString() { return a; } void g() { } }",
+        ]),
+
+        ("java/member-order",
+        [
+            "class C { int a; C() { } void f() { } }",
+        ]),
+
+        ("java/default-package",
+        [
+            "package a; public class C { }",
+        ]),
+
+        ("java/field-as-local",
+        [
+            "class C { private int a; private int b; int f() { a = 3; return a + 1; } int g() { return a; } int h() { b++; return b; } }",
+        ]),
+
+        ("java/abstract-class-as-interface",
+        [
+            "abstract class C { public abstract void f(); public void g() { } }",
+        ]),
+
+        ("java/field-named-like-class",
+        [
+            "class Address { String street; } class Node { Node node; }",
+        ]),
+
+        ("java/package-private-field",
+        [
+            "class C { private int a; @Inject B b; static final int D = 3; }",
+        ]),
+
+        ("java/useless-transient",
+        [
+            "class C implements java.io.Serializable { private transient int a; }",
+        ]),
+
+        ("java/result-set-is-last",
+        [
+            "import java.sql.ResultSet; class C { void f(ResultSet a) throws Exception { while (a.next()) { b(); } } }",
+        ]),
+
+        ("java/control-character-in-literal",
+        [
+            """class C { String a = "b\tc"; }""",
+        ]),
+
+        ("java/long-inner-class",
+        [
+            "class C { class D { int a; } }",
+        ]),
+
+        ("java/unextendable-class-not-final",
+        [
+            "final class C { private C() { } static C of() { return new C(); } }",
+        ]),
+
+        ("java/too-many-static-imports",
+        [
+            "import static a.B.c; import a.D; class C { }",
+        ]),
+
+        ("java/test-class-naming",
+        [
+            "class OrdersTest { @Test void f() { assertTrue(a()); } }",
+        ]),
+
+        ("java/test-method-naming",
+        [
+            "class CTest { @Test void findsIt() { assertTrue(a()); } }",
+        ]),
+
+        ("java/private-request-mapping",
+        [
+            """class C { @GetMapping("/a") public String f() { return a; } private String g() { return a; } }""",
+        ]),
+
+        ("java/boxed-functional-interface",
+        [
+            "class C { void f(Predicate<String> a, Function<String, String> b) { } }",
+        ]),
+
+        ("java/byte-by-byte-stream",
+        [
+            "import java.io.OutputStream; class C extends OutputStream { public void write(int b) { a.add(b); } public void write(byte[] b, int c, int d) { a.add(b, c, d); } }",
+        ]),
+
+        ("java/equals-parameter-not-null",
+        [
+            "class C { public boolean equals(@Nullable Object o) { return o == this; } }",
+        ]),
+
+        ("java/constructor-takes-key",
+        [
+            "class C { Map<Integer, List<String>> a; void f(int b) { a.computeIfAbsent(b, k -> new ArrayList<>()).add(c); } }",
+        ]),
+
+        ("java/boxed-boolean-condition",
+        [
+            "class C { void f(Boolean a, boolean c) { if (Boolean.TRUE.equals(a)) { b(); } if (c) { b(); } } }",
+        ]),
+
+        ("java/needless-text-block",
+        [
+            "class C { String a = \"\"\"\n  b\n  c \"d\"\n  \"\"\" ; String e = \"f\"; }",
+        ]),
+
+        ("java/junit4-test",
+        [
+            "import org.junit.jupiter.api.Test; class CTest { @Test void f() { assertTrue(a()); } }",
+        ]),
+
+        ("java/assertions-to-chain",
+        [
+            "class CTest { @Test void f() { assertThat(a).isNotNull().hasSize(1); assertThat(b).isNull(); } }",
+        ]),
+
+        ("java/thrown-by-alone",
+        [
+            "class CTest { @Test void f() { assertThatThrownBy(() -> a()).isInstanceOf(B.class); } }",
+        ]),
+
+        ("java/concatenated-lines",
+        [
+            """class C { String a = "b" + "c"; String e = "b\n" + f; }""",
+        ]),
+
+        ("java/needless-switch-block",
+        [
+            "class C { int f(int a) { return switch (a) { case 1 -> 2; default -> { g(); yield 3; } }; } }",
+        ]),
+
+        ("java/class-as-record",
+        [
+            "final class P { private int a; P(int a) { this.a = a; } int getA() { return a; } } record Q(int a) { }",
+        ]),
+
+        ("java/stacked-case-labels",
+        [
+            "class C { void f(int a) { switch (a) { case 1, 2: b(); break; default: c(); } } }",
+        ]),
+
+        ("java/repeated-type",
+        [
+            "class C { void f() { var a = new Order(); Shape b = new Circle(); } }",
+        ]),
+
+        ("java/redundant-permits",
+        [
+            "sealed interface A { } record B() implements A { } sealed interface D permits E { }",
+        ]),
+
+        ("java/collection-sized-by-elements",
+        [
+            "import java.util.*; class C { void f(List<String> a) { Map<String, String> b = HashMap.newHashMap(a.size()); List<String> c = new ArrayList<>(a.size()); } }",
+        ]),
+
+        ("java/bean-naming",
+        [
+            """@Component("myBean") class C { }""",
+        ]),
+
+        ("java/dirties-context-mode",
+        [
+            "@DirtiesContext(classMode = ClassMode.AFTER_CLASS) class CTest { }",
+        ]),
+
+        ("java/comment-with-extra-slashes",
+        [
+            "class C { void f() { // Adds one\n a(); } }",
+        ]),
+
+        ("java/scoped-value-dropped",
+        [
+            "class C { void f() { ScopedValue.where(A, b).run(() -> g()); } }",
+        ]),
+
+        ("java/dangling-javadoc",
+        [
+            "class C { /** Adds one */ void f() { /* now */ a(); } }",
+        ]),
+
+        ("java/now-without-zone",
+        [
+            "import java.time.LocalDate; class C { Object a = LocalDate.now(clock); }",
+        ]),
+
+        ("java/month-as-number",
+        [
+            "import java.time.*; class C { Object a = LocalDate.of(2026, Month.MARCH, 4); }",
+        ]),
+
+        ("java/roundabout-now",
+        [
+            "import java.util.Date; class C { Object a = new Date(); Object b = new Date(System.currentTimeMillis() + 5); }",
+        ]),
+
+        ("java/mock-in-then-return",
+        [
+            "class CTest { void f() { B c = mock(B.class); when(a.b()).thenReturn(c); } }",
+        ]),
+
+        ("java/octal-escape-before-digit",
+        [
+            """class C { String a = "\12"; String b = "\0"; }""",
+        ]),
+
+        ("java/static-lock-for-instance",
+        [
+            "class C { private final Object gate = new Object(); private static int b; private int a; void f() { synchronized (gate) { a++; } } }",
+        ]),
+
+        ("java/magic-number",
+        [
+            "class C { static final int LIMIT = 37; int f(int a) { return a * LIMIT + 1; } }",
+        ]),
+
+        ("java/hardcoded-uri",
+        [
+            """class C { String a = "/v1/users"; String b = "http://www.w3.org/2001/XMLSchema"; }""",
         ]),
     ];
 }
