@@ -60,6 +60,11 @@ export function formatInterval(seconds: number): string {
   return unit(seconds, 'second');
 }
 
+function runButtonLabel(isRequesting: boolean, runRequested: boolean): string {
+  if (isRequesting) return 'Requesting…';
+  return runRequested ? 'Run requested' : 'Run now';
+}
+
 /**
  * `/tasks`: what the worker's scheduled jobs (advisory sync, retention cleanup) are doing, live (ADR 0066).
  * The worker records each run in the database and announces it; the API pushes a live update and the
@@ -95,7 +100,7 @@ export class TasksPageComponent {
         duration: formatDuration(task.lastStartedAt, task.lastFinishedAt),
         runRequested,
         canRun: task.status !== 'Running' && !runRequested && !isRequesting,
-        runButtonLabel: isRequesting ? 'Requesting…' : runRequested ? 'Run requested' : 'Run now',
+        runButtonLabel: runButtonLabel(isRequesting, runRequested),
       };
     });
   });

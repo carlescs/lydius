@@ -128,13 +128,15 @@ public sealed class GitIgnore
         private static string ToRegex(string glob)
         {
             var regex = new StringBuilder("^");
-            for (var i = 0; i < glob.Length; i++)
+            var i = 0;
+            while (i < glob.Length)
             {
                 var c = glob[i];
+                var last = i; // the last character this step uses
                 switch (c)
                 {
                     case '*' when i + 1 < glob.Length && glob[i + 1] == '*':
-                        i = AppendDoubleStar(regex, glob, i);
+                        last = AppendDoubleStar(regex, glob, i);
                         break;
                     case '*':
                         regex.Append("[^/]*");
@@ -143,15 +145,18 @@ public sealed class GitIgnore
                         regex.Append("[^/]");
                         break;
                     case '\\' when i + 1 < glob.Length:
-                        regex.Append(Regex.Escape(glob[++i].ToString()));
+                        last = i + 1;
+                        regex.Append(Regex.Escape(glob[last].ToString()));
                         break;
                     case '[':
-                        i = AppendCharacterClass(regex, glob, i);
+                        last = AppendCharacterClass(regex, glob, i);
                         break;
                     default:
                         regex.Append(Regex.Escape(c.ToString()));
                         break;
                 }
+
+                i = last + 1;
             }
 
             return regex.Append('$').ToString();

@@ -74,9 +74,10 @@ export class FindingsFiltersComponent {
     }
     return [...sections.entries()]
       .map(([label, items]) => ({ label, rules: items }))
-      .sort((a, b) =>
-        a.label === 'Other' ? 1 : b.label === 'Other' ? -1 : a.label.localeCompare(b.label),
-      );
+      .sort((a, b) => {
+        if (a.label === 'Other') return 1;
+        return b.label === 'Other' ? -1 : a.label.localeCompare(b.label);
+      });
   });
 
   protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => {

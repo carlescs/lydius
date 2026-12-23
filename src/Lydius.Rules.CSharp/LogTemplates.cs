@@ -25,11 +25,12 @@ internal static class LogTemplates
     public static List<string>? Placeholders(string template)
     {
         var names = new List<string>();
-        for (var i = template.IndexOf('{'); i >= 0 && i < template.Length; i = template.IndexOf('{', i + 1))
+        var i = template.IndexOf('{');
+        while (i >= 0)
         {
             if (i + 1 < template.Length && template[i + 1] == '{')
             {
-                i++;
+                i = template.IndexOf('{', i + 2);
                 continue;
             }
 
@@ -41,7 +42,7 @@ internal static class LogTemplates
             }
 
             names.Add(name);
-            i = end;
+            i = template.IndexOf('{', end + 1);
         }
 
         return names;

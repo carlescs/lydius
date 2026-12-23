@@ -114,15 +114,17 @@ public static class RegexPattern
     /// <summary>Whether the body of a class (<c>0-9a-f</c>) may match <paramref name="c"/>; true when unsure.</summary>
     private static bool ClassMatches(string body, char c)
     {
-        for (var k = 0; k < body.Length; k++)
+        var k = 0;
+        while (k < body.Length)
         {
             if (body[k] == '\\' && k + 1 < body.Length)
             {
-                k++;
-                if (EscapeMatches(body[k], c))
+                if (EscapeMatches(body[k + 1], c))
                 {
                     return true;
                 }
+
+                k += 2;
             }
             else if (k + 2 < body.Length && body[k + 1] == '-' && body[k + 2] != '\\')
             {
@@ -131,11 +133,15 @@ public static class RegexPattern
                     return true;
                 }
 
-                k += 2;
+                k += 3;
             }
             else if (body[k] == c)
             {
                 return true;
+            }
+            else
+            {
+                k++;
             }
         }
 

@@ -43,36 +43,36 @@ export const PUSH_ENVIRONMENT = new InjectionToken<() => PushEnvironment>('PUSH_
   factory: () => browserPushEnvironment,
 });
 
+type NamedPattern = readonly [pattern: RegExp, name: string];
+
+/** Browsers by their mark in the user agent; the first match wins, as most also claim to be Chrome or Safari. */
+const BROWSERS: readonly NamedPattern[] = [
+  [/EdgA?\//, 'Edge'],
+  [/SamsungBrowser\//, 'Samsung Internet'],
+  [/OPR\//, 'Opera'],
+  [/Firefox\/|FxiOS\//, 'Firefox'],
+  [/Chrome\/|CriOS\//, 'Chrome'],
+  [/Safari\//, 'Safari'],
+];
+
+/** Systems by their mark in the user agent; the first match wins, as Android also says Linux. */
+const SYSTEMS: readonly NamedPattern[] = [
+  [/Android/, 'Android'],
+  [/iPhone|iPod/, 'iPhone'],
+  [/iPad/, 'iPad'],
+  [/Windows/, 'Windows'],
+  [/Macintosh|Mac OS X/, 'macOS'],
+  [/CrOS/, 'ChromeOS'],
+  [/Linux/, 'Linux'],
+];
+
+const firstMatch = (patterns: readonly NamedPattern[], userAgent: string): string | undefined =>
+  patterns.find(([pattern]) => pattern.test(userAgent))?.[1];
+
 /** A name for this browser, such as "Chrome on Android", shown in the user's device list. */
 export function deviceName(userAgent: string): string {
-  const browser = /EdgA?\//.test(userAgent)
-    ? 'Edge'
-    : /SamsungBrowser\//.test(userAgent)
-      ? 'Samsung Internet'
-      : /OPR\//.test(userAgent)
-        ? 'Opera'
-        : /Firefox\/|FxiOS\//.test(userAgent)
-          ? 'Firefox'
-          : /Chrome\/|CriOS\//.test(userAgent)
-            ? 'Chrome'
-            : /Safari\//.test(userAgent)
-              ? 'Safari'
-              : 'Browser';
-  const system = /Android/.test(userAgent)
-    ? 'Android'
-    : /iPhone|iPod/.test(userAgent)
-      ? 'iPhone'
-      : /iPad/.test(userAgent)
-        ? 'iPad'
-        : /Windows/.test(userAgent)
-          ? 'Windows'
-          : /Macintosh|Mac OS X/.test(userAgent)
-            ? 'macOS'
-            : /CrOS/.test(userAgent)
-              ? 'ChromeOS'
-              : /Linux/.test(userAgent)
-                ? 'Linux'
-                : null;
+  const browser = firstMatch(BROWSERS, userAgent) ?? 'Browser';
+  const system = firstMatch(SYSTEMS, userAgent);
   return system ? `${browser} on ${system}` : browser;
 }
 

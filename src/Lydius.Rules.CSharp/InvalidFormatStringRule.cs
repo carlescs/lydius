@@ -92,13 +92,15 @@ public sealed class InvalidFormatStringRule : ICSharpRule
     /// <summary>What is wrong with the format, or null.</summary>
     private static string? Check(string format, int? argumentCount)
     {
-        for (var i = 0; i < format.Length; i++)
+        var i = 0;
+        while (i < format.Length)
         {
+            var next = i + 1;
             switch (format[i])
             {
                 case '{' when i + 1 < format.Length && format[i + 1] == '{':
                 case '}' when i + 1 < format.Length && format[i + 1] == '}':
-                    i++;
+                    next = i + 2;
                     break;
 
                 case '}':
@@ -116,9 +118,11 @@ public sealed class InvalidFormatStringRule : ICSharpRule
                         return problem;
                     }
 
-                    i = close;
+                    next = close + 1;
                     break;
             }
+
+            i = next;
         }
 
         return null;

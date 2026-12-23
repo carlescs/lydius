@@ -41,14 +41,14 @@ public static class SyntaxNodes
 
     /// <summary>The nodes of type <typeparamref name="TNode"/> in the file, in document order, the root included.</summary>
     public static IReadOnlyList<TNode> Of<TNode>(SyntaxNode root)
-        where TNode : SyntaxNode => Indexes.GetValue(root, static r => new Index(r)).Of<TNode>();
+        where TNode : SyntaxNode => Indexes.GetValue(root, static r => new Index(r)).Get<TNode>();
 
     private sealed class Index(SyntaxNode root)
     {
         private readonly Lazy<SyntaxNode[]> nodes = new(() => [.. root.DescendantNodesAndSelf()]);
         private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, object> byType = new();
 
-        public IReadOnlyList<TNode> Of<TNode>()
+        public IReadOnlyList<TNode> Get<TNode>()
             where TNode : SyntaxNode => (IReadOnlyList<TNode>)byType.GetOrAdd(typeof(TNode), _ => nodes.Value.OfType<TNode>().ToArray());
     }
 }

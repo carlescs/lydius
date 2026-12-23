@@ -27,5 +27,6 @@ public sealed class PublicWritableDirectoryRule : CSharpNodeRule<LiteralExpressi
             ? At(node, "Everyone on the machine can write to this folder. Use a folder only this user can access, or create an unpredictable file with owner-only permissions.")
             : null;
 
+    // lydius:allow csharp/public-writable-directory: the folders this rule looks for; nothing is written there.
     private static readonly string[] Folders = ["/tmp/", "/var/tmp/", "/dev/shm/", @"C:\Windows\Temp\", @"C:\Temp\", @"C:\Tmp\"];
 }

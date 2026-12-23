@@ -26,6 +26,47 @@ import {
   kindsOf,
 } from '../models/finding.model';
 
+type QueryParams = Record<string, string | number | boolean | readonly string[]>;
+
+/** The findings endpoint's query parameters for a filter; what is not filtered is left out. */
+function findingParams(filter: FindingFilter): QueryParams {
+  const {
+    severity,
+    ruleId,
+    newOnly,
+    existingOnly,
+    dismissed,
+    blocking,
+    page,
+    kinds,
+    hotspot,
+    codeSmell,
+    q,
+    sort,
+    groupBy,
+    group,
+    pageSize,
+  } = filter;
+  const params: QueryParams = {
+    page,
+    pageSize: pageSize ?? AnalysesService.findingsPageSize,
+  };
+  if (groupBy && groupBy !== 'none') params['groupBy'] = groupBy;
+  if (group !== undefined) params['group'] = group;
+  if (q) params['q'] = q;
+  if (sort) params['sort'] = sort;
+  if (severity) params['severity'] = severity;
+  if (kinds?.length) params['kind'] = kinds;
+  if (hotspot !== undefined) params['hotspot'] = hotspot;
+  if (codeSmell !== undefined) params['codeSmell'] = codeSmell;
+  if (ruleId) params['ruleId'] = ruleId;
+  if (newOnly) params['newOnly'] = true;
+  if (existingOnly) params['existingOnly'] = true;
+  if (blocking) params['blocking'] = true;
+  if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
+  return params;
+}
+
 /**
  * Reads for the analyses feature, and dismissing findings. Read methods return `httpResource`s,
  * so call them from an injection context (a component field initializer); requests follow the
@@ -60,40 +101,7 @@ export class AnalysesService {
           return undefined;
         }
 
-        const {
-          severity,
-          ruleId,
-          newOnly,
-          existingOnly,
-          dismissed,
-          blocking,
-          page,
-          kinds,
-          hotspot,
-          codeSmell,
-          q,
-          sort,
-          groupBy,
-          group,
-          pageSize,
-        } = filter();
-        const params: Record<string, string | number | boolean | readonly string[]> = {
-          page,
-          pageSize: pageSize ?? AnalysesService.findingsPageSize,
-        };
-        if (groupBy && groupBy !== 'none') params['groupBy'] = groupBy;
-        if (group !== undefined) params['group'] = group;
-        if (q) params['q'] = q;
-        if (sort) params['sort'] = sort;
-        if (severity) params['severity'] = severity;
-        if (kinds?.length) params['kind'] = kinds;
-        if (hotspot !== undefined) params['hotspot'] = hotspot;
-        if (codeSmell !== undefined) params['codeSmell'] = codeSmell;
-        if (ruleId) params['ruleId'] = ruleId;
-        if (newOnly) params['newOnly'] = true;
-        if (existingOnly) params['existingOnly'] = true;
-        if (blocking) params['blocking'] = true;
-        if (dismissed !== 'show') params['dismissed'] = dismissed === 'only';
+        const params = findingParams(filter());
         if (scope === 'branch') params['scope'] = 'Branch';
         return {
           url: this.api.url(`/analyses/${encodeURIComponent(analysisId)}/findings`),

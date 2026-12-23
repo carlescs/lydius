@@ -29,9 +29,9 @@ import { DismissedCountsPipe } from '../../../../pipes/dismissed-counts.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { COVERAGE_SORTS, CoverageFilter, CoverageSort } from '../../models/coverage.model';
 import {
+  blockingParam,
   CODE_KINDS,
   codeSmellOf,
-  ADVISORY_KINDS,
   FindingCategory,
   hotspotOf,
   kindsOf,
@@ -408,7 +408,7 @@ export class AnalysisPageComponent {
       newOnly: filter.newOnly ? true : null,
       existingOnly: filter.existingOnly ? true : null,
       dismissed: filter.dismissed ?? null,
-      blocking: filter.blocking ? true : this.blocking() === false ? false : null,
+      blocking: blockingParam(filter.blocking, this.blocking() === false),
       ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
     };
   });
@@ -424,11 +424,7 @@ export class AnalysisPageComponent {
         existingOnly: next.existingOnly ? true : null,
         dismissed: next.dismissed ?? null,
         // Kept as set, so that turning the blocking issues off sticks (ADR 0070).
-        blocking: next.blocking
-          ? true
-          : next.blocking === false && this.analysisFailed()
-            ? false
-            : null,
+        blocking: blockingParam(next.blocking, next.blocking === false && this.analysisFailed()),
         ...listQueryParams({ ...next, groupBy: change.groupBy ?? this.groupBy() }),
         page: null,
       },

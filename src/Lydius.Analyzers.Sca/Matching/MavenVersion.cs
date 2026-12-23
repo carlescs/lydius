@@ -48,7 +48,7 @@ internal sealed class MavenVersion : IComparable<MavenVersion>
 
     public override string ToString() => Text;
 
-    private static ListItem Parse(string version) => new VersionParser(version).Parse();
+    private static ListItem Parse(string version) => new VersionParser(version).ReadAll();
 
     /// <summary>Splits a version into items the way <c>ComparableVersion</c> does: on <c>.</c>, <c>-</c> and digit/letter changes.</summary>
     private sealed class VersionParser(string version)
@@ -59,7 +59,7 @@ internal sealed class MavenVersion : IComparable<MavenVersion>
         private bool isDigit;
         private int start;
 
-        public ListItem Parse()
+        public ListItem ReadAll()
         {
             list = root;
             stack.Push(list);

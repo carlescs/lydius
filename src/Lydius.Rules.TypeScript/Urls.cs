@@ -47,7 +47,7 @@ internal static class Urls
         {
             if (prefix.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
             {
-                return prefix[scheme.Length..].IndexOf('/', StringComparison.Ordinal) > 0;
+                return prefix[scheme.Length..].IndexOf('/', StringComparison.Ordinal) >= 1; // after a host of at least one character
             }
         }
 

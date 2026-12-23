@@ -162,13 +162,8 @@ export class AdvisoriesPageComponent {
 
   /** Switches sort column (using its default direction) or toggles direction when already active. */
   protected sortBy(column: AdvisorySort): void {
-    const dir: SortDir =
-      this.effectiveSort() === column
-        ? this.effectiveDir() === 'asc'
-          ? 'desc'
-          : 'asc'
-        : defaultSortDir(column);
-    this.applySort(column, dir);
+    const opposite: SortDir = this.effectiveDir() === 'asc' ? 'desc' : 'asc';
+    this.applySort(column, this.effectiveSort() === column ? opposite : defaultSortDir(column));
   }
 
   /** Sets the sort column (from the mobile dropdown), resetting direction to that column's default. */
