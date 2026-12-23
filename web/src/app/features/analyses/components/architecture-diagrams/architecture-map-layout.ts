@@ -291,6 +291,350 @@ function assignColumns(
   return result;
 }
 
+type CycleOf = (language: string, id: string) => number | undefined;
+
+function moduleLeaf(m: ModuleMetrics, cycle: number | undefined): LeafData {
+  return {
+    id: m.name,
+    label: splitSegments(m.name).pop() ?? m.name,
+    fullName: m.name,
+    sublabel: `${languageLabel(m.language)} · ${m.typeCount} types`,
+    language: m.language,
+    health: moduleHealth(m),
+    healthReason: moduleHealthReason(m),
+    cycle,
+    isolated: isIsolated(m),
+    ca: m.afferentCoupling,
+    ce: m.efferentCoupling,
+    instability: m.instability,
+    extraLabel: 'Abstractness / Distance',
+    extraValue: `A=${m.abstractness.toFixed(2)} · D=${m.distance.toFixed(2)}`,
+  };
+}
+
+function typeLeaf(t: TypeMetrics, limits: ArchitectureLimits, cycle: number | undefined): LeafData {
+  const id = typeKey(t);
+  return {
+    id,
+    label: t.name,
+    fullName: id,
+    sublabel: t.namespace,
+    language: t.language,
+    health: typeHealth(t, limits),
+    healthReason: typeHealthReason(t, limits),
+    cycle,
+    isolated: t.afferentCoupling + t.efferentCoupling === 0,
+    ca: t.afferentCoupling,
+    ce: t.efferentCoupling,
+    instability: t.instability,
+    filePath: t.filePath,
+    line: t.line,
+    extraLabel: 'Kind / Cohesion',
+    extraValue: `${t.kind} · LCOM4=${t.lcom4}`,
+  };
+}
+
+/** The modules or types on the map; of the types, the most coupled ones when there are too many. */
+function buildLeaves(
+  options: MapLayoutOptions,
+  cycleOf: CycleOf,
+): { readonly leaves: readonly LeafData[]; readonly truncatedCount: number } {
+  const { granularity, modules, types, limits, cyclesOnly = false } = options;
+  if (granularity === 'modules') {
+    const leaves = modules.map((m) => moduleLeaf(m, cycleOf(m.language, m.name)));
+    return {
+      leaves: cyclesOnly ? leaves.filter((l) => l.cycle !== undefined) : leaves,
+      truncatedCount: 0,
+    };
+  }
+
+  const inCycle = (t: TypeMetrics) => cycleOf(t.language, typeKey(t)) !== undefined;
+  const shown = cyclesOnly ? types.filter(inCycle) : types;
+  const coupling = (t: TypeMetrics) => t.efferentCoupling + t.afferentCoupling;
+  const kept =
+    shown.length > MAX_TYPE_LEAVES
+      ? [...shown].sort((a, b) => coupling(b) - coupling(a)).slice(0, MAX_TYPE_LEAVES)
+      : shown;
+  return {
+    leaves: kept.map((t) =>
+      typeLeaf(t, limitsFor(limits, t.language), cycleOf(t.language, typeKey(t))),
+    ),
+    truncatedCount: shown.length - kept.length,
+  };
+}
+
+/** The dependencies of each leaf on the others. */
+function leafDependencies(
+  leaves: readonly LeafData[],
+  edges: readonly ArchitectureEdge[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const leafOut = new Map(leaves.map((l) => [l.id, new Set<string>()]));
+  for (const e of edges) {
+    if (e.source !== e.target) {
+      leafOut.get(e.source)?.add(e.target);
+    }
+  }
+  return leafOut;
+}
+
+/** The size and place of a node before the layout gives it one. */
+const UNPLACED = { width: 0, height: 0, relX: 0, relY: 0, column: 0 };
+
+/** The container at the end of a path of segments below `root`, with those on the way, created when missing. */
+function containerAt(
+  root: TreeBuilderNode,
+  segments: readonly string[],
+  language: string,
+  rootPath: string,
+): TreeBuilderNode {
+  let current = root;
+  let path = rootPath;
+  for (const segment of segments) {
+    path = path ? `${path}/${segment}` : segment;
+    const child: TreeBuilderNode = current.children.get(segment) ?? {
+      ...UNPLACED,
+      id: `container:${language}:${path}`,
+      kind: 'container',
+      label: segment,
+      fullName: path,
+      language,
+      children: new Map(),
+      leafIds: [],
+    };
+    current.children.set(segment, child);
+    current = child;
+  }
+  return current;
+}
+
+/** Groups the leaves by namespace or directory, below their language when there are several. */
+function buildHierarchy(
+  leaves: readonly LeafData[],
+  granularity: ArchitectureLevel,
+): TreeBuilderNode {
+  const languages = new Set(leaves.map((l) => l.language));
+  const multiLanguage = languages.size > 1;
+  const root: TreeBuilderNode = {
+    ...UNPLACED,
+    id: '__root__',
+    kind: 'container',
+    label: 'Architecture',
+    fullName: '',
+    language: leaves[0]?.language ?? '',
+    children: new Map(),
+    leafIds: [],
+  };
+
+  for (const leaf of leaves) {
+    const path =
+      granularity === 'modules'
+        ? splitSegments(leaf.fullName).slice(0, -1)
+        : splitSegments(leaf.sublabel);
+    const container = multiLanguage
+      ? containerAt(root, [languageLabel(leaf.language), ...path], leaf.language, leaf.language)
+      : containerAt(root, path, leaf.language, '');
+    container.children.set(`leaf:${leaf.id}`, {
+      ...UNPLACED,
+      id: leaf.id,
+      kind: 'leaf',
+      label: leaf.label,
+      fullName: leaf.fullName,
+      language: leaf.language,
+      children: new Map(),
+      leaf,
+      width: LEAF_WIDTH,
+      height: LEAF_HEIGHT,
+      leafIds: [leaf.id],
+    });
+  }
+
+  return root;
+}
+
+/** Fills in the ids of the leaves below each node, bottom-up. */
+function collectLeaves(node: TreeBuilderNode): string[] {
+  if (node.kind === 'leaf') {
+    node.leafIds = [node.id];
+    return node.leafIds;
+  }
+  const ids: string[] = [];
+  for (const child of node.children.values()) {
+    ids.push(...collectLeaves(child));
+  }
+  node.leafIds = ids;
+  return ids;
+}
+
+/** The dependencies between the children of a container that its leaves add up to. */
+function siblingDependencies(
+  children: readonly TreeBuilderNode[],
+  leafOut: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const leafToChild = new Map(
+    children.flatMap((child) => child.leafIds.map((lid): [string, string] => [lid, child.id])),
+  );
+  const siblingOut = new Map<string, Set<string>>();
+  for (const child of children) {
+    const targets = child.leafIds
+      .flatMap((lid) => [...(leafOut.get(lid) ?? [])])
+      .map((target) => leafToChild.get(target))
+      .filter((target) => target !== undefined && target !== child.id);
+    siblingOut.set(child.id, new Set(targets as string[]));
+  }
+  return siblingOut;
+}
+
+/** The children by column, left to right; within each, containers first and then alphabetically. */
+function groupInColumns(
+  children: readonly TreeBuilderNode[],
+  colOf: ReadonlyMap<string, number>,
+): readonly TreeBuilderNode[][] {
+  const columns = new Map<number, TreeBuilderNode[]>();
+  for (const child of children) {
+    child.column = colOf.get(child.id) ?? 0;
+    const list = columns.get(child.column) ?? [];
+    list.push(child);
+    columns.set(child.column, list);
+  }
+  return [...columns.keys()]
+    .sort((a, b) => a - b)
+    .map((column) =>
+      columns.get(column)!.sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === 'container' ? -1 : 1;
+        return a.label.localeCompare(b.label);
+      }),
+    );
+}
+
+/** Lays out a container bottom-up, its children in columns from left to right. */
+function layoutContainer(
+  node: TreeBuilderNode,
+  leafOut: ReadonlyMap<string, ReadonlySet<string>>,
+  isRoot: boolean,
+): void {
+  if (node.kind === 'leaf') return;
+
+  const children = [...node.children.values()];
+  for (const child of children) {
+    layoutContainer(child, leafOut, false);
+  }
+
+  if (children.length === 0) {
+    node.width = LEAF_WIDTH;
+    node.height = LEAF_HEIGHT;
+    return;
+  }
+
+  const colOf = assignColumns(
+    children.map((c) => c.id),
+    siblingDependencies(children, leafOut),
+  );
+  const padX = isRoot ? 20 : CONTAINER_PAD_X;
+  const padTop = isRoot ? 20 : CONTAINER_HEADER_H + 10;
+  const padBottom = isRoot ? 20 : CONTAINER_PAD_BOTTOM;
+
+  let curX = padX;
+  let maxColHeight = 0;
+
+  for (const list of groupInColumns(children, colOf)) {
+    const colWidth = Math.max(...list.map((c) => c.width));
+    let curY = padTop;
+
+    for (const child of list) {
+      child.relX = curX + (colWidth - child.width) / 2;
+      child.relY = curY;
+      curY += child.height + ROW_GAP;
+    }
+
+    maxColHeight = Math.max(maxColHeight, curY - ROW_GAP - padTop);
+    curX += colWidth + COL_GAP;
+  }
+
+  const innerWidth = curX - COL_GAP - padX;
+  const headerMinWidth = isRoot ? 0 : Math.min(260, node.label.length * 7.5 + 48);
+  node.width = Math.max(innerWidth + padX * 2, headerMinWidth);
+  node.height = maxColHeight + padTop + padBottom;
+}
+
+/** Where a node ends up on the map. */
+interface Placement {
+  readonly x: number;
+  readonly y: number;
+  readonly depth: number;
+  readonly parentId?: string;
+}
+
+function leafMapNode(
+  node: TreeBuilderNode,
+  l: LeafData,
+  { x, y, depth, parentId }: Placement,
+): MapNode {
+  return {
+    id: l.id,
+    kind: 'leaf',
+    label: l.label,
+    fullName: l.fullName,
+    sublabel: l.sublabel,
+    language: l.language,
+    depth,
+    rect: { x, y, width: node.width, height: node.height },
+    column: node.column,
+    health: l.health,
+    healthReason: l.healthReason,
+    cycle: l.cycle,
+    isolated: l.isolated,
+    ca: l.ca,
+    ce: l.ce,
+    instability: l.instability,
+    filePath: l.filePath,
+    line: l.line,
+    extraLabel: l.extraLabel,
+    extraValue: l.extraValue,
+    childCount: 0,
+    parentId,
+    leafIds: [l.id],
+  };
+}
+
+function worstHealth(leaves: readonly LeafData[]): ArchitectureHealth {
+  if (leaves.some((l) => l.health === 'over')) return 'over';
+  return leaves.some((l) => l.health === 'near') ? 'near' : 'within';
+}
+
+function containerMapNode(
+  node: TreeBuilderNode,
+  leaves: readonly LeafData[],
+  granularity: ArchitectureLevel,
+  { x, y, depth, parentId }: Placement,
+): MapNode {
+  const cycles = new Set(leaves.map((l) => l.cycle).filter((c) => c !== undefined));
+  const totalCa = leaves.reduce((s, l) => s + l.ca, 0);
+  const totalCe = leaves.reduce((s, l) => s + l.ce, 0);
+  const contents = `${leaves.length} ${granularity === 'modules' ? 'modules' : 'types'}`;
+  return {
+    id: node.id,
+    kind: 'container',
+    label: node.label,
+    fullName: node.fullName,
+    sublabel: `${languageLabel(node.language)} · ${contents}`,
+    language: node.language,
+    depth,
+    rect: { x, y, width: node.width, height: node.height },
+    column: node.column,
+    health: worstHealth(leaves),
+    cycle: cycles.size === 1 ? [...cycles][0] : undefined,
+    isolated: leaves.every((l) => l.isolated),
+    ca: totalCa,
+    ce: totalCe,
+    instability: totalCa + totalCe > 0 ? totalCe / (totalCa + totalCe) : 0,
+    extraLabel: 'Contains',
+    extraValue: contents,
+    childCount: node.children.size,
+    parentId,
+    leafIds: node.leafIds,
+  };
+}
+
 /**
  * Builds a SonarQube-inspired hierarchical, left-to-right layered architecture map:
  * - Recursively groups modules or types inside their namespace/directory containers.
@@ -299,79 +643,12 @@ function assignColumns(
  * - Preserves dependency cycles and project limit health colours (ADR 0071).
  */
 export function buildArchitectureMapLayout(options: MapLayoutOptions): ArchitectureMapLayout {
-  const {
-    granularity,
-    modules,
-    types,
-    moduleEdges,
-    typeEdges,
-    moduleCycles,
-    typeCycles,
-    limits,
-    cyclesOnly = false,
-  } = options;
+  const { granularity, moduleEdges, typeEdges, moduleCycles, typeCycles } = options;
 
   const membership = cycleMembership(granularity === 'modules' ? moduleCycles : typeCycles);
-  const cycleOf = (language: string, id: string) => membership.get(`${language}:${id}`);
-
-  const leaves: LeafData[] = [];
-  let truncatedCount = 0;
-
-  if (granularity === 'modules') {
-    const shown = cyclesOnly ? modules.filter((m) => cycleOf(m.language, m.name)) : modules;
-    for (const m of shown) {
-      leaves.push({
-        id: m.name,
-        label: splitSegments(m.name).pop() ?? m.name,
-        fullName: m.name,
-        sublabel: `${languageLabel(m.language)} · ${m.typeCount} types`,
-        language: m.language,
-        health: moduleHealth(m),
-        healthReason: moduleHealthReason(m),
-        cycle: cycleOf(m.language, m.name),
-        isolated: isIsolated(m),
-        ca: m.afferentCoupling,
-        ce: m.efferentCoupling,
-        instability: m.instability,
-        extraLabel: 'Abstractness / Distance',
-        extraValue: `A=${m.abstractness.toFixed(2)} · D=${m.distance.toFixed(2)}`,
-      });
-    }
-  } else {
-    const shown = cyclesOnly ? types.filter((t) => cycleOf(t.language, typeKey(t))) : types;
-    let sourceTypes = shown;
-    if (shown.length > MAX_TYPE_LEAVES) {
-      truncatedCount = shown.length - MAX_TYPE_LEAVES;
-      sourceTypes = [...shown]
-        .sort(
-          (a, b) =>
-            b.efferentCoupling + b.afferentCoupling - (a.efferentCoupling + a.afferentCoupling),
-        )
-        .slice(0, MAX_TYPE_LEAVES);
-    }
-    for (const t of sourceTypes) {
-      const id = typeKey(t);
-      const typeLimits = limitsFor(limits, t.language);
-      leaves.push({
-        id,
-        label: t.name,
-        fullName: id,
-        sublabel: t.namespace,
-        language: t.language,
-        health: typeHealth(t, typeLimits),
-        healthReason: typeHealthReason(t, typeLimits),
-        cycle: cycleOf(t.language, id),
-        isolated: t.afferentCoupling + t.efferentCoupling === 0,
-        ca: t.afferentCoupling,
-        ce: t.efferentCoupling,
-        instability: t.instability,
-        filePath: t.filePath,
-        line: t.line,
-        extraLabel: 'Kind / Cohesion',
-        extraValue: `${t.kind} · LCOM4=${t.lcom4}`,
-      });
-    }
-  }
+  const { leaves, truncatedCount } = buildLeaves(options, (language, id) =>
+    membership.get(`${language}:${id}`),
+  );
 
   if (leaves.length === 0) {
     return {
@@ -390,291 +667,42 @@ export function buildArchitectureMapLayout(options: MapLayoutOptions): Architect
   const rawEdges = granularity === 'modules' ? moduleEdges : typeEdges;
   const validEdges = rawEdges.filter((e) => leafSet.has(e.source) && leafSet.has(e.target));
 
-  // Build adjacency between leaf ids
-  const leafOut = new Map<string, Set<string>>();
-  for (const l of leaves) leafOut.set(l.id, new Set());
-  for (const e of validEdges) {
-    if (e.source !== e.target) {
-      leafOut.get(e.source)?.add(e.target);
-    }
-  }
-
-  // Group into hierarchy
-  const languages = [...new Set(leaves.map((l) => l.language))];
-  const multiLanguage = languages.length > 1;
-
-  const root: TreeBuilderNode = {
-    id: '__root__',
-    kind: 'container',
-    label: 'Architecture',
-    fullName: '',
-    language: languages[0] ?? '',
-    children: new Map(),
-    width: 0,
-    height: 0,
-    relX: 0,
-    relY: 0,
-    column: 0,
-    leafIds: [],
-  };
-
-  for (const leaf of leaves) {
-    const modulePath = granularity === 'modules' ? leaf.fullName : leaf.sublabel;
-    const segments = splitSegments(modulePath);
-    const containerSegments = granularity === 'modules' ? segments.slice(0, -1) : segments;
-    const topSegments = multiLanguage
-      ? [languageLabel(leaf.language), ...containerSegments]
-      : containerSegments;
-
-    let current = root;
-    let pathAcc = multiLanguage ? leaf.language : '';
-
-    for (const seg of topSegments) {
-      pathAcc = pathAcc ? `${pathAcc}/${seg}` : seg;
-      let child = current.children.get(seg);
-      if (!child) {
-        child = {
-          id: `container:${leaf.language}:${pathAcc}`,
-          kind: 'container',
-          label: seg,
-          fullName: pathAcc,
-          language: leaf.language,
-          children: new Map(),
-          width: 0,
-          height: 0,
-          relX: 0,
-          relY: 0,
-          column: 0,
-          leafIds: [],
-        };
-        current.children.set(seg, child);
-      }
-      current = child;
-    }
-
-    current.children.set(`leaf:${leaf.id}`, {
-      id: leaf.id,
-      kind: 'leaf',
-      label: leaf.label,
-      fullName: leaf.fullName,
-      language: leaf.language,
-      children: new Map(),
-      leaf,
-      width: LEAF_WIDTH,
-      height: LEAF_HEIGHT,
-      relX: 0,
-      relY: 0,
-      column: 0,
-      leafIds: [leaf.id],
-    });
-  }
-
+  const root = buildHierarchy(leaves, granularity);
   compactTree(root, true);
-
-  // Collect descendant leafIds bottom-up
-  const collectLeaves = (node: TreeBuilderNode): string[] => {
-    if (node.kind === 'leaf') {
-      node.leafIds = [node.id];
-      return node.leafIds;
-    }
-    const ids: string[] = [];
-    for (const child of node.children.values()) {
-      ids.push(...collectLeaves(child));
-    }
-    node.leafIds = ids;
-    return ids;
-  };
   collectLeaves(root);
-
-  // Layout each container bottom-up using left-to-right column assignment
-  const layoutContainer = (node: TreeBuilderNode, isRoot: boolean): void => {
-    if (node.kind === 'leaf') return;
-
-    const children = [...node.children.values()];
-    for (const child of children) {
-      layoutContainer(child, false);
-    }
-
-    if (children.length === 0) {
-      node.width = LEAF_WIDTH;
-      node.height = LEAF_HEIGHT;
-      return;
-    }
-
-    // Build induced dependency graph between sibling children
-    const leafToChild = new Map<string, string>();
-    for (const child of children) {
-      for (const lid of child.leafIds) {
-        leafToChild.set(lid, child.id);
-      }
-    }
-
-    const siblingIds = children.map((c) => c.id);
-    const siblingOut = new Map<string, Set<string>>();
-    for (const id of siblingIds) siblingOut.set(id, new Set());
-
-    for (const child of children) {
-      const out = siblingOut.get(child.id)!;
-      for (const lid of child.leafIds) {
-        for (const targetLeaf of leafOut.get(lid) ?? []) {
-          const targetChild = leafToChild.get(targetLeaf);
-          if (targetChild && targetChild !== child.id) {
-            out.add(targetChild);
-          }
-        }
-      }
-    }
-
-    const colOf = assignColumns(siblingIds, siblingOut);
-    const columns = new Map<number, TreeBuilderNode[]>();
-    for (const child of children) {
-      const col = colOf.get(child.id) ?? 0;
-      child.column = col;
-      const list = columns.get(col) ?? [];
-      list.push(child);
-      columns.set(col, list);
-    }
-
-    const sortedCols = [...columns.keys()].sort((a, b) => a - b);
-
-    // Sort items within each column: containers first, then higher total degree, then alphabetically
-    for (const colIdx of sortedCols) {
-      const list = columns.get(colIdx)!;
-      list.sort((a, b) => {
-        if (a.kind !== b.kind) return a.kind === 'container' ? -1 : 1;
-        return a.label.localeCompare(b.label);
-      });
-    }
-
-    const padX = isRoot ? 20 : CONTAINER_PAD_X;
-    const padTop = isRoot ? 20 : CONTAINER_HEADER_H + 10;
-    const padBottom = isRoot ? 20 : CONTAINER_PAD_BOTTOM;
-
-    let curX = padX;
-    let maxColHeight = 0;
-
-    for (const colIdx of sortedCols) {
-      const list = columns.get(colIdx)!;
-      const colWidth = Math.max(...list.map((c) => c.width));
-      let curY = padTop;
-
-      for (const child of list) {
-        child.relX = curX + (colWidth - child.width) / 2;
-        child.relY = curY;
-        curY += child.height + ROW_GAP;
-      }
-
-      const colHeight = curY - ROW_GAP - padTop;
-      maxColHeight = Math.max(maxColHeight, colHeight);
-      curX += colWidth + COL_GAP;
-    }
-
-    const innerWidth = curX - COL_GAP - padX;
-    const headerMinWidth = isRoot ? 0 : Math.min(260, node.label.length * 7.5 + 48);
-    node.width = Math.max(innerWidth + padX * 2, headerMinWidth);
-    node.height = maxColHeight + padTop + padBottom;
-  };
-
-  layoutContainer(root, true);
+  layoutContainer(root, leafDependencies(leaves, validEdges), true);
 
   // Assign absolute coordinates top-down and materialize MapNodes
   const nodes: MapNode[] = [];
-  const containers: MapNode[] = [];
-  const leafNodes: MapNode[] = [];
-  const nodeById = new Map<string, MapNode>();
-  const leafMetricsById = new Map(leaves.map((l) => [l.id, l]));
+  const leafById = new Map(leaves.map((l) => [l.id, l]));
 
-  const materialize = (
+  const materialize = (node: TreeBuilderNode, place: Placement): void => {
+    nodes.push(
+      node.leaf
+        ? leafMapNode(node, node.leaf, place)
+        : containerMapNode(
+            node,
+            node.leafIds.map((id) => leafById.get(id)!),
+            granularity,
+            place,
+          ),
+    );
+    materializeChildren(node, place, place.depth + 1, node.id);
+  };
+  const materializeChildren = (
     node: TreeBuilderNode,
-    absX: number,
-    absY: number,
+    { x, y }: Placement,
     depth: number,
     parentId?: string,
   ): void => {
-    if (node.id !== '__root__') {
-      if (node.kind === 'leaf' && node.leaf) {
-        const l = node.leaf;
-        const mapNode: MapNode = {
-          id: l.id,
-          kind: 'leaf',
-          label: l.label,
-          fullName: l.fullName,
-          sublabel: l.sublabel,
-          language: l.language,
-          depth,
-          rect: { x: absX, y: absY, width: node.width, height: node.height },
-          column: node.column,
-          health: l.health,
-          healthReason: l.healthReason,
-          cycle: l.cycle,
-          isolated: l.isolated,
-          ca: l.ca,
-          ce: l.ce,
-          instability: l.instability,
-          filePath: l.filePath,
-          line: l.line,
-          extraLabel: l.extraLabel,
-          extraValue: l.extraValue,
-          childCount: 0,
-          parentId,
-          leafIds: [l.id],
-        };
-        nodes.push(mapNode);
-        leafNodes.push(mapNode);
-        nodeById.set(mapNode.id, mapNode);
-      } else if (node.kind === 'container') {
-        const descLeaves = node.leafIds
-          .map((id) => leafMetricsById.get(id))
-          .filter((x): x is LeafData => x !== undefined);
-        const hasOver = descLeaves.some((l) => l.health === 'over');
-        const hasNear = descLeaves.some((l) => l.health === 'near');
-        const health: ArchitectureHealth = hasOver ? 'over' : hasNear ? 'near' : 'within';
-        const cycleSet = new Set(descLeaves.map((l) => l.cycle).filter((c) => c !== undefined));
-        const totalCa = descLeaves.reduce((s, l) => s + l.ca, 0);
-        const totalCe = descLeaves.reduce((s, l) => s + l.ce, 0);
-        const instability = totalCa + totalCe > 0 ? totalCe / (totalCa + totalCe) : 0;
-
-        const mapNode: MapNode = {
-          id: node.id,
-          kind: 'container',
-          label: node.label,
-          fullName: node.fullName,
-          sublabel: `${languageLabel(node.language)} · ${descLeaves.length} ${granularity === 'modules' ? 'modules' : 'types'}`,
-          language: node.language,
-          depth,
-          rect: { x: absX, y: absY, width: node.width, height: node.height },
-          column: node.column,
-          health,
-          cycle: cycleSet.size === 1 ? [...cycleSet][0] : undefined,
-          isolated: descLeaves.every((l) => l.isolated),
-          ca: totalCa,
-          ce: totalCe,
-          instability,
-          extraLabel: 'Contains',
-          extraValue: `${descLeaves.length} ${granularity === 'modules' ? 'modules' : 'types'}`,
-          childCount: node.children.size,
-          parentId,
-          leafIds: node.leafIds,
-        };
-        nodes.push(mapNode);
-        containers.push(mapNode);
-        nodeById.set(mapNode.id, mapNode);
-      }
-    }
-
     for (const child of node.children.values()) {
-      materialize(
-        child,
-        absX + child.relX,
-        absY + child.relY,
-        node.id === '__root__' ? 0 : depth + 1,
-        node.id === '__root__' ? undefined : node.id,
-      );
+      materialize(child, { x: x + child.relX, y: y + child.relY, depth, parentId });
     }
   };
+  // The root itself is not drawn.
+  materializeChildren(root, { x: 0, y: 0, depth: 0 }, 0);
 
-  materialize(root, 0, 0, 0);
-
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const edges: MapEdge[] = validEdges
     .filter((e) => e.source !== e.target && nodeById.has(e.source) && nodeById.has(e.target))
     .map((e) => {
@@ -695,8 +723,8 @@ export function buildArchitectureMapLayout(options: MapLayoutOptions): Architect
   return {
     nodes,
     nodeById,
-    containers,
-    leaves: leafNodes,
+    containers: nodes.filter((n) => n.kind === 'container'),
+    leaves: nodes.filter((n) => n.kind === 'leaf'),
     edges,
     width: root.width,
     height: root.height,

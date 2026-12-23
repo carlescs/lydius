@@ -18,7 +18,7 @@ internal static class CoverageFormatDetector
 
     internal static CoverageFormat? Detect(string head)
     {
-        var text = head.TrimStart('﻿', ' ', '\t', '\r', '\n');
+        var text = head.TrimStart('\ufeff', ' ', '\t', '\r', '\n');
         if (text.StartsWith('<'))
         {
             var root = RootElement(text);

@@ -35,13 +35,7 @@ import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
 const toCategory = (value: unknown): FindingCategory =>
-  value === 'advisories'
-    ? 'advisories'
-    : value === 'hotspots'
-      ? 'hotspots'
-      : value === 'code-smells'
-        ? 'code-smells'
-        : 'code';
+  value === 'advisories' || value === 'hotspots' || value === 'code-smells' ? value : 'code';
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;

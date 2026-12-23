@@ -162,6 +162,341 @@ function moduleHealthReason(m: ModuleMetrics): string | undefined {
   return undefined;
 }
 
+/** What the graph is built from. */
+interface GraphSource {
+  readonly granularity: ArchitectureGraphGranularity;
+  readonly modules: readonly ModuleMetrics[];
+  readonly types: readonly TypeMetrics[];
+  readonly moduleEdges: readonly ArchitectureEdge[];
+  readonly typeEdges: readonly ArchitectureEdge[];
+  readonly cycles: readonly DependencyCycle[];
+  readonly limits: readonly ArchitectureLimits[];
+  readonly cyclesOnly: boolean;
+  /** Only the nodes that match this lower-case text and their neighbours; all when empty. */
+  readonly matching: string;
+}
+
+type CycleOf = (language: string, id: string) => number | undefined;
+
+const matchesQuery = (n: ArchGraphNode, query: string): boolean =>
+  n.label.toLowerCase().includes(query) || n.id.toLowerCase().includes(query);
+
+/** The node of the `i`-th of `count` modules, on a circle until the simulation moves it. */
+function moduleNode(
+  m: ModuleMetrics,
+  i: number,
+  count: number,
+  cycle: number | undefined,
+): ArchGraphNode {
+  const angle = (i / Math.max(1, count)) * Math.PI * 2;
+  const spread = Math.min(350, 40 + count * 4);
+  const radius = Math.max(7, Math.min(24, 6 + Math.sqrt(m.typeCount) * 2.5));
+  return {
+    id: m.name,
+    // Three parts, so siblings in different parents stay apart.
+    label: shortModuleName(m.name, 3),
+    name: m.name,
+    sublabel: `${languageLabel(m.language)} · ${m.typeCount} types`,
+    language: m.language,
+    radius,
+    health: moduleHealth(m),
+    healthReason: moduleHealthReason(m),
+    cycle,
+    isolated: isIsolated(m),
+    ca: m.afferentCoupling,
+    ce: m.efferentCoupling,
+    instability: m.instability,
+    extraLabel: 'Abstractness / Distance',
+    extraValue: `A=${m.abstractness.toFixed(2)} · D=${m.distance.toFixed(2)}`,
+    x: Math.cos(angle) * spread,
+    y: Math.sin(angle) * spread,
+  };
+}
+
+/** The node of the `i`-th of `count` types, on a circle until the simulation moves it. */
+function typeNode(
+  t: TypeMetrics,
+  i: number,
+  count: number,
+  typeLimits: ArchitectureLimits,
+  cycle: number | undefined,
+): ArchGraphNode {
+  const angle = (i / Math.max(1, count)) * Math.PI * 2;
+  const spread = Math.min(500, 60 + count * 2);
+  const radius = Math.max(
+    5,
+    Math.min(18, 5 + Math.sqrt(t.efferentCoupling + t.afferentCoupling) * 1.4),
+  );
+  const id = typeKey(t);
+  return {
+    id,
+    label: t.name,
+    name: t.name,
+    sublabel: t.namespace,
+    language: t.language,
+    radius,
+    health: typeHealth(t, typeLimits),
+    healthReason: typeHealthReason(t, typeLimits),
+    cycle,
+    isolated: false,
+    filePath: t.filePath,
+    line: t.line,
+    ca: t.afferentCoupling,
+    ce: t.efferentCoupling,
+    instability: t.instability,
+    extraLabel: 'Kind / Cohesion',
+    extraValue: `${t.kind} · LCOM4=${t.lcom4}`,
+    x: Math.cos(angle) * spread,
+    y: Math.sin(angle) * spread,
+  };
+}
+
+/** The nodes for the modules or types; of the types, the most coupled ones when there are too many. */
+function buildNodes(
+  source: GraphSource,
+  cycleOf: CycleOf,
+): { readonly nodes: ArchGraphNode[]; readonly truncatedCount: number } {
+  if (source.granularity === 'modules') {
+    const shown = source.cyclesOnly
+      ? source.modules.filter((m) => cycleOf(m.language, m.name))
+      : source.modules;
+    return {
+      nodes: shown.map((m, i) => moduleNode(m, i, shown.length, cycleOf(m.language, m.name))),
+      truncatedCount: 0,
+    };
+  }
+
+  const shown = source.cyclesOnly
+    ? source.types.filter((t) => cycleOf(t.language, typeKey(t)))
+    : source.types;
+  const coupling = (t: TypeMetrics) => t.efferentCoupling + t.afferentCoupling;
+  const kept =
+    shown.length > MAX_TYPE_NODES
+      ? [...shown].sort((a, b) => coupling(b) - coupling(a)).slice(0, MAX_TYPE_NODES)
+      : shown;
+  return {
+    nodes: kept.map((t, i) =>
+      typeNode(
+        t,
+        i,
+        kept.length,
+        limitsFor(source.limits, t.language),
+        cycleOf(t.language, typeKey(t)),
+      ),
+    ),
+    truncatedCount: shown.length - kept.length,
+  };
+}
+
+/** The nodes that match `query` and their neighbours, with the edges between them; everything when it is empty. */
+function keepMatches(
+  nodes: ArchGraphNode[],
+  edges: readonly ArchitectureEdge[],
+  query: string,
+): { readonly nodes: ArchGraphNode[]; readonly edges: readonly ArchitectureEdge[] } {
+  if (!query) return { nodes, edges };
+  const matched = new Set(nodes.filter((n) => matchesQuery(n, query)).map((n) => n.id));
+  const kept = new Set(matched);
+  for (const e of edges) {
+    if (matched.has(e.source) || matched.has(e.target)) {
+      kept.add(e.source);
+      kept.add(e.target);
+    }
+  }
+  return {
+    nodes: nodes.filter((n) => kept.has(n.id)),
+    edges: edges.filter((e) => kept.has(e.source) && kept.has(e.target)),
+  };
+}
+
+/** Where and how the graph is drawn: the zoom `k` keeps lines and text at a readable size. */
+interface DrawTarget {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly palette: Palette;
+  readonly k: number;
+}
+
+interface EdgeStyle {
+  readonly color: string;
+  readonly alpha: number;
+  readonly lineWidth: number;
+  readonly withArrows?: boolean;
+  readonly dashed?: boolean;
+}
+
+interface NodeEmphasis {
+  readonly isActive: boolean;
+  readonly isNeighbor: boolean;
+  readonly isMatch: boolean;
+  readonly alpha: number;
+}
+
+interface NodeLabel {
+  readonly node: ArchGraphNode;
+  readonly emphasized: boolean;
+  readonly required: boolean;
+}
+
+function drawEdgeBatch(
+  { ctx, k }: DrawTarget,
+  links: readonly ArchGraphLink[],
+  style: EdgeStyle,
+): void {
+  const batch = links.filter(
+    (l) => (l.source as ArchGraphNode).x != null && (l.target as ArchGraphNode).x != null,
+  );
+  if (batch.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = style.color;
+  ctx.fillStyle = style.color;
+  ctx.globalAlpha = style.alpha;
+  ctx.lineWidth = style.lineWidth / Math.max(0.4, Math.sqrt(k));
+  if (style.dashed) ctx.setLineDash?.([6 / Math.max(0.5, k), 4 / Math.max(0.5, k)]);
+  ctx.beginPath();
+  for (const l of batch) {
+    const s = l.source as ArchGraphNode;
+    const t = l.target as ArchGraphNode;
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(t.x, t.y);
+  }
+  ctx.stroke();
+  if (style.dashed) ctx.setLineDash?.([]);
+
+  if (style.withArrows) {
+    const arrowLen = 7 / Math.max(0.5, Math.sqrt(k));
+    ctx.beginPath();
+    for (const l of batch) {
+      traceArrow(ctx, l.source as ArchGraphNode, l.target as ArchGraphNode, arrowLen);
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Adds the arrowhead at the target's rim to the path; none when the nodes touch. */
+function traceArrow(
+  ctx: CanvasRenderingContext2D,
+  s: ArchGraphNode,
+  t: ArchGraphNode,
+  arrowLen: number,
+): void {
+  const dx = t.x - s.x;
+  const dy = t.y - s.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < t.radius + 4) return;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const tipX = t.x - ux * (t.radius + 2);
+  const tipY = t.y - uy * (t.radius + 2);
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(
+    tipX - ux * arrowLen - uy * (arrowLen * 0.45),
+    tipY - uy * arrowLen + ux * (arrowLen * 0.45),
+  );
+  ctx.lineTo(
+    tipX - ux * arrowLen + uy * (arrowLen * 0.45),
+    tipY - uy * arrowLen - ux * (arrowLen * 0.45),
+  );
+  ctx.closePath();
+}
+
+/** A node's outline: what is active or matches stands out; isolated modules, which are hollow, have a muted one. */
+function outlineOf(
+  n: ArchGraphNode,
+  { isActive, isMatch }: NodeEmphasis,
+  p: Palette,
+): { readonly width: number; readonly color: string } {
+  if (isActive || isMatch) return { width: 2.5, color: p.primary };
+  return n.isolated ? { width: 1.5, color: p.fgMuted } : { width: 1.25, color: p.surface };
+}
+
+function drawNode(
+  { ctx, palette: p, k }: DrawTarget,
+  n: ArchGraphNode,
+  emphasis: NodeEmphasis,
+): void {
+  const ringWidth = 1 / Math.max(0.5, Math.sqrt(k));
+  const outline = outlineOf(n, emphasis, p);
+
+  ctx.save();
+  ctx.globalAlpha = emphasis.alpha;
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+  // Isolated modules are hollow: their metrics say nothing.
+  ctx.fillStyle = n.isolated ? p.surface : p[n.health];
+  ctx.fill();
+
+  ctx.lineWidth = outline.width * ringWidth;
+  ctx.strokeStyle = outline.color;
+  ctx.stroke();
+
+  // Over a limit: a second, solid ring in the text colour, so it does not rest on colour alone.
+  if (n.health === 'over') {
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.radius + 3 * ringWidth, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5 * ringWidth;
+    ctx.strokeStyle = p.fg;
+    ctx.stroke();
+  }
+
+  // In a dependency cycle: a dashed ring outside it.
+  if (n.cycle !== undefined) {
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.radius + 6 * ringWidth, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5 * ringWidth;
+    ctx.strokeStyle = p.over;
+    ctx.setLineDash?.([3 * ringWidth, 2.5 * ringWidth]);
+    ctx.stroke();
+    ctx.setLineDash?.([]);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draws labels on top with subtle halo for legibility. Sizes are in screen pixels, divided by the zoom: zooming in
+ * spreads the nodes apart but keeps the text at a readable size, instead of growing it until it covers the graph.
+ */
+function drawLabels({ ctx, palette: p, k }: DrawTarget, labels: readonly NodeLabel[]): void {
+  const screenPx = Math.min(LABEL_MAX_SCREEN_PX, 11.5 * Math.pow(Math.max(0.25, k), 0.55));
+  const fontPx = screenPx / k;
+  const gap = 3 / k;
+  // Labels the user asked for (active, its neighbours, matches, "show all") come first and are
+  // always drawn; the rest are drawn biggest node first, skipping any that would overlap.
+  const sorted = [...labels].sort(
+    (a, b) =>
+      Number(b.emphasized) - Number(a.emphasized) ||
+      Number(b.required) - Number(a.required) ||
+      b.node.radius - a.node.radius,
+  );
+  const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (const { node, emphasized, required } of sorted) {
+    ctx.save();
+    ctx.font = `${emphasized ? '600' : '500'} ${fontPx}px system-ui, -apple-system, sans-serif`;
+    const ly = node.y + node.radius + gap;
+    const width = ctx.measureText?.(node.label)?.width ?? node.label.length * fontPx * 0.6;
+    const box = {
+      x0: node.x - width / 2 - gap,
+      y0: ly - gap,
+      x1: node.x + width / 2 + gap,
+      y1: ly + fontPx * 1.2 + gap,
+    };
+    const overlaps = placed.some(
+      (b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0,
+    );
+    if (required || !overlaps) {
+      placed.push(box);
+      ctx.lineWidth = 3 / k;
+      ctx.strokeStyle = p.surface;
+      ctx.strokeText(node.label, node.x, ly);
+      ctx.fillStyle = emphasized ? p.primary : p.fg;
+      ctx.fillText(node.label, node.x, ly);
+    }
+    ctx.restore();
+  }
+}
+
 /**
  * High-performance Canvas + D3 force-directed architecture dependency graph.
  * Uses `requestAnimationFrame`-coalesced Canvas drawing, `d3.quadtree` hit-testing,
@@ -318,23 +653,22 @@ export class ArchitectureGraphCanvasComponent {
 
     // Rebuild graph data and simulation when inputs change.
     effect(() => {
-      const gran = this.granularity();
-      const mods = this.modules();
-      const types = this.types();
-      const mEdges = this.moduleEdges();
-      const tEdges = this.typeEdges();
-      const cycles = gran === 'modules' ? this.moduleCycles() : this.typeCycles();
-      const limits = this.limits();
-      const query = this.searchQuery().trim().toLowerCase();
-      const filterMatches = this.filterToMatches();
-      const cyclesOnly = this.cyclesOnly();
+      const source: GraphSource = {
+        granularity: this.granularity(),
+        modules: this.modules(),
+        types: this.types(),
+        moduleEdges: this.moduleEdges(),
+        typeEdges: this.typeEdges(),
+        cycles: this.granularity() === 'modules' ? this.moduleCycles() : this.typeCycles(),
+        limits: this.limits(),
+        cyclesOnly: this.cyclesOnly(),
+        matching: this.filterToMatches() ? this.searchQuery().trim().toLowerCase() : '',
+      };
+      // Read apart, so that typing in the search redraws the matches even when it does not filter.
+      this.searchQuery();
 
       untracked(() => {
-        this.rebuildGraph(gran, mods, types, mEdges, tEdges, query, filterMatches, {
-          cycles,
-          limits,
-          cyclesOnly,
-        });
+        this.rebuildGraph(source);
         this.applySelectedId(this.selectedId());
       });
     });
@@ -508,132 +842,25 @@ export class ArchitectureGraphCanvasComponent {
       .addAll(this.nodes);
   }
 
-  private rebuildGraph(
-    gran: ArchitectureGraphGranularity,
-    mods: readonly ModuleMetrics[],
-    types: readonly TypeMetrics[],
-    mEdges: readonly ArchitectureEdge[],
-    tEdges: readonly ArchitectureEdge[],
-    query: string,
-    filterMatches: boolean,
-    options: {
-      cycles?: readonly DependencyCycle[];
-      limits?: readonly ArchitectureLimits[];
-      cyclesOnly?: boolean;
-    } = {},
-  ): void {
-    const membership = cycleMembership(options.cycles ?? []);
-    const cycleOf = (language: string, id: string) => membership.get(`${language}:${id}`);
-    const limits = options.limits ?? [];
+  private rebuildGraph(source: GraphSource): void {
     this.simulation?.stop();
     this.selectedNode.set(null);
     this.hoveredNode.set(null);
-    this.truncatedCount.set(0);
 
-    let rawNodes: ArchGraphNode[] = [];
-    let rawEdges: readonly ArchitectureEdge[] = [];
+    const membership = cycleMembership(source.cycles);
+    const built = buildNodes(source, (language, id) => membership.get(`${language}:${id}`));
+    this.truncatedCount.set(built.truncatedCount);
+    const ids = new Set(built.nodes.map((n) => n.id));
+    const allEdges = source.granularity === 'modules' ? source.moduleEdges : source.typeEdges;
+    const { nodes, edges } = keepMatches(
+      built.nodes,
+      allEdges.filter((e) => ids.has(e.source) && ids.has(e.target)),
+      source.matching,
+    );
 
-    if (gran === 'modules') {
-      const shown = options.cyclesOnly ? mods.filter((m) => cycleOf(m.language, m.name)) : mods;
-      rawNodes = shown.map((m, i) => {
-        const angle = (i / Math.max(1, shown.length)) * Math.PI * 2;
-        const spread = Math.min(350, 40 + shown.length * 4);
-        const radius = Math.max(7, Math.min(24, 6 + Math.sqrt(m.typeCount) * 2.5));
-        return {
-          id: m.name,
-          // Three parts, so siblings in different parents stay apart.
-          label: shortModuleName(m.name, 3),
-          name: m.name,
-          sublabel: `${languageLabel(m.language)} · ${m.typeCount} types`,
-          language: m.language,
-          radius,
-          health: moduleHealth(m),
-          healthReason: moduleHealthReason(m),
-          cycle: cycleOf(m.language, m.name),
-          isolated: isIsolated(m),
-          ca: m.afferentCoupling,
-          ce: m.efferentCoupling,
-          instability: m.instability,
-          extraLabel: 'Abstractness / Distance',
-          extraValue: `A=${m.abstractness.toFixed(2)} · D=${m.distance.toFixed(2)}`,
-          x: Math.cos(angle) * spread,
-          y: Math.sin(angle) * spread,
-        };
-      });
-      rawEdges = mEdges;
-    } else {
-      const shown = options.cyclesOnly
-        ? types.filter((t) => cycleOf(t.language, typeKey(t)))
-        : types;
-      let sourceTypes = shown;
-      if (shown.length > MAX_TYPE_NODES) {
-        this.truncatedCount.set(shown.length - MAX_TYPE_NODES);
-        sourceTypes = [...shown]
-          .sort(
-            (a, b) =>
-              b.efferentCoupling + b.afferentCoupling - (a.efferentCoupling + a.afferentCoupling),
-          )
-          .slice(0, MAX_TYPE_NODES);
-      }
-      rawNodes = sourceTypes.map((t, i) => {
-        const angle = (i / Math.max(1, sourceTypes.length)) * Math.PI * 2;
-        const spread = Math.min(500, 60 + sourceTypes.length * 2);
-        const radius = Math.max(
-          5,
-          Math.min(18, 5 + Math.sqrt(t.efferentCoupling + t.afferentCoupling) * 1.4),
-        );
-        const typeLimits = limitsFor(limits, t.language);
-        const id = typeKey(t);
-        return {
-          id,
-          label: t.name,
-          name: t.name,
-          sublabel: t.namespace,
-          language: t.language,
-          radius,
-          health: typeHealth(t, typeLimits),
-          healthReason: typeHealthReason(t, typeLimits),
-          cycle: cycleOf(t.language, id),
-          isolated: false,
-          filePath: t.filePath,
-          line: t.line,
-          ca: t.afferentCoupling,
-          ce: t.efferentCoupling,
-          instability: t.instability,
-          extraLabel: 'Kind / Cohesion',
-          extraValue: `${t.kind} · LCOM4=${t.lcom4}`,
-          x: Math.cos(angle) * spread,
-          y: Math.sin(angle) * spread,
-        };
-      });
-      rawEdges = tEdges;
-    }
-
-    const nodeById = new Map(rawNodes.map((n) => [n.id, n]));
-    let validEdges = rawEdges.filter((e) => nodeById.has(e.source) && nodeById.has(e.target));
-
-    if (filterMatches && query) {
-      const matchedIds = new Set(
-        rawNodes
-          .filter(
-            (n) => n.label.toLowerCase().includes(query) || n.id.toLowerCase().includes(query),
-          )
-          .map((n) => n.id),
-      );
-      const keepIds = new Set(matchedIds);
-      for (const e of validEdges) {
-        if (matchedIds.has(e.source) || matchedIds.has(e.target)) {
-          keepIds.add(e.source);
-          keepIds.add(e.target);
-        }
-      }
-      rawNodes = rawNodes.filter((n) => keepIds.has(n.id));
-      validEdges = validEdges.filter((e) => keepIds.has(e.source) && keepIds.has(e.target));
-    }
-
-    this.nodes = rawNodes;
-    this.nodeById = new Map(rawNodes.map((n) => [n.id, n]));
-    this.links = validEdges.map((e) => ({
+    this.nodes = nodes;
+    this.nodeById = new Map(nodes.map((n) => [n.id, n]));
+    this.links = edges.map((e) => ({
       source: e.source,
       target: e.target,
       sourceId: e.source,
@@ -842,204 +1069,81 @@ export class ArchitectureGraphCanvasComponent {
     ctx.scale(k, k);
 
     const active = this.hoveredNode() ?? this.selectedNode();
-    const activeAdj = active ? this.adjacency.get(active.id) : undefined;
-    const query = this.searchQuery().trim().toLowerCase();
+    this.drawEdges({ ctx, palette: p, k }, active);
 
-    // Batch edges into a few buckets so thousands of edges render in a few stroke() calls.
-    const normalEdges: ArchGraphLink[] = [];
-    const cycleEdges: ArchGraphLink[] = [];
-    const dimmedEdges: ArchGraphLink[] = [];
-    const outgoingEdges: ArchGraphLink[] = [];
-    const incomingEdges: ArchGraphLink[] = [];
-
-    for (const l of this.links) {
-      if (active) {
-        if (l.sourceId === active.id) outgoingEdges.push(l);
-        else if (l.targetId === active.id) incomingEdges.push(l);
-        else dimmedEdges.push(l);
-      } else if (l.inCycle) {
-        cycleEdges.push(l);
-      } else {
-        normalEdges.push(l);
-      }
-    }
-
-    const drawEdgeBatch = (
-      batch: ArchGraphLink[],
-      color: string,
-      alpha: number,
-      lineWidth: number,
-      withArrows: boolean,
-      dashed = false,
-    ) => {
-      if (batch.length === 0) return;
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = lineWidth / Math.max(0.4, Math.sqrt(k));
-      if (dashed) ctx.setLineDash?.([6 / Math.max(0.5, k), 4 / Math.max(0.5, k)]);
-      ctx.beginPath();
-      for (const l of batch) {
-        const s = l.source as ArchGraphNode;
-        const t = l.target as ArchGraphNode;
-        if (s.x == null || t.x == null) continue;
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(t.x, t.y);
-      }
-      ctx.stroke();
-      if (dashed) ctx.setLineDash?.([]);
-
-      if (withArrows) {
-        const arrowLen = 7 / Math.max(0.5, Math.sqrt(k));
-        ctx.beginPath();
-        for (const l of batch) {
-          const s = l.source as ArchGraphNode;
-          const t = l.target as ArchGraphNode;
-          if (s.x == null || t.x == null) continue;
-          const dx = t.x - s.x;
-          const dy = t.y - s.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < t.radius + 4) continue;
-          const ux = dx / dist;
-          const uy = dy / dist;
-          const tipX = t.x - ux * (t.radius + 2);
-          const tipY = t.y - uy * (t.radius + 2);
-          ctx.moveTo(tipX, tipY);
-          ctx.lineTo(
-            tipX - ux * arrowLen - uy * (arrowLen * 0.45),
-            tipY - uy * arrowLen + ux * (arrowLen * 0.45),
-          );
-          ctx.lineTo(
-            tipX - ux * arrowLen + uy * (arrowLen * 0.45),
-            tipY - uy * arrowLen - ux * (arrowLen * 0.45),
-          );
-          ctx.closePath();
-        }
-        ctx.fill();
-      }
-      ctx.restore();
-    };
-
-    const showArrowsNormal = k >= 0.55 && this.links.length <= 400;
-    drawEdgeBatch(dimmedEdges, p.line, 0.14, 1, false);
-    drawEdgeBatch(normalEdges, p.line, 0.65, 1.25, showArrowsNormal);
-    // Edges that close a dependency cycle: red and dashed, with arrows, so they read without colour too.
-    drawEdgeBatch(cycleEdges, p.over, 0.85, 1.75, k >= 0.4, true);
-    drawEdgeBatch(outgoingEdges, p.primary, 0.9, 2, true);
-    drawEdgeBatch(incomingEdges, p.fgMuted, 0.9, 2, true, true);
-
-    // Draw nodes.
     const showAll = this.showAllLabels();
     const autoLabels = this.nodes.length <= 40 || k >= 0.85;
-    const labelsToDraw: { node: ArchGraphNode; emphasized: boolean; required: boolean }[] = [];
+    const query = this.searchQuery().trim().toLowerCase();
+    const labels: NodeLabel[] = [];
+    for (const node of this.nodes) {
+      const emphasis = this.emphasisOf(node, active, query);
+      drawNode({ ctx, palette: p, k }, node, emphasis);
 
-    for (const n of this.nodes) {
-      const isActive = active?.id === n.id;
-      const isNeighbor =
-        activeAdj !== undefined && (activeAdj.out.has(n.id) || activeAdj.in.has(n.id));
-      const isMatch =
-        query.length > 0 &&
-        (n.label.toLowerCase().includes(query) || n.id.toLowerCase().includes(query));
-
-      let alpha = 1;
-      if (active && !isActive && !isNeighbor) {
-        alpha = 0.18;
-      } else if (!active && query && !isMatch) {
-        alpha = 0.22;
-      }
-
-      const fill = n.health === 'over' ? p.over : n.health === 'near' ? p.near : p.within;
-      const ringWidth = 1 / Math.max(0.5, Math.sqrt(k));
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
-      // Isolated modules are hollow: their metrics say nothing.
-      ctx.fillStyle = n.isolated ? p.surface : fill;
-      ctx.fill();
-
-      ctx.lineWidth = (isActive || isMatch ? 2.5 : n.isolated ? 1.5 : 1.25) * ringWidth;
-      ctx.strokeStyle = isActive || isMatch ? p.primary : n.isolated ? p.fgMuted : p.surface;
-      ctx.stroke();
-
-      // Over a limit: a second, solid ring in the text colour, so it does not rest on colour alone.
-      if (n.health === 'over') {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius + 3 * ringWidth, 0, Math.PI * 2);
-        ctx.lineWidth = 1.5 * ringWidth;
-        ctx.strokeStyle = p.fg;
-        ctx.stroke();
-      }
-
-      // In a dependency cycle: a dashed ring outside it.
-      if (n.cycle !== undefined) {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius + 6 * ringWidth, 0, Math.PI * 2);
-        ctx.lineWidth = 1.5 * ringWidth;
-        ctx.strokeStyle = p.over;
-        ctx.setLineDash?.([3 * ringWidth, 2.5 * ringWidth]);
-        ctx.stroke();
-        ctx.setLineDash?.([]);
-      }
-      ctx.restore();
-
-      if (showAll || autoLabels || isActive || isNeighbor || isMatch) {
-        labelsToDraw.push({
-          node: n,
-          emphasized: isActive || isMatch,
-          required: showAll || isActive || isNeighbor || isMatch,
-        });
-      }
+      const emphasized = emphasis.isActive || emphasis.isMatch;
+      const required = showAll || emphasized || emphasis.isNeighbor;
+      if (required || autoLabels) labels.push({ node, emphasized, required });
     }
-
-    // Draw labels on top with subtle halo for legibility. Sizes are in screen pixels, divided by
-    // the zoom: zooming in spreads the nodes apart but keeps the text at a readable size, instead
-    // of growing it until it covers the graph.
-    if (labelsToDraw.length > 0) {
-      const screenPx = Math.min(LABEL_MAX_SCREEN_PX, 11.5 * Math.pow(Math.max(0.25, k), 0.55));
-      const fontPx = screenPx / k;
-      const gap = 3 / k;
-      // Labels the user asked for (active, its neighbours, matches, "show all") come first and are
-      // always drawn; the rest are drawn biggest node first, skipping any that would overlap.
-      labelsToDraw.sort(
-        (a, b) =>
-          Number(b.emphasized) - Number(a.emphasized) ||
-          Number(b.required) - Number(a.required) ||
-          b.node.radius - a.node.radius,
-      );
-      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      for (const { node, emphasized, required } of labelsToDraw) {
-        ctx.save();
-        ctx.font = `${emphasized ? '600' : '500'} ${fontPx}px system-ui, -apple-system, sans-serif`;
-        const ly = node.y + node.radius + gap;
-        const width = ctx.measureText?.(node.label)?.width ?? node.label.length * fontPx * 0.6;
-        const box = {
-          x0: node.x - width / 2 - gap,
-          y0: ly - gap,
-          x1: node.x + width / 2 + gap,
-          y1: ly + fontPx * 1.2 + gap,
-        };
-        const overlaps = placed.some(
-          (b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0,
-        );
-        if (!required && overlaps) {
-          ctx.restore();
-          continue;
-        }
-        placed.push(box);
-        ctx.lineWidth = 3 / k;
-        ctx.strokeStyle = p.surface;
-        ctx.strokeText(node.label, node.x, ly);
-        ctx.fillStyle = emphasized ? p.primary : p.fg;
-        ctx.fillText(node.label, node.x, ly);
-        ctx.restore();
-      }
-    }
+    drawLabels({ ctx, palette: p, k }, labels);
 
     ctx.restore();
+  }
+
+  private emphasisOf(
+    node: ArchGraphNode,
+    active: ArchGraphNode | null,
+    query: string,
+  ): NodeEmphasis {
+    const neighbours = active ? this.adjacency.get(active.id) : undefined;
+    const isActive = active?.id === node.id;
+    const isNeighbor = !!neighbours && (neighbours.out.has(node.id) || neighbours.in.has(node.id));
+    const isMatch = query !== '' && matchesQuery(node, query);
+    let alpha = 1;
+    if (active) alpha = isActive || isNeighbor ? 1 : 0.18;
+    else if (query && !isMatch) alpha = 0.22;
+    return { isActive, isNeighbor, isMatch, alpha };
+  }
+
+  /** Draws the edges in a few batches, so thousands of them render in a few stroke() calls. */
+  private drawEdges(target: DrawTarget, active: ArchGraphNode | null): void {
+    const { palette: p, k } = target;
+    if (active) {
+      const outgoing = this.links.filter((l) => l.sourceId === active.id);
+      const incoming = this.links.filter(
+        (l) => l.targetId === active.id && l.sourceId !== active.id,
+      );
+      const dimmed = this.links.filter((l) => l.sourceId !== active.id && l.targetId !== active.id);
+      drawEdgeBatch(target, dimmed, { color: p.line, alpha: 0.14, lineWidth: 1 });
+      drawEdgeBatch(target, outgoing, {
+        color: p.primary,
+        alpha: 0.9,
+        lineWidth: 2,
+        withArrows: true,
+      });
+      drawEdgeBatch(target, incoming, {
+        color: p.fgMuted,
+        alpha: 0.9,
+        lineWidth: 2,
+        withArrows: true,
+        dashed: true,
+      });
+      return;
+    }
+
+    drawEdgeBatch(
+      target,
+      this.links.filter((l) => !l.inCycle),
+      {
+        color: p.line,
+        alpha: 0.65,
+        lineWidth: 1.25,
+        withArrows: k >= 0.55 && this.links.length <= 400,
+      },
+    );
+    // Edges that close a dependency cycle: red and dashed, with arrows, so they read without colour too.
+    drawEdgeBatch(
+      target,
+      this.links.filter((l) => l.inCycle),
+      { color: p.over, alpha: 0.85, lineWidth: 1.75, withArrows: k >= 0.4, dashed: true },
+    );
   }
 }

@@ -68,9 +68,20 @@ const LABEL_COLORS: Readonly<Record<ArchitectureHealth, string>> = {
 };
 
 function sizeValue(t: TypeMetrics, metric: TreemapSizeMetric): number {
-  const raw =
-    metric === 'ce' ? t.efferentCoupling : metric === 'ca' ? t.afferentCoupling : t.methodCount;
-  return Math.max(1, raw);
+  const values: Readonly<Record<TreemapSizeMetric, number>> = {
+    ce: t.efferentCoupling,
+    ca: t.afferentCoupling,
+    methods: t.methodCount,
+  };
+  return Math.max(1, values[metric]);
+}
+
+/** The legend's text for what is over a limit in a colour mode. */
+function overLabel(mode: TreemapColorMetric, limits: ArchitectureLimits): string {
+  const coupling = `Ce > ${limits.maxCoupling}`;
+  const cohesion = `LCOM4 > ${limits.maxLcom4}`;
+  if (mode === 'coupling') return coupling;
+  return mode === 'cohesion' ? cohesion : `${coupling} or ${cohesion}`;
 }
 
 /**
@@ -131,13 +142,7 @@ export class ArchitectureTreemapComponent {
     }
     entries.push({
       health: 'over',
-      label: describe((l) =>
-        mode === 'coupling'
-          ? `Ce > ${l.maxCoupling}`
-          : mode === 'cohesion'
-            ? `LCOM4 > ${l.maxLcom4}`
-            : `Ce > ${l.maxCoupling} or LCOM4 > ${l.maxLcom4}`,
-      ),
+      label: describe((l) => overLabel(mode, l)),
     });
     return entries.map((e) => ({ ...e, color: HEALTH_COLORS[e.health] }));
   });

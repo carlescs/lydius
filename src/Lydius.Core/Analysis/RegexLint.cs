@@ -87,7 +87,7 @@ public static class RegexLint
         try
         {
             reader.ReadPattern();
-            return reader.Complexity;
+            return reader.Score;
         }
         catch (FormatException)
         {
@@ -128,7 +128,7 @@ public static class RegexLint
 
         public int GroupCount { get; private set; }
 
-        public int Complexity { get; private set; }
+        public int Score { get; private set; }
 
         public void ReadPattern()
         {
@@ -159,7 +159,7 @@ public static class RegexLint
 
             if (alternatives.Count > 1)
             {
-                Complexity += 1 + depth;
+                Score += 1 + depth;
                 CheckAlternatives(alternatives, spans, isTopLevel, p[start..i]);
             }
 
@@ -259,7 +259,7 @@ public static class RegexLint
             var isLookaround = prefix == GroupPrefix.Lookaround;
             var bodyStart = i;
             depth++;
-            Complexity += isLookaround ? depth : 0;
+            Score += isLookaround ? depth : 0;
             var canBeEmpty = Alternatives(isTopLevel: false, bodyStart);
             depth--;
             if (i >= p.Length)
@@ -355,7 +355,7 @@ public static class RegexLint
                 throw new FormatException($"the counts of {text} are the wrong way round");
             }
 
-            Complexity += 1 + depth;
+            Score += 1 + depth;
             var whole = p[start..i];
             if (IsVerbose(min, max, text))
             {
@@ -607,7 +607,7 @@ public static class RegexLint
 
         private void CheckClass(string text, bool negated, List<(int Low, int High)> items, List<string> categories)
         {
-            Complexity += items.Count + categories.Count > 1 ? 1 : 0;
+            Score += items.Count + categories.Count > 1 ? 1 : 0;
             if (items.Count + categories.Count == 0)
             {
                 if (!negated)

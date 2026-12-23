@@ -53,7 +53,8 @@ export class OidcProviderDialogComponent {
       return;
     }
     const value = this.form.getRawValue();
-    const secret = value.clientSecret.trim();
+    // A public client has no secret; an empty one otherwise keeps the stored secret.
+    const secret = value.publicClient ? '' : value.clientSecret.trim();
     const request: OidcProviderRequest = {
       name: value.name.trim(),
       authority: value.authority.trim(),
@@ -61,7 +62,7 @@ export class OidcProviderDialogComponent {
       scopes: value.scopes.trim() || DEFAULT_OIDC_SCOPES,
       enabled: value.enabled,
       autoCreateUsers: value.autoCreateUsers,
-      ...(value.publicClient ? { clientSecret: '' } : secret ? { clientSecret: secret } : {}),
+      ...(value.publicClient || secret ? { clientSecret: secret } : {}),
     };
     this.submitting.set(true);
     this.error.set(null);

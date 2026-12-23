@@ -49,7 +49,7 @@ public sealed class MergeRequestReporterTests
         Assert.Equal(
             MergeRequestReporter.FindingMarker + onAdded.Fingerprint.Value + " -->\n"
             + "🟠 **High** · `csharp/sql-injection`\n\n"
-            + "SQL built from \\`input\\` @​here\n\n"
+            + "SQL built from \\`input\\` @\u200bhere\n\n"
             + "[Rule details](https://lydius.test/rules/csharp/sql-injection) · [Open the analysis in Lydius](https://lydius.test/analyses/1)\n",
             body);
         Assert.Contains("GitLab: 1 new comment(s) on the changed lines of merge request !12.", output, StringComparison.Ordinal);

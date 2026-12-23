@@ -56,8 +56,16 @@ function countOf(
   return severities.find((s) => s.severity === severity)?.count ?? 0;
 }
 
-function statusRank(status: ProjectRow['status']): number {
-  return status === 'failed' ? 0 : status === 'passed' ? 1 : 2;
+/** Failed projects first, those without an analysis last. */
+const STATUS_RANK: Readonly<Record<ProjectRow['status'], number>> = {
+  failed: 0,
+  passed: 1,
+  unanalyzed: 2,
+};
+
+function statusOf(latest: { readonly gate: string } | null | undefined): ProjectRow['status'] {
+  if (!latest) return 'unanalyzed';
+  return latest.gate === 'Failed' ? 'failed' : 'passed';
 }
 
 /**
@@ -116,11 +124,7 @@ export class ProjectListPageComponent {
     const items = this.projects.value();
     const rows: ProjectRow[] = items.map((project) => {
       const latest = project.latestMainAnalysis;
-      const status: ProjectRow['status'] = !latest
-        ? 'unanalyzed'
-        : latest.gate === 'Failed'
-          ? 'failed'
-          : 'passed';
+      const status = statusOf(latest);
       const open = latest ? latest.codeNewIssues + latest.codeExistingIssues : 0;
       const severities = project.severities ?? [];
       const critical = countOf(severities, 'Critical');
@@ -187,7 +191,7 @@ export class ProjectListPageComponent {
           case 'status':
           default:
             return (
-              statusRank(a.status) - statusRank(b.status) ||
+              STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
               a.project.name.localeCompare(b.project.name)
             );
         }

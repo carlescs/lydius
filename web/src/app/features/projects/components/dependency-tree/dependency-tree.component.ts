@@ -58,6 +58,20 @@ interface EcosystemRows {
   readonly lockfiles: readonly LockfileRows[];
 }
 
+/** An ecosystem's lockfiles while the rows are being laid out. */
+interface EcosystemGroup extends EcosystemRows {
+  readonly lockfiles: LockfileRows[];
+}
+
+/** The last group when it is of `ecosystem`, or a new one: lockfiles come sorted by ecosystem. */
+function groupFor(groups: EcosystemGroup[], ecosystem: Ecosystem): EcosystemGroup {
+  const last = groups.at(-1);
+  if (last?.ecosystem === ecosystem) return last;
+  const group = { ecosystem, label: ECOSYSTEM_LABELS[ecosystem] ?? ecosystem, lockfiles: [] };
+  groups.push(group);
+  return group;
+}
+
 /** Key of a lockfile's group line; package keys are ids, so they never clash. */
 const groupKey = (path: string) => `unreached:${path}`;
 
@@ -127,10 +141,11 @@ export class DependencyTreeComponent {
     let total = 0;
     let truncated = false;
 
-    const ecosystems: { ecosystem: Ecosystem; label: string; lockfiles: LockfileRows[] }[] = [];
-    for (const lockfile of graph.lockfiles) {
-      if (filter.lockfile && lockfile.path !== filter.lockfile) continue;
-      if (filter.ecosystem && lockfile.ecosystem !== filter.ecosystem) continue;
+    const ecosystems: EcosystemGroup[] = [];
+    const inFilter = (lockfile: { readonly path: string; readonly ecosystem: Ecosystem }) =>
+      (!filter.lockfile || lockfile.path === filter.lockfile) &&
+      (!filter.ecosystem || lockfile.ecosystem === filter.ecosystem);
+    for (const lockfile of graph.lockfiles.filter(inFilter)) {
       const rows: TreeRow[] = [];
       const full = () => {
         if (total < DependencyTreeComponent.maxRows) return false;
@@ -169,10 +184,7 @@ export class DependencyTreeComponent {
         }
       };
 
-      for (const root of lockfile.direct.filter(shown)) visit(root, 1, [], `${root.id}`);
-
-      const unreached = lockfile.unreached.filter(shown);
-      if (unreached.length > 0 && !full()) {
+      const visitUnreached = (unreached: readonly DependencyItem[]) => {
         const key = groupKey(lockfile.path);
         const expanded = !!relevant !== toggled.has(key);
         rows.push({
@@ -195,19 +207,19 @@ export class DependencyTreeComponent {
         if (expanded) {
           for (const root of unreached) visit(root, 2, [], `${key}/${root.id}`);
         }
-      }
+      };
+
+      for (const root of lockfile.direct.filter(shown)) visit(root, 1, [], `${root.id}`);
+
+      const unreached = lockfile.unreached.filter(shown);
+      if (unreached.length > 0 && !full()) visitUnreached(unreached);
 
       if (rows.length > 0 || !relevant) {
-        let group = ecosystems.at(-1);
-        if (group?.ecosystem !== lockfile.ecosystem) {
-          group = {
-            ecosystem: lockfile.ecosystem,
-            label: ECOSYSTEM_LABELS[lockfile.ecosystem] ?? lockfile.ecosystem,
-            lockfiles: [],
-          };
-          ecosystems.push(group);
-        }
-        group.lockfiles.push({ path: lockfile.path, count: lockfile.items.length, rows });
+        groupFor(ecosystems, lockfile.ecosystem).lockfiles.push({
+          path: lockfile.path,
+          count: lockfile.items.length,
+          rows,
+        });
       }
     }
 

@@ -12,34 +12,40 @@ export function* csFiles(dir) {
   }
 }
 
+/** The C# tokens that matter for nesting: whole string literals, or single characters. */
+const TOKENS = /"(?:[^"\\]|\\.)*"|[^]/g;
+
+/** How a token changes the nesting depth: 1 when it opens a bracket, -1 when it closes one. */
+function nesting(token) {
+  if (token === '(' || token === '[') return 1;
+  return token === ')' || token === ']' ? -1 : 0;
+}
+
 /** Splits attribute arguments on top-level commas, keeping string literals (and `+` joins) intact. */
 function splitArgs(text) {
   const args = [];
   let current = '';
-  let inString = false;
   let depth = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inString) {
-      current += c;
-      if (c === '\\') current += text[++i];
-      else if (c === '"') inString = false;
-    } else if (c === '"') {
-      inString = true;
-      current += c;
-    } else if (c === '(' || c === '[') {
-      depth++;
-      current += c;
-    } else if (c === ')' || c === ']') {
-      depth--;
-      current += c;
-    } else if (c === ',' && depth === 0) {
+  for (const [token] of text.matchAll(TOKENS)) {
+    depth += nesting(token);
+    if (token === ',' && depth === 0) {
       args.push(current.trim());
       current = '';
-    } else current += c;
+    } else current += token;
   }
   if (current.trim()) args.push(current.trim());
   return args;
+}
+
+/** The index after the parenthesis that closes the one just before `begin`, or the end of the source. */
+function endOfArguments(source, begin) {
+  let depth = 1;
+  for (const { 0: token, index } of source.slice(begin).matchAll(TOKENS)) {
+    if (token === '(') depth++;
+    else if (token === ')') depth--;
+    if (depth === 0) return begin + index + 1;
+  }
+  return source.length;
 }
 
 function literal(expr) {
@@ -76,21 +82,9 @@ export function parseRules(source, constants = new Map()) {
   for (;;) {
     const start = source.indexOf('[LydiusRule(', from);
     if (start < 0) break;
-    let i = start + '[LydiusRule('.length;
-    let depth = 1;
-    let inString = false;
-    const begin = i;
-    for (; i < source.length && depth > 0; i++) {
-      const c = source[i];
-      if (inString) {
-        if (c === '\\') i++;
-        else if (c === '"') inString = false;
-      } else if (c === '"') inString = true;
-      else if (c === '(') depth++;
-      else if (c === ')') depth--;
-    }
-    from = i;
-    const args = splitArgs(source.slice(begin, i - 1));
+    const begin = start + '[LydiusRule('.length;
+    from = endOfArguments(source, begin);
+    const args = splitArgs(source.slice(begin, from - 1));
     const named = Object.fromEntries(
       args.filter((a) => /^\w+\s*=/.test(a)).map((a) => [a.split('=')[0].trim(), literal(a)]),
     );

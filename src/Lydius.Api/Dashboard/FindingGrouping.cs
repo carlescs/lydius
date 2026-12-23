@@ -16,7 +16,7 @@ internal static class FindingGrouping
 
     public const string None = "none";
 
-    public static readonly string[] Kinds = ["ruleGroup", "rule", "file", "severity"];
+    public static IReadOnlyList<string> Kinds { get; } = ["ruleGroup", "rule", "file", "severity"];
 
     /// <summary>
     /// How a list is grouped for <c>groupBy=</c>: that kind, or for <c>auto</c> rule groups when the list is long (or a

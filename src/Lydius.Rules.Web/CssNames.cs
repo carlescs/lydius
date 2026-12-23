@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Lydius.Rules.Web;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace Lydius.Rules.Web;
 internal static class CssNames
 {
     /// <summary>Properties.</summary>
-    public static readonly HashSet<string> Properties = Split("""
+    public static readonly FrozenSet<string> Properties = Split("""
         accelerator accent-color additive-symbols align-content align-items align-self align-tracks alignment-baseline
         all alt anchor-name anchor-scope animation animation-composition animation-delay animation-direction
         animation-duration animation-fill-mode animation-iteration-count animation-name animation-play-state
@@ -142,7 +144,7 @@ internal static class CssNames
         """);
 
     /// <summary>Pseudo-classes, without the colon.</summary>
-    public static readonly HashSet<string> PseudoClasses = Split("""
+    public static readonly FrozenSet<string> PseudoClasses = Split("""
         active active-view-transition active-view-transition-type any any-link autofill blank buffering checked current
         default defined dir disabled empty enabled first first-child first-of-type focus focus-visible focus-within
         fullscreen future has has-slotted heading host host-context hover in-range indeterminate interest-source
@@ -154,7 +156,7 @@ internal static class CssNames
         """);
 
     /// <summary>Pseudo-elements, without the colons.</summary>
-    public static readonly HashSet<string> PseudoElements = Split("""
+    public static readonly FrozenSet<string> PseudoElements = Split("""
         after backdrop before checkmark column content cue cue-region details-content file-selector-button first-letter
         first-line grammar-error highlight marker part picker picker-icon placeholder scroll-button scroll-marker
         scroll-marker-group search-text selection shadow slotted spelling-error target-text view-transition
@@ -162,7 +164,7 @@ internal static class CssNames
         """);
 
     /// <summary>At-rules, without the at sign.</summary>
-    public static readonly HashSet<string> AtRules = Split("""
+    public static readonly FrozenSet<string> AtRules = Split("""
         annotation apply at-root bottom-center bottom-left bottom-left-corner bottom-right bottom-right-corner
         character-variant charset color-profile config container content contents counter-style custom-media
         custom-selector custom-variant debug define-mixin document each else env error extend font-face
@@ -174,7 +176,7 @@ internal static class CssNames
         """);
 
     /// <summary>Functions that values, queries and at-rules have.</summary>
-    public static readonly HashSet<string> Functions = Split("""
+    public static readonly FrozenSet<string> Functions = Split("""
         abs acos alpha anchor anchor-size annotation asin atan atan2 attr blur brightness calc calc-size
         character-variant circle clamp color color-contrast color-mix color-stop conic-gradient container-progress
         content contrast contrast-color cos counter counters cross-fade cubic-bezier device-cmyk domain drop-shadow
@@ -191,7 +193,7 @@ internal static class CssNames
         """);
 
     /// <summary>HTML, SVG and MathML elements, obsolete ones included.</summary>
-    public static readonly HashSet<string> Elements = Split("""
+    public static readonly FrozenSet<string> Elements = Split("""
         a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col
         colgroup data datalist dd del details dfn dialog div dl dt em embed fencedframe fieldset figcaption figure
         footer form geolocation h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li
@@ -209,6 +211,6 @@ internal static class CssNames
         mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover none semantics
         """);
 
-    private static HashSet<string> Split(string names) =>
-        names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    private static FrozenSet<string> Split(string names) =>
+        names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 }

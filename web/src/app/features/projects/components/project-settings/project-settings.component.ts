@@ -82,15 +82,15 @@ export class ProjectSettingsComponent {
       return;
     }
     const { name, repoUrl, mainBranch, activeBranchWindowDays } = this.form.getRawValue();
+    const branchWindow =
+      activeBranchWindowDays === null
+        ? { clearActiveBranchWindowDays: true }
+        : { activeBranchWindowDays };
     const update: UpdateProjectRequest = {
       name: name.trim(),
       repoUrl: repoUrl.trim(),
       mainBranch: mainBranch.trim(),
-      ...(this.form.controls.activeBranchWindowDays.dirty
-        ? activeBranchWindowDays === null
-          ? { clearActiveBranchWindowDays: true }
-          : { activeBranchWindowDays }
-        : {}),
+      ...(this.form.controls.activeBranchWindowDays.dirty ? branchWindow : {}),
     };
     await this.run(async () => {
       await this.projects.update(this.project().id, update);
