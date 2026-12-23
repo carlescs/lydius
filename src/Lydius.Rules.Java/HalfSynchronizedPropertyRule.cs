@@ -18,8 +18,14 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class HalfSynchronizedPropertyRule() : JavaNodeRule("method_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Has(node, "synchronized") && node.Field("name") is { } name && name.Text.Length > 3 && name.Text[..3] is ("get" or "set") and var prefix && J.Parameters(node).Count == (prefix == "set" ? 1 : 0) && J.MethodNamed(J.Owner(node), (prefix == "get" ? "set" : "get") + name.Text[3..], prefix == "get" ? 1 : 0) is { } other && !J.Has(other, "synchronized") && !J.Has(other, "abstract") && !other.Descendants("synchronized_statement").Any()
-            && !J.Variables(node.Tree)[char.ToLowerInvariant(name.Text[3]) + name.Text[4..]].Any(v => v.IsField && J.Has(v.Declaration, "volatile"))
-            ? At(other.Field("name")!, $"{name.Text} is synchronized and this is not, so threads may see an old value.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Has(node, "synchronized") && node.Field("name") is { } name && name.Text.Length > 3 && name.Text[..3] is ("get" or "set") and var prefix && J.Parameters(node).Count == (prefix == "set" ? 1 : 0) && J.MethodNamed(J.Owner(node), (prefix == "get" ? "set" : "get") + name.Text[3..], prefix == "get" ? 1 : 0) is { } other && !J.Has(other, "synchronized") && !J.Has(other, "abstract") && !other.Descendants("synchronized_statement").Any()
+            && !J.Variables(node.Tree)[char.ToLowerInvariant(name.Text[3]) + name.Text[4..]].Any(v => v.IsField && J.Has(v.Declaration, "volatile")))
+        {
+            return At(other.Field("name")!, $"{name.Text} is synchronized and this is not, so threads may see an old value.");
+        }
+
+        return null;
+    }
 }

@@ -20,8 +20,15 @@ namespace Lydius.Rules.Web;
     Group = "Reliability")]
 public sealed partial class UnmatchableNthRule() : CssNodeRule("class_name")
 {
-    protected override WebRuleMatch? Check(WebNode node) =>
-        node.Text.StartsWith("nth-", StringComparison.OrdinalIgnoreCase) && node.Parent is { } selector && Formula().Match(selector.Text[Math.Max(0, node.EndIndex - selector.StartIndex)..]) is { Success: true } match && Step(match.Groups[1]) <= 0 && (match.Groups[2].Success ? int.Parse(match.Groups[2].Value.Replace(" ", string.Empty, StringComparison.Ordinal), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) : 0) <= 0 ? At(node, "Elements count from 1, so this matches nothing.") : null;
+    protected override WebRuleMatch? Check(WebNode node)
+    {
+        if (node.Text.StartsWith("nth-", StringComparison.OrdinalIgnoreCase) && node.Parent is { } selector && Formula().Match(selector.Text[Math.Max(0, node.EndIndex - selector.StartIndex)..]) is { Success: true } match && Step(match.Groups[1]) <= 0 && (match.Groups[2].Success ? int.Parse(match.Groups[2].Value.Replace(" ", string.Empty, StringComparison.Ordinal), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) : 0) <= 0)
+        {
+            return At(node, "Elements count from 1, so this matches nothing.");
+        }
+
+        return null;
+    }
 
     private static int Step(Group group) => !group.Success ? 0 : group.Value switch { "" or "+" => 1, "-" => -1, var number => int.Parse(number, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) };
 

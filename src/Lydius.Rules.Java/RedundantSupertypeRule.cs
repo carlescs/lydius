@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class RedundantSupertypeRule() : JavaNodeRule("class_declaration", "interface_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Superclass(node) is { } parent && node.Tree.IsType(parent, "java.lang.Object") ? At(parent, "Every class does. Remove it.") : J.Interfaces(node).ToList() is { Count: > 1 } interfaces && interfaces.Find(i => J.Simple(i) is "Collection" or "Iterable") is { } extra && interfaces.Exists(i => node.Tree.IsAnyType(i, "java.util.List", "java.util.Set", "java.util.Queue", "java.util.Deque")) ? At(extra, "Another interface in the list extends this one. Remove it.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Superclass(node) is { } parent && node.Tree.IsType(parent, "java.lang.Object"))
+        {
+            return At(parent, "Every class does. Remove it.");
+        }
+
+        return J.Interfaces(node).ToList() is { Count: > 1 } interfaces && interfaces.Find(i => J.Simple(i) is "Collection" or "Iterable") is { } extra && interfaces.Exists(i => node.Tree.IsAnyType(i, "java.util.List", "java.util.Set", "java.util.Queue", "java.util.Deque")) ? At(extra, "Another interface in the list extends this one. Remove it.") : null;
+    }
 }

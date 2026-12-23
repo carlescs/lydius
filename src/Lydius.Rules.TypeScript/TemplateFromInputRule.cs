@@ -20,9 +20,14 @@ namespace Lydius.Rules.TypeScript;
     IsSecurityHotspot = true)]
 public sealed class TemplateFromInputRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("function") is { } callee && node.Tree.Resolve(callee) is { Module: "pug" or "ejs" or "handlebars" or "nunjucks" or "mustache" or "eta" or "hogan.js" or "lodash" or "underscore" or "doT" or "dot" } engine
-            && (engine.Module is "lodash" or "underscore" ? engine.Name == "template" : engine.Name is "compile" or "render" or "renderString" or "template") && Ts.Args(node) is [var template, ..] && StringFlow.HowBuilt(template) is { } how
-            ? At(template, $"The template is built with {how}: whoever controls that part runs code on the server (CWE-1336). Pass values to a fixed template.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("function") is { } callee && node.Tree.Resolve(callee) is { Module: "pug" or "ejs" or "handlebars" or "nunjucks" or "mustache" or "eta" or "hogan.js" or "lodash" or "underscore" or "doT" or "dot" } engine
+            && (engine.Module is "lodash" or "underscore" ? engine.Name == "template" : engine.Name is "compile" or "render" or "renderString" or "template") && Ts.Args(node) is [var template, ..] && StringFlow.HowBuilt(template) is { } how)
+        {
+            return At(template, $"The template is built with {how}: whoever controls that part runs code on the server (CWE-1336). Pass values to a fixed template.");
+        }
+
+        return null;
+    }
 }

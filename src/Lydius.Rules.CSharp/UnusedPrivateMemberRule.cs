@@ -38,9 +38,12 @@ public sealed class UnusedPrivateMemberRule : CSharpNodeRule<MemberDeclarationSy
             TypeDeclarationSyntax nested when !Facts.IsPartial(nested) => nested.Identifier,
             _ => default,
         };
-        return name.ValueText is { Length: > 0 } text && !text.StartsWith("ShouldSerialize", StringComparison.Ordinal)
-            && Facts.TimesNamed(type, text) == (node is TypeDeclarationSyntax nestedType ? 1 + nestedType.Members.OfType<ConstructorDeclarationSyntax>().Count() : 1)
-            ? At(node, name, $"Nothing uses {text}. Remove it.")
-            : null;
+        if (name.ValueText is { Length: > 0 } text && !text.StartsWith("ShouldSerialize", StringComparison.Ordinal)
+            && Facts.TimesNamed(type, text) == (node is TypeDeclarationSyntax nestedType ? 1 + nestedType.Members.OfType<ConstructorDeclarationSyntax>().Count() : 1))
+        {
+            return At(node, name, $"Nothing uses {text}. Remove it.");
+        }
+
+        return null;
     }
 }

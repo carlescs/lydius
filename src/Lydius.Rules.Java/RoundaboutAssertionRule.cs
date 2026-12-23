@@ -24,11 +24,20 @@ public sealed class RoundaboutAssertionRule() : JavaNodeRule("method_invocation"
     {
         if (J.IsAssertion(node, "assertTrue", "assertFalse"))
         {
-            return J.Args(node).FirstOrDefault(a => J.Name(a) == "equals" && J.Args(a).Count == 1 || a.Kind == "binary_expression" && J.Op(a) is "==" or "!=") is not null && !(J.Method(node)?.Field("name")?.Text.Contains("equal", StringComparison.OrdinalIgnoreCase) ?? false)
+            return J.Args(node).FirstOrDefault(IsComparison) is not null && !(J.Method(node)?.Field("name")?.Text.Contains("equal", StringComparison.OrdinalIgnoreCase) ?? false)
                 ? At(node, "A failure only says true or false. Use assertEquals, assertNull or assertSame.") : null;
         }
 
-        return J.Receiver(node) is { } receiver && J.Name(receiver) == "assertThat" && J.Arg(receiver, 0) is { } subject && (J.Name(node) is "isEqualTo" && (J.Name(subject) is "size" or "length" && J.Args(subject).Count == 0) || J.Name(node) is "isTrue" or "isFalse" && (J.Name(subject) is "equals" or "contains" or "isEmpty" or "startsWith" or "isPresent" || subject.Kind is "instanceof_expression" or "binary_expression" && J.Op(subject) is "==" or "!=" or null))
+        return J.Receiver(node) is { } receiver && J.Name(receiver) == "assertThat" && J.Arg(receiver, 0) is { } subject && HidesValue(J.Name(node), subject)
             ? At(node, "A failure does not show the value. Use an assertion of AssertJ for it: hasSize, contains, isEmpty…") : null;
     }
+
+    private static bool IsComparison(JavaNode value) => J.Name(value) == "equals" && J.Args(value).Count == 1 || value.Kind == "binary_expression" && J.Op(value) is "==" or "!=";
+
+    private static bool HidesValue(string assertion, JavaNode subject) => assertion switch
+    {
+        "isEqualTo" => J.Name(subject) is "size" or "length" && J.Args(subject).Count == 0,
+        "isTrue" or "isFalse" => J.Name(subject) is "equals" or "contains" or "isEmpty" or "startsWith" or "isPresent" || subject.Kind is "instanceof_expression" or "binary_expression" && J.Op(subject) is "==" or "!=" or null,
+        _ => false,
+    };
 }

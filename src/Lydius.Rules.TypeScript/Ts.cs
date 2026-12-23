@@ -94,9 +94,17 @@ internal static class Ts
     }
 
     /// <summary>The value of a property of an object literal.</summary>
-    public static TsNode? Option(TsNode? options, string name) => options is null ? null : TsSyntaxTree.Unwrap(options) is { Kind: "object" } literal
+    public static TsNode? Option(TsNode? options, string name)
+    {
+        if (options is null)
+        {
+            return null;
+        }
+
+        return TsSyntaxTree.Unwrap(options) is { Kind: "object" } literal
         ? literal.NamedChildren.FirstOrDefault(p => p.Kind == "pair" && p.Field("key") is { } key && Calls.Name(key) == name)?.Field("value")
         : null;
+    }
 
     /// <summary>How often a name is written in the file, as a variable or type.</summary>
     public static int Count(TsSyntaxTree tree, string name) => NameCounts.GetValue(tree, t => t

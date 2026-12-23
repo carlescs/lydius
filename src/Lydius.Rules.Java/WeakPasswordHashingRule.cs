@@ -33,7 +33,16 @@ public sealed class WeakPasswordHashingRule() : JavaNodeRule("object_creation_ex
         }
 
         var offset = J.Simple(node.Field("type")) == "PBEKeySpec" ? 1 : 0;
-        return J.Arg(node, offset) is { } salt && Bytes.IsConstant(salt) ? At(node, "All passwords get the same salt, so one table cracks them all (CWE-760). Use 16 random bytes for each.")
-            : J.Arg(node, offset + 1) is { } count && (J.Integer(count) ?? J.Integer(J.VariableOf(count) is { } variable && J.Has(variable.Declaration, "final") ? variable.Value : null)) is < 100_000 and var iterations ? At(count, $"{iterations} iterations make guessing cheap (CWE-916). Use at least 100,000; OWASP suggests 600,000 with SHA-256.") : null;
+        if (J.Arg(node, offset) is { } salt && Bytes.IsConstant(salt))
+        {
+            return At(node, "All passwords get the same salt, so one table cracks them all (CWE-760). Use 16 random bytes for each.");
+        }
+
+        if (J.Arg(node, offset + 1) is { } count && (J.Integer(count) ?? J.Integer(J.VariableOf(count) is { } variable && J.Has(variable.Declaration, "final") ? variable.Value : null)) is < 100_000 and var iterations)
+        {
+            return At(count, $"{iterations} iterations make guessing cheap (CWE-916). Use at least 100,000; OWASP suggests 600,000 with SHA-256.");
+        }
+
+        return null;
     }
 }

@@ -18,8 +18,25 @@ namespace Lydius.Rules.Java;
     Group = "Cryptography")]
 public sealed class PredictableIvRule() : JavaNodeRule("object_creation_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        (J.IsNew(node, "javax.crypto.spec.IvParameterSpec") ? J.Arg(node, 0) : J.IsNew(node, "javax.crypto.spec.GCMParameterSpec") ? J.Arg(node, 1) : null) is { } iv && Bytes.IsConstant(iv) && !Decrypts(node) ? At(node, "The same IV for each message shows which ones are equal, and breaks GCM (CWE-329). Fill it with SecureRandom.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (Iv(node) is { } iv && Bytes.IsConstant(iv) && !Decrypts(node))
+        {
+            return At(node, "The same IV for each message shows which ones are equal, and breaks GCM (CWE-329). Fill it with SecureRandom.");
+        }
+
+        return null;
+    }
 
     private static bool Decrypts(JavaNode node) => J.Method(node) is { } method && method.Text.Contains("DECRYPT_MODE", StringComparison.Ordinal) && !method.Text.Contains("ENCRYPT_MODE", StringComparison.Ordinal);
+
+    private static JavaNode? Iv(JavaNode node)
+    {
+        if (J.IsNew(node, "javax.crypto.spec.IvParameterSpec"))
+        {
+            return J.Arg(node, 0);
+        }
+
+        return J.IsNew(node, "javax.crypto.spec.GCMParameterSpec") ? J.Arg(node, 1) : null;
+    }
 }

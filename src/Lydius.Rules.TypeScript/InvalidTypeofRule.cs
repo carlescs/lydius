@@ -18,11 +18,27 @@ namespace Lydius.Rules.TypeScript;
     Group = "Reliability")]
 public sealed class InvalidTypeofRule() : TypeScriptNodeRule("binary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.Op(node) is "===" or "==" or "!==" or "!=" && (IsTypeof(node.Field("left")) ? node.Field("right") : IsTypeof(node.Field("right")) ? node.Field("left") : null) is { Kind: "string" } text
-            && TsSyntaxTree.StringValue(text) is not ("undefined" or "object" or "boolean" or "number" or "string" or "function" or "symbol" or "bigint" or "unknown")
-            ? At(text, "typeof never gives this. It is one of undefined, object, boolean, number, string, function, symbol or bigint.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.Op(node) is "===" or "==" or "!==" or "!=" && Compared(node) is { Kind: "string" } text
+            && TsSyntaxTree.StringValue(text) is not ("undefined" or "object" or "boolean" or "number" or "string" or "function" or "symbol" or "bigint" or "unknown"))
+        {
+            return At(text, "typeof never gives this. It is one of undefined, object, boolean, number, string, function, symbol or bigint.");
+        }
+
+        return null;
+    }
 
     private static bool IsTypeof(TsNode? node) => node is { Kind: "unary_expression" } && Ts.Op(node) == "typeof";
+
+    /// <summary>What a <c>typeof</c> on either side is compared with.</summary>
+    private static TsNode? Compared(TsNode node)
+    {
+        if (IsTypeof(node.Field("left")))
+        {
+            return node.Field("right");
+        }
+
+        return IsTypeof(node.Field("right")) ? node.Field("left") : null;
+    }
 }

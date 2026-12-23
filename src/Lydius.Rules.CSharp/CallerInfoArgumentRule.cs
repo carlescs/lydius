@@ -22,10 +22,15 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class CallerInfoArgumentRule : CSharpNodeRule<ArgumentSyntax>
 {
-    protected override RuleMatch? Check(ArgumentSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Expression is LiteralExpressionSyntax && node.Parent?.Parent is InvocationExpressionSyntax call && Facts.Method(call, model, ct) is { } method
+    protected override RuleMatch? Check(ArgumentSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Expression is LiteralExpressionSyntax && node.Parent?.Parent is InvocationExpressionSyntax call && Facts.Method(call, model, ct) is { } method
             && (node.NameColon is { } named ? method.Parameters.FirstOrDefault(p => p.Name == named.Name.Identifier.ValueText) : method.Parameters.ElementAtOrDefault(call.ArgumentList.Arguments.IndexOf(node))) is { } parameter
-            && parameter.GetAttributes().Any(a => a.AttributeClass?.Name is "CallerFilePathAttribute" or "CallerLineNumberAttribute" or "CallerMemberNameAttribute")
-            ? At(node, $"The compiler fills in {parameter.Name}. Leave it out, so it stays true when the code moves.")
-            : null;
+            && parameter.GetAttributes().Any(a => a.AttributeClass?.Name is "CallerFilePathAttribute" or "CallerLineNumberAttribute" or "CallerMemberNameAttribute"))
+        {
+            return At(node, $"The compiler fills in {parameter.Name}. Leave it out, so it stays true when the code moves.");
+        }
+
+        return null;
+    }
 }

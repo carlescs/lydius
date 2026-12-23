@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class ThisArgumentRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is "map" or "forEach" or "filter" or "some" or "every" or "find" or "findIndex" or "findLast" or "findLastIndex" or "flatMap" && Ts.Args(node) is [{ } function, { Kind: "this" } self] && Calls.IsFunction(function) ? At(self, function.Kind == "arrow_function" ? "Arrow functions ignore this. Remove it." : "Use an arrow function, which keeps this.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is "map" or "forEach" or "filter" or "some" or "every" or "find" or "findIndex" or "findLast" or "findLastIndex" or "flatMap" && Ts.Args(node) is [{ } function, { Kind: "this" } self] && Calls.IsFunction(function))
+        {
+            return At(self, function.Kind == "arrow_function" ? "Arrow functions ignore this. Remove it." : "Use an arrow function, which keeps this.");
+        }
+
+        return null;
+    }
 }

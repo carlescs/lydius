@@ -18,7 +18,13 @@ namespace Lydius.Rules.Web;
     Group = "Accessibility")]
 public sealed class MouseWithoutKeyboardRule : HtmlElementRule
 {
-    protected override WebRuleMatch? Check(HtmlElement element) =>
-        Html.Handles(element, "mouseover") && !Html.Handles(element, "focus", "focusin") ? At(element.Tag, "Keyboard users never see this. Handle focus too.")
-            : Html.Handles(element, "mouseout") && !Html.Handles(element, "blur", "focusout") ? At(element.Tag, "Keyboard users never see this. Handle blur too.") : null;
+    protected override WebRuleMatch? Check(HtmlElement element)
+    {
+        if (Html.Handles(element, "mouseover") && !Html.Handles(element, "focus", "focusin"))
+        {
+            return At(element.Tag, "Keyboard users never see this. Handle focus too.");
+        }
+
+        return Html.Handles(element, "mouseout") && !Html.Handles(element, "blur", "focusout") ? At(element.Tag, "Keyboard users never see this. Handle blur too.") : null;
+    }
 }

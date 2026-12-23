@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class TernaryAsMinMaxRule() : TypeScriptNodeRule("ternary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("condition") is { } condition && Ts.Inner(condition) is { Kind: "binary_expression" } compare && Ts.Op(compare) is (">" or "<" or ">=" or "<=") and var op && compare.Field("left") is { } left && compare.Field("right") is { } right && node.Field("consequence") is { } yes && node.Field("alternative") is { } no && Ts.IsPure(left) && Ts.IsPure(right) && left.Kind != "string" && right.Kind != "string" && (Ts.Same(left, yes) && Ts.Same(right, no) || Ts.Same(left, no) && Ts.Same(right, yes)) ? At(node, $"Write Math.{(op[0] == '>' == Ts.Same(left, yes) ? "max" : "min")}({left.Text}, {right.Text}).") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("condition") is { } condition && Ts.Inner(condition) is { Kind: "binary_expression" } compare && Ts.Op(compare) is (">" or "<" or ">=" or "<=") and var op && compare.Field("left") is { } left && compare.Field("right") is { } right && node.Field("consequence") is { } yes && node.Field("alternative") is { } no && Ts.IsPure(left) && Ts.IsPure(right) && left.Kind != "string" && right.Kind != "string" && (Ts.Same(left, yes) && Ts.Same(right, no) || Ts.Same(left, no) && Ts.Same(right, yes)))
+        {
+            return At(node, $"Write Math.{(op[0] == '>' == Ts.Same(left, yes) ? "max" : "min")}({left.Text}, {right.Text}).");
+        }
+
+        return null;
+    }
 }

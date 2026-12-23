@@ -21,5 +21,5 @@ namespace Lydius.Rules.Java;
 public sealed class MissingJavadocRule() : JavaNodeRule("class_declaration", "interface_declaration", "method_declaration")
 {
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Has(node, "public") && !(J.Annotation(node, "Override", "Test", "ParameterizedTest", "Bean") is not null) && !(node.Kind == "method_declaration" && (node.Field("name")!.Text is ['g' or 's', 'e', 't', ..] || J.Owner(node) is { } owner && !J.Has(owner, "public"))) && node.Parent is { } parent && parent.Children.LastOrDefault(c => c.EndIndex <= node.StartIndex) is var before && !(before is { Kind: "block_comment" } && before.Text.StartsWith("/**", StringComparison.Ordinal)) ? At(node.Field("name")!, "Say what it is for, and what callers must know.") : null;
+        J.Has(node, "public") && J.Annotation(node, "Override", "Test", "ParameterizedTest", "Bean") is null && !(node.Kind == "method_declaration" && (node.Field("name")!.Text is ['g' or 's', 'e', 't', ..] || J.Owner(node) is { } owner && !J.Has(owner, "public"))) && node.Parent is { } parent && parent.Children.LastOrDefault(c => c.EndIndex <= node.StartIndex) is var before && !(before is { Kind: "block_comment" } && before.Text.StartsWith("/**", StringComparison.Ordinal)) ? At(node.Field("name")!, "Say what it is for, and what callers must know.") : null;
 }

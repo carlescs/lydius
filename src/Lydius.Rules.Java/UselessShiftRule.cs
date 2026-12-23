@@ -18,6 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class UselessShiftRule() : JavaNodeRule("binary_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Op(node) is "<<" or ">>" or ">>>" && J.Integer(node.Field("right")) is { } bits && (bits == 0 && !(node.Parent is { Kind: "binary_expression" or "parenthesized_expression" or "array_initializer" or "cast_expression" }) && node.Field("left") is { } shifted && !J.IsNumber(shifted) || bits > 31 && J.Primitive(node.Field("left")) is "int" or "short" or "byte" or "char" || bits > 63 && J.Primitive(node.Field("left")) == "long") ? At(node, bits == 0 ? "Shifting by 0 does nothing." : "Only the last bits of the count are used, so this shifts by less. Cast to long first.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Op(node) is "<<" or ">>" or ">>>" && J.Integer(node.Field("right")) is { } bits && (bits == 0 && node.Parent is not { Kind: "binary_expression" or "parenthesized_expression" or "array_initializer" or "cast_expression" } && node.Field("left") is { } shifted && !J.IsNumber(shifted) || bits > 31 && J.Primitive(node.Field("left")) is "int" or "short" or "byte" or "char" || bits > 63 && J.Primitive(node.Field("left")) == "long"))
+        {
+            return At(node, bits == 0 ? "Shifting by 0 does nothing." : "Only the last bits of the count are used, so this shifts by less. Cast to long first.");
+        }
+
+        return null;
+    }
 }

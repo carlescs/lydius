@@ -22,9 +22,14 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class PointlessComparisonRule : CSharpNodeRule<BinaryExpressionSyntax>
 {
-    protected override RuleMatch? Check(BinaryExpressionSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Kind() is SyntaxKind.GreaterThanOrEqualExpression or SyntaxKind.LessThanExpression && Expressions.IntegerConstant(node.Right, model, ct) == 0
-            && !model.GetConstantValue(node.Left, ct).HasValue && Facts.TypeOf(node.Left, model, ct)?.SpecialType is SpecialType.System_Byte or SpecialType.System_UInt16 or SpecialType.System_UInt32 or SpecialType.System_UInt64 or SpecialType.System_Char
-            ? At(node, $"{node.Left} is never negative, so this is always {(node.IsKind(SyntaxKind.LessThanExpression) ? "false" : "true")}.")
-            : null;
+    protected override RuleMatch? Check(BinaryExpressionSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Kind() is SyntaxKind.GreaterThanOrEqualExpression or SyntaxKind.LessThanExpression && Expressions.IntegerConstant(node.Right, model, ct) == 0
+            && !model.GetConstantValue(node.Left, ct).HasValue && Facts.TypeOf(node.Left, model, ct)?.SpecialType is SpecialType.System_Byte or SpecialType.System_UInt16 or SpecialType.System_UInt32 or SpecialType.System_UInt64 or SpecialType.System_Char)
+        {
+            return At(node, $"{node.Left} is never negative, so this is always {(node.IsKind(SyntaxKind.LessThanExpression) ? "false" : "true")}.");
+        }
+
+        return null;
+    }
 }

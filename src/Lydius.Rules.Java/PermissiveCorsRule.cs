@@ -20,9 +20,15 @@ namespace Lydius.Rules.Java;
     IsSecurityHotspot = true)]
 public sealed class PermissiveCorsRule() : JavaNodeRule("method_invocation", "annotation", "marker_annotation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind != "method_invocation" ? J.AnnotationName(node) == "CrossOrigin" && (node.Kind == "marker_annotation" || Origins(node) is { } origins && origins.Contains("\"*\"", StringComparison.Ordinal)) ? At(node, "Every site can read the answers (CWE-942). Name the sites that may.") : null
-            : J.Name(node) is "setHeader" or "addHeader" && J.Args(node) is [{ } name, { } value] && string.Equals(J.Text(name), "Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase) && J.Text(value) == "*" || J.Name(node) is "allowedOrigins" or "addAllowedOrigin" or "allowedOriginPatterns" or "addAllowedOriginPattern" && J.Args(node).Any(a => J.Text(a) == "*") ? At(node, "Every site can read the answers (CWE-942). Name the sites that may.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind != "method_invocation")
+        {
+            return J.AnnotationName(node) == "CrossOrigin" && (node.Kind == "marker_annotation" || Origins(node) is { } origins && origins.Contains("\"*\"", StringComparison.Ordinal)) ? At(node, "Every site can read the answers (CWE-942). Name the sites that may.") : null;
+        }
+
+        return J.Name(node) is "setHeader" or "addHeader" && J.Args(node) is [{ } name, { } value] && string.Equals(J.Text(name), "Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase) && J.Text(value) == "*" || J.Name(node) is "allowedOrigins" or "addAllowedOrigin" or "allowedOriginPatterns" or "addAllowedOriginPattern" && J.Args(node).Any(a => J.Text(a) == "*") ? At(node, "Every site can read the answers (CWE-942). Name the sites that may.") : null;
+    }
 
     private static string? Origins(JavaNode annotation) => (J.Element(annotation, "origins") ?? J.Element(annotation, "value"))?.Text;
 }

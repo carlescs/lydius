@@ -18,6 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class ZeroMaskRule() : JavaNodeRule("binary_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Op(node) is ("&" or "|" or "^") and var op && J.Integer(node.Field("right")) is { } value && (value == 0 || value == -1 && op == "&") && J.Inner(node.Field("left")!) is { Kind: not "decimal_integer_literal" } ? At(node, op == "&" && value == 0 ? "The result is always 0." : "This changes nothing.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Op(node) is ("&" or "|" or "^") and var op && J.Integer(node.Field("right")) is { } value && (value == 0 || value == -1 && op == "&") && J.Inner(node.Field("left")!) is { Kind: not "decimal_integer_literal" })
+        {
+            return At(node, op == "&" && value == 0 ? "The result is always 0." : "This changes nothing.");
+        }
+
+        return null;
+    }
 }

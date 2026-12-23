@@ -133,23 +133,50 @@ internal static class J
     /// <summary>All variables, parameters and fields of the file, by name.</summary>
     public static ILookup<string, Variable> Variables(JavaSyntaxTree tree) => VariablesByName.GetValue(tree, t => Declared(t).ToLookup(v => v.Name.Text, StringComparer.Ordinal));
 
-    private static IEnumerable<Variable> Declared(JavaSyntaxTree tree)
+    private static IEnumerable<Variable> Declared(JavaSyntaxTree tree) => [.. Declarators(tree), .. Named(tree), .. LambdaParameters(tree)];
+
+    /// <summary>Fields and local variables.</summary>
+    private static IEnumerable<Variable> Declarators(JavaSyntaxTree tree)
     {
         foreach (var node in tree.Nodes("local_variable_declaration", "field_declaration", "constant_declaration"))
         {
-            var type = node.Field("type");
-            var scope = node.Parent!;
             foreach (var declarator in node.Fields("declarator"))
             {
-                var value = declarator.Field("value");
-                var isVar = type?.Text == "var";
-                yield return new Variable(declarator.Field("name")!, node, declarator.Field("dimensions") is not null ? declarator : isVar ? value?.Kind == "object_creation_expression" ? value.Field("type") : null : type, value, scope);
+                yield return new Variable(declarator.Field("name")!, node, DeclaredType(node, declarator), declarator.Field("value"), node.Parent!);
             }
         }
+    }
 
+    /// <summary>The written type, or for <c>var</c> the class of the new object; the declarator itself for <c>int a[]</c>.</summary>
+    private static JavaNode? DeclaredType(JavaNode declaration, JavaNode declarator)
+    {
+        if (declarator.Field("dimensions") is not null)
+        {
+            return declarator;
+        }
+
+        var type = declaration.Field("type");
+        if (type?.Text != "var")
+        {
+            return type;
+        }
+
+        return declarator.Field("value") is { Kind: "object_creation_expression" } made ? made.Field("type") : null;
+    }
+
+    private static JavaNode? NameOf(JavaNode node) => node.Field("name") ?? node.Kind switch
+    {
+        "spread_parameter" => node.NamedChildren.FirstOrDefault(c => c.Kind == "variable_declarator")?.Field("name"),
+        "type_pattern" or "record_pattern_component" => node.NamedChildren.LastOrDefault(c => c.Kind == "identifier"),
+        _ => null,
+    };
+
+    /// <summary>Parameters, resources, loop variables and patterns.</summary>
+    private static IEnumerable<Variable> Named(JavaSyntaxTree tree)
+    {
         foreach (var node in tree.Nodes("formal_parameter", "spread_parameter", "catch_formal_parameter", "resource", "enhanced_for_statement", "instanceof_expression", "type_pattern", "record_pattern_component"))
         {
-            var name = node.Field("name") ?? (node.Kind is "spread_parameter" ? node.NamedChildren.FirstOrDefault(c => c.Kind == "variable_declarator")?.Field("name") : node.Kind is "type_pattern" or "record_pattern_component" ? node.NamedChildren.LastOrDefault(c => c.Kind == "identifier") : null);
+            var name = NameOf(node);
             if (name is null)
             {
                 continue;
@@ -173,7 +200,10 @@ internal static class J
             };
             yield return new Variable(name, node, type?.Text == "var" ? null : type, node.Kind == "resource" ? node.Field("value") : null, scope ?? tree.Root);
         }
+    }
 
+    private static IEnumerable<Variable> LambdaParameters(JavaSyntaxTree tree)
+    {
         foreach (var node in tree.Nodes("lambda_expression"))
         {
             foreach (var name in node.Field("parameters") switch
@@ -228,18 +258,47 @@ internal static class J
         expression = Inner(expression);
         return expression.Kind switch
         {
-            "decimal_integer_literal" or "hex_integer_literal" or "octal_integer_literal" or "binary_integer_literal" => expression.Text[^1] is 'l' or 'L' ? "long" : "int",
-            "decimal_floating_point_literal" => expression.Text[^1] is 'f' or 'F' ? "float" : "double",
+            "decimal_integer_literal" or "hex_integer_literal" or "octal_integer_literal" or "binary_integer_literal" or "decimal_floating_point_literal" => PrimitiveOfNumber(expression),
             "true" or "false" => "boolean",
             "character_literal" => "char",
             "unary_expression" => Op(expression) == "!" ? "boolean" : Primitive(expression.Field("operand")),
-            "binary_expression" when Op(expression) is "+" or "-" or "*" or "/" or "%" && Primitive(expression.Field("left")) is { } left && Primitive(expression.Field("right")) is { } right => Wider(left, right),
+            "binary_expression" when Op(expression) is "+" or "-" or "*" or "/" or "%" => PrimitiveOfCalculation(expression),
             _ => TypeOf(expression) is { Kind: "integral_type" or "floating_point_type" or "boolean_type" } type ? type.Text : null,
         };
     }
 
-    private static string? Wider(string left, string right) => left == "boolean" || right == "boolean" ? null
-        : left == "double" || right == "double" ? "double" : left == "float" || right == "float" ? "float" : left == "long" || right == "long" ? "long" : "int";
+    private static string PrimitiveOfNumber(JavaNode literal)
+    {
+        if (literal.Kind == "decimal_floating_point_literal")
+        {
+            return literal.Text[^1] is 'f' or 'F' ? "float" : "double";
+        }
+
+        return literal.Text[^1] is 'l' or 'L' ? "long" : "int";
+    }
+
+    private static string? PrimitiveOfCalculation(JavaNode calculation) =>
+        Primitive(calculation.Field("left")) is { } left && Primitive(calculation.Field("right")) is { } right ? Wider(left, right) : null;
+
+    private static string? Wider(string left, string right)
+    {
+        if (left == "boolean" || right == "boolean")
+        {
+            return null;
+        }
+
+        if (left == "double" || right == "double")
+        {
+            return "double";
+        }
+
+        if (left == "float" || right == "float")
+        {
+            return "float";
+        }
+
+        return left == "long" || right == "long" ? "long" : "int";
+    }
 
     public static bool IsBoxed(JavaNode? expression) => Is(expression, "java.lang.Integer", "java.lang.Long", "java.lang.Double", "java.lang.Float", "java.lang.Short", "java.lang.Byte", "java.lang.Character", "java.lang.Boolean");
 
@@ -254,14 +313,37 @@ internal static class J
     /// <summary>The type's name without its package; empty for primitive types and none.</summary>
     public static string Simple(JavaNode? type) => type is null || JavaSyntaxTree.TypeName(type) is not { } name ? string.Empty : name[(name.LastIndexOf('.') + 1)..];
 
+    /// <summary>The names that a field or method declares; none for other members.</summary>
+    public static IEnumerable<string> MemberNames(JavaNode member) => member.Kind switch
+    {
+        "field_declaration" => member.Fields("declarator").Select(d => d.Field("name")!.Text),
+        "method_declaration" => [member.Field("name")!.Text],
+        _ => [],
+    };
+
     // Statements
 
     /// <summary>The statements of a block; the statement itself when it is not one.</summary>
-    public static List<JavaNode> Statements(JavaNode? body) => body is null ? []
-        : body.Kind is "block" or "constructor_body" or "switch_block_statement_group" ? [.. body.NamedChildren.Where(c => !IsComment(c) && c.Kind != "switch_label")] : [body];
+    public static List<JavaNode> Statements(JavaNode? body)
+    {
+        if (body is null)
+        {
+            return [];
+        }
+
+        return body.Kind is "block" or "constructor_body" or "switch_block_statement_group" ? [.. body.NamedChildren.Where(c => !IsComment(c) && c.Kind != "switch_label")] : [body];
+    }
 
     /// <summary>The only statement of a block, or the statement itself.</summary>
-    public static JavaNode? Only(JavaNode? body) => Statements(body) is [{ } only] ? only.Kind == "block" ? Only(only) : only : null;
+    public static JavaNode? Only(JavaNode? body)
+    {
+        if (Statements(body) is [{ } only])
+        {
+            return only.Kind == "block" ? Only(only) : only;
+        }
+
+        return null;
+    }
 
     /// <summary>The statement or member a number of places after (or before) this one in the same block.</summary>
     public static JavaNode? Sibling(JavaNode node, int offset)
@@ -322,10 +404,16 @@ internal static class J
     public static string AnnotationName(JavaNode annotation) => annotation.Field("name") is { } name ? name.Text[(name.Text.LastIndexOf('.') + 1)..] : string.Empty;
 
     /// <summary>The value an annotation gives an element; <c>value</c> may also stand alone.</summary>
-    public static JavaNode? Element(JavaNode? annotation, string name) => annotation?.Field("arguments") is { } arguments
-        ? arguments.NamedChildren.FirstOrDefault(c => c.Kind == "element_value_pair" && c.Field("key")?.Text == name)?.Field("value")
-            ?? (name == "value" ? arguments.NamedChildren.FirstOrDefault(c => c.Kind != "element_value_pair" && !IsComment(c)) : null)
-        : null;
+    public static JavaNode? Element(JavaNode? annotation, string name)
+    {
+        if (annotation?.Field("arguments") is { } arguments)
+        {
+            return arguments.NamedChildren.FirstOrDefault(c => c.Kind == "element_value_pair" && c.Field("key")?.Text == name)?.Field("value")
+                ?? (name == "value" ? arguments.NamedChildren.FirstOrDefault(c => c.Kind != "element_value_pair" && !IsComment(c)) : null);
+        }
+
+        return null;
+    }
 
     /// <summary>The parameters of a method, constructor or record.</summary>
     public static List<JavaNode> Parameters(JavaNode function) => [.. function.Field("parameters")?.NamedChildren.Where(c => c.Kind is "formal_parameter" or "spread_parameter" or "identifier") ?? []];

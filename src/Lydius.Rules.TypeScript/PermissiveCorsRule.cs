@@ -23,10 +23,7 @@ public sealed class PermissiveCorsRule() : TypeScriptNodeRule("call_expression",
     {
         if (node.Kind == "pair")
         {
-            return node.Field("key") is { } key && node.Field("value") is { } value && (Calls.Name(key) is { } name && name.Equals("Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase) && TsSyntaxTree.StringValue(value) == "*"
-                || Calls.Name(key) == "origin" && (TsSyntaxTree.StringValue(value) == "*" || value.Kind == "true") && node.Ancestors().Any(a => a.Kind == "call_expression" && Calls.CalleeName(a) is "cors" or "enableCors" || a.Kind == "pair" && Calls.Name(a.Field("key")!) == "cors"))
-                ? At(node, Message)
-                : null;
+            return node.Field("key") is { } key && node.Field("value") is { } value && IsOpen(node, Calls.Name(key), value) ? At(node, Message) : null;
         }
 
         if (Calls.CalleeName(node) is "setHeader" or "header" or "set" or "append" or "writeHead" && Ts.Args(node) is [var header, var origin] && TsSyntaxTree.StringValue(header)?.Equals("Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase) == true && TsSyntaxTree.StringValue(origin) == "*")
@@ -38,4 +35,15 @@ public sealed class PermissiveCorsRule() : TypeScriptNodeRule("call_expression",
     }
 
     private const string Message = "Any site can read the answers. Name the origins that may.";
+
+    private static bool IsOpen(TsNode pair, string? name, TsNode value)
+    {
+        var isAny = TsSyntaxTree.StringValue(value) == "*";
+        if (name == "origin")
+        {
+            return (isAny || value.Kind == "true") && pair.Ancestors().Any(a => a.Kind == "call_expression" && Calls.CalleeName(a) is "cors" or "enableCors" || a.Kind == "pair" && Calls.Name(a.Field("key")!) == "cors");
+        }
+
+        return isAny && string.Equals(name, "Access-Control-Allow-Origin", StringComparison.OrdinalIgnoreCase);
+    }
 }

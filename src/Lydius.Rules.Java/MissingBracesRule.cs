@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     EnabledByDefault = false)]
 public sealed class MissingBracesRule() : JavaNodeRule("if_statement", "for_statement", "enhanced_for_statement", "while_statement", "do_statement")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        (node.Kind == "if_statement" ? new[] { node.Field("consequence"), node.Field("alternative") } : [node.Field("body")]).FirstOrDefault(b => b is not null && b.Kind is not ("block" or "if_statement" or ";")) is { } body ? At(body, "Braces keep a second line from running always.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if ((node.Kind == "if_statement" ? new[] { node.Field("consequence"), node.Field("alternative") } : [node.Field("body")]).FirstOrDefault(b => b is not null && b.Kind is not ("block" or "if_statement" or ";")) is { } body)
+        {
+            return At(body, "Braces keep a second line from running always.");
+        }
+
+        return null;
+    }
 }

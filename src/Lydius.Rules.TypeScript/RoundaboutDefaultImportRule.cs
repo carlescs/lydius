@@ -19,7 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class RoundaboutDefaultImportRule() : TypeScriptNodeRule("import_specifier", "export_specifier")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "import_specifier" && node.Field("name")?.Text == "default" && node.Field("alias") is { } alias ? At(node, $"Write import {alias.Text} from ….")
-            : node.Kind == "export_specifier" && node.Field("alias")?.Text == "default" && node.Parent?.Parent?.Field("source") is null ? At(node, $"Write export default {node.Field("name")?.Text}.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "import_specifier" && node.Field("name")?.Text == "default" && node.Field("alias") is { } alias)
+        {
+            return At(node, $"Write import {alias.Text} from ….");
+        }
+
+        return node.Kind == "export_specifier" && node.Field("alias")?.Text == "default" && node.Parent?.Parent?.Field("source") is null ? At(node, $"Write export default {node.Field("name")?.Text}.") : null;
+    }
 }

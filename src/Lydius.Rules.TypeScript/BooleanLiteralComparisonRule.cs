@@ -20,7 +20,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class BooleanLiteralComparisonRule() : TypeScriptNodeRule("binary_expression", "unary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "unary_expression" ? Ts.Op(node) == "!" && node.Field("argument") is { Kind: "true" or "false" } ? At(node, "Write the other value.") : null
-            : Ts.Op(node) is "==" or "!=" or "&&" or "||" && (node.Field("right") is { Kind: "true" or "false" } right && (right.Kind == "true" || Ts.Op(node) is "==" or "!=") && Ts.Op(node) != "||" || node.Field("left") is { Kind: "true" or "false" }) ? At(node, "The literal adds nothing. Use the value itself, or !value.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "unary_expression")
+        {
+            return Ts.Op(node) == "!" && node.Field("argument") is { Kind: "true" or "false" } ? At(node, "Write the other value.") : null;
+        }
+
+        return Ts.Op(node) is "==" or "!=" or "&&" or "||" && (node.Field("right") is { Kind: "true" or "false" } right && (right.Kind == "true" || Ts.Op(node) is "==" or "!=") && Ts.Op(node) != "||" || node.Field("left") is { Kind: "true" or "false" }) ? At(node, "The literal adds nothing. Use the value itself, or !value.") : null;
+    }
 }

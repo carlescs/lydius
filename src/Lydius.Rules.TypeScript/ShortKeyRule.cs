@@ -18,17 +18,34 @@ namespace Lydius.Rules.TypeScript;
     Group = "Cryptography")]
 public sealed class ShortKeyRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) switch
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) switch
         {
-            "generateKeyPair" or "generateKeyPairSync" when Ts.Args(node) is [_, var options, ..] => (Ts.Option(options, "modulusLength") ?? Ts.Option(options, "primeLength")) is { } bits && IsShort(bits) ? bits : Ts.Option(options, "namedCurve") is { } curve && IsWeak(curve) ? curve : null,
+            "generateKeyPair" or "generateKeyPairSync" when Ts.Args(node) is [_, var options, ..] => WeakOption(options),
             "createDiffieHellman" when Ts.Args(node) is [{ Kind: "number" } bits, ..] && IsShort(bits) => bits,
             "getDiffieHellman" when Ts.Args(node) is [var group, ..] && TsSyntaxTree.StringValue(group) is "modp1" or "modp2" or "modp5" => group,
             "createECDH" when Ts.Args(node) is [var curve, ..] && IsWeak(curve) => curve,
             _ => null,
-        } is { } value ? At(value, "Keys this short can be broken. Use at least 2048 bits for RSA, or a curve such as prime256v1.") : null;
+        } is { } value)
+        {
+            return At(value, "Keys this short can be broken. Use at least 2048 bits for RSA, or a curve such as prime256v1.");
+        }
+
+        return null;
+    }
 
     private static bool IsShort(TsNode node) => node.Kind == "number" && int.TryParse(node.Text, out var bits) && bits < 2048;
 
     private static bool IsWeak(TsNode node) => TsSyntaxTree.StringValue(node) is { } name && (name.Contains("112", StringComparison.Ordinal) || name.Contains("128", StringComparison.Ordinal) || name.Contains("160", StringComparison.Ordinal) || name.Contains("163", StringComparison.Ordinal) || name.Contains("192", StringComparison.Ordinal));
+
+    private static TsNode? WeakOption(TsNode options)
+    {
+        if ((Ts.Option(options, "modulusLength") ?? Ts.Option(options, "primeLength")) is { } bits && IsShort(bits))
+        {
+            return bits;
+        }
+
+        return Ts.Option(options, "namedCurve") is { } curve && IsWeak(curve) ? curve : null;
+    }
 }

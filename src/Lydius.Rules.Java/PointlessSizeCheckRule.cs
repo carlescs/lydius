@@ -18,6 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class PointlessSizeCheckRule() : JavaNodeRule("binary_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Op(node) is ">=" or "<" && J.Integer(node.Field("right")) == 0 && node.Field("left") is { } left && (J.Name(left) is "size" or "length" && J.Args(left).Count == 0 || left.Kind == "field_access" && left.Field("field")?.Text == "length") ? At(node, $"This is always {(J.Op(node) == ">=" ? "true" : "false")}. Use > 0 or isEmpty().") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Op(node) is ">=" or "<" && J.Integer(node.Field("right")) == 0 && node.Field("left") is { } left && (J.Name(left) is "size" or "length" && J.Args(left).Count == 0 || left.Kind == "field_access" && left.Field("field")?.Text == "length"))
+        {
+            return At(node, $"This is always {(J.Op(node) == ">=" ? "true" : "false")}. Use > 0 or isEmpty().");
+        }
+
+        return null;
+    }
 }

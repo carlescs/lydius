@@ -22,8 +22,18 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class MisusedParameterAttributeRule : CSharpNodeRule<ParameterSyntax>
 {
-    protected override RuleMatch? Check(ParameterSyntax node, SemanticModel model, CancellationToken ct) =>
-        Facts.HasAttribute(node.AttributeLists, "Optional") && node.Modifiers.Any(m => m.IsKind(SyntaxKind.RefKeyword) || m.IsKind(SyntaxKind.OutKeyword)) ? At(node, "Callers cannot leave out a ref or out argument. Remove [Optional].")
-            : Facts.HasAttribute(node.AttributeLists, "DefaultParameterValue") && !Facts.HasAttribute(node.AttributeLists, "Optional") ? At(node, "Without [Optional] callers still have to pass it.")
-            : Facts.HasAttribute(node.AttributeLists, "DefaultValue") && node.Default is null && Facts.HasAttribute(node.AttributeLists, "Optional") ? At(node, "[DefaultValue] is for designers. Use [DefaultParameterValue], or = in the parameter.") : null;
+    protected override RuleMatch? Check(ParameterSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (Facts.HasAttribute(node.AttributeLists, "Optional") && node.Modifiers.Any(m => m.IsKind(SyntaxKind.RefKeyword) || m.IsKind(SyntaxKind.OutKeyword)))
+        {
+            return At(node, "Callers cannot leave out a ref or out argument. Remove [Optional].");
+        }
+
+        if (Facts.HasAttribute(node.AttributeLists, "DefaultParameterValue") && !Facts.HasAttribute(node.AttributeLists, "Optional"))
+        {
+            return At(node, "Without [Optional] callers still have to pass it.");
+        }
+
+        return Facts.HasAttribute(node.AttributeLists, "DefaultValue") && node.Default is null && Facts.HasAttribute(node.AttributeLists, "Optional") ? At(node, "[DefaultValue] is for designers. Use [DefaultParameterValue], or = in the parameter.") : null;
+    }
 }

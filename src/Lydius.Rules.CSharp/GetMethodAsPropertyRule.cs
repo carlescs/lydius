@@ -22,6 +22,13 @@ namespace Lydius.Rules.CSharp;
     EnabledByDefault = false)]
 public sealed class GetMethodAsPropertyRule : CSharpNodeRule<MethodDeclarationSyntax>
 {
-    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Has(SyntaxKind.PublicKeyword) && !node.Has(SyntaxKind.OverrideKeyword) && node.ParameterList.Parameters.Count == 0 && node.Arity == 0 && node.Identifier.ValueText is ['G', 'e', 't', >= 'A' and <= 'Z', ..] and var name && (node.ExpressionBody?.Expression ?? (node.Body?.Statements is [ReturnStatementSyntax only] ? only.Expression : null)) is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } ? At(node, node.Identifier, $"Make it a property: {name[3..]}.") : null;
+    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Has(SyntaxKind.PublicKeyword) && !node.Has(SyntaxKind.OverrideKeyword) && node.ParameterList.Parameters.Count == 0 && node.Arity == 0 && node.Identifier.ValueText is ['G', 'e', 't', >= 'A' and <= 'Z', ..] and var name && (node.ExpressionBody?.Expression ?? (node.Body?.Statements is [ReturnStatementSyntax only] ? only.Expression : null)) is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
+        {
+            return At(node, node.Identifier, $"Make it a property: {name[3..]}.");
+        }
+
+        return null;
+    }
 }

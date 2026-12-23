@@ -24,8 +24,7 @@ public sealed class InsecureCookieRule() : JavaNodeRule("method_invocation", "ob
     {
         if (node.Kind == "method_invocation")
         {
-            return J.Name(node) is "setSecure" or "setHttpOnly" && J.Arg(node, 0)?.Kind == "false" || J.Name(node) is "secure" or "httpOnly" && J.Arg(node, 0)?.Kind == "false" && J.Chain(node).Any(c => J.Receiver(c)?.Text == "ResponseCookie")
-                ? At(node, "Scripts, or anyone on the network, can read this cookie. Set it to true.") : null;
+            return TurnsOff(node) ? At(node, "Scripts, or anyone on the network, can read this cookie. Set it to true.") : null;
         }
 
         if (!J.IsNew(node, "javax.servlet.http.Cookie", "jakarta.servlet.http.Cookie") || node.Parent is not { Kind: "variable_declarator" } variable || J.Arg(node, 1) is { } value && (J.IsNull(value) || J.Text(value)?.Length == 0) || J.Method(node) is not { } method)
@@ -41,4 +40,7 @@ public sealed class InsecureCookieRule() : JavaNodeRule("method_invocation", "ob
     }
 
     private static readonly string[] Setters = ["setSecure", "setHttpOnly"];
+
+    private static bool TurnsOff(JavaNode call) => J.Arg(call, 0)?.Kind == "false"
+        && (J.Name(call) is "setSecure" or "setHttpOnly" || J.Name(call) is "secure" or "httpOnly" && J.Chain(call).Any(c => J.Receiver(c)?.Text == "ResponseCookie"));
 }

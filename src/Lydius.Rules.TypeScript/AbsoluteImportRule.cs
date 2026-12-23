@@ -19,6 +19,23 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class AbsoluteImportRule() : TypeScriptNodeRule("import_statement", "call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        (node.Kind == "import_statement" ? node.Field("source") : Ts.Callee(node) == "require" ? Ts.Args(node).FirstOrDefault() : null) is { } source && TsSyntaxTree.StringValue(source) is ['/', not '/', ..] ? At(source, "This only works on one machine. Use a relative path, or an alias.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Source(node) is { } source && TsSyntaxTree.StringValue(source) is ['/', not '/', ..])
+        {
+            return At(source, "This only works on one machine. Use a relative path, or an alias.");
+        }
+
+        return null;
+    }
+
+    private static TsNode? Source(TsNode node)
+    {
+        if (node.Kind == "import_statement")
+        {
+            return node.Field("source");
+        }
+
+        return Ts.Callee(node) == "require" ? Ts.Args(node).FirstOrDefault() : null;
+    }
 }

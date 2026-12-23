@@ -37,7 +37,15 @@ internal static partial class Css
     public static WebNode? Owner(WebNode declaration) => declaration.Parent is { Kind: "block" } block ? block.Parent : null;
 
     /// <summary>The name of an at-rule in lower case, without the at sign; empty for other nodes.</summary>
-    public static string AtRule(WebNode? node) => node is null ? string.Empty : AtName().Match(node.Text) is { Success: true } match ? match.Groups[1].Value.ToLowerInvariant() : string.Empty;
+    public static string AtRule(WebNode? node)
+    {
+        if (node is null)
+        {
+            return string.Empty;
+        }
+
+        return AtName().Match(node.Text) is { Success: true } match ? match.Groups[1].Value.ToLowerInvariant() : string.Empty;
+    }
 
     /// <summary>What an at-rule has between its name and its block or semicolon.</summary>
     public static string Prelude(WebNode node)

@@ -250,66 +250,13 @@ public static class RegexLint
         private Part? Group()
         {
             var start = i++;
-            var isLookaround = false;
-            if (i < p.Length && p[i] == '?')
+            var prefix = Prefix();
+            if (prefix == GroupPrefix.Options)
             {
-                var kind = p[Math.Min(i + 1, p.Length - 1)];
-                if (kind is '#' or '(')
-                {
-                    throw new UnknownSyntaxException();
-                }
-
-                if (kind is ':' or '>')
-                {
-                    i += 2;
-                }
-                else if (kind is '=' or '!' || kind == '<' && i + 2 < p.Length && p[i + 2] is '=' or '!')
-                {
-                    isLookaround = true;
-                    i += kind == '<' ? 3 : 2;
-                }
-                else if (kind is '<' or '\'')
-                {
-                    var end = p.IndexOf(kind == '<' ? '>' : '\'', i + 2);
-                    if (end < 0)
-                    {
-                        throw new FormatException("a group name without its end");
-                    }
-
-                    if (p[(i + 2)..end].Contains('-', StringComparison.Ordinal))
-                    {
-                        throw new UnknownSyntaxException(); // .NET's balancing groups
-                    }
-
-                    GroupNames.Add(p[(i + 2)..end]);
-                    GroupCount++;
-                    i = end + 1;
-                }
-                else
-                {
-                    // (?i) and (?i:…)
-                    i++;
-                    while (i < p.Length && (char.IsAsciiLetter(p[i]) || p[i] is '-' or '^'))
-                    {
-                        i++;
-                    }
-
-                    if (i >= p.Length || p[i] is not (':' or ')'))
-                    {
-                        throw new UnknownSyntaxException();
-                    }
-
-                    if (p[i++] == ')')
-                    {
-                        return null;
-                    }
-                }
-            }
-            else
-            {
-                GroupCount++;
+                return null;
             }
 
+            var isLookaround = prefix == GroupPrefix.Lookaround;
             var bodyStart = i;
             depth++;
             Complexity += isLookaround ? depth : 0;
@@ -329,6 +276,72 @@ public static class RegexLint
             return new Part(canBeEmpty || isLookaround, IsAnchor: isLookaround);
         }
 
+        /// <summary>Reads what follows an opening parenthesis: <c>?:</c>, <c>?=</c>, a name, options, or nothing.</summary>
+        private GroupPrefix Prefix()
+        {
+            if (i >= p.Length || p[i] != '?')
+            {
+                GroupCount++;
+                return GroupPrefix.None;
+            }
+
+            var kind = p[Math.Min(i + 1, p.Length - 1)];
+            switch (kind)
+            {
+                case '#' or '(':
+                    throw new UnknownSyntaxException();
+                case ':' or '>':
+                    i += 2;
+                    return GroupPrefix.None;
+                case '=' or '!':
+                    i += 2;
+                    return GroupPrefix.Lookaround;
+                case '<' when i + 2 < p.Length && p[i + 2] is '=' or '!':
+                    i += 3;
+                    return GroupPrefix.Lookaround;
+                case '<' or '\'':
+                    GroupName(kind == '<' ? '>' : '\'');
+                    return GroupPrefix.None;
+                default:
+                    return InlineOptions();
+            }
+        }
+
+        private void GroupName(char close)
+        {
+            var end = p.IndexOf(close, i + 2);
+            if (end < 0)
+            {
+                throw new FormatException("a group name without its end");
+            }
+
+            if (p[(i + 2)..end].Contains('-', StringComparison.Ordinal))
+            {
+                throw new UnknownSyntaxException(); // .NET's balancing groups
+            }
+
+            GroupNames.Add(p[(i + 2)..end]);
+            GroupCount++;
+            i = end + 1;
+        }
+
+        /// <summary>Reads <c>(?i)</c>, which is no group, or the start of <c>(?i:…)</c>, which is one.</summary>
+        private GroupPrefix InlineOptions()
+        {
+            i++;
+            while (i < p.Length && (char.IsAsciiLetter(p[i]) || p[i] is '-' or '^'))
+            {
+                i++;
+            }
+
+            if (i >= p.Length || p[i] is not (':' or ')'))
+            {
+                throw new UnknownSyntaxException();
+            }
+
+            return p[i++] == ')' ? GroupPrefix.Options : GroupPrefix.None;
+        }
+
         private Part Quantified(Part atom, int start)
         {
             if (i >= p.Length || Quantifier() is not { } quantifier)
@@ -344,7 +357,7 @@ public static class RegexLint
 
             Complexity += 1 + depth;
             var whole = p[start..i];
-            if (text is "{0,1}" or "{0,}" or "{1,}" or "{1}" || text.Length > 2 && min == max && text.Contains(',', StringComparison.Ordinal))
+            if (IsVerbose(min, max, text))
             {
                 Problems.Add(new RegexProblem(RegexIssue.VerboseSyntax, text));
             }
@@ -366,6 +379,9 @@ public static class RegexLint
             return new Part(min == 0 || atom.CanBeEmpty);
         }
 
+        private static bool IsVerbose(int min, int? max, string quantifier) =>
+            quantifier is "{0,1}" or "{0,}" or "{1,}" or "{1}" || quantifier.Length > 2 && min == max && quantifier.Contains(',', StringComparison.Ordinal);
+
         private (int Min, int? Max, string Text)? Quantifier()
         {
             switch (p[i])
@@ -380,34 +396,45 @@ public static class RegexLint
                     i++;
                     return (0, 1, "?");
                 case '{':
-                    var end = p.IndexOf('}', i);
-                    if (end < 0)
-                    {
-                        return null; // a literal brace
-                    }
+                    return Counts();
+                default:
+                    return null;
+            }
+        }
 
-                    var counts = p[(i + 1)..end].Split(',');
-                    if (counts.Length > 2 || !int.TryParse(counts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var min))
+        /// <summary>Reads <c>{2}</c>, <c>{2,}</c> or <c>{2,5}</c>; null for a literal brace.</summary>
+        private (int Min, int? Max, string Text)? Counts()
+        {
+            var end = p.IndexOf('}', i);
+            if (end < 0)
+            {
+                return null;
+            }
+
+            var counts = p[(i + 1)..end].Split(',');
+            if (counts.Length > 2 || !int.TryParse(counts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var min))
+            {
+                return null;
+            }
+
+            int? max = min;
+            if (counts.Length == 2)
+            {
+                max = null;
+                if (counts[1].Length > 0)
+                {
+                    if (!int.TryParse(counts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var most))
                     {
                         return null;
                     }
 
-                    int? max = min;
-                    if (counts.Length == 2)
-                    {
-                        max = counts[1].Length == 0 ? null : int.TryParse(counts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var most) ? most : -1;
-                        if (max == -1)
-                        {
-                            return null;
-                        }
-                    }
-
-                    var text = p[i..(end + 1)];
-                    i = end + 1;
-                    return (min, max, text);
-                default:
-                    return null;
+                    max = most;
+                }
             }
+
+            var text = p[i..(end + 1)];
+            i = end + 1;
+            return (min, max, text);
         }
 
         private Part Escape()
@@ -455,24 +482,9 @@ public static class RegexLint
             switch (c)
             {
                 case 'x' or 'u' when i < p.Length && p[i] == '{':
-                    var end = p.IndexOf('}', i);
-                    if (end < 0)
-                    {
-                        throw new FormatException("a brace without its end");
-                    }
-
-                    var braced = p[(i + 1)..end];
-                    i = end + 1;
-                    return int.TryParse(braced, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) ? value : null;
+                    return BracedCodePoint();
                 case 'x' or 'u':
-                    var length = c == 'x' ? 2 : 4;
-                    if (i + length <= p.Length && int.TryParse(p.AsSpan(i, length), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
-                    {
-                        i += length;
-                        return hex;
-                    }
-
-                    return c;
+                    return HexCodePoint(c == 'x' ? 2 : 4) ?? c;
                 case 'p' or 'P' when i < p.Length && p[i] == '{':
                     i = p.IndexOf('}', i) is var close and >= 0 ? close + 1 : throw new FormatException("a brace without its end");
                     return null;
@@ -494,6 +506,30 @@ public static class RegexLint
                 default:
                     return char.IsAsciiLetterOrDigit(c) ? null : c;
             }
+        }
+
+        private int? BracedCodePoint()
+        {
+            var end = p.IndexOf('}', i);
+            if (end < 0)
+            {
+                throw new FormatException("a brace without its end");
+            }
+
+            var braced = p[(i + 1)..end];
+            i = end + 1;
+            return int.TryParse(braced, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) ? value : null;
+        }
+
+        private int? HexCodePoint(int length)
+        {
+            if (i + length > p.Length || !int.TryParse(p.AsSpan(i, length), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
+            {
+                return null;
+            }
+
+            i += length;
+            return hex;
         }
 
         private Part Class()
@@ -526,40 +562,47 @@ public static class RegexLint
                     throw new UnknownSyntaxException(); // set operations, [[:alpha:]] or .NET's subtraction
                 }
 
-                var itemStart = i;
-                if (ClassCharacter() is not { } low)
-                {
-                    categories.Add(p[itemStart..i]);
-                    continue;
-                }
-
-                var high = low;
-                if (i + 1 < p.Length && p[i] == '-' && p[i + 1] != ']')
-                {
-                    if (p[i + 1] == '[')
-                    {
-                        throw new UnknownSyntaxException();
-                    }
-
-                    i++;
-                    if (ClassCharacter() is not { } end)
-                    {
-                        continue; // [a-\d]
-                    }
-
-                    high = end;
-                    if (high < low)
-                    {
-                        throw new FormatException($"the range {p[itemStart..i]} is the wrong way round");
-                    }
-                }
-
-                items.Add((low, high));
+                ClassItem(items, categories);
             }
 
             i++;
             CheckClass(p[start..i], negated, items, categories);
             return new Part(CanBeEmpty: false);
+        }
+
+        /// <summary>Reads a character, a range or a category of a class.</summary>
+        private void ClassItem(List<(int Low, int High)> items, List<string> categories)
+        {
+            var start = i;
+            if (ClassCharacter() is not { } low)
+            {
+                categories.Add(p[start..i]);
+                return;
+            }
+
+            if (i + 1 >= p.Length || p[i] != '-' || p[i + 1] == ']')
+            {
+                items.Add((low, low));
+                return;
+            }
+
+            if (p[i + 1] == '[')
+            {
+                throw new UnknownSyntaxException();
+            }
+
+            i++;
+            if (ClassCharacter() is not { } high)
+            {
+                return; // [a-\d]
+            }
+
+            if (high < low)
+            {
+                throw new FormatException($"the range {p[start..i]} is the wrong way round");
+            }
+
+            items.Add((low, high));
         }
 
         private void CheckClass(string text, bool negated, List<(int Low, int High)> items, List<string> categories)
@@ -581,10 +624,7 @@ public static class RegexLint
                 return;
             }
 
-            var ordered = items.OrderBy(item => item.Low).ToList();
-            if (ordered.Zip(ordered.Skip(1)).Any(pair => pair.Second.Low <= pair.First.High) || categories.Distinct(StringComparer.Ordinal).Count() < categories.Count
-                || categories.Contains(@"\w") && items.Exists(item => IsWord(item.Low) && IsWord(item.High) && item.Low < 128)
-                || categories.Contains(@"\d") && items.Exists(item => item is { Low: >= '0', High: <= '9' }))
+            if (HasDuplicate(items, categories))
             {
                 Problems.Add(new RegexProblem(RegexIssue.DuplicateInClass, text));
             }
@@ -592,13 +632,24 @@ public static class RegexLint
             {
                 Problems.Add(new RegexProblem(RegexIssue.VerboseSyntax, text));
             }
-            else if (!negated && categories.Count == 0 && items is [var only] && only.Low == only.High && only.Low is not ' ' && !IsMeta((char)only.Low)
-                || !negated && items.Count == 0 && categories.Count == 1)
+            else if (!negated && IsSingle(items, categories))
             {
                 // [.] and [ ] are often clearer than \. and a bare space.
                 Problems.Add(new RegexProblem(RegexIssue.SingleCharacterClass, text));
             }
         }
+
+        private static bool HasDuplicate(List<(int Low, int High)> items, List<string> categories)
+        {
+            var ordered = items.OrderBy(item => item.Low).ToList();
+            return ordered.Zip(ordered.Skip(1)).Any(pair => pair.Second.Low <= pair.First.High) || categories.Distinct(StringComparer.Ordinal).Count() < categories.Count
+                || categories.Contains(@"\w") && items.Exists(item => IsWord(item.Low) && IsWord(item.High) && item.Low < 128)
+                || categories.Contains(@"\d") && items.Exists(item => item is { Low: >= '0', High: <= '9' });
+        }
+
+        private static bool IsSingle(List<(int Low, int High)> items, List<string> categories) =>
+            categories.Count == 0 && items is [var only] && only.Low == only.High && only.Low is not ' ' && !IsMeta((char)only.Low)
+            || items.Count == 0 && categories.Count == 1;
 
         private static bool IsMeta(char c) => c is '.' or '*' or '+' or '?' or '(' or ')' or '[' or ']' or '{' or '}' or '|' or '^' or '$' or '\\' or '/' or '#' or '-';
 
@@ -631,5 +682,13 @@ public static class RegexLint
             i += isPair ? 2 : 1;
             return c;
         }
+    }
+
+    /// <summary>What an opening parenthesis starts: a group, a lookaround, or only options such as <c>(?i)</c>.</summary>
+    private enum GroupPrefix
+    {
+        None,
+        Lookaround,
+        Options,
     }
 }

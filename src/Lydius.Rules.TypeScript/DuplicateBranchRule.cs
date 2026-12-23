@@ -19,11 +19,35 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class DuplicateBranchRule() : TypeScriptNodeRule("if_statement", "switch_case")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Body(node) is { Count: > 0 } body && body[^1].EndLine - body[0].StartLine >= 1 && (node.Kind == "switch_case" ? node.Parent!.NamedChildren.TakeWhile(c => !c.Equals(node)).LastOrDefault(c => c.Kind == "switch_case") : node.Parent is { Kind: "else_clause", Parent: { } before } ? before : null) is { } earlier
-            && Body(earlier) is { } other && other.Count == body.Count && other.Zip(body).All(p => p.First.Text == p.Second.Text)
-            ? At(node, "The branch before does the same. Join their conditions, or fix the copy.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Body(node) is { Count: > 0 } body && body[^1].EndLine - body[0].StartLine >= 1 && Before(node) is { } earlier
+            && Body(earlier) is { } other && other.Count == body.Count && other.Zip(body).All(p => p.First.Text == p.Second.Text))
+        {
+            return At(node, "The branch before does the same. Join their conditions, or fix the copy.");
+        }
 
-    private static List<TsNode>? Body(TsNode node) => node.Kind == "switch_case" ? Ts.Statements(node) : node.Field("consequence") is { } then ? Ts.Statements(then) : null;
+        return null;
+    }
+
+    private static List<TsNode>? Body(TsNode node)
+    {
+        if (node.Kind == "switch_case")
+        {
+            return Ts.Statements(node);
+        }
+
+        return node.Field("consequence") is { } then ? Ts.Statements(then) : null;
+    }
+
+    /// <summary>The case, or the if statement, just before this one.</summary>
+    private static TsNode? Before(TsNode node)
+    {
+        if (node.Kind == "switch_case")
+        {
+            return node.Parent!.NamedChildren.TakeWhile(c => !c.Equals(node)).LastOrDefault(c => c.Kind == "switch_case");
+        }
+
+        return node.Parent is { Kind: "else_clause", Parent: { } before } ? before : null;
+    }
 }

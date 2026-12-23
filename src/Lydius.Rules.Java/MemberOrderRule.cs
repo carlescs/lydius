@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     EnabledByDefault = false)]
 public sealed class MemberOrderRule() : JavaNodeRule("field_declaration", "constructor_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Parent is { Kind: "class_body" } body && body.NamedChildren.TakeWhile(c => !c.Equals(node)).Any(c => c.Kind == "method_declaration" || node.Kind == "field_declaration" && c.Kind == "constructor_declaration") ? At(node, node.Kind == "field_declaration" ? "Readers look for fields at the top." : "Readers look for constructors before the methods.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Parent is { Kind: "class_body" } body && body.NamedChildren.TakeWhile(c => !c.Equals(node)).Any(c => c.Kind == "method_declaration" || node.Kind == "field_declaration" && c.Kind == "constructor_declaration"))
+        {
+            return At(node, node.Kind == "field_declaration" ? "Readers look for fields at the top." : "Readers look for constructors before the methods.");
+        }
+
+        return null;
+    }
 }

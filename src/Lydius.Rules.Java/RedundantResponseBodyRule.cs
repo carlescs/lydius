@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class RedundantResponseBodyRule() : JavaNodeRule("method_declaration", "class_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Annotation(node, "ResponseBody") is { } annotation && J.Annotation(node.Kind == "class_declaration" ? node : J.Owner(node), "RestController") is not null ? At(annotation, "@RestController already adds it. Remove it.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Annotation(node, "ResponseBody") is { } annotation && J.Annotation(node.Kind == "class_declaration" ? node : J.Owner(node), "RestController") is not null)
+        {
+            return At(annotation, "@RestController already adds it. Remove it.");
+        }
+
+        return null;
+    }
 }

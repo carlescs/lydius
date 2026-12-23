@@ -40,8 +40,7 @@ public sealed class CognitiveComplexityRule(RuleParameters? parameters = null) :
             {
                 score += isElseIf ? 1 : 1 + depth;
             }
-            else if (node.Kind == "if_statement" && child.Equals(node.Field("alternative")) || child.Kind is "break_statement" or "continue_statement" && child.NamedChildren.Any()
-                || child.Kind == "binary_expression" && J.Op(child) is "&&" or "||" && !(node.Kind == "binary_expression" && J.Op(node) == J.Op(child)))
+            else if (IsCounted(child, node))
             {
                 score++;
             }
@@ -51,4 +50,12 @@ public sealed class CognitiveComplexityRule(RuleParameters? parameters = null) :
 
         return score;
     }
+
+    /// <summary>An else, a jump to a label, or the first of several equal logical operators.</summary>
+    private static bool IsCounted(JavaNode node, JavaNode parent) => node.Kind switch
+    {
+        "break_statement" or "continue_statement" when node.NamedChildren.Any() => true,
+        "binary_expression" when J.Op(node) is "&&" or "||" && !(parent.Kind == "binary_expression" && J.Op(parent) == J.Op(node)) => true,
+        _ => parent.Kind == "if_statement" && node.Equals(parent.Field("alternative")),
+    };
 }

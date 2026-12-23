@@ -18,7 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class ChangingSetInHashRule() : JavaNodeRule("object_creation_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.IsNew(node, "java.util.HashSet", "java.util.HashMap") && (node.Field("type") is { Kind: "generic_type" } type && type.NamedChildren.Last().NamedChildren.Any() ? type : node.Parent?.Parent?.Field("type")) is { Kind: "generic_type" } typed && J.Simple(typed.NamedChildren.Last().NamedChildren.FirstOrDefault()) is { Length: > 0 } name && node.Tree.Nodes("class_declaration").FirstOrDefault(c => c.Field("name")?.Text == name) is { } declared && J.MethodNamed(declared, "equals", 1) is not null && J.MethodNamed(declared, "hashCode", 0) is null && J.Superclass(declared) is null
-            ? At(node, $"Equal {name} objects are not found, as {name} has no hashCode.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.IsNew(node, "java.util.HashSet", "java.util.HashMap") && (node.Field("type") is { Kind: "generic_type" } type && type.NamedChildren.Last().NamedChildren.Any() ? type : node.Parent?.Parent?.Field("type")) is { Kind: "generic_type" } typed && J.Simple(typed.NamedChildren.Last().NamedChildren.FirstOrDefault()) is { Length: > 0 } name && node.Tree.Nodes("class_declaration").FirstOrDefault(c => c.Field("name")?.Text == name) is { } declared && J.MethodNamed(declared, "equals", 1) is not null && J.MethodNamed(declared, "hashCode", 0) is null && J.Superclass(declared) is null)
+        {
+            return At(node, $"Equal {name} objects are not found, as {name} has no hashCode.");
+        }
+
+        return null;
+    }
 }

@@ -19,7 +19,13 @@ namespace Lydius.Rules.Java;
     Group = "Transport security")]
 public sealed class WeakTlsProtocolRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        (J.IsStaticCall(node, "javax.net.ssl.SSLContext", "getInstance") || J.Name(node) is "setEnabledProtocols" or "setProtocols") && node.Field("arguments")!.Descendants("string_literal").FirstOrDefault(t => J.Text(t) is "SSL" or "SSLv2" or "SSLv3" or "TLSv1" or "TLSv1.0" or "TLSv1.1") is { } old ? At(old, "This version has known attacks (CWE-327). Use TLSv1.2 or TLSv1.3.")
-            : J.Name(node) == "tlsVersions" && J.Args(node).FirstOrDefault(a => a.Text.EndsWith("TLS_1_0", StringComparison.Ordinal) || a.Text.EndsWith("TLS_1_1", StringComparison.Ordinal) || a.Text.EndsWith("SSL_3_0", StringComparison.Ordinal)) is { } version ? At(version, "This version has known attacks (CWE-327). Use TLS_1_2 or TLS_1_3.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if ((J.IsStaticCall(node, "javax.net.ssl.SSLContext", "getInstance") || J.Name(node) is "setEnabledProtocols" or "setProtocols") && node.Field("arguments")!.Descendants("string_literal").FirstOrDefault(t => J.Text(t) is "SSL" or "SSLv2" or "SSLv3" or "TLSv1" or "TLSv1.0" or "TLSv1.1") is { } old)
+        {
+            return At(old, "This version has known attacks (CWE-327). Use TLSv1.2 or TLSv1.3.");
+        }
+
+        return J.Name(node) == "tlsVersions" && J.Args(node).FirstOrDefault(a => a.Text.EndsWith("TLS_1_0", StringComparison.Ordinal) || a.Text.EndsWith("TLS_1_1", StringComparison.Ordinal) || a.Text.EndsWith("SSL_3_0", StringComparison.Ordinal)) is { } version ? At(version, "This version has known attacks (CWE-327). Use TLS_1_2 or TLS_1_3.") : null;
+    }
 }

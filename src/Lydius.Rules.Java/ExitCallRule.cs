@@ -20,5 +20,5 @@ namespace Lydius.Rules.Java;
 public sealed class ExitCallRule() : JavaNodeRule("method_invocation")
 {
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        (J.IsStaticCall(node, "java.lang.System", "exit") || J.Name(node) is "exit" or "halt" && J.Receiver(node) is { } receiver && J.Name(receiver) == "getRuntime") && !(J.Method(node)?.Field("name")?.Text == "main") && !J.Members(node.Ancestors().FirstOrDefault(a => a.Kind == "class_declaration")).Any(m => m.Field("name")?.Text == "main") ? At(node, "Nothing else gets a chance to finish, and tests cannot run this. Throw an exception.") : null;
+        (J.IsStaticCall(node, "java.lang.System", "exit") || J.Name(node) is "exit" or "halt" && J.Receiver(node) is { } receiver && J.Name(receiver) == "getRuntime") && J.Method(node)?.Field("name")?.Text != "main" && !J.Members(node.Ancestors().FirstOrDefault(a => a.Kind == "class_declaration")).Any(m => m.Field("name")?.Text == "main") ? At(node, "Nothing else gets a chance to finish, and tests cannot run this. Throw an exception.") : null;
 }

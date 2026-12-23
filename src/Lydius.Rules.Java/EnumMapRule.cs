@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class EnumMapRule() : JavaNodeRule("object_creation_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.IsNew(node, "java.util.HashMap", "java.util.HashSet") && J.Args(node).Count == 0 && (node.Field("type") is { Kind: "generic_type" } type && type.NamedChildren.Last().NamedChildren.Any() ? type : node.Parent?.Parent?.Field("type")) is { Kind: "generic_type" } typed && J.Simple(typed.NamedChildren.Last().NamedChildren.FirstOrDefault()) is { Length: > 0 } key && node.Tree.Nodes("enum_declaration").Any(e => e.Field("name")?.Text == key) ? At(node, J.Simple(node.Field("type")) == "HashMap" ? $"Use new EnumMap<>({key}.class)." : $"Use EnumSet.noneOf({key}.class).") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.IsNew(node, "java.util.HashMap", "java.util.HashSet") && J.Args(node).Count == 0 && (node.Field("type") is { Kind: "generic_type" } type && type.NamedChildren.Last().NamedChildren.Any() ? type : node.Parent?.Parent?.Field("type")) is { Kind: "generic_type" } typed && J.Simple(typed.NamedChildren.Last().NamedChildren.FirstOrDefault()) is { Length: > 0 } key && node.Tree.Nodes("enum_declaration").Any(e => e.Field("name")?.Text == key))
+        {
+            return At(node, J.Simple(node.Field("type")) == "HashMap" ? $"Use new EnumMap<>({key}.class)." : $"Use EnumSet.noneOf({key}.class).");
+        }
+
+        return null;
+    }
 }

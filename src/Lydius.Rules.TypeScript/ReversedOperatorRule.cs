@@ -18,9 +18,14 @@ namespace Lydius.Rules.TypeScript;
     Group = "Reliability")]
 public sealed class ReversedOperatorRule() : TypeScriptNodeRule("assignment_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("right") is { Kind: "unary_expression" } value && Ts.Op(value) is ("+" or "-" or "!") and var op && node.Field("left") is { } left && node.Tree.Text.AsSpan(left.EndIndex, value.StartIndex - left.EndIndex) is [.., '=']
-            && value.Field("argument") is { } argument && argument.StartIndex > value.StartIndex + 1
-            ? At(node, op == "!" ? "Write != to compare, or = ! with the space before the !." : $"This assigns {value.Text}. Write {op}= to add or subtract.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("right") is { Kind: "unary_expression" } value && Ts.Op(value) is ("+" or "-" or "!") and var op && node.Field("left") is { } left && node.Tree.Text.AsSpan(left.EndIndex, value.StartIndex - left.EndIndex) is [.., '=']
+            && value.Field("argument") is { } argument && argument.StartIndex > value.StartIndex + 1)
+        {
+            return At(node, op == "!" ? "Write != to compare, or = ! with the space before the !." : $"This assigns {value.Text}. Write {op}= to add or subtract.");
+        }
+
+        return null;
+    }
 }

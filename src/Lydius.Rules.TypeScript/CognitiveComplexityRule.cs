@@ -26,10 +26,17 @@ public sealed class CognitiveComplexityRule(RuleParameters? parameters = null) :
 
     private readonly int maximum = parameters?.GetInt32(MaximumParameter, DefaultMaximum) ?? DefaultMaximum;
 
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.IsInTest(node) || node.Field("body") is not { } body ? null : Score(body, 0) is var complexity && complexity > maximum
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.IsInTest(node) || node.Field("body") is not { } body)
+        {
+            return null;
+        }
+
+        return Score(body, 0) is var complexity && complexity > maximum
             ? At(node.Field("name") ?? node, $"This has a cognitive complexity of {complexity}, above the maximum of {maximum}. Return early, or move parts to functions of their own.")
             : null;
+    }
 
     /// <summary>One point for each break in the flow, plus one for each level it is nested in; nested functions are measured on their own.</summary>
     private static int Score(TsNode node, int nesting)
@@ -39,17 +46,20 @@ public sealed class CognitiveComplexityRule(RuleParameters? parameters = null) :
             return 0;
         }
 
-        var isElseIf = node.Kind == "if_statement" && node.Parent?.Kind == "else_clause";
-        var own = node.Kind switch
-        {
-            "if_statement" => isElseIf ? 1 : 1 + nesting,
-            "ternary_expression" or "switch_statement" or "for_statement" or "for_in_statement" or "while_statement" or "do_statement" or "catch_clause" => 1 + nesting,
-            "else_clause" => node.NamedChildren.Any(c => c.Kind == "if_statement") ? 0 : 1,
-            "break_statement" or "continue_statement" => node.NamedChildren.Any() ? 1 : 0,
-            "binary_expression" => Ts.Op(node) is "&&" or "||" && !(node.Parent is { Kind: "binary_expression" } parent && Ts.Op(parent) == Ts.Op(node)) ? 1 : 0,
-            _ => 0,
-        };
+        var isIf = node.Kind == "if_statement" && !IsElseIf(node);
         var isNesting = node.Kind is "ternary_expression" or "switch_statement" or "for_statement" or "for_in_statement" or "while_statement" or "do_statement" or "catch_clause";
-        return own + node.NamedChildren.Sum(child => Score(child, isNesting || node.Kind == "if_statement" && !isElseIf && child.Kind != "else_clause" && child.Kind != "parenthesized_expression" ? nesting + 1 : nesting));
+        return Own(node, nesting) + node.NamedChildren.Sum(child => Score(child, isNesting || isIf && child.Kind is not ("else_clause" or "parenthesized_expression") ? nesting + 1 : nesting));
     }
+
+    private static bool IsElseIf(TsNode statement) => statement.Parent?.Kind == "else_clause";
+
+    private static int Own(TsNode node, int nesting) => node.Kind switch
+    {
+        "if_statement" => IsElseIf(node) ? 1 : 1 + nesting,
+        "ternary_expression" or "switch_statement" or "for_statement" or "for_in_statement" or "while_statement" or "do_statement" or "catch_clause" => 1 + nesting,
+        "else_clause" => node.NamedChildren.Any(c => c.Kind == "if_statement") ? 0 : 1,
+        "break_statement" or "continue_statement" => node.NamedChildren.Any() ? 1 : 0,
+        "binary_expression" => Ts.Op(node) is "&&" or "||" && !(node.Parent is { Kind: "binary_expression" } parent && Ts.Op(parent) == Ts.Op(node)) ? 1 : 0,
+        _ => 0,
+    };
 }

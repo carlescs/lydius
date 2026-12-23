@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class ConcatenationInAppendRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Name(node) == "append" && J.Args(node) is [{ Kind: "binary_expression" } sum] && J.Op(sum) == "+" && J.IsBuilder(J.Chain(node).Last() is { } first ? J.Receiver(first) : null) && J.IsString(sum) && !Strings.IsConstant(sum) ? At(sum, "Call append for each part.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Name(node) == "append" && J.Args(node) is [{ Kind: "binary_expression" } sum] && J.Op(sum) == "+" && J.IsBuilder(J.Chain(node).Last() is { } first ? J.Receiver(first) : null) && J.IsString(sum) && !Strings.IsConstant(sum))
+        {
+            return At(sum, "Call append for each part.");
+        }
+
+        return null;
+    }
 }

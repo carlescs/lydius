@@ -25,7 +25,11 @@ public sealed class MixedEnumRule() : TypeScriptNodeRule("enum_body")
         var members = node.NamedChildren.Where(c => c.Kind != "comment").ToList();
         var set = members.Where(m => m.Kind == "enum_assignment").ToList();
         var isMixed = set.Select(m => m.Field("value")?.Kind).Where(k => k is "string" or "number").Distinct().Count() > 1;
-        return isMixed ? At(node.Parent!, "This mixes texts and numbers. Use one kind.")
-            : set.Count > 0 && set.Count < members.Count && !(set.Count == 1 && members[0].Equals(set[0])) ? At(node.Parent!, "Some members have a value and others count on from it. Set all, or none.") : null;
+        if (isMixed)
+        {
+            return At(node.Parent!, "This mixes texts and numbers. Use one kind.");
+        }
+
+        return set.Count > 0 && set.Count < members.Count && !(set.Count == 1 && members[0].Equals(set[0])) ? At(node.Parent!, "Some members have a value and others count on from it. Set all, or none.") : null;
     }
 }

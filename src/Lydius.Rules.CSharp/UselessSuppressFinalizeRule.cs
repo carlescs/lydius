@@ -21,9 +21,18 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class UselessSuppressFinalizeRule : CSharpNodeRule<InvocationExpressionSyntax>
 {
-    protected override RuleMatch? Check(InvocationExpressionSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Expression.ToString() is "GC.SuppressFinalize" or "System.GC.SuppressFinalize" && node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } type
-            ? type.Has(SyntaxKind.SealedKeyword) && !Facts.IsPartial(type) && !type.Members.OfType<DestructorDeclarationSyntax>().Any() && type.BaseList?.Types.All(t => t.Type.ToString() is ['I', >= 'A' and <= 'Z', ..] or "System.IDisposable") != false ? At(node, "This class has no finalizer. Remove the call.")
-                : node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { Identifier.ValueText: "Dispose" or "DisposeAsync" or "Close" } ? At(node, "Outside Dispose this leaks what the finalizer frees. Remove the call.") : null
-            : null;
+    protected override RuleMatch? Check(InvocationExpressionSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Expression.ToString() is "GC.SuppressFinalize" or "System.GC.SuppressFinalize" && node.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } type)
+        {
+            if (type.Has(SyntaxKind.SealedKeyword) && !Facts.IsPartial(type) && !type.Members.OfType<DestructorDeclarationSyntax>().Any() && type.BaseList?.Types.All(t => t.Type.ToString() is ['I', >= 'A' and <= 'Z', ..] or "System.IDisposable") != false)
+            {
+                return At(node, "This class has no finalizer. Remove the call.");
+            }
+
+            return node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { Identifier.ValueText: "Dispose" or "DisposeAsync" or "Close" } ? At(node, "Outside Dispose this leaks what the finalizer frees. Remove the call.") : null;
+        }
+
+        return null;
+    }
 }

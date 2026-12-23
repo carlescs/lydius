@@ -19,7 +19,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class OptionalNullRule() : JavaNodeRule("return_statement", "binary_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind == "return_statement" ? J.IsNull(node.NamedChildren.FirstOrDefault()) && J.Function(node) is { Kind: "method_declaration" } method && node.Tree.IsType(method.Field("type"), "java.util.Optional") ? At(node, "Callers trust that this is never null. Return Optional.empty().") : null
-            : J.Op(node) is "==" or "!=" && J.IsNull(node.Field("right")) && J.Is(node.Field("left"), "java.util.Optional") ? At(node, "An Optional should never be null. Use isPresent() or isEmpty().") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind == "return_statement")
+        {
+            return J.IsNull(node.NamedChildren.FirstOrDefault()) && J.Function(node) is { Kind: "method_declaration" } method && node.Tree.IsType(method.Field("type"), "java.util.Optional") ? At(node, "Callers trust that this is never null. Return Optional.empty().") : null;
+        }
+
+        return J.Op(node) is "==" or "!=" && J.IsNull(node.Field("right")) && J.Is(node.Field("left"), "java.util.Optional") ? At(node, "An Optional should never be null. Use isPresent() or isEmpty().") : null;
+    }
 }

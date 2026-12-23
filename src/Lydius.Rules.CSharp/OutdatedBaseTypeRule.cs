@@ -23,6 +23,20 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class OutdatedBaseTypeRule : CSharpNodeRule<ClassDeclarationSyntax>
 {
-    protected override RuleMatch? Check(ClassDeclarationSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.BaseList?.Types.FirstOrDefault()?.Type is { } parent && parent.ToString() is ("CollectionBase" or "DictionaryBase" or "ReadOnlyCollectionBase" or "ApplicationException" or "Hashtable" or "ArrayList" or "Queue" or "Stack" or "SortedList" or "XmlDocument") and var name && !(model.GetTypeInfo(parent, ct).Type is { } type && type.Locations.Any(l => l.IsInSource)) ? At(parent, name == "ApplicationException" ? "Derive from Exception." : name == "XmlDocument" ? "Keep one in a field instead." : "Derive from Collection<T>, or keep a List<T> or Dictionary<TKey, TValue> in a field.") : null;
+    protected override RuleMatch? Check(ClassDeclarationSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.BaseList?.Types.FirstOrDefault()?.Type is { } parent && parent.ToString() is ("CollectionBase" or "DictionaryBase" or "ReadOnlyCollectionBase" or "ApplicationException" or "Hashtable" or "ArrayList" or "Queue" or "Stack" or "SortedList" or "XmlDocument") and var name && !(model.GetTypeInfo(parent, ct).Type is { } type && type.Locations.Any(l => l.IsInSource)))
+        {
+            return At(parent, Advice(name));
+        }
+
+        return null;
+    }
+
+    private static string Advice(string name) => name switch
+    {
+        "ApplicationException" => "Derive from Exception.",
+        "XmlDocument" => "Keep one in a field instead.",
+        _ => "Derive from Collection<T>, or keep a List<T> or Dictionary<TKey, TValue> in a field.",
+    };
 }

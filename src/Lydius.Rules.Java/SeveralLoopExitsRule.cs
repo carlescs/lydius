@@ -23,5 +23,10 @@ public sealed class SeveralLoopExitsRule() : JavaNodeRule("for_statement", "enha
     protected override JavaRuleMatch? Check(JavaNode node) =>
         Jumps(node.Field("body")!) > 1 ? At(node, "Readers have to follow each exit. Move the body to a method.") : null;
 
-    private static int Jumps(JavaNode node) => node.NamedChildren.Sum(c => c.Kind is "break_statement" or "continue_statement" ? 1 : J.IsLoop(c) || c.Kind is "switch_expression" or "lambda_expression" or "class_body" ? 0 : Jumps(c));
+    private static int Jumps(JavaNode node) => node.NamedChildren.Sum(c => c.Kind switch
+    {
+        "break_statement" or "continue_statement" => 1,
+        "switch_expression" or "lambda_expression" or "class_body" => 0,
+        _ => J.IsLoop(c) ? 0 : Jumps(c),
+    });
 }

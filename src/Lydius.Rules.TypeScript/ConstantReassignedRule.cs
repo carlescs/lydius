@@ -32,9 +32,11 @@ public sealed class ConstantReassignedRule() : TypeScriptNodeRule("assignment_ex
     }
 
     private static bool IsParameter(TsSyntaxTree tree, string name) => tree.Nodes("formal_parameters", "arrow_function", "catch_clause", "for_in_statement", "object_pattern", "array_pattern", "function_declaration", "class_declaration")
-        .Any(p => p.Kind is "function_declaration" or "class_declaration" ? p.Field("name")?.Text == name
-            : p.Kind == "arrow_function" ? p.Field("parameter")?.Text == name
-            : p.Kind == "catch_clause" ? p.Field("parameter")?.Text == name
-            : p.Kind == "for_in_statement" ? p.Field("left")?.Text == name
-            : p.Descendants("identifier").Concat(p.Descendants("shorthand_property_identifier_pattern")).Any(i => i.Text == name));
+        .Any(p => p.Kind switch
+        {
+            "function_declaration" or "class_declaration" => p.Field("name")?.Text == name,
+            "arrow_function" or "catch_clause" => p.Field("parameter")?.Text == name,
+            "for_in_statement" => p.Field("left")?.Text == name,
+            _ => p.Descendants("identifier").Concat(p.Descendants("shorthand_property_identifier_pattern")).Any(i => i.Text == name),
+        });
 }

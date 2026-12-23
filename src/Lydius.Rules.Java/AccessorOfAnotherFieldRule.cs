@@ -27,9 +27,19 @@ public sealed class AccessorOfAnotherFieldRule() : JavaNodeRule("method_declarat
         }
 
         var field = char.ToLowerInvariant(name[3]) + name[4..];
-        var used = name[..3] == "get" && J.Parameters(node).Count == 0 && only.Kind == "return_statement" ? only.NamedChildren.FirstOrDefault()
-            : name[..3] == "set" && J.Parameters(node).Count == 1 && J.Expression(only) is { Kind: "assignment_expression" } assignment ? assignment.Field("left") : null;
+        var used = Used(name[..3], J.Parameters(node).Count, only);
         return used is not null && Code.AssignedName(used) is { } actual && actual != field && J.VariableOf(used) is { IsField: true } && J.Variables(node.Tree)[field].Any(v => v.IsField && v.Declaration.Parent!.Equals(node.Parent))
             ? At(node.Field("name")!, $"This works on {actual}, though there is a field {field}.") : null;
+    }
+
+    /// <summary>What a getter returns, or a setter assigns.</summary>
+    private static JavaNode? Used(string prefix, int parameters, JavaNode only)
+    {
+        if (prefix == "get" && parameters == 0 && only.Kind == "return_statement")
+        {
+            return only.NamedChildren.FirstOrDefault();
+        }
+
+        return prefix == "set" && parameters == 1 && J.Expression(only) is { Kind: "assignment_expression" } assignment ? assignment.Field("left") : null;
     }
 }

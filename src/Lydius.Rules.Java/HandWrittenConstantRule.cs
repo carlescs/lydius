@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class HandWrittenConstantRule() : JavaNodeRule("decimal_floating_point_literal")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Text.TrimEnd('d', 'D', 'f', 'F') is var text && (text.StartsWith("3.1415", StringComparison.Ordinal) || text == "3.14" || text.StartsWith("2.7182", StringComparison.Ordinal)) ? At(node, $"Use Math.{(text[0] == '3' ? "PI" : "E")}.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Text.TrimEnd('d', 'D', 'f', 'F') is var text && (text.StartsWith("3.1415", StringComparison.Ordinal) || text == "3.14" || text.StartsWith("2.7182", StringComparison.Ordinal)))
+        {
+            return At(node, $"Use Math.{(text[0] == '3' ? "PI" : "E")}.");
+        }
+
+        return null;
+    }
 }

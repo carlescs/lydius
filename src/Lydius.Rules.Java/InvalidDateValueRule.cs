@@ -24,12 +24,12 @@ public sealed class InvalidDateValueRule() : JavaNodeRule("method_invocation", "
         var args = J.Args(node).Select(J.Integer).ToList();
         if (J.IsStaticCall(node, "java.time.LocalDate", "of") || J.IsStaticCall(node, "java.time.LocalDateTime", "of"))
         {
-            return args.Count > 1 && IsOutside(args[1], 1, 12) ? At(node, $"There is no month {args[1]}.") : args.Count > 2 && IsOutside(args[2], 1, 31) ? At(node, $"There is no day {args[2]}.") : null;
+            return CheckDate(node, args);
         }
 
         if (J.IsStaticCall(node, "java.time.LocalTime", "of"))
         {
-            return args.Count > 0 && IsOutside(args[0], 0, 23) ? At(node, $"There is no hour {args[0]}.") : args.Skip(1).Take(2).Any(a => IsOutside(a, 0, 59)) ? At(node, "Minutes and seconds go from 0 to 59.") : null;
+            return CheckTime(node, args);
         }
 
         var isCalendar = J.IsNew(node, "java.util.GregorianCalendar") || J.Name(node) == "set" && J.Is(J.Receiver(node), "java.util.Calendar", "java.util.GregorianCalendar");
@@ -37,4 +37,24 @@ public sealed class InvalidDateValueRule() : JavaNodeRule("method_invocation", "
     }
 
     private static bool IsOutside(long? value, int minimum, int maximum) => value < minimum || value > maximum;
+
+    private static JavaRuleMatch? CheckDate(JavaNode node, List<long?> args)
+    {
+        if (args.Count > 1 && IsOutside(args[1], 1, 12))
+        {
+            return At(node, $"There is no month {args[1]}.");
+        }
+
+        return args.Count > 2 && IsOutside(args[2], 1, 31) ? At(node, $"There is no day {args[2]}.") : null;
+    }
+
+    private static JavaRuleMatch? CheckTime(JavaNode node, List<long?> args)
+    {
+        if (args.Count > 0 && IsOutside(args[0], 0, 23))
+        {
+            return At(node, $"There is no hour {args[0]}.");
+        }
+
+        return args.Skip(1).Take(2).Any(a => IsOutside(a, 0, 59)) ? At(node, "Minutes and seconds go from 0 to 59.") : null;
+    }
 }

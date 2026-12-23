@@ -21,12 +21,17 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class RedundantConstructorRule : CSharpNodeRule<ConstructorDeclarationSyntax>
 {
-    protected override RuleMatch? Check(ConstructorDeclarationSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Initializer is { ThisOrBaseKeyword.RawKind: (int)SyntaxKind.BaseKeyword, ArgumentList.Arguments.Count: 0 } initializer
-            ? At(initializer, "The compiler calls base() itself. Leave it out.")
-            : node.Has(SyntaxKind.PublicKeyword) && node.ParameterList.Parameters.Count == 0 && node.Body is { Statements.Count: 0 } body && node.AttributeLists.Count == 0 && node.Parent is ClassDeclarationSyntax { ParameterList: null } type
+    protected override RuleMatch? Check(ConstructorDeclarationSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Initializer is { ThisOrBaseKeyword.RawKind: (int)SyntaxKind.BaseKeyword, ArgumentList.Arguments.Count: 0 } initializer)
+        {
+            return At(initializer, "The compiler calls base() itself. Leave it out.");
+        }
+
+        return node.Has(SyntaxKind.PublicKeyword) && node.ParameterList.Parameters.Count == 0 && node.Body is { Statements.Count: 0 } body && node.AttributeLists.Count == 0 && node.Parent is ClassDeclarationSyntax { ParameterList: null } type
                 && type.Members.OfType<ConstructorDeclarationSyntax>().Count(c => !c.Has(SyntaxKind.StaticKeyword)) == 1 && !type.Has(SyntaxKind.AbstractKeyword)
                 && !body.DescendantTrivia().Any(t => t.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia) && !Facts.IsPartial(type)
                 ? At(node, node.Identifier, "The compiler writes this constructor itself. Remove it.")
                 : null;
+    }
 }

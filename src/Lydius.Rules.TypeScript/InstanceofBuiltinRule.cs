@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class InstanceofBuiltinRule() : TypeScriptNodeRule("binary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.Op(node) == "instanceof" && node.Field("right") is { Kind: "identifier", Text: "Array" or "String" or "Number" or "Boolean" or "BigInt" or "Symbol" or "Function" } type ? At(node, type.Text == "Array" ? "It is false for arrays of another frame. Use Array.isArray." : $"It is false for plain values. Use typeof … === '{type.Text.ToLowerInvariant()}'.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.Op(node) == "instanceof" && node.Field("right") is { Kind: "identifier", Text: "Array" or "String" or "Number" or "Boolean" or "BigInt" or "Symbol" or "Function" } type)
+        {
+            return At(node, type.Text == "Array" ? "It is false for arrays of another frame. Use Array.isArray." : $"It is false for plain values. Use typeof … === '{type.Text.ToLowerInvariant()}'.");
+        }
+
+        return null;
+    }
 }

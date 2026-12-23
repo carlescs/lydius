@@ -39,7 +39,12 @@ public sealed partial class LowContrastRule() : CssNodeRule("declaration")
         var (light, dark) = (Math.Max(Luminance(text), Luminance(background)), Math.Min(Luminance(text), Luminance(background)));
         var contrast = (light + 0.05) / (dark + 0.05);
         var isLarge = declarations.Exists(d => Css.Property(d) == "font-size" && Large().IsMatch(Css.Value(d)));
-        return contrast < (isLarge ? 3 : 4.5) ? At(node, string.Create(CultureInfo.InvariantCulture, $"The contrast with the background is {contrast:0.0} to 1; readers need {(isLarge ? "3" : "4.5")} to 1.")) : null;
+        if (contrast < (isLarge ? 3 : 4.5))
+        {
+            return At(node, string.Create(CultureInfo.InvariantCulture, $"The contrast with the background is {contrast:0.0} to 1; readers need {(isLarge ? "3" : "4.5")} to 1."));
+        }
+
+        return null;
     }
 
     private static double Luminance((int R, int G, int B) color) => 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);

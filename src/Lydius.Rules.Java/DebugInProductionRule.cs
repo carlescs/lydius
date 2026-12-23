@@ -19,7 +19,13 @@ namespace Lydius.Rules.Java;
     IsSecurityHotspot = true)]
 public sealed class DebugInProductionRule() : JavaNodeRule("method_invocation", "annotation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind == "annotation" ? J.AnnotationName(node) == "EnableWebSecurity" && J.Element(node, "debug")?.Kind == "true" ? At(node, "This logs sessions and headers (CWE-489). Remove it.") : null
-            : J.Name(node) == "printStackTrace" && (J.Args(node).Count == 0 && node.Ancestors().Any(a => a.Kind == "catch_clause") && !J.HasTests(node.Tree) || J.Args(node).Count == 1 && J.Name(J.Arg(node, 0)!) == "getWriter") ? At(node, "This shows how the program works, or gets lost on the console (CWE-489). Use a logger.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind == "annotation")
+        {
+            return J.AnnotationName(node) == "EnableWebSecurity" && J.Element(node, "debug")?.Kind == "true" ? At(node, "This logs sessions and headers (CWE-489). Remove it.") : null;
+        }
+
+        return J.Name(node) == "printStackTrace" && (J.Args(node).Count == 0 && node.Ancestors().Any(a => a.Kind == "catch_clause") && !J.HasTests(node.Tree) || J.Args(node).Count == 1 && J.Name(J.Arg(node, 0)!) == "getWriter") ? At(node, "This shows how the program works, or gets lost on the console (CWE-489). Use a logger.") : null;
+    }
 }

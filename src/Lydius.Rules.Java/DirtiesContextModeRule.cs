@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class DirtiesContextModeRule() : JavaNodeRule("annotation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.AnnotationName(node) == "DirtiesContext" && node.Parent?.Parent is { } target && (target.Kind == "class_declaration" ? J.Element(node, "methodMode") is not null : target.Kind == "method_declaration" && J.Element(node, "classMode") is not null) ? At(node, target.Kind == "class_declaration" ? "methodMode does nothing on a class. Use classMode." : "classMode does nothing on a method. Use methodMode.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.AnnotationName(node) == "DirtiesContext" && node.Parent?.Parent is { } target && (target.Kind == "class_declaration" ? J.Element(node, "methodMode") is not null : target.Kind == "method_declaration" && J.Element(node, "classMode") is not null))
+        {
+            return At(node, target.Kind == "class_declaration" ? "methodMode does nothing on a class. Use classMode." : "classMode does nothing on a method. Use methodMode.");
+        }
+
+        return null;
+    }
 }

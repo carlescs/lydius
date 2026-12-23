@@ -19,7 +19,25 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class PromiseConstructorWrapperRule() : TypeScriptNodeRule("new_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("constructor")?.Text == "Promise" && Ts.Args(node) is [{ } executor] && Calls.IsFunction(executor) && executor.Field("body") is { } body && (body.Kind == "statement_block" ? Ts.Only(body) is { Kind: "expression_statement" } only ? only.NamedChildren.First() : null : body) is { Kind: "call_expression" } call
-            && call.Field("function") is { Kind: "identifier" } called && Ts.Parameters(executor).FindIndex(p => Ts.ParameterName(p) == called.Text) is >= 0 and var index && Ts.Args(call).Count <= 1 ? At(node, $"Write Promise.{(index == 0 ? "resolve" : "reject")}(…).") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("constructor")?.Text == "Promise" && Ts.Args(node) is [{ } executor] && Calls.IsFunction(executor) && executor.Field("body") is { } body && Expression(body) is { Kind: "call_expression" } call
+            && call.Field("function") is { Kind: "identifier" } called && Ts.Parameters(executor).FindIndex(p => Ts.ParameterName(p) == called.Text) is >= 0 and var index && Ts.Args(call).Count <= 1)
+        {
+            return At(node, $"Write Promise.{(index == 0 ? "resolve" : "reject")}(…).");
+        }
+
+        return null;
+    }
+
+    /// <summary>The only expression of a function body.</summary>
+    private static TsNode? Expression(TsNode body)
+    {
+        if (body.Kind != "statement_block")
+        {
+            return body;
+        }
+
+        return Ts.Only(body) is { Kind: "expression_statement" } only ? only.NamedChildren.First() : null;
+    }
 }

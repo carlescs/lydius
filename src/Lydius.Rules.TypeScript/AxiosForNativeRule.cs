@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class AxiosForNativeRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.Callee(node) is ("axios.all" or "axios.spread") and var callee ? At(node, callee == "axios.all" ? "Use Promise.all." : "Use ([a, b]) => ….") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.Callee(node) is ("axios.all" or "axios.spread") and var callee)
+        {
+            return At(node, callee == "axios.all" ? "Use Promise.all." : "Use ([a, b]) => ….");
+        }
+
+        return null;
+    }
 }

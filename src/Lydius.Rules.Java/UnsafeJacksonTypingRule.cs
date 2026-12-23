@@ -18,7 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Deserialization")]
 public sealed class UnsafeJacksonTypingRule() : JavaNodeRule("method_invocation", "annotation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind == "method_invocation" ? J.Name(node) is "enableDefaultTyping" or "enableDefaultTypingAsProperty" || J.Name(node) is "activateDefaultTyping" && J.Arg(node, 0)?.Text.Contains("LaissezFaire", StringComparison.Ordinal) == true ? At(node, "The sender picks the class to create, which can run code (CWE-502). Use activateDefaultTyping with a validator of allowed types.") : null
-            : J.AnnotationName(node) == "JsonTypeInfo" && J.Element(node, "use")?.Text is { } use && (use.EndsWith("Id.CLASS", StringComparison.Ordinal) || use.EndsWith("Id.MINIMAL_CLASS", StringComparison.Ordinal) || use == "CLASS") ? At(node, "The sender picks the class to create, which can run code (CWE-502). Use Id.NAME with @JsonSubTypes.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind == "method_invocation")
+        {
+            return J.Name(node) is "enableDefaultTyping" or "enableDefaultTypingAsProperty" || J.Name(node) is "activateDefaultTyping" && J.Arg(node, 0)?.Text.Contains("LaissezFaire", StringComparison.Ordinal) == true ? At(node, "The sender picks the class to create, which can run code (CWE-502). Use activateDefaultTyping with a validator of allowed types.") : null;
+        }
+
+        return J.AnnotationName(node) == "JsonTypeInfo" && J.Element(node, "use")?.Text is { } use && (use.EndsWith("Id.CLASS", StringComparison.Ordinal) || use.EndsWith("Id.MINIMAL_CLASS", StringComparison.Ordinal) || use == "CLASS") ? At(node, "The sender picks the class to create, which can run code (CWE-502). Use Id.NAME with @JsonSubTypes.") : null;
+    }
 }

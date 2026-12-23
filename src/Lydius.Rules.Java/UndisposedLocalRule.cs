@@ -32,7 +32,12 @@ public sealed class UndisposedLocalRule() : JavaNodeRule("local_variable_declara
         var closes = uses.Exists(u => u.Parent is { Kind: "method_invocation" } call && u.Equals(J.Receiver(call)) && J.Name(call) is "close" or "closeQuietly");
         var isPassedOn = uses.Exists(u => u.Parent?.Kind is "argument_list" or "return_statement" or "assignment_expression" or "variable_declarator" or "resource_specification" or "resource" or "array_initializer" or "ternary_expression" or "cast_expression" or "lambda_expression" or "method_reference") || J.Annotation(node, "Cleanup") is not null
             || uses.Exists(u => u.Parent is { Kind: "method_invocation", Parent.Kind: "return_statement" } call && J.Name(call) is "executeQuery" or "getResultSet" or "getInputStream" or "getOutputStream");
-        return isPassedOn ? null : At(name, closes ? $"An exception before close() leaves {name.Text} open. Use try-with-resources." : $"Nothing closes {name.Text}. Use try-with-resources.");
+        if (isPassedOn)
+        {
+            return null;
+        }
+
+        return At(name, closes ? $"An exception before close() leaves {name.Text} open. Use try-with-resources." : $"Nothing closes {name.Text}. Use try-with-resources.");
     }
 
     private static readonly string[] Types = ["java.io.FileInputStream", "java.io.FileOutputStream", "java.io.FileReader", "java.io.FileWriter", "java.io.BufferedReader", "java.io.BufferedWriter", "java.io.InputStream", "java.io.OutputStream", "java.io.RandomAccessFile", "java.util.zip.ZipFile", "java.sql.Connection", "java.sql.Statement", "java.sql.PreparedStatement", "java.net.Socket", "java.net.ServerSocket", "java.util.stream.Stream"];

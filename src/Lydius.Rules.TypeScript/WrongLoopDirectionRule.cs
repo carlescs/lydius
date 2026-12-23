@@ -18,10 +18,15 @@ namespace Lydius.Rules.TypeScript;
     Group = "Reliability")]
 public sealed class WrongLoopDirectionRule() : TypeScriptNodeRule("for_statement")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.Inner(node.Field("condition")?.Kind == "expression_statement" ? node.Field("condition")!.NamedChildren.First() : node.Field("condition") ?? node) is { Kind: "binary_expression" } condition && condition.Field("left") is { Kind: "identifier" } counter
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.Inner(node.Field("condition")?.Kind == "expression_statement" ? node.Field("condition")!.NamedChildren.First() : node.Field("condition") ?? node) is { Kind: "binary_expression" } condition && condition.Field("left") is { Kind: "identifier" } counter
             && node.Field("increment") is { Kind: "update_expression" } step && step.Field("argument")?.Text == counter.Text
-            && (Ts.Op(condition) is "<" or "<=" && Ts.Op(step) == "--" || Ts.Op(condition) is ">" or ">=" && Ts.Op(step) == "++") && node.Field("initializer") is { Kind: not "empty_statement" }
-            ? At(step, $"{counter.Text} moves away from the limit, so the loop does not end as planned. Turn the step or the condition round.")
-            : null;
+            && (Ts.Op(condition) is "<" or "<=" && Ts.Op(step) == "--" || Ts.Op(condition) is ">" or ">=" && Ts.Op(step) == "++") && node.Field("initializer") is { Kind: not "empty_statement" })
+        {
+            return At(step, $"{counter.Text} moves away from the limit, so the loop does not end as planned. Turn the step or the condition round.");
+        }
+
+        return null;
+    }
 }

@@ -19,12 +19,26 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class WrongCollectionArgumentRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Name(node) is ("contains" or "remove" or "indexOf" or "lastIndexOf" or "containsKey" or "get" or "containsValue") and var name && J.Args(node) is [{ } value] && J.Receiver(node) is { } receiver && (J.IsCollection(receiver) && name is "contains" or "indexOf" or "lastIndexOf" or "remove" || J.IsMap(receiver))
-            && J.TypeOf(receiver) is { Kind: "generic_type" } type && type.NamedChildren.FirstOrDefault(c => c.Kind == "type_arguments")?.NamedChildren.ElementAtOrDefault(name == "containsValue" ? 1 : 0) is { } element && Known(J.Simple(element)) is { } expected && Actual(value) is { } actual && actual != expected && !(name == "remove" && actual == "Integer" && J.IsList(receiver))
-            ? At(value, $"The collection holds {expected} values, and this is a {actual}, so it is never found.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Name(node) is ("contains" or "remove" or "indexOf" or "lastIndexOf" or "containsKey" or "get" or "containsValue") and var name && J.Args(node) is [{ } value] && J.Receiver(node) is { } receiver && (J.IsCollection(receiver) && name is "contains" or "indexOf" or "lastIndexOf" or "remove" || J.IsMap(receiver))
+            && J.TypeOf(receiver) is { Kind: "generic_type" } type && type.NamedChildren.FirstOrDefault(c => c.Kind == "type_arguments")?.NamedChildren.ElementAtOrDefault(name == "containsValue" ? 1 : 0) is { } element && Known(J.Simple(element)) is { } expected && Actual(value) is { } actual && actual != expected && !(name == "remove" && actual == "Integer" && J.IsList(receiver)))
+        {
+            return At(value, $"The collection holds {expected} values, and this is a {actual}, so it is never found.");
+        }
+
+        return null;
+    }
 
     private static string? Known(string type) => type is "String" or "Integer" or "Long" or "Double" or "Character" ? type : null;
 
-    private static string? Actual(JavaNode value) => J.IsString(value) ? "String" : J.Primitive(value) switch { "int" => "Integer", "long" => "Long", "double" => "Double", "char" => "Character", _ => J.IsBoxed(value) ? Known(J.Simple(J.TypeOf(value))) : null };
+    private static string? Actual(JavaNode value)
+    {
+        if (J.IsString(value))
+        {
+            return "String";
+        }
+
+        return J.Primitive(value) switch { "int" => "Integer", "long" => "Long", "double" => "Double", "char" => "Character", _ => J.IsBoxed(value) ? Known(J.Simple(J.TypeOf(value))) : null };
+    }
 }

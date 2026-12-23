@@ -19,8 +19,26 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class SetCopiedForSizeRule() : TypeScriptNodeRule("member_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("property")?.Text == "length" && node.Field("object") is { } value && (value.Kind == "array" && value.NamedChildren.ToList() is [{ Kind: "spread_element" } spread] ? spread.NamedChildren.FirstOrDefault() : value.Kind == "call_expression" && Ts.Callee(value) == "Array.from" && Ts.Args(value) is [var only] ? only : null) is { } source && (IsSet(source) || source.Kind == "identifier" && Ts.Declared(node.Tree, source.Text) is [{ } declared] && (declared.Kind == "variable_declarator" ? declared : declared.Parent)?.Field("value") is { } made && IsSet(made)) ? At(node, "Use size.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("property")?.Text == "length" && node.Field("object") is { } value && Copied(value) is { } source && (IsSet(source) || source.Kind == "identifier" && Ts.Declared(node.Tree, source.Text) is [{ } declared] && (declared.Kind == "variable_declarator" ? declared : declared.Parent)?.Field("value") is { } made && IsSet(made)))
+        {
+            return At(node, "Use size.");
+        }
+
+        return null;
+    }
 
     private static bool IsSet(TsNode node) => node.Kind == "new_expression" && Ts.Callee(node) is "Set" or "Map";
+
+    /// <summary>What <c>[...a]</c> or <c>Array.from(a)</c> copies.</summary>
+    private static TsNode? Copied(TsNode value)
+    {
+        if (value.Kind == "array" && value.NamedChildren.ToList() is [{ Kind: "spread_element" } spread])
+        {
+            return spread.NamedChildren.FirstOrDefault();
+        }
+
+        return value.Kind == "call_expression" && Ts.Callee(value) == "Array.from" && Ts.Args(value) is [var only] ? only : null;
+    }
 }

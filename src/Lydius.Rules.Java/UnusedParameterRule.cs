@@ -20,6 +20,6 @@ namespace Lydius.Rules.Java;
 public sealed class UnusedParameterRule() : JavaNodeRule("formal_parameter")
 {
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Parent?.Parent is { Kind: "method_declaration" } method && J.Has(method, "private") && !J.Annotations(method).Any() && !J.Annotations(node).Any() && method.Field("body") is { } body && node.Field("name") is { } name && !body.Descendants("identifier").Any(i => i.Text == name.Text) && method.Field("name")?.Text is not ("readObject" or "writeObject") && !method.Tree.Text.Contains($"::{method.Field("name")?.Text}", StringComparison.Ordinal) && !(J.Only(body) is { Kind: "throw_statement" })
+        node.Parent?.Parent is { Kind: "method_declaration" } method && J.Has(method, "private") && !J.Annotations(method).Any() && !J.Annotations(node).Any() && method.Field("body") is { } body && node.Field("name") is { } name && !body.Descendants("identifier").Any(i => i.Text == name.Text) && method.Field("name")?.Text is not ("readObject" or "writeObject") && !method.Tree.Text.Contains($"::{method.Field("name")?.Text}", StringComparison.Ordinal) && J.Only(body) is not { Kind: "throw_statement" }
             ? At(name, $"Nothing uses {name.Text}. Remove it.") : null;
 }

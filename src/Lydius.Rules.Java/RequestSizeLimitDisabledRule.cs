@@ -20,7 +20,13 @@ namespace Lydius.Rules.Java;
     IsSecurityHotspot = true)]
 public sealed class RequestSizeLimitDisabledRule() : JavaNodeRule("method_invocation", "marker_annotation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind == "marker_annotation" ? J.AnnotationName(node) == "MultipartConfig" ? At(node, "Anyone can fill the disk (CWE-770). Set maxFileSize and maxRequestSize.") : null
-            : J.Name(node) is "setMaxUploadSize" or "setMaxUploadSizePerFile" or "setMaxFileSize" or "setMaxRequestSize" or "setSizeMax" or "setFileSizeMax" && J.Arg(node, 0) is { } size && (J.Integer(size) == -1 || J.Name(size) is "ofBytes" && J.Integer(J.Arg(size, 0)) == -1) ? At(node, "Anyone can fill the disk or memory (CWE-770). Set a limit.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind == "marker_annotation")
+        {
+            return J.AnnotationName(node) == "MultipartConfig" ? At(node, "Anyone can fill the disk (CWE-770). Set maxFileSize and maxRequestSize.") : null;
+        }
+
+        return J.Name(node) is "setMaxUploadSize" or "setMaxUploadSizePerFile" or "setMaxFileSize" or "setMaxRequestSize" or "setSizeMax" or "setFileSizeMax" && J.Arg(node, 0) is { } size && (J.Integer(size) == -1 || J.Name(size) is "ofBytes" && J.Integer(J.Arg(size, 0)) == -1) ? At(node, "Anyone can fill the disk or memory (CWE-770). Set a limit.") : null;
+    }
 }

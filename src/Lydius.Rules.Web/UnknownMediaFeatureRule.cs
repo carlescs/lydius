@@ -18,8 +18,15 @@ namespace Lydius.Rules.Web;
     Group = "Reliability")]
 public sealed class UnknownMediaFeatureRule() : CssNodeRule("feature_name")
 {
-    protected override WebRuleMatch? Check(WebNode node) =>
-        node.Ancestors().FirstOrDefault(a => a.Kind is "media_statement" or "supports_statement" or "at_rule" or "import_statement") is { Kind: "media_statement" } && node.Text.ToLowerInvariant() is var name && !name.StartsWith('-') && !Features.Contains(name.StartsWith("min-", StringComparison.Ordinal) || name.StartsWith("max-", StringComparison.Ordinal) ? name[4..] : name) && !Css.IsDynamic(node.Parent!.Text) && !node.Ancestors().Any(a => a.IsError) ? At(node, $"Browsers do not know {node.Text}, so the condition is never true.") : null;
+    protected override WebRuleMatch? Check(WebNode node)
+    {
+        if (node.Ancestors().FirstOrDefault(a => a.Kind is "media_statement" or "supports_statement" or "at_rule" or "import_statement") is { Kind: "media_statement" } && node.Text.ToLowerInvariant() is var name && !name.StartsWith('-') && !Features.Contains(name.StartsWith("min-", StringComparison.Ordinal) || name.StartsWith("max-", StringComparison.Ordinal) ? name[4..] : name) && !Css.IsDynamic(node.Parent!.Text) && !node.Ancestors().Any(a => a.IsError))
+        {
+            return At(node, $"Browsers do not know {node.Text}, so the condition is never true.");
+        }
+
+        return null;
+    }
 
     private static readonly HashSet<string> Features = new(StringComparer.Ordinal)
     {

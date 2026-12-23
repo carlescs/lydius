@@ -18,9 +18,15 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class ReferenceEqualityRule() : JavaNodeRule("binary_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Op(node) is ("==" or "!=") and var op && node.Field("left") is { } left && node.Field("right") is { } right && !J.IsNull(left) && !J.IsNull(right) && (IsText(left) && IsText(right) || J.IsBoxed(left) && J.IsBoxed(right) && !J.Is(left, "java.lang.Boolean")) && !(J.Method(node) is { } method && (method.Field("name")?.Text == "equals" || method.Descendants("method_invocation").Any(c => J.Name(c) is "equals" or "equalsIgnoreCase" or "compareTo" && (J.Same(J.Receiver(c), left) || J.Same(J.Arg(c, 0), left)))))
-            ? At(node, $"This compares references, not values. Use {(op == "!=" ? "!" : string.Empty)}equals.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Op(node) is ("==" or "!=") and var op && node.Field("left") is { } left && node.Field("right") is { } right && !J.IsNull(left) && !J.IsNull(right) && (IsText(left) && IsText(right) || J.IsBoxed(left) && J.IsBoxed(right) && !J.Is(left, "java.lang.Boolean")) && !(J.Method(node) is { } method && (method.Field("name")?.Text == "equals" || method.Descendants("method_invocation").Any(c => J.Name(c) is "equals" or "equalsIgnoreCase" or "compareTo" && (J.Same(J.Receiver(c), left) || J.Same(J.Arg(c, 0), left))))))
+        {
+            return At(node, $"This compares references, not values. Use {(op == "!=" ? "!" : string.Empty)}equals.");
+        }
 
-    private static bool IsText(JavaNode node) => J.IsString(node) && !(J.VariableOf(node) is { Value: { Kind: "object_creation_expression" } });
+        return null;
+    }
+
+    private static bool IsText(JavaNode node) => J.IsString(node) && J.VariableOf(node) is not { Value: { Kind: "object_creation_expression" } };
 }

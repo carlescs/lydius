@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class NeedlessTernaryRule() : TypeScriptNodeRule("ternary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("consequence") is { } yes && node.Field("alternative") is { } no && (yes.Kind is "true" or "false" && no.Kind is "true" or "false" && yes.Kind != no.Kind || yes.Kind == "identifier" && Ts.Same(node.Field("condition"), yes)) ? At(node, yes.Kind == "identifier" ? $"Write {yes.Text} || …." : "Use the condition itself, or !! for a boolean.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("consequence") is { } yes && node.Field("alternative") is { } no && (yes.Kind is "true" or "false" && no.Kind is "true" or "false" && yes.Kind != no.Kind || yes.Kind == "identifier" && Ts.Same(node.Field("condition"), yes)))
+        {
+            return At(node, yes.Kind == "identifier" ? $"Write {yes.Text} || …." : "Use the condition itself, or !! for a boolean.");
+        }
+
+        return null;
+    }
 }

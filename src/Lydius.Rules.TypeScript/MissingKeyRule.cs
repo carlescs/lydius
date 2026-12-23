@@ -31,6 +31,11 @@ public sealed class MissingKeyRule() : TypeScriptNodeRule("jsx_opening_element",
             node = parent;
         }
 
-        return node?.Parent is { Kind: "arrow_function" } arrow ? arrow : node?.Parent is { Kind: "return_statement" } statement ? Calls.EnclosingFunction(statement) : null;
+        if (node?.Parent is { Kind: "arrow_function" } arrow)
+        {
+            return arrow;
+        }
+
+        return node?.Parent is { Kind: "return_statement" } statement ? Calls.EnclosingFunction(statement) : null;
     }
 }

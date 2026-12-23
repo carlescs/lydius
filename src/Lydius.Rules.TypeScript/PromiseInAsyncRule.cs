@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class PromiseInAsyncRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.Callee(node) is ("Promise.resolve" or "Promise.reject") and var callee && node.Parent?.Kind is "return_statement" or "arrow_function" && node.Ancestors().FirstOrDefault(Calls.IsFunction) is { } function && Ts.IsAsync(function) && !function.Children.Any(c => c.Kind == "*") && !Ts.Parameters(function).Exists(p => p.Equals(node)) ? At(node, callee == "Promise.resolve" ? "The function already wraps what it returns. Return the value." : "Throw the error.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.Callee(node) is ("Promise.resolve" or "Promise.reject") and var callee && node.Parent?.Kind is "return_statement" or "arrow_function" && node.Ancestors().FirstOrDefault(Calls.IsFunction) is { } function && Ts.IsAsync(function) && !function.Children.Any(c => c.Kind == "*") && !Ts.Parameters(function).Exists(p => p.Equals(node)))
+        {
+            return At(node, callee == "Promise.resolve" ? "The function already wraps what it returns. Return the value." : "Throw the error.");
+        }
+
+        return null;
+    }
 }

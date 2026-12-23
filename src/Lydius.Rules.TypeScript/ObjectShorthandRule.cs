@@ -20,6 +20,13 @@ namespace Lydius.Rules.TypeScript;
     EnabledByDefault = false)]
 public sealed class ObjectShorthandRule() : TypeScriptNodeRule("pair")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("key") is { Kind: "property_identifier" } key && node.Field("value") is { } value && (value is { Kind: "identifier" } && value.Text == key.Text || value.Kind == "function_expression" && value.Field("name") is null) ? At(node, $"Write {key.Text}{(value.Kind == "identifier" ? string.Empty : "() { … }")}.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("key") is { Kind: "property_identifier" } key && node.Field("value") is { } value && (value is { Kind: "identifier" } && value.Text == key.Text || value.Kind == "function_expression" && value.Field("name") is null))
+        {
+            return At(node, $"Write {key.Text}{(value.Kind == "identifier" ? string.Empty : "() { … }")}.");
+        }
+
+        return null;
+    }
 }

@@ -21,9 +21,20 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed partial class NeedlessTextBlockRule() : JavaNodeRule("string_literal")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Text.StartsWith("\"\"\"", StringComparison.Ordinal) && node.Text[3..^3] is var text ? text.Trim().Length > 0 && !text.Trim().Contains('\n', StringComparison.Ordinal) && !text.Contains('"', StringComparison.Ordinal) && !text.TrimEnd(' ', '\t').EndsWith('\n') ? At(node, "One line needs no text block. Write \"…\".")
-            : Escapes().IsMatch(text) ? At(node, "In a text block, write quotes and line breaks as they are.") : null : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Text.StartsWith("\"\"\"", StringComparison.Ordinal) && node.Text[3..^3] is var text)
+        {
+            if (text.Trim().Length > 0 && !text.Trim().Contains('\n', StringComparison.Ordinal) && !text.Contains('"', StringComparison.Ordinal) && !text.TrimEnd(' ', '\t').EndsWith('\n'))
+            {
+                return At(node, "One line needs no text block. Write \"…\".");
+            }
+
+            return Escapes().IsMatch(text) ? At(node, "In a text block, write quotes and line breaks as they are.") : null;
+        }
+
+        return null;
+    }
 
     [GeneratedRegex(@"(?<!\\)(?:\\\\)*\\(?:n|""(?!""))", RegexOptions.CultureInvariant)]
     private static partial Regex Escapes();

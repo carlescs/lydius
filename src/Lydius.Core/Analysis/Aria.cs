@@ -191,8 +191,12 @@ public static class Aria
     public static bool IsValue(string attribute, string value)
     {
         value = value.Trim();
-        return Tokens.TryGetValue(attribute, out var tokens) ? tokens.Contains(value, StringComparer.OrdinalIgnoreCase)
-            : Booleans.Contains(attribute) ? value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase)
+        if (Tokens.TryGetValue(attribute, out var tokens))
+        {
+            return tokens.Contains(value, StringComparer.OrdinalIgnoreCase);
+        }
+
+        return Booleans.Contains(attribute) ? value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase)
             : !Numbers.Contains(attribute) || double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
     }
 

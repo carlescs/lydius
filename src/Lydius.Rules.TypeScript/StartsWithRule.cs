@@ -20,10 +20,20 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class StartsWithRule() : TypeScriptNodeRule("binary_expression", "call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "binary_expression"
-            ? Ts.Op(node) is "===" or "==" && node.Field("right") is { Kind: "number", Text: "0" } && node.Field("left") is { Kind: "call_expression" } search && Calls.CalleeName(search) == "indexOf" && Ts.Args(search) is [{ Kind: "string" }] ? At(node, "Use startsWith().") : null
-            : Calls.CalleeName(node) == "test" && Calls.Receiver(node) is { Kind: "regex" } regex && regex.Field("flags") is null && regex.Field("pattern")?.Text is { Length: > 1 } pattern && (pattern[0] == '^' && pattern[1..].All(IsPlain) || pattern[^1] == '$' && pattern[..^1].All(IsPlain)) ? At(node, $"Use {(pattern[0] == '^' ? "starts" : "ends")}With().") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "binary_expression")
+        {
+            return Ts.Op(node) is "===" or "==" && node.Field("right") is { Kind: "number", Text: "0" } && node.Field("left") is { Kind: "call_expression" } search && Calls.CalleeName(search) == "indexOf" && Ts.Args(search) is [{ Kind: "string" }] ? At(node, "Use startsWith().") : null;
+        }
+
+        if (Calls.CalleeName(node) == "test" && Calls.Receiver(node) is { Kind: "regex" } regex && regex.Field("flags") is null && regex.Field("pattern")?.Text is { Length: > 1 } pattern && (pattern[0] == '^' && pattern[1..].All(IsPlain) || pattern[^1] == '$' && pattern[..^1].All(IsPlain)))
+        {
+            return At(node, $"Use {(pattern[0] == '^' ? "starts" : "ends")}With().");
+        }
+
+        return null;
+    }
 
     private static bool IsPlain(char c) => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_' or ':' or '#' or '@' or '/' or ',';
 }

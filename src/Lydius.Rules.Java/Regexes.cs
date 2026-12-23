@@ -14,9 +14,12 @@ internal static class Regexes
             return null;
         }
 
-        return J.IsStaticCall(call, "java.util.regex.Pattern", "compile", "matches")
-            ? !IsLiteral(call) ? pattern : null
-            : J.Receiver(call) is { } receiver && (J.IsString(receiver) || J.TypeOf(receiver) is null) && (J.Name(call), J.Args(call).Count) is ("matches", 1) or ("replaceAll" or "replaceFirst", 2) or ("split", 1 or 2) && !J.IsStaticCall(call, "java.util.regex.Pattern", "quote")
+        if (J.IsStaticCall(call, "java.util.regex.Pattern", "compile", "matches"))
+        {
+            return !IsLiteral(call) ? pattern : null;
+        }
+
+        return J.Receiver(call) is { } receiver && (J.IsString(receiver) || J.TypeOf(receiver) is null) && (J.Name(call), J.Args(call).Count) is ("matches", 1) or ("replaceAll" or "replaceFirst", 2) or ("split", 1 or 2) && !J.IsStaticCall(call, "java.util.regex.Pattern", "quote")
                 ? pattern : null;
     }
 

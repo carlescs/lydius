@@ -19,7 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class OctalLiteralRule() : TypeScriptNodeRule("number", "escape_sequence")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "number" ? node.Text is ['0', >= '0' and <= '9', ..] && node.Text.All(char.IsAsciiDigit) ? At(node, "The leading 0 makes this octal. Write 0o, or leave it out.") : null
-            : node.Text is ['\\', >= '1' and <= '7', ..] or ['\\', '0', >= '0' and <= '7', ..] && node.Parent?.Kind == "string" ? At(node, "Octal escapes are not allowed in modules. Write \\x or \\u.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "number")
+        {
+            return node.Text is ['0', >= '0' and <= '9', ..] && node.Text.All(char.IsAsciiDigit) ? At(node, "The leading 0 makes this octal. Write 0o, or leave it out.") : null;
+        }
+
+        return node.Text is ['\\', >= '1' and <= '7', ..] or ['\\', '0', >= '0' and <= '7', ..] && node.Parent?.Kind == "string" ? At(node, "Octal escapes are not allowed in modules. Write \\x or \\u.") : null;
+    }
 }

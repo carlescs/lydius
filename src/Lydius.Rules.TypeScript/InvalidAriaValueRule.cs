@@ -20,9 +20,18 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class InvalidAriaValueRule() : TypeScriptNodeRule("jsx_attribute")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.NamedChildren.FirstOrDefault()?.Text is { } name && name.StartsWith("aria-", StringComparison.Ordinal) && node.Parent is { } element && Jsx.IsHtml(element)
-            ? !Aria.IsAttribute(name) ? At(node, $"{name} is not a WAI-ARIA attribute. Check the spelling.")
-                : Jsx.Value(element, name) is { } value && !Aria.IsValue(name, value) ? At(node, $"{name} does not accept \"{value}\".") : null
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.NamedChildren.FirstOrDefault()?.Text is { } name && name.StartsWith("aria-", StringComparison.Ordinal) && node.Parent is { } element && Jsx.IsHtml(element))
+        {
+            if (!Aria.IsAttribute(name))
+            {
+                return At(node, $"{name} is not a WAI-ARIA attribute. Check the spelling.");
+            }
+
+            return Jsx.Value(element, name) is { } value && !Aria.IsValue(name, value) ? At(node, $"{name} does not accept \"{value}\".") : null;
+        }
+
+        return null;
+    }
 }

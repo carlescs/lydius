@@ -18,6 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class UselessIncrementRule() : JavaNodeRule("update_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Text.EndsWith("++", StringComparison.Ordinal) || node.Text.EndsWith("--", StringComparison.Ordinal) ? node.NamedChildren.FirstOrDefault() is { Kind: "identifier" } name && (J.Outer(node) is { Kind: "assignment_expression" } assignment && J.Op(assignment) == "=" && J.Same(assignment.Field("left"), name) || J.Outer(node)?.Kind == "return_statement" && J.VariableOf(name) is { IsField: false }) ? At(node, "The new value is lost. Use the variable alone, or ++ before it.") : null : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Text.EndsWith("++", StringComparison.Ordinal) || node.Text.EndsWith("--", StringComparison.Ordinal))
+        {
+            return node.NamedChildren.FirstOrDefault() is { Kind: "identifier" } name && (J.Outer(node) is { Kind: "assignment_expression" } assignment && J.Op(assignment) == "=" && J.Same(assignment.Field("left"), name) || J.Outer(node)?.Kind == "return_statement" && J.VariableOf(name) is { IsField: false }) ? At(node, "The new value is lost. Use the variable alone, or ++ before it.") : null;
+        }
+
+        return null;
+    }
 }

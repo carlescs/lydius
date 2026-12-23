@@ -20,6 +20,13 @@ namespace Lydius.Rules.Web;
     IsCodeSmell = true)]
 public sealed class InvalidAriaValueRule : HtmlElementRule
 {
-    protected override WebRuleMatch? Check(HtmlElement element) =>
-        element.Attributes.FirstOrDefault(a => a.Name.StartsWith("aria-", StringComparison.OrdinalIgnoreCase) && a.Value is { } value && !Html.IsDynamic(value) && Aria.IsAttribute(a.Name) && !Aria.IsValue(a.Name, value)) is { } attribute ? At(attribute.Node, $"{attribute.Name} has no value {(attribute.Value!.Length == 0 ? "\"\"" : attribute.Value)}, so screen readers ignore it.") : null;
+    protected override WebRuleMatch? Check(HtmlElement element)
+    {
+        if (element.Attributes.FirstOrDefault(a => a.Name.StartsWith("aria-", StringComparison.OrdinalIgnoreCase) && a.Value is { } value && !Html.IsDynamic(value) && Aria.IsAttribute(a.Name) && !Aria.IsValue(a.Name, value)) is { } attribute)
+        {
+            return At(attribute.Node, $"{attribute.Name} has no value {(attribute.Value!.Length == 0 ? "\"\"" : attribute.Value)}, so screen readers ignore it.");
+        }
+
+        return null;
+    }
 }

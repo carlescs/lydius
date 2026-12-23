@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class NeedlessSwitchBlockRule() : JavaNodeRule("switch_rule")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.NamedChildren.LastOrDefault() is { Kind: "block" } body && J.Statements(body) is { Count: > 0 } statements && (statements is [{ Kind: "yield_statement" }] || statements[^1] is { Kind: "break_statement" } last && !last.NamedChildren.Any()) ? At(statements[^1], statements[^1].Kind == "yield_statement" ? "Write the value after the arrow." : "Nothing falls through an arrow. Remove break.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.NamedChildren.LastOrDefault() is { Kind: "block" } body && J.Statements(body) is { Count: > 0 } statements && (statements is [{ Kind: "yield_statement" }] || statements[^1] is { Kind: "break_statement" } last && !last.NamedChildren.Any()))
+        {
+            return At(statements[^1], statements[^1].Kind == "yield_statement" ? "Write the value after the arrow." : "Nothing falls through an arrow. Remove break.");
+        }
+
+        return null;
+    }
 }

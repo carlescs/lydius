@@ -20,8 +20,15 @@ namespace Lydius.Rules.Web;
     IsCodeSmell = true)]
 public sealed class DeprecatedFeatureRule() : CssNodeRule("declaration")
 {
-    protected override WebRuleMatch? Check(WebNode node) =>
-        Css.Property(node) is var property && (Successors.TryGetValue(property, out var successor) ? successor : (property, Css.Value(node).ToLowerInvariant()) switch { ("word-break", "break-word") => "overflow-wrap: anywhere", ("overflow" or "overflow-x" or "overflow-y", "overlay") => "auto", ("text-rendering", "optimizespeed") => null, _ => null }) is { } better && Css.AtRule(Css.Owner(node)).Length == 0 && !Css.Declarations(node.Parent).Exists(d => Css.Property(d) == better) ? At(node, $"This is deprecated. Use {better}.") : null;
+    protected override WebRuleMatch? Check(WebNode node)
+    {
+        if (Css.Property(node) is var property && (Successors.TryGetValue(property, out var successor) ? successor : (property, Css.Value(node).ToLowerInvariant()) switch { ("word-break", "break-word") => "overflow-wrap: anywhere", ("overflow" or "overflow-x" or "overflow-y", "overlay") => "auto", ("text-rendering", "optimizespeed") => null, _ => null }) is { } better && Css.AtRule(Css.Owner(node)).Length == 0 && !Css.Declarations(node.Parent).Exists(d => Css.Property(d) == better))
+        {
+            return At(node, $"This is deprecated. Use {better}.");
+        }
+
+        return null;
+    }
 
     private static readonly Dictionary<string, string> Successors = new(StringComparer.Ordinal)
     {

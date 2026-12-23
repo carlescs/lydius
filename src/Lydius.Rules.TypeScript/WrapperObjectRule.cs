@@ -20,7 +20,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class WrapperObjectRule() : TypeScriptNodeRule("new_expression", "type_identifier")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "new_expression" ? node.Field("constructor")?.Text is "String" or "Number" or "Boolean" ? At(node, "This makes an object, which is never equal to another and always true. Leave new out.") : null
-            : node.Text is "String" or "Number" or "Boolean" or "Symbol" or "BigInt" && node.Parent?.Kind is not ("generic_type" or "class_declaration" or "interface_declaration" or "type_alias_declaration" or "nested_type_identifier") && !node.Tree.Nodes("class_declaration", "interface_declaration", "type_alias_declaration").Any(d => d.Field("name")?.Text == node.Text) && !node.Tree.Imports.ContainsKey(node.Text) ? At(node, $"This is the wrapper object's type. Write {node.Text.ToLowerInvariant()}.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "new_expression")
+        {
+            return node.Field("constructor")?.Text is "String" or "Number" or "Boolean" ? At(node, "This makes an object, which is never equal to another and always true. Leave new out.") : null;
+        }
+
+        return node.Text is "String" or "Number" or "Boolean" or "Symbol" or "BigInt" && node.Parent?.Kind is not ("generic_type" or "class_declaration" or "interface_declaration" or "type_alias_declaration" or "nested_type_identifier") && !node.Tree.Nodes("class_declaration", "interface_declaration", "type_alias_declaration").Any(d => d.Field("name")?.Text == node.Text) && !node.Tree.Imports.ContainsKey(node.Text) ? At(node, $"This is the wrapper object's type. Write {node.Text.ToLowerInvariant()}.") : null;
+    }
 }

@@ -27,7 +27,7 @@ public sealed class ComplexConditionRule(RuleParameters? parameters = null) : Ja
     private readonly int maximum = parameters?.GetInt32(MaximumParameter, DefaultMaximum) ?? DefaultMaximum;
 
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        IsLogical(node) && !(J.Outer(node) is { } outer && (IsLogical(outer) || outer.Kind is "unary_expression" or "ternary_expression")) && node.Descendants("binary_expression").Count(IsLogical) + node.Descendants("ternary_expression").Count() + 1 is var count && count > maximum && !(J.Method(node)?.Field("name")?.Text is "equals") ? At(node, $"This has {count} logical operators, above the maximum of {maximum}. Give parts of it a name.") : null;
+        IsLogical(node) && !(J.Outer(node) is { } outer && (IsLogical(outer) || outer.Kind is "unary_expression" or "ternary_expression")) && node.Descendants("binary_expression").Count(IsLogical) + node.Descendants("ternary_expression").Count() + 1 is var count && count > maximum && J.Method(node)?.Field("name")?.Text is not "equals" ? At(node, $"This has {count} logical operators, above the maximum of {maximum}. Give parts of it a name.") : null;
 
     private static bool IsLogical(JavaNode node) => node.Kind == "binary_expression" && J.Op(node) is "&&" or "||";
 }

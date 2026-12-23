@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class EmptyTestTitleRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.IsTest(node) || Ts.IsSuite(node) ? Ts.Args(node)[0] is { Kind: "string" or "template_string" } title && TsSyntaxTree.StringValue(title) is { } text && string.IsNullOrWhiteSpace(text) ? At(title, "Say what this checks.") : null : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.IsTest(node) || Ts.IsSuite(node))
+        {
+            return Ts.Args(node)[0] is { Kind: "string" or "template_string" } title && TsSyntaxTree.StringValue(title) is { } text && string.IsNullOrWhiteSpace(text) ? At(title, "Say what this checks.") : null;
+        }
+
+        return null;
+    }
 }

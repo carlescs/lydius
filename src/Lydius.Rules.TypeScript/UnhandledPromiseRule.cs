@@ -27,7 +27,7 @@ public sealed class UnhandledPromiseRule() : TypeScriptNodeRule("call_expression
         }
 
         var callee = node.Field("function");
-        var name = callee?.Kind == "identifier" ? callee.Text : callee is { Kind: "member_expression" } && callee.Field("object")?.Kind == "this" ? callee.Field("property")?.Text : null;
+        var name = Name(callee);
         if (name is null)
         {
             return null;
@@ -37,5 +37,16 @@ public sealed class UnhandledPromiseRule() : TypeScriptNodeRule("call_expression
             ? node.Tree.Nodes("function_declaration", "variable_declarator").Where(d => d.Field("name")?.Text == name).Select(d => d.Kind == "function_declaration" ? d : d.Field("value")).ToList()
             : [.. (node.Ancestors().FirstOrDefault(a => a.Kind == "class_body")?.NamedChildren ?? []).Where(m => m.Kind == "method_definition" && m.Field("name")?.Text == name)];
         return declared is [{ } function] && Calls.IsFunction(function) && Ts.IsAsync(function) ? At(node, $"{name} is async, and nothing waits for it: its errors are lost. Await it, or write void to say it is on purpose.") : null;
+    }
+
+    /// <summary>The name in <c>name()</c> or <c>this.name()</c>.</summary>
+    private static string? Name(TsNode? callee)
+    {
+        if (callee?.Kind == "identifier")
+        {
+            return callee.Text;
+        }
+
+        return callee is { Kind: "member_expression" } && callee.Field("object")?.Kind == "this" ? callee.Field("property")?.Text : null;
     }
 }

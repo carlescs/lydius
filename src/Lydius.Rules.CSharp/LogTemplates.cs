@@ -25,26 +25,23 @@ internal static class LogTemplates
     public static List<string>? Placeholders(string template)
     {
         var names = new List<string>();
-        for (var i = 0; i < template.Length; i++)
+        for (var i = template.IndexOf('{'); i >= 0 && i < template.Length; i = template.IndexOf('{', i + 1))
         {
-            if (template[i] == '{')
+            if (i + 1 < template.Length && template[i + 1] == '{')
             {
-                if (i + 1 < template.Length && template[i + 1] == '{')
-                {
-                    i++;
-                    continue;
-                }
-
-                var end = template.IndexOf('}', i);
-                var name = end < 0 ? string.Empty : template[(i + 1)..end].Split(',', ':')[0].TrimStart('@', '$');
-                if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c is '_' or '.'))
-                {
-                    return null;
-                }
-
-                names.Add(name);
-                i = end;
+                i++;
+                continue;
             }
+
+            var end = template.IndexOf('}', i);
+            var name = end < 0 ? string.Empty : template[(i + 1)..end].Split(',', ':')[0].TrimStart('@', '$');
+            if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c is '_' or '.'))
+            {
+                return null;
+            }
+
+            names.Add(name);
+            i = end;
         }
 
         return names;

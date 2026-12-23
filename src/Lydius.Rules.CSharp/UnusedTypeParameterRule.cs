@@ -24,7 +24,7 @@ public sealed class UnusedTypeParameterRule : CSharpNodeRule<TypeParameterSyntax
 {
     protected override RuleMatch? Check(TypeParameterSyntax node, SemanticModel model, CancellationToken ct) =>
         node.Parent?.Parent is MemberDeclarationSyntax owner and (MethodDeclarationSyntax { Body: not null } or MethodDeclarationSyntax { ExpressionBody: not null } or ClassDeclarationSyntax { Members.Count: > 0 } or StructDeclarationSyntax { Members.Count: > 0 })
-            && !owner.Modifiers.Any(m => m.Kind() is SyntaxKind.OverrideKeyword or SyntaxKind.PartialKeyword or SyntaxKind.VirtualKeyword) && !(owner is MethodDeclarationSyntax { ExplicitInterfaceSpecifier: not null })
+            && !owner.Modifiers.Any(m => m.Kind() is SyntaxKind.OverrideKeyword or SyntaxKind.PartialKeyword or SyntaxKind.VirtualKeyword) && owner is not MethodDeclarationSyntax { ExplicitInterfaceSpecifier: not null }
             && owner.DescendantTokens().Count(t => t.IsKind(SyntaxKind.IdentifierToken) && t.ValueText == node.Identifier.ValueText) == 1
             && (owner is not MethodDeclarationSyntax method || model.GetDeclaredSymbol(method, ct) is { } symbol && !MethodSymbols.ImplementsInterface(symbol))
             ? At(node, $"Nothing uses the type parameter {node.Identifier.ValueText}. Remove it.")

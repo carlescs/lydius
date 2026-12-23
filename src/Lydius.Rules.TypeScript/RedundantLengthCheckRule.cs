@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class RedundantLengthCheckRule() : TypeScriptNodeRule("binary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.Op(node) is ("&&" or "||") and var op && node.Field("left") is { Kind: "binary_expression" } check && node.Field("right") is { Kind: "call_expression" } call && Calls.CalleeName(call) == (op == "&&" ? "some" : "every") && check.Field("right")?.Text == "0" && (op == "&&" ? Ts.Op(check) is ">" or "!==" or "!=" : Ts.Op(check) is "===" or "==") && check.Field("left") is { Kind: "member_expression" } length && length.Field("property")?.Text == "length" && Ts.Same(length.Field("object"), Calls.Receiver(call)) ? At(check, "some is already false, and every true, for an empty array. Remove this.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.Op(node) is ("&&" or "||") and var op && node.Field("left") is { Kind: "binary_expression" } check && node.Field("right") is { Kind: "call_expression" } call && Calls.CalleeName(call) == (op == "&&" ? "some" : "every") && check.Field("right")?.Text == "0" && (op == "&&" ? Ts.Op(check) is ">" or "!==" or "!=" : Ts.Op(check) is "===" or "==") && check.Field("left") is { Kind: "member_expression" } length && length.Field("property")?.Text == "length" && Ts.Same(length.Field("object"), Calls.Receiver(call)))
+        {
+            return At(check, "some is already false, and every true, for an empty array. Remove this.");
+        }
+
+        return null;
+    }
 }

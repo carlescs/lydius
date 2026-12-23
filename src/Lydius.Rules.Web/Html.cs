@@ -56,13 +56,29 @@ internal static partial class Html
     /// <summary>The event that an attribute handles, without modifiers (<c>.stop</c>, <c>.enter</c>); null for other attributes.</summary>
     private static string? EventOf(string attribute)
     {
-        var name = attribute.StartsWith("on", StringComparison.OrdinalIgnoreCase) && !attribute.Contains('-', StringComparison.Ordinal) ? attribute[2..]
-            : attribute is ['(', .., ')'] ? attribute[1..^1]
-            : attribute.StartsWith('@') ? attribute[1..]
-            : attribute.StartsWith("v-on:", StringComparison.OrdinalIgnoreCase) ? attribute[5..]
-            : null;
+        var name = Handled(attribute);
         var dot = name?.IndexOf('.', StringComparison.Ordinal) ?? -1;
         return dot > 0 ? name![..dot] : name;
+    }
+
+    private static string? Handled(string attribute)
+    {
+        if (attribute.StartsWith("on", StringComparison.OrdinalIgnoreCase) && !attribute.Contains('-', StringComparison.Ordinal))
+        {
+            return attribute[2..];
+        }
+
+        if (attribute is ['(', .., ')'])
+        {
+            return attribute[1..^1];
+        }
+
+        if (attribute.StartsWith('@'))
+        {
+            return attribute[1..];
+        }
+
+        return attribute.StartsWith("v-on:", StringComparison.OrdinalIgnoreCase) ? attribute[5..] : null;
     }
 
     [GeneratedRegex(@"\{\{|\{%|<%|<\?|\$\{|^\s*@(?:if|for|switch|foreach|model|section|using)\b|\*ng(?:If|For)|\bv-(?:if|for)\b|\bth:|\[%", RegexOptions.Multiline | RegexOptions.CultureInvariant)]

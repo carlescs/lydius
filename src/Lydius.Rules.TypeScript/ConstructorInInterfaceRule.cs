@@ -18,8 +18,13 @@ namespace Lydius.Rules.TypeScript;
     Group = "Reliability")]
 public sealed class ConstructorInInterfaceRule() : TypeScriptNodeRule("method_signature", "method_definition")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("name")?.Text is { } name && (node.Kind == "method_signature" && name == "constructor" && node.Parent?.Kind is "interface_body" or "object_type" || name == "new" && node.Parent?.Parent?.Kind == "class_declaration")
-            ? At(node, name == "new" ? "This declares a method called new. Write constructor." : "This declares a method called constructor. Write new(…).")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("name")?.Text is { } name && (node.Kind == "method_signature" && name == "constructor" && node.Parent?.Kind is "interface_body" or "object_type" || name == "new" && node.Parent?.Parent?.Kind == "class_declaration"))
+        {
+            return At(node, name == "new" ? "This declares a method called new. Write constructor." : "This declares a method called constructor. Write new(…).");
+        }
+
+        return null;
+    }
 }

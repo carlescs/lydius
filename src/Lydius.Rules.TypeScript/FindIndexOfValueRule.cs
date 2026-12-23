@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class FindIndexOfValueRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is ("findIndex" or "findLastIndex") and var name && Ts.Args(node) is [{ Kind: "arrow_function" } function] && Ts.Parameters(function) is [var parameter] && Ts.ParameterName(parameter) is { } item && function.Field("body") is { Kind: "binary_expression" } equals && Ts.Op(equals) == "===" && equals.Field("left") is { } left && equals.Field("right") is { } right && (left.Text == item) != (right.Text == item) && (left.Text == item ? right : left) is { } other && Ts.IsPure(other) && !other.Descendants("identifier").Any(i => i.Text == item) ? At(node, $"Use {(name == "findIndex" ? "indexOf" : "lastIndexOf")}({other.Text}).") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is ("findIndex" or "findLastIndex") and var name && Ts.Args(node) is [{ Kind: "arrow_function" } function] && Ts.Parameters(function) is [var parameter] && Ts.ParameterName(parameter) is { } item && function.Field("body") is { Kind: "binary_expression" } equals && Ts.Op(equals) == "===" && equals.Field("left") is { } left && equals.Field("right") is { } right && (left.Text == item) != (right.Text == item) && (left.Text == item ? right : left) is { } other && Ts.IsPure(other) && !other.Descendants("identifier").Any(i => i.Text == item))
+        {
+            return At(node, $"Use {(name == "findIndex" ? "indexOf" : "lastIndexOf")}({other.Text}).");
+        }
+
+        return null;
+    }
 }

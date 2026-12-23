@@ -22,8 +22,13 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class InvalidTestSignatureRule : CSharpNodeRule<MethodDeclarationSyntax>
 {
-    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct) =>
-        Facts.IsTest(node) && (!node.Has(SyntaxKind.PublicKeyword) || node.Has(SyntaxKind.AsyncKeyword) && node.ReturnType.ToString() == "void")
-            ? At(node, node.Identifier, $"{node.Identifier.ValueText} is {(node.Has(SyntaxKind.PublicKeyword) ? "async void, so its failures are missed. Return Task" : "not public, so the runner skips it. Make it public")}.")
-            : null;
+    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (Facts.IsTest(node) && (!node.Has(SyntaxKind.PublicKeyword) || node.Has(SyntaxKind.AsyncKeyword) && node.ReturnType.ToString() == "void"))
+        {
+            return At(node, node.Identifier, $"{node.Identifier.ValueText} is {(node.Has(SyntaxKind.PublicKeyword) ? "async void, so its failures are missed. Return Task" : "not public, so the runner skips it. Make it public")}.");
+        }
+
+        return null;
+    }
 }

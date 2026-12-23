@@ -20,6 +20,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class FileReaderRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is ("readAsText" or "readAsArrayBuffer") and var name && Ts.Args(node).Count == 1 && node.Tree.Nodes("new_expression").Any(n => Ts.Callee(n) == "FileReader") ? At(node, $"Write await {Ts.Args(node)[0].Text}.{(name == "readAsText" ? "text" : "arrayBuffer")}().") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is ("readAsText" or "readAsArrayBuffer") and var name && Ts.Args(node).Count == 1 && node.Tree.Nodes("new_expression").Any(n => Ts.Callee(n) == "FileReader"))
+        {
+            return At(node, $"Write await {Ts.Args(node)[0].Text}.{(name == "readAsText" ? "text" : "arrayBuffer")}().");
+        }
+
+        return null;
+    }
 }

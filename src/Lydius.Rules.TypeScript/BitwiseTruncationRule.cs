@@ -19,7 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class BitwiseTruncationRule() : TypeScriptNodeRule("unary_expression", "binary_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "unary_expression" ? Ts.Op(node) == "~" && node.Field("argument") is { Kind: "unary_expression" } inner && Ts.Op(inner) == "~" ? At(node, "Numbers above 2³¹ come out wrong. Use Math.trunc.") : null
-            : Ts.Op(node) is "|" or ">>" && node.Field("right")?.Text == "0" && node.Field("left")?.Kind != "number" ? At(node, "Numbers above 2³¹ come out wrong. Use Math.trunc.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "unary_expression")
+        {
+            return Ts.Op(node) == "~" && node.Field("argument") is { Kind: "unary_expression" } inner && Ts.Op(inner) == "~" ? At(node, "Numbers above 2³¹ come out wrong. Use Math.trunc.") : null;
+        }
+
+        return Ts.Op(node) is "|" or ">>" && node.Field("right")?.Text == "0" && node.Field("left")?.Kind != "number" ? At(node, "Numbers above 2³¹ come out wrong. Use Math.trunc.") : null;
+    }
 }

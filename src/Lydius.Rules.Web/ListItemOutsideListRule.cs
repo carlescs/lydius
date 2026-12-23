@@ -19,6 +19,13 @@ namespace Lydius.Rules.Web;
     Group = "Accessibility")]
 public sealed class ListItemOutsideListRule : HtmlElementRule
 {
-    protected override WebRuleMatch? Check(HtmlElement element) =>
-        Html.Parent(element) is { } parent && Html.IsStandard(parent) && (element.TagName == "li" && parent.TagName is not ("ul" or "ol" or "menu" or "li" or "dir") && Html.Role(parent) != "list" || element.TagName is "dt" or "dd" && parent.TagName is not ("dl" or "div" or "dt" or "dd")) && !parent.Has("innerHTML") ? At(element.Tag, element.TagName == "li" ? "Screen readers do not announce a list. Put it in <ul> or <ol>." : "Screen readers do not announce a list. Put it in <dl>.") : null;
+    protected override WebRuleMatch? Check(HtmlElement element)
+    {
+        if (Html.Parent(element) is { } parent && Html.IsStandard(parent) && (element.TagName == "li" && parent.TagName is not ("ul" or "ol" or "menu" or "li" or "dir") && Html.Role(parent) != "list" || element.TagName is "dt" or "dd" && parent.TagName is not ("dl" or "div" or "dt" or "dd")) && !parent.Has("innerHTML"))
+        {
+            return At(element.Tag, element.TagName == "li" ? "Screen readers do not announce a list. Put it in <ul> or <ol>." : "Screen readers do not announce a list. Put it in <dl>.");
+        }
+
+        return null;
+    }
 }

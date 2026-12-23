@@ -19,6 +19,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class SharedFormatterRule() : JavaNodeRule("field_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Has(node, "static") && node.Tree.IsAnyType(node.Field("type"), "java.text.SimpleDateFormat", "java.text.DateFormat", "java.util.Calendar", "java.util.GregorianCalendar", "java.util.regex.Matcher", "java.text.DecimalFormat", "java.text.NumberFormat", "java.text.MessageFormat", "javax.xml.xpath.XPath", "javax.xml.parsers.DocumentBuilder") ? At(node, $"Two threads that use this at once get wrong results. Use {(J.Simple(node.Field("type")) is "SimpleDateFormat" or "DateFormat" ? "DateTimeFormatter" : "a local variable or ThreadLocal")}.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Has(node, "static") && node.Tree.IsAnyType(node.Field("type"), "java.text.SimpleDateFormat", "java.text.DateFormat", "java.util.Calendar", "java.util.GregorianCalendar", "java.util.regex.Matcher", "java.text.DecimalFormat", "java.text.NumberFormat", "java.text.MessageFormat", "javax.xml.xpath.XPath", "javax.xml.parsers.DocumentBuilder"))
+        {
+            return At(node, $"Two threads that use this at once get wrong results. Use {(J.Simple(node.Field("type")) is "SimpleDateFormat" or "DateFormat" ? "DateTimeFormatter" : "a local variable or ThreadLocal")}.");
+        }
+
+        return null;
+    }
 }

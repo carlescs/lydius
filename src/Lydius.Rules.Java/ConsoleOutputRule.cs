@@ -21,5 +21,5 @@ namespace Lydius.Rules.Java;
 public sealed class ConsoleOutputRule() : JavaNodeRule("field_access")
 {
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Text is "System.out" or "System.err" && node.Parent?.Kind == "method_invocation" && !(J.Method(node)?.Field("name")?.Text == "main") ? At(node, "Use a logger, which has levels and a place to write to.") : null;
+        node.Text is "System.out" or "System.err" && node.Parent?.Kind == "method_invocation" && J.Method(node)?.Field("name")?.Text != "main" ? At(node, "Use a logger, which has levels and a place to write to.") : null;
 }

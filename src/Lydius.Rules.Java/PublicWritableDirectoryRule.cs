@@ -19,7 +19,13 @@ namespace Lydius.Rules.Java;
     IsSecurityHotspot = true)]
 public sealed class PublicWritableDirectoryRule() : JavaNodeRule("string_literal", "method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind == "string_literal" ? J.Text(node) is { } text && (text.StartsWith("/tmp/", StringComparison.Ordinal) || text.StartsWith("/var/tmp/", StringComparison.Ordinal) || text.StartsWith("/dev/shm/", StringComparison.Ordinal)) && J.Outer(node) is { Kind: "argument_list" } && !J.HasTests(node.Tree) ? At(node, "Others can create or replace this file first (CWE-377). Use Files.createTempDirectory.") : null
-            : J.IsStaticCall(node, "java.lang.System", "getenv") && J.Text(J.Arg(node, 0)) is "TMPDIR" or "TMP" or "TEMPDIR" ? At(node, "Others can write there (CWE-377). Use Files.createTempDirectory.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind == "string_literal")
+        {
+            return J.Text(node) is { } text && (text.StartsWith("/tmp/", StringComparison.Ordinal) || text.StartsWith("/var/tmp/", StringComparison.Ordinal) || text.StartsWith("/dev/shm/", StringComparison.Ordinal)) && J.Outer(node) is { Kind: "argument_list" } && !J.HasTests(node.Tree) ? At(node, "Others can create or replace this file first (CWE-377). Use Files.createTempDirectory.") : null;
+        }
+
+        return J.IsStaticCall(node, "java.lang.System", "getenv") && J.Text(J.Arg(node, 0)) is "TMPDIR" or "TMP" or "TEMPDIR" ? At(node, "Others can write there (CWE-377). Use Files.createTempDirectory.") : null;
+    }
 }

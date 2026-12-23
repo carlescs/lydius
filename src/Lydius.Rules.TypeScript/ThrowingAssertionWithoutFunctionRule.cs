@@ -19,8 +19,13 @@ namespace Lydius.Rules.TypeScript;
     Group = "Tests")]
 public sealed class ThrowingAssertionWithoutFunctionRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is "toThrow" or "toThrowError" && Ts.Expectation(node) is { } expectation && Ts.Args(expectation) is [{ } value] && !node.Descendants("property_identifier").Any(p => p.Text is "rejects" or "resolves") && (value.Kind == "arrow_function" && Ts.IsAsync(value) || value.Kind == "call_expression" && Calls.CalleeName(value) is not ("bind" or "partial") && value.Descendants("arrow_function").Take(1).Any() == false && node.Tree.Nodes("function_declaration").Any(f => f.Field("name")?.Text == Ts.Callee(value) && f.Field("body") is { } body && !body.Descendants("return_statement").Any()))
-            ? At(value, value.Kind == "arrow_function" ? "An async function never throws. Use await expect(…).rejects.toThrow()." : "This throws before expect can catch it. Pass a function: () => ….")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is "toThrow" or "toThrowError" && Ts.Expectation(node) is { } expectation && Ts.Args(expectation) is [{ } value] && !node.Descendants("property_identifier").Any(p => p.Text is "rejects" or "resolves") && (value.Kind == "arrow_function" && Ts.IsAsync(value) || value.Kind == "call_expression" && Calls.CalleeName(value) is not ("bind" or "partial") && !value.Descendants("arrow_function").Any() && node.Tree.Nodes("function_declaration").Any(f => f.Field("name")?.Text == Ts.Callee(value) && f.Field("body") is { } body && !body.Descendants("return_statement").Any())))
+        {
+            return At(value, value.Kind == "arrow_function" ? "An async function never throws. Use await expect(…).rejects.toThrow()." : "This throws before expect can catch it. Pass a function: () => ….");
+        }
+
+        return null;
+    }
 }

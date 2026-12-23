@@ -20,9 +20,15 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class UselessEscapeRule() : TypeScriptNodeRule("escape_sequence", "regex")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Kind == "escape_sequence" ? node.Parent?.Kind == "string" && node.Text is ['\\', var c] && c is not ('\\' or 'n' or 'r' or 'v' or 't' or 'b' or 'f' or 'u' or 'x' or '\n' or '\r' or '\'' or '"' or '\u2028' or '\u2029') && !char.IsAsciiDigit(c) ? At(node, $"This is just {c}. Remove the backslash, or write two.") : null
-            : node.Field("pattern")?.Text is { } pattern && Useless.Match(pattern) is { Success: true } match ? At(node, $"{match.Value[^2..]} is just {match.Value[^1]}. Remove the backslash.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Kind == "escape_sequence")
+        {
+            return node.Parent?.Kind == "string" && node.Text is ['\\', var c] && c is not ('\\' or 'n' or 'r' or 'v' or 't' or 'b' or 'f' or 'u' or 'x' or '\n' or '\r' or '\'' or '"' or '\u2028' or '\u2029') && !char.IsAsciiDigit(c) ? At(node, $"This is just {c}. Remove the backslash, or write two.") : null;
+        }
+
+        return node.Field("pattern")?.Text is { } pattern && Useless.Match(pattern) is { Success: true } match ? At(node, $"{match.Value[^2..]} is just {match.Value[^1]}. Remove the backslash.") : null;
+    }
 
     private static readonly Regex Useless = new(@"^(?:[^\\]|\\[^\s""'`#%&,:;<=>@_~!])*?\\[""'`#%&,:;<=>@_~!]", RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 }

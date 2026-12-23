@@ -18,9 +18,25 @@ namespace Lydius.Rules.TypeScript;
     Group = "Tests")]
 public sealed class AssertionOnItselfRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is "toBe" or "toEqual" or "toStrictEqual" or "toBeCloseTo" or "equal" or "strictEqual" or "deepEqual" or "deepStrictEqual" or "eql" && Ts.Args(node) is [var first, ..] and var args
-            && (Ts.Expectation(node) is { } expectation ? Ts.Args(expectation).FirstOrDefault() : Calls.Receiver(node)?.Text is "assert" ? args.ElementAtOrDefault(1) : null) is { } other && Ts.Same(first, other) && Ts.IsPure(first) && !Ts.IsLiteral(first)
-            ? At(node, "Both sides are the same, so this always passes. Compare with what is expected.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is "toBe" or "toEqual" or "toStrictEqual" or "toBeCloseTo" or "equal" or "strictEqual" or "deepEqual" or "deepStrictEqual" or "eql" && Ts.Args(node) is [var first, ..]
+            && Compared(node) is { } other && Ts.Same(first, other) && Ts.IsPure(first) && !Ts.IsLiteral(first))
+        {
+            return At(node, "Both sides are the same, so this always passes. Compare with what is expected.");
+        }
+
+        return null;
+    }
+
+    /// <summary>What <c>expect(…)</c> takes, or the second argument of an <c>assert</c> method.</summary>
+    private static TsNode? Compared(TsNode node)
+    {
+        if (Ts.Expectation(node) is { } expectation)
+        {
+            return Ts.Args(expectation).FirstOrDefault();
+        }
+
+        return Calls.Receiver(node)?.Text is "assert" ? Ts.Args(node).ElementAtOrDefault(1) : null;
+    }
 }

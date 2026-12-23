@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     EnabledByDefault = false)]
 public sealed class SuppressedWarningRule() : JavaNodeRule("annotation", "line_comment", "block_comment")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        node.Kind == "annotation" ? J.AnnotationName(node) == "SuppressWarnings" ? At(node, "Check that this is still needed.") : null : node.Text.Contains("NOSONAR", StringComparison.Ordinal) || node.Text.Contains("NOPMD", StringComparison.Ordinal) || node.Text.Contains("CHECKSTYLE:OFF", StringComparison.Ordinal) ? At(node, "Check that this is still needed.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (node.Kind == "annotation")
+        {
+            return J.AnnotationName(node) == "SuppressWarnings" ? At(node, "Check that this is still needed.") : null;
+        }
+
+        return node.Text.Contains("NOSONAR", StringComparison.Ordinal) || node.Text.Contains("NOPMD", StringComparison.Ordinal) || node.Text.Contains("CHECKSTYLE:OFF", StringComparison.Ordinal) ? At(node, "Check that this is still needed.") : null;
+    }
 }

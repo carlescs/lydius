@@ -31,9 +31,12 @@ public sealed class CaseFallthroughRule() : TypeScriptNodeRule("switch_case")
         "statement_block" => Ts.Statements(statement) is [.., { } last] && Leaves(last),
         "if_statement" => statement.Field("consequence") is { } then && Leaves(then) && statement.Field("alternative")?.NamedChildren.FirstOrDefault() is { } other && Leaves(other),
         "switch_statement" => statement.Field("body")?.NamedChildren.Any(c => c.Kind == "switch_default") == true && statement.Descendants("return_statement").Any(),
-        "try_statement" => statement.Field("body") is { } body && Leaves(body) && (statement.Field("handler")?.Field("body") is not { } handler || Leaves(handler)) || statement.Field("finalizer")?.Field("body") is { } final && Leaves(final),
+        "try_statement" => TryLeaves(statement),
         "while_statement" or "for_statement" => statement.Descendants("return_statement").Any(),
         "expression_statement" => statement.NamedChildren.FirstOrDefault() is { Kind: "call_expression" } call && Ts.Callee(call) is "process.exit" or "assertNever" or "fail" or "Deno.exit",
         _ => false,
     };
+
+    private static bool TryLeaves(TsNode statement) => statement.Field("finalizer")?.Field("body") is { } final && Leaves(final)
+        || statement.Field("body") is { } body && Leaves(body) && (statement.Field("handler")?.Field("body") is not { } handler || Leaves(handler));
 }

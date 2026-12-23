@@ -18,6 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class ArrayTostringRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Name(node) is ("toString" or "hashCode" or "equals") and var name && J.Receiver(node) is { } receiver && J.IsArray(receiver) && J.Args(node).Count == (name == "equals" ? 1 : 0) ? At(node, $"This says nothing about the elements. Use Arrays.{name}.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Name(node) is ("toString" or "hashCode" or "equals") and var name && J.Receiver(node) is { } receiver && J.IsArray(receiver) && J.Args(node).Count == (name == "equals" ? 1 : 0))
+        {
+            return At(node, $"This says nothing about the elements. Use Arrays.{name}.");
+        }
+
+        return null;
+    }
 }

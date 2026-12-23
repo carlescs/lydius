@@ -25,9 +25,7 @@ public sealed class EqualsMixesFieldsRule() : JavaNodeRule("binary_expression", 
             return null;
         }
 
-        var (mine, other) = node.Kind == "binary_expression" ? J.Op(node) is "==" or "!=" ? (node.Field("left"), node.Field("right")) : (null, null)
-            : J.IsStaticCall(node, "java.util.Objects", "equals") || J.IsStaticCall(node, "java.lang.Double", "compare") ? (J.Arg(node, 0), J.Arg(node, 1))
-            : J.Name(node) is "equals" or "equalsIgnoreCase" && J.Args(node).Count == 1 ? (J.Receiver(node), J.Arg(node, 0)) : (null, null);
+        var (mine, other) = Compared(node);
         var fields = J.Members(J.Owner(method)).Where(m => m.Kind == "field_declaration" && !J.Has(m, "static")).Select(m => m.Field("declarator")?.Field("name")?.Text).ToHashSet(StringComparer.Ordinal);
         return Own(mine) is { } first && other is { Kind: "field_access" } && other.Field("object")?.Kind == "identifier" && other.Field("field")?.Text is { } second && first != second && fields.Contains(first) && fields.Contains(second)
             ? At(node, $"This compares {first} with {second}. Compare each with its own.") : null;
@@ -39,4 +37,19 @@ public sealed class EqualsMixesFieldsRule() : JavaNodeRule("binary_expression", 
         { Kind: "field_access" } when node.Field("object")?.Kind == "this" => node.Field("field")?.Text,
         _ => null,
     };
+
+    private static (JavaNode? First, JavaNode? Second) Compared(JavaNode node)
+    {
+        if (node.Kind == "binary_expression")
+        {
+            return J.Op(node) is "==" or "!=" ? (node.Field("left"), node.Field("right")) : (null, null);
+        }
+
+        if (J.IsStaticCall(node, "java.util.Objects", "equals") || J.IsStaticCall(node, "java.lang.Double", "compare"))
+        {
+            return (J.Arg(node, 0), J.Arg(node, 1));
+        }
+
+        return J.Name(node) is "equals" or "equalsIgnoreCase" && J.Args(node).Count == 1 ? (J.Receiver(node), J.Arg(node, 0)) : (null, null);
+    }
 }

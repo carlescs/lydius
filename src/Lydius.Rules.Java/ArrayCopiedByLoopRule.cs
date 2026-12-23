@@ -19,7 +19,14 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class ArrayCopiedByLoopRule() : JavaNodeRule("for_statement", "enhanced_for_statement")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Expression(J.Only(node.Field("body"))) is { } only && (node.Kind == "for_statement" ? only is { Kind: "assignment_expression" } && J.Op(only) == "=" && only.Field("left") is { Kind: "array_access" } to && only.Field("right") is { Kind: "array_access" } from && to.Field("index") is { Kind: "identifier" } index && J.Same(index, from.Field("index")) && node.Field("init")?.Text.Contains($"{index.Text} =", StringComparison.Ordinal) == true
-            : J.Name(only) == "add" && J.Args(only) is [{ } added] && added.Text == node.Field("name")?.Text && J.IsCollection(J.Receiver(only)) && (J.IsCollection(node.Field("value")) || J.IsArray(node.Field("value")))) ? At(node, node.Kind == "for_statement" ? "Use System.arraycopy or Arrays.copyOf." : "Use addAll, or Collections.addAll for an array.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Expression(J.Only(node.Field("body"))) is { } only && (node.Kind == "for_statement" ? only is { Kind: "assignment_expression" } && J.Op(only) == "=" && only.Field("left") is { Kind: "array_access" } to && only.Field("right") is { Kind: "array_access" } from && to.Field("index") is { Kind: "identifier" } index && J.Same(index, from.Field("index")) && node.Field("init")?.Text.Contains($"{index.Text} =", StringComparison.Ordinal) == true
+            : J.Name(only) == "add" && J.Args(only) is [{ } added] && added.Text == node.Field("name")?.Text && J.IsCollection(J.Receiver(only)) && (J.IsCollection(node.Field("value")) || J.IsArray(node.Field("value")))))
+        {
+            return At(node, node.Kind == "for_statement" ? "Use System.arraycopy or Arrays.copyOf." : "Use addAll, or Collections.addAll for an array.");
+        }
+
+        return null;
+    }
 }

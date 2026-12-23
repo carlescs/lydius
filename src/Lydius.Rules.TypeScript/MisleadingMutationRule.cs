@@ -19,9 +19,14 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class MisleadingMutationRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is ("reverse" or "sort") and var name && Ts.Args(node).Count <= (name == "sort" ? 1 : 0) && Calls.Receiver(node) is { Kind: "identifier" or "member_expression" } list && node.Parent is { Kind: "variable_declarator" or "assignment_expression" } user
-            && !(user.Field("left") is { } left && Ts.Same(left, list)) && !(user.Field("name") is { } target && target.Text == list.Text) && !(list.Kind == "member_expression" && list.Text.Contains("()", StringComparison.Ordinal))
-            ? At(node, $"This also changes {list.Text}. Use {(name == "sort" ? "toSorted" : "toReversed")}(), or copy it first.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is ("reverse" or "sort") and var name && Ts.Args(node).Count <= (name == "sort" ? 1 : 0) && Calls.Receiver(node) is { Kind: "identifier" or "member_expression" } list && node.Parent is { Kind: "variable_declarator" or "assignment_expression" } user
+            && !(user.Field("left") is { } left && Ts.Same(left, list)) && !(user.Field("name") is { } target && target.Text == list.Text) && !(list.Kind == "member_expression" && list.Text.Contains("()", StringComparison.Ordinal)))
+        {
+            return At(node, $"This also changes {list.Text}. Use {(name == "sort" ? "toSorted" : "toReversed")}(), or copy it first.");
+        }
+
+        return null;
+    }
 }

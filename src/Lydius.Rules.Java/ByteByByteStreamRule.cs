@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class ByteByByteStreamRule() : JavaNodeRule("class_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Superclass(node) is { } parent && node.Tree.IsAnyType(parent, "java.io.OutputStream", "java.io.FilterOutputStream", "java.io.InputStream", "java.io.FilterInputStream") && (J.Simple(parent).EndsWith("OutputStream", StringComparison.Ordinal) ? J.MethodNamed(node, "write", 1) is not null && J.MethodNamed(node, "write", 3) is null : J.MethodNamed(node, "read", 0) is not null && J.MethodNamed(node, "read", 3) is null) ? At(node.Field("name")!, "Arrays then go one byte at a time. Override the method that takes an array, an offset and a length.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Superclass(node) is { } parent && node.Tree.IsAnyType(parent, "java.io.OutputStream", "java.io.FilterOutputStream", "java.io.InputStream", "java.io.FilterInputStream") && (J.Simple(parent).EndsWith("OutputStream", StringComparison.Ordinal) ? J.MethodNamed(node, "write", 1) is not null && J.MethodNamed(node, "write", 3) is null : J.MethodNamed(node, "read", 0) is not null && J.MethodNamed(node, "read", 3) is null))
+        {
+            return At(node.Field("name")!, "Arrays then go one byte at a time. Override the method that takes an array, an offset and a length.");
+        }
+
+        return null;
+    }
 }

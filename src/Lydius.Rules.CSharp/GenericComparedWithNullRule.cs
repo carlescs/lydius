@@ -21,6 +21,13 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class GenericComparedWithNullRule : CSharpNodeRule<BinaryExpressionSyntax>
 {
-    protected override RuleMatch? Check(BinaryExpressionSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.IsKind(SyntaxKind.EqualsExpression) || node.IsKind(SyntaxKind.NotEqualsExpression) ? node.Right.IsKind(SyntaxKind.NullLiteralExpression) && (model.GetSymbolInfo(node.Left, ct).Symbol switch { IParameterSymbol p => p.Type, ILocalSymbol l => l.Type, IFieldSymbol f => f.Type, IPropertySymbol p => p.Type, _ => null }) is ITypeParameterSymbol { HasReferenceTypeConstraint: false, NullableAnnotation: not NullableAnnotation.Annotated } type && !type.ConstraintTypes.Any(t => t.TypeKind == TypeKind.Class) ? At(node, $"This is never true when {type.Name} is a number. Compare with default, or add where {type.Name} : class.") : null : null;
+    protected override RuleMatch? Check(BinaryExpressionSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.IsKind(SyntaxKind.EqualsExpression) || node.IsKind(SyntaxKind.NotEqualsExpression))
+        {
+            return node.Right.IsKind(SyntaxKind.NullLiteralExpression) && (model.GetSymbolInfo(node.Left, ct).Symbol switch { IParameterSymbol p => p.Type, ILocalSymbol l => l.Type, IFieldSymbol f => f.Type, IPropertySymbol p => p.Type, _ => null }) is ITypeParameterSymbol { HasReferenceTypeConstraint: false, NullableAnnotation: not NullableAnnotation.Annotated } type && !type.ConstraintTypes.Any(t => t.TypeKind == TypeKind.Class) ? At(node, $"This is never true when {type.Name} is a number. Compare with default, or add where {type.Name} : class.") : null;
+        }
+
+        return null;
+    }
 }

@@ -22,9 +22,14 @@ namespace Lydius.Rules.CSharp;
     EnabledByDefault = false)]
 public sealed class ConstantMethodRule : CSharpNodeRule<MethodDeclarationSyntax>
 {
-    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.ParameterList.Parameters.Count == 0 && node.AttributeLists.Count == 0 && (node.Has(SyntaxKind.StaticKeyword) || Facts.IsPrivate(node)) && node.ExplicitInterfaceSpecifier is null
-            && (node.ExpressionBody?.Expression ?? (node.Body?.Statements is [ReturnStatementSyntax { Expression: { } returned }] ? returned : null)) is LiteralExpressionSyntax { RawKind: not (int)SyntaxKind.NullLiteralExpression }
-            ? At(node, node.Identifier, $"{node.Identifier.ValueText} always returns the same value. Make it a constant.")
-            : null;
+    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.ParameterList.Parameters.Count == 0 && node.AttributeLists.Count == 0 && (node.Has(SyntaxKind.StaticKeyword) || Facts.IsPrivate(node)) && node.ExplicitInterfaceSpecifier is null
+            && (node.ExpressionBody?.Expression ?? (node.Body?.Statements is [ReturnStatementSyntax { Expression: { } returned }] ? returned : null)) is LiteralExpressionSyntax { RawKind: not (int)SyntaxKind.NullLiteralExpression })
+        {
+            return At(node, node.Identifier, $"{node.Identifier.ValueText} always returns the same value. Make it a constant.");
+        }
+
+        return null;
+    }
 }

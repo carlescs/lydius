@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     IsCodeSmell = true)]
 public sealed class RoundaboutNowRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.IsStaticCall(node, "java.lang.System", "currentTimeMillis") && node.Parent is { Kind: "argument_list", Parent: { } outer } && J.Args(outer).Count == 1 && (J.IsNew(outer, "java.util.Date") || J.Name(outer) == "ofEpochMilli" && J.Receiver(outer)?.Text == "Instant") ? At(outer, outer.Kind == "object_creation_expression" ? "Write new Date()." : "Write Instant.now().") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.IsStaticCall(node, "java.lang.System", "currentTimeMillis") && node.Parent is { Kind: "argument_list", Parent: { } outer } && J.Args(outer).Count == 1 && (J.IsNew(outer, "java.util.Date") || J.Name(outer) == "ofEpochMilli" && J.Receiver(outer)?.Text == "Instant"))
+        {
+            return At(outer, outer.Kind == "object_creation_expression" ? "Write new Date()." : "Write Instant.now().");
+        }
+
+        return null;
+    }
 }

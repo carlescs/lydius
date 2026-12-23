@@ -20,8 +20,15 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class BuiltinWithoutNewRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("function") is { Kind: "identifier", Text: "Array" or "Date" or "Map" or "Set" or "WeakMap" or "WeakSet" or "WeakRef" or "Promise" or "Proxy" or "ArrayBuffer" or "DataView" or "Uint8Array" or "Int8Array" or "Uint16Array" or "Int16Array" or "Uint32Array" or "Int32Array" or "Float32Array" or "Float64Array" } name && Ts.Declared(node.Tree, name.Text).Count == 0 && !IsImported(node.Tree, name.Text) && !(name.Text == "Date" && node.Parent?.Kind == "template_substitution") ? At(node, name.Text == "Date" ? "This gives a text, not a date. Write new Date()." : $"Write new {name.Text}(…).") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("function") is { Kind: "identifier", Text: "Array" or "Date" or "Map" or "Set" or "WeakMap" or "WeakSet" or "WeakRef" or "Promise" or "Proxy" or "ArrayBuffer" or "DataView" or "Uint8Array" or "Int8Array" or "Uint16Array" or "Int16Array" or "Uint32Array" or "Int32Array" or "Float32Array" or "Float64Array" } name && Ts.Declared(node.Tree, name.Text).Count == 0 && !IsImported(node.Tree, name.Text) && !(name.Text == "Date" && node.Parent?.Kind == "template_substitution"))
+        {
+            return At(node, name.Text == "Date" ? "This gives a text, not a date. Write new Date()." : $"Write new {name.Text}(…).");
+        }
+
+        return null;
+    }
 
     private static bool IsImported(TsSyntaxTree tree, string name) => tree.Nodes("import_specifier").Any(s => (s.Field("alias") ?? s.Field("name"))?.Text == name)
         || tree.Nodes("function_declaration", "class_declaration").Any(f => f.Field("name")?.Text == name);

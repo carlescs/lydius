@@ -18,7 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Tests")]
 public sealed class AssertionOfItselfRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        (J.IsAssertion(node, "assertEquals", "assertSame", "assertArrayEquals", "assertNotEquals") && J.Args(node) is [{ } first, { } second] ? J.Same(first, second) && J.IsPure(first) : J.Name(node) is "isEqualTo" or "isSameAs" or "isNotEqualTo" && J.Receiver(node) is { } receiver && J.Name(receiver) == "assertThat" && J.Same(J.Arg(receiver, 0), J.Arg(node, 0)) && J.IsPure(J.Arg(node, 0)!)) && !(J.Method(node)?.Field("name")?.Text.Contains("equal", StringComparison.OrdinalIgnoreCase) ?? false) && !(J.Method(node)?.Field("name")?.Text.Contains("hash", StringComparison.OrdinalIgnoreCase) ?? false)
-            ? At(node, "Both values are the same, so this always passes. One of them is a mistake.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if ((J.IsAssertion(node, "assertEquals", "assertSame", "assertArrayEquals", "assertNotEquals") && J.Args(node) is [{ } first, { } second] ? J.Same(first, second) && J.IsPure(first) : J.Name(node) is "isEqualTo" or "isSameAs" or "isNotEqualTo" && J.Receiver(node) is { } receiver && J.Name(receiver) == "assertThat" && J.Same(J.Arg(receiver, 0), J.Arg(node, 0)) && J.IsPure(J.Arg(node, 0)!)) && !(J.Method(node)?.Field("name")?.Text.Contains("equal", StringComparison.OrdinalIgnoreCase) ?? false) && !(J.Method(node)?.Field("name")?.Text.Contains("hash", StringComparison.OrdinalIgnoreCase) ?? false))
+        {
+            return At(node, "Both values are the same, so this always passes. One of them is a mistake.");
+        }
+
+        return null;
+    }
 }

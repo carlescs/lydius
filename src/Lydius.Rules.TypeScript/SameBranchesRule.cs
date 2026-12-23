@@ -20,34 +20,43 @@ public sealed class SameBranchesRule() : TypeScriptNodeRule("if_statement", "ter
 {
     protected override TsRuleMatch? Check(TsNode node)
     {
-        var branches = new List<TsNode?>();
-        switch (node.Kind)
+        if (node.Kind == "switch_statement")
         {
-            case "ternary_expression":
-                branches.AddRange([node.Field("consequence"), node.Field("alternative")]);
-                break;
-            case "if_statement" when node.Parent?.Kind != "else_clause":
-                for (var current = node; current is not null;)
-                {
-                    branches.Add(current.Field("consequence"));
-                    var rest = current.Field("alternative")?.NamedChildren.FirstOrDefault(c => c.Kind != "comment");
-                    current = rest?.Kind == "if_statement" ? rest : null;
-                    if (current is null)
-                    {
-                        branches.Add(rest);
-                    }
-                }
-
-                break;
-            case "switch_statement" when node.Field("body")?.NamedChildren.Any(c => c.Kind == "switch_default") == true:
-                var bodies = node.Field("body")!.NamedChildren.Where(c => c.Kind is "switch_case" or "switch_default").Select(Ts.Statements).ToList();
-                return bodies.Count > 1 && bodies.TrueForAll(b => b.Count > 0 && Text(b) == Text(bodies[0])) ? At(node, "Every case does the same. Remove the switch, or fix the copy.") : null;
+            return CheckSwitch(node);
         }
 
+        var branches = node.Kind == "ternary_expression" ? [node.Field("consequence"), node.Field("alternative")] : Branches(node);
         return branches.Count > 1 && branches.TrueForAll(b => b is not null && b.Text == branches[0]!.Text) && branches[0] is { } first && (first.Kind != "statement_block" || Ts.Statements(first).Count > 0)
             ? At(node, "Every branch does the same. Remove the condition, or fix the copy.")
             : null;
     }
 
     private static string Text(List<TsNode> statements) => string.Join('\n', statements.Where(s => s.Kind != "break_statement").Select(s => s.Text));
+
+    private static TsRuleMatch? CheckSwitch(TsNode node)
+    {
+        var cases = (node.Field("body")?.NamedChildren ?? []).Where(c => c.Kind is "switch_case" or "switch_default").ToList();
+        var bodies = cases.ConvertAll(Ts.Statements);
+        return bodies.Count > 1 && cases.Exists(c => c.Kind == "switch_default") && bodies.TrueForAll(b => b.Count > 0 && Text(b) == Text(bodies[0])) ? At(node, "Every case does the same. Remove the switch, or fix the copy.") : null;
+    }
+
+    /// <summary>The branches of an if statement and those after it; the last is null without an else.</summary>
+    private static List<TsNode?> Branches(TsNode node)
+    {
+        var branches = new List<TsNode?>();
+        if (node.Parent?.Kind == "else_clause")
+        {
+            return branches;
+        }
+
+        TsNode? rest = node;
+        while (rest?.Kind == "if_statement")
+        {
+            branches.Add(rest.Field("consequence"));
+            rest = rest.Field("alternative")?.NamedChildren.FirstOrDefault(c => c.Kind != "comment");
+        }
+
+        branches.Add(rest);
+        return branches;
+    }
 }

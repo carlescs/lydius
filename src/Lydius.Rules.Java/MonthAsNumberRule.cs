@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     EnabledByDefault = false)]
 public sealed class MonthAsNumberRule() : JavaNodeRule("method_invocation")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Name(node) == "of" && J.Receiver(node)?.Text is ("LocalDate" or "LocalDateTime" or "YearMonth" or "MonthDay") and var type && J.Arg(node, type == "MonthDay" ? 0 : 1) is { Kind: "decimal_integer_literal" } month ? At(month, "Write the month by its name: Month.MARCH.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Name(node) == "of" && J.Receiver(node)?.Text is ("LocalDate" or "LocalDateTime" or "YearMonth" or "MonthDay") and var type && J.Arg(node, type == "MonthDay" ? 0 : 1) is { Kind: "decimal_integer_literal" } month)
+        {
+            return At(month, "Write the month by its name: Month.MARCH.");
+        }
+
+        return null;
+    }
 }

@@ -19,6 +19,13 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class TrimLeftRightRule() : TypeScriptNodeRule("call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Calls.CalleeName(node) is ("trimLeft" or "trimRight") and var name && Ts.Args(node).Count == 0 ? At(node, $"Use {(name == "trimLeft" ? "trimStart" : "trimEnd")}.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Calls.CalleeName(node) is ("trimLeft" or "trimRight") and var name && Ts.Args(node).Count == 0)
+        {
+            return At(node, $"Use {(name == "trimLeft" ? "trimStart" : "trimEnd")}.");
+        }
+
+        return null;
+    }
 }

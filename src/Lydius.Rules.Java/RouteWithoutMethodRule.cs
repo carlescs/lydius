@@ -20,6 +20,13 @@ namespace Lydius.Rules.Java;
     IsSecurityHotspot = true)]
 public sealed class RouteWithoutMethodRule() : JavaNodeRule("method_declaration")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Annotation(node, "RequestMapping") is { } mapping && node.Tree.TypeImports.GetValueOrDefault("RequestMapping") != "org.springframework.web.bind.annotation.none" && (J.Element(mapping, "method") is not { } methods ? J.Annotation(J.Owner(node), "RequestMapping") is not { } outer || J.Element(outer, "method") is null : methods.Text.Contains("GET", StringComparison.Ordinal) && (methods.Text.Contains("POST", StringComparison.Ordinal) || methods.Text.Contains("DELETE", StringComparison.Ordinal))) ? At(mapping, "A link can then do what a form should (CWE-352). Use @GetMapping, @PostMapping…") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Annotation(node, "RequestMapping") is { } mapping && node.Tree.TypeImports.GetValueOrDefault("RequestMapping") != "org.springframework.web.bind.annotation.none" && (J.Element(mapping, "method") is not { } methods ? J.Annotation(J.Owner(node), "RequestMapping") is not { } outer || J.Element(outer, "method") is null : methods.Text.Contains("GET", StringComparison.Ordinal) && (methods.Text.Contains("POST", StringComparison.Ordinal) || methods.Text.Contains("DELETE", StringComparison.Ordinal))))
+        {
+            return At(mapping, "A link can then do what a form should (CWE-352). Use @GetMapping, @PostMapping…");
+        }
+
+        return null;
+    }
 }

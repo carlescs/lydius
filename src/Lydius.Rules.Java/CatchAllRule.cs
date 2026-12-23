@@ -21,5 +21,5 @@ namespace Lydius.Rules.Java;
 public sealed class CatchAllRule() : JavaNodeRule("catch_clause")
 {
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Caught(node).Any(t => node.Tree.IsType(t, "java.lang.Exception")) && !node.Descendants("throw_statement").Any() && !J.IsInTest(node) && !(J.Method(node)?.Field("name")?.Text is "main" or "run") ? At(node, "This also takes mistakes such as null values. Catch the types that can be thrown.") : null;
+        J.Caught(node).Any(t => node.Tree.IsType(t, "java.lang.Exception")) && !node.Descendants("throw_statement").Any() && !J.IsInTest(node) && J.Method(node)?.Field("name")?.Text is not ("main" or "run") ? At(node, "This also takes mistakes such as null values. Catch the types that can be thrown.") : null;
 }

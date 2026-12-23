@@ -20,5 +20,5 @@ namespace Lydius.Rules.Java;
 public sealed class OldCollectionRule() : JavaNodeRule("object_creation_expression")
 {
     protected override JavaRuleMatch? Check(JavaNode node) =>
-        (J.IsNew(node, "java.util.Vector", "java.util.Hashtable", "java.util.Stack") || J.IsNew(node, "java.lang.StringBuffer") && node.Parent?.Parent?.Kind == "local_variable_declaration" && !(J.Method(node)?.Text.Contains("appendReplacement", StringComparison.Ordinal) ?? false)) && !(J.Outer(node) is { Kind: "argument_list" }) ? At(node, $"Each call takes a lock. Use {(J.Simple(node.Field("type")) switch { "Vector" => "ArrayList", "Hashtable" => "HashMap", "Stack" => "ArrayDeque", _ => "StringBuilder" })}.") : null;
+        (J.IsNew(node, "java.util.Vector", "java.util.Hashtable", "java.util.Stack") || J.IsNew(node, "java.lang.StringBuffer") && node.Parent?.Parent?.Kind == "local_variable_declaration" && !(J.Method(node)?.Text.Contains("appendReplacement", StringComparison.Ordinal) ?? false)) && J.Outer(node) is not { Kind: "argument_list" } ? At(node, $"Each call takes a lock. Use {(J.Simple(node.Field("type")) switch { "Vector" => "ArrayList", "Hashtable" => "HashMap", "Stack" => "ArrayDeque", _ => "StringBuilder" })}.") : null;
 }

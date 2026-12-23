@@ -19,9 +19,14 @@ namespace Lydius.Rules.TypeScript;
     Group = "Reliability")]
 public sealed class PromiseExecutorAsyncRule() : TypeScriptNodeRule("arrow_function", "function_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Ts.IsAsync(node) && node.Parent is { Kind: "arguments", Parent: { } call } && (call.Kind == "new_expression" && call.Field("constructor")?.Text == "Promise"
-            || call.Kind == "call_expression" && call.Field("function")?.Kind == "member_expression" && Calls.CalleeName(call) is "forEach" or "filter" or "some" or "every" or "sort" or "find" or "findIndex" && !Ts.IsInTest(call))
-            ? At(node, call.Kind == "new_expression" ? "Errors thrown here are lost: the promise never settles. Await outside, or leave async out." : $"{Calls.CalleeName(call)} does not wait for promises. Use for … of with await, or await Promise.all(list.map(…)).")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Ts.IsAsync(node) && node.Parent is { Kind: "arguments", Parent: { } call } && (call.Kind == "new_expression" && call.Field("constructor")?.Text == "Promise"
+            || call.Kind == "call_expression" && call.Field("function")?.Kind == "member_expression" && Calls.CalleeName(call) is "forEach" or "filter" or "some" or "every" or "sort" or "find" or "findIndex" && !Ts.IsInTest(call)))
+        {
+            return At(node, call.Kind == "new_expression" ? "Errors thrown here are lost: the promise never settles. Await outside, or leave async out." : $"{Calls.CalleeName(call)} does not wait for promises. Use for … of with await, or await Promise.all(list.map(…)).");
+        }
+
+        return null;
+    }
 }

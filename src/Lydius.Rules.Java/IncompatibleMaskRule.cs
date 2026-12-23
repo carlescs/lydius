@@ -18,6 +18,13 @@ namespace Lydius.Rules.Java;
     Group = "Reliability")]
 public sealed class IncompatibleMaskRule() : JavaNodeRule("binary_expression")
 {
-    protected override JavaRuleMatch? Check(JavaNode node) =>
-        J.Op(node) is "==" or "!=" && J.Integer(node.Field("right")) is { } value && node.Field("left") is { } left && J.Inner(left) is { Kind: "binary_expression" } masked && J.Integer(masked.Field("right")) is { } mask && (J.Op(masked) == "&" && (value & ~mask) != 0 || J.Op(masked) == "|" && (mask & ~value) != 0) ? At(node, $"The mask makes this always {(J.Op(node) == "==" ? "false" : "true")}.") : null;
+    protected override JavaRuleMatch? Check(JavaNode node)
+    {
+        if (J.Op(node) is "==" or "!=" && J.Integer(node.Field("right")) is { } value && node.Field("left") is { } left && J.Inner(left) is { Kind: "binary_expression" } masked && J.Integer(masked.Field("right")) is { } mask && (J.Op(masked) == "&" && (value & ~mask) != 0 || J.Op(masked) == "|" && (mask & ~value) != 0))
+        {
+            return At(node, $"The mask makes this always {(J.Op(node) == "==" ? "false" : "true")}.");
+        }
+
+        return null;
+    }
 }

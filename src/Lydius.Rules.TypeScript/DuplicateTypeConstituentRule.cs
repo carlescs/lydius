@@ -34,7 +34,12 @@ public sealed class DuplicateTypeConstituentRule() : TypeScriptNodeRule("union_t
             return At(repeated, $"{repeated.Text} is already there. Remove it.");
         }
 
-        return node.Kind == "union_type" && types.FirstOrDefault(t => t.Text is "any" or "unknown" or "never") is { } swallowing ? At(swallowing, swallowing.Text == "never" ? "never adds nothing here. Remove it." : $"With {swallowing.Text}, the other types say nothing. Remove them, or {swallowing.Text}.") : null;
+        if (node.Kind == "union_type" && types.FirstOrDefault(t => t.Text is "any" or "unknown" or "never") is { } swallowing)
+        {
+            return At(swallowing, swallowing.Text == "never" ? "never adds nothing here. Remove it." : $"With {swallowing.Text}, the other types say nothing. Remove them, or {swallowing.Text}.");
+        }
+
+        return null;
     }
 
     private static IEnumerable<TsNode> Flatten(TsNode node, string kind) => node.Kind == kind ? node.NamedChildren.Where(c => c.Kind != "comment").SelectMany(c => Flatten(c, kind)) : [node];

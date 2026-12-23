@@ -19,9 +19,16 @@ namespace Lydius.Rules.TypeScript;
     Group = "Reliability")]
 public sealed class ShallowCloneMutatedRule() : TypeScriptNodeRule("assignment_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        node.Field("left") is { Kind: "member_expression" } left && left.Field("object") is { Kind: "member_expression" } nested && nested.Field("object") is { Kind: "identifier" } name && Ts.Declared(node.Tree, name.Text) is [{ } declared] && (declared.Kind == "variable_declarator" ? declared : declared.Parent) is { Kind: "variable_declarator" } declarator && declarator.Field("value") is { } value && IsShallow(value)
-            && !node.Tree.Nodes("assignment_expression").Any(a => a.StartIndex < node.StartIndex && a.Field("left")?.Text == nested.Text) && !(value.Kind == "object" && value.NamedChildren.Any(c => c.Field("key")?.Text == nested.Field("property")?.Text)) ? At(node, $"The copy shares {nested.Field("property")?.Text} with the original, which changes too. Use structuredClone.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (node.Field("left") is { Kind: "member_expression" } left && left.Field("object") is { Kind: "member_expression" } nested && nested.Field("object") is { Kind: "identifier" } name && Ts.Declared(node.Tree, name.Text) is [{ } declared] && (declared.Kind == "variable_declarator" ? declared : declared.Parent) is { Kind: "variable_declarator" } declarator && declarator.Field("value") is { } value && IsShallow(value)
+            && !node.Tree.Nodes("assignment_expression").Any(a => a.StartIndex < node.StartIndex && a.Field("left")?.Text == nested.Text) && !(value.Kind == "object" && value.NamedChildren.Any(c => c.Field("key")?.Text == nested.Field("property")?.Text)))
+        {
+            return At(node, $"The copy shares {nested.Field("property")?.Text} with the original, which changes too. Use structuredClone.");
+        }
+
+        return null;
+    }
 
     private static bool IsShallow(TsNode value) => value.Kind == "call_expression" && Ts.Callee(value) is "_.clone" or "lodash.clone" or "clone" || value.Kind == "call_expression" && Ts.Callee(value) == "Object.assign" && Ts.Args(value) is [{ Text: "{}" }, _]
         || value.Kind == "object" && value.NamedChildren.FirstOrDefault()?.Kind == "spread_element";

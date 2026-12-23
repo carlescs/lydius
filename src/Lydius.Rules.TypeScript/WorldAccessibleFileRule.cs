@@ -22,10 +22,30 @@ public sealed class WorldAccessibleFileRule() : TypeScriptNodeRule("call_express
 {
     protected override TsRuleMatch? Check(TsNode node) =>
         Calls.CalleeName(node) is "chmod" or "chmodSync" or "fchmod" or "fchmodSync" or "lchmod" or "mkdir" or "mkdirSync" or "writeFile" or "writeFileSync"
-            && Ts.Args(node).Skip(1).Select(a => a.Kind == "object" ? Ts.Option(a, "mode") : Calls.CalleeName(node)!.StartsWith("write", StringComparison.Ordinal) ? null : a).FirstOrDefault(m => m is not null && IsOpen(m)) is { } mode
+            && Ts.Args(node).Skip(1).Select(a => Mode(node, a)).FirstOrDefault(m => m is not null && IsOpen(m)) is { } mode
             ? At(mode, "Every user of the machine can change this file. Give rights to the owner only: 0o600, or 0o700 for folders.")
             : null;
 
-    private static bool IsOpen(TsNode mode) => mode.Kind is "number" or "string" && mode.Text.Trim('\'', '"') is var text && (mode.Kind == "string" ? text : text.StartsWith("0o", StringComparison.OrdinalIgnoreCase) ? text[2..] : null) is { Length: 3 or 4 } octal
+    private static bool IsOpen(TsNode mode) => mode.Kind is "number" or "string" && mode.Text.Trim('\'', '"') is var text && Octal(mode, text) is { Length: 3 or 4 } octal
         && octal.All(c => c is >= '0' and <= '7') && (octal[^1] - '0' & 2) != 0;
+
+    private static TsNode? Mode(TsNode call, TsNode argument)
+    {
+        if (argument.Kind == "object")
+        {
+            return Ts.Option(argument, "mode");
+        }
+
+        return Calls.CalleeName(call)!.StartsWith("write", StringComparison.Ordinal) ? null : argument;
+    }
+
+    private static string? Octal(TsNode mode, string text)
+    {
+        if (mode.Kind == "string")
+        {
+            return text;
+        }
+
+        return text.StartsWith("0o", StringComparison.OrdinalIgnoreCase) ? text[2..] : null;
+    }
 }

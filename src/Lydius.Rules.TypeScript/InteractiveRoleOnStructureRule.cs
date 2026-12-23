@@ -21,9 +21,18 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class InteractiveRoleOnStructureRule() : TypeScriptNodeRule("jsx_opening_element", "jsx_self_closing_element")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Jsx.IsHtml(node) && Jsx.Value(node, "role") is { } role && Aria.IsRole(role)
-            ? Jsx.Tag(node) is "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "main" or "article" or "aside" or "footer" or "header" or "p" or "table" or "form" or "img" && Aria.IsInteractiveRole(role) && !(Jsx.Tag(node) == "table") ? At(node, $"A {Jsx.Tag(node)} is not something to use. Put a button or link inside.")
-                : Jsx.Tag(node) is "button" or "input" or "select" or "textarea" && role is "img" or "listitem" or "heading" or "article" or "banner" or "main" or "navigation" or "none" or "presentation" or "paragraph" or "list" ? At(node, $"People use this element, but it is announced as {role}. Remove the role.") : null
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Jsx.IsHtml(node) && Jsx.Value(node, "role") is { } role && Aria.IsRole(role))
+        {
+            if (Jsx.Tag(node) is "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "main" or "article" or "aside" or "footer" or "header" or "p" or "table" or "form" or "img" && Aria.IsInteractiveRole(role) && Jsx.Tag(node) != "table")
+            {
+                return At(node, $"A {Jsx.Tag(node)} is not something to use. Put a button or link inside.");
+            }
+
+            return Jsx.Tag(node) is "button" or "input" or "select" or "textarea" && role is "img" or "listitem" or "heading" or "article" or "banner" or "main" or "navigation" or "none" or "presentation" or "paragraph" or "list" ? At(node, $"People use this element, but it is announced as {role}. Remove the role.") : null;
+        }
+
+        return null;
+    }
 }

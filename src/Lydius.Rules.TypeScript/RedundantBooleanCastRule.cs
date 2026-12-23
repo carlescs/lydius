@@ -19,9 +19,14 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class RedundantBooleanCastRule() : TypeScriptNodeRule("unary_expression", "call_expression")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        (node.Kind == "unary_expression" ? Ts.Op(node) == "!" && node.Field("argument") is { Kind: "unary_expression" } inner && Ts.Op(inner) == "!" : Ts.Callee(node) == "Boolean" && Ts.Args(node).Count == 1)
-            && (node.Parent is { Kind: "parenthesized_expression", Parent: { Kind: "if_statement" or "while_statement" or "do_statement" } } || node.Parent is { Kind: "ternary_expression" } choice && node.Equals(choice.Field("condition")) || node.Parent is { Kind: "unary_expression" } not && Ts.Op(not) == "!")
-            ? At(node, "The condition converts it anyway. Use the value itself.")
-            : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if ((node.Kind == "unary_expression" ? Ts.Op(node) == "!" && node.Field("argument") is { Kind: "unary_expression" } inner && Ts.Op(inner) == "!" : Ts.Callee(node) == "Boolean" && Ts.Args(node).Count == 1)
+            && (node.Parent is { Kind: "parenthesized_expression", Parent: { Kind: "if_statement" or "while_statement" or "do_statement" } } || node.Parent is { Kind: "ternary_expression" } choice && node.Equals(choice.Field("condition")) || node.Parent is { Kind: "unary_expression" } not && Ts.Op(not) == "!"))
+        {
+            return At(node, "The condition converts it anyway. Use the value itself.");
+        }
+
+        return null;
+    }
 }

@@ -33,7 +33,11 @@ public sealed class AsyncSuffixRule : CSharpNodeRule<MethodDeclarationSyntax>
 
         var isAsync = symbol.ReturnType.Name is "Task" or "ValueTask" or "IAsyncEnumerable";
         var name = node.Identifier.ValueText;
-        return isAsync == name.EndsWith("Async", StringComparison.Ordinal) ? null
-            : At(node, node.Identifier, isAsync ? $"{name} returns a task: name it {name}Async so callers know to await it." : $"{name} does not return a task. Drop the Async suffix.");
+        if (isAsync == name.EndsWith("Async", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return At(node, node.Identifier, isAsync ? $"{name} returns a task: name it {name}Async so callers know to await it." : $"{name} does not return a task. Drop the Async suffix.");
     }
 }

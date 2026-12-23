@@ -21,9 +21,18 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class RedundantDefaultCaseRule : CSharpNodeRule<SwitchSectionSyntax>
 {
-    protected override RuleMatch? Check(SwitchSectionSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Labels.Any(l => l is DefaultSwitchLabelSyntax) && !node.DescendantTrivia().Any(t => t.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia)
-            ? node.Labels.Count > 1 && node.Labels.All(l => l is CaseSwitchLabelSyntax or DefaultSwitchLabelSyntax) ? At(node.Labels.First(l => l is CaseSwitchLabelSyntax), "This case does what default does. Remove the label.")
-                : node.Statements is [BreakStatementSyntax] ? At(node.Labels[0], "This default does nothing. Remove it, or say why in a comment.") : null
-            : null;
+    protected override RuleMatch? Check(SwitchSectionSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Labels.Any(l => l is DefaultSwitchLabelSyntax) && !node.DescendantTrivia().Any(t => t.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia))
+        {
+            if (node.Labels.Count > 1 && node.Labels.All(l => l is CaseSwitchLabelSyntax or DefaultSwitchLabelSyntax))
+            {
+                return At(node.Labels.First(l => l is CaseSwitchLabelSyntax), "This case does what default does. Remove the label.");
+            }
+
+            return node.Statements is [BreakStatementSyntax] ? At(node.Labels[0], "This default does nothing. Remove it, or say why in a comment.") : null;
+        }
+
+        return null;
+    }
 }

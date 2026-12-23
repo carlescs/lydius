@@ -22,7 +22,7 @@ public sealed class UnusedPrivateMemberRule() : JavaNodeRule("field_declaration"
 {
     protected override JavaRuleMatch? Check(JavaNode node)
     {
-        if (!J.Has(node, "private") || J.Annotations(node).Any(a => J.AnnotationName(a) is not ("SuppressWarnings" or "Deprecated" or "Nullable" or "NonNull")) || J.Owner(node) is { } type && J.Annotations(type).Any(a => J.AnnotationName(a) is "Data" or "Getter" or "Value" or "Setter" or "Builder" or "ToString" or "AllArgsConstructor" or "RequiredArgsConstructor" or "ConfigurationProperties"))
+        if (!J.Has(node, "private") || IsUsedByFramework(node))
         {
             return null;
         }
@@ -34,8 +34,26 @@ public sealed class UnusedPrivateMemberRule() : JavaNodeRule("field_declaration"
         }
 
         var uses = J.Count(node.Tree, name.Text);
-        var own = node.Kind == "method_declaration" ? J.Methods(node.Tree, name.Text).Count + node.Descendants("method_invocation").Count(c => J.Name(c) == name.Text && J.Methods(node.Tree, name.Text).Count == 1)
-            : node.Kind == "class_declaration" ? 1 + node.Descendants().Count(i => i.Kind is "identifier" or "type_identifier" && i.Text == name.Text) - 1 : 1;
+        var own = OwnUses(node, name.Text);
         return uses <= own && !node.Tree.Text.Contains($"\"{name.Text}\"", StringComparison.Ordinal) ? At(name, $"Nothing uses {name.Text}. Remove it.") : null;
+    }
+
+    /// <summary>Whether an annotation says that something else, such as Spring or Lombok, uses the member.</summary>
+    private static bool IsUsedByFramework(JavaNode node) => J.Annotations(node).Any(a => J.AnnotationName(a) is not ("SuppressWarnings" or "Deprecated" or "Nullable" or "NonNull"))
+        || J.Owner(node) is { } type && J.Annotations(type).Any(a => J.AnnotationName(a) is "Data" or "Getter" or "Value" or "Setter" or "Builder" or "ToString" or "AllArgsConstructor" or "RequiredArgsConstructor" or "ConfigurationProperties");
+
+    /// <summary>How often the name is written in the declarations themselves, where a method may also call itself.</summary>
+    private static int OwnUses(JavaNode node, string name)
+    {
+        switch (node.Kind)
+        {
+            case "method_declaration":
+                var overloads = J.Methods(node.Tree, name).Count;
+                return overloads + (overloads == 1 ? node.Descendants("method_invocation").Count(c => J.Name(c) == name) : 0);
+            case "class_declaration":
+                return node.Descendants().Count(i => i.Kind is "identifier" or "type_identifier" && i.Text == name);
+            default:
+                return 1;
+        }
     }
 }

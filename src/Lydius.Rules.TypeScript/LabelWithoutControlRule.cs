@@ -19,8 +19,18 @@ namespace Lydius.Rules.TypeScript;
     IsCodeSmell = true)]
 public sealed class LabelWithoutControlRule() : TypeScriptNodeRule("jsx_opening_element", "jsx_self_closing_element")
 {
-    protected override TsRuleMatch? Check(TsNode node) =>
-        Jsx.Tag(node) != "label" || Jsx.HasSpread(node) ? null
-            : !Jsx.HasContent(node) ? At(node, "The label says nothing. Add a text.")
-            : Jsx.Attribute(node, "htmlFor") is null && !Jsx.Inside(node).Any(e => Jsx.Tag(e) is "input" or "select" or "textarea" or "meter" or "progress" or "output" or "button" || !Jsx.IsHtml(e)) && !Jsx.Children(node).Exists(c => c.Kind == "jsx_expression" && c.Descendants().Any(d => d.Kind is "call_expression" or "jsx_element" or "jsx_self_closing_element" || d.Text is "children" or "props.children")) ? At(node, "The label belongs to no field. Add htmlFor, or put the field inside.") : null;
+    protected override TsRuleMatch? Check(TsNode node)
+    {
+        if (Jsx.Tag(node) != "label" || Jsx.HasSpread(node))
+        {
+            return null;
+        }
+
+        if (!Jsx.HasContent(node))
+        {
+            return At(node, "The label says nothing. Add a text.");
+        }
+
+        return Jsx.Attribute(node, "htmlFor") is null && !Jsx.Inside(node).Any(e => Jsx.Tag(e) is "input" or "select" or "textarea" or "meter" or "progress" or "output" or "button" || !Jsx.IsHtml(e)) && !Jsx.Children(node).Exists(c => c.Kind == "jsx_expression" && c.Descendants().Any(d => d.Kind is "call_expression" or "jsx_element" or "jsx_self_closing_element" || d.Text is "children" or "props.children")) ? At(node, "The label belongs to no field. Add htmlFor, or put the field inside.") : null;
+    }
 }

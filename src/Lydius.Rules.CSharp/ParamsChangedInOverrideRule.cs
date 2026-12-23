@@ -21,9 +21,14 @@ namespace Lydius.Rules.CSharp;
     IsCodeSmell = true)]
 public sealed class ParamsChangedInOverrideRule : CSharpNodeRule<MethodDeclarationSyntax>
 {
-    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct) =>
-        node.Has(SyntaxKind.OverrideKeyword) && node.ParameterList.Parameters.LastOrDefault() is { } last && model.GetDeclaredSymbol(node, ct)?.OverriddenMethod is { Parameters: [.., var inherited] }
-            && inherited.IsParams != last.Modifiers.Any(SyntaxKind.ParamsKeyword)
-            ? At(last, $"The base method {(inherited.IsParams ? "has" : "does not have")} params here, and that is what callers get. Write the same.")
-            : null;
+    protected override RuleMatch? Check(MethodDeclarationSyntax node, SemanticModel model, CancellationToken ct)
+    {
+        if (node.Has(SyntaxKind.OverrideKeyword) && node.ParameterList.Parameters.LastOrDefault() is { } last && model.GetDeclaredSymbol(node, ct)?.OverriddenMethod is { Parameters: [.., var inherited] }
+            && inherited.IsParams != last.Modifiers.Any(SyntaxKind.ParamsKeyword))
+        {
+            return At(last, $"The base method {(inherited.IsParams ? "has" : "does not have")} params here, and that is what callers get. Write the same.");
+        }
+
+        return null;
+    }
 }

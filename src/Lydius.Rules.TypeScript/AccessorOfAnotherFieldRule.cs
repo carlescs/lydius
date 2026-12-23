@@ -25,8 +25,7 @@ public sealed class AccessorOfAnotherFieldRule() : TypeScriptNodeRule("method_de
             return null;
         }
 
-        var target = accessor.Kind == "get" ? statement.Kind == "return_statement" ? statement.NamedChildren.FirstOrDefault() : null
-            : statement.NamedChildren.FirstOrDefault() is { Kind: "assignment_expression" } assignment ? assignment.Field("left") : null;
+        var target = accessor.Kind == "get" ? Returned(statement) : Assigned(statement);
         if (target is not { Kind: "member_expression" } || target.Field("object")?.Kind != "this" || target.Field("property")?.Text is not { } field || field.Trim('_', '#') == name)
         {
             return null;
@@ -35,4 +34,8 @@ public sealed class AccessorOfAnotherFieldRule() : TypeScriptNodeRule("method_de
         var fields = body.NamedChildren.Where(m => m.Kind is "public_field_definition" or "field_definition").Select(m => (m.Field("name") ?? m.Field("property"))?.Text).ToList();
         return fields.Contains("_" + name) || fields.Contains("#" + name) ? At(target, $"{name} has a field of its own, but this uses {field}. Use the field of the same name.") : null;
     }
+
+    private static TsNode? Returned(TsNode statement) => statement.Kind == "return_statement" ? statement.NamedChildren.FirstOrDefault() : null;
+
+    private static TsNode? Assigned(TsNode statement) => statement.NamedChildren.FirstOrDefault() is { Kind: "assignment_expression" } assignment ? assignment.Field("left") : null;
 }

@@ -37,6 +37,28 @@ public sealed class SwitchInsteadOfIfChainRule() : JavaNodeRule("if_statement")
         return count > 3 ? At(node, $"Each branch compares {name}. A switch shows the values at a glance.") : null;
     }
 
-    private static string? Compared(JavaNode statement) => J.Inner(statement.Field("condition")!) is { } condition ? condition.Kind == "binary_expression" && J.Op(condition) == "==" && J.IsNumber(condition.Field("right")) ? condition.Field("left")?.Text
-        : J.Name(condition) == "equals" ? J.Receiver(condition)?.Kind == "string_literal" ? J.Arg(condition, 0)?.Text : J.Arg(condition, 0)?.Kind == "string_literal" ? J.Receiver(condition)?.Text : null : null : null;
+    private static string? Compared(JavaNode statement)
+    {
+        if (J.Inner(statement.Field("condition")!) is { } condition)
+        {
+            if (condition.Kind == "binary_expression" && J.Op(condition) == "==" && J.IsNumber(condition.Field("right")))
+            {
+                return condition.Field("left")?.Text;
+            }
+
+            if (J.Name(condition) == "equals")
+            {
+                if (J.Receiver(condition)?.Kind == "string_literal")
+                {
+                    return J.Arg(condition, 0)?.Text;
+                }
+
+                return J.Arg(condition, 0)?.Kind == "string_literal" ? J.Receiver(condition)?.Text : null;
+            }
+
+            return null;
+        }
+
+        return null;
+    }
 }
