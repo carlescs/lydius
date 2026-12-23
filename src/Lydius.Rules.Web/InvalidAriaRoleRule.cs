@@ -1,5 +1,6 @@
 using Lydius.Analyzers.Web.Rules;
 using Lydius.Analyzers.Web.Syntax;
+using Lydius.Core.Analysis;
 using Lydius.Core.Findings;
 using Lydius.Plugins;
 
@@ -21,30 +22,6 @@ namespace Lydius.Rules.Web;
     Group = "Accessibility")]
 public sealed class InvalidAriaRoleRule : IHtmlRule
 {
-    private static readonly HashSet<string> Roles = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "alert", "alertdialog", "application", "article", "banner", "blockquote", "button", "caption", "cell", "checkbox",
-        "code", "columnheader", "combobox", "comment", "complementary", "contentinfo", "definition", "deletion", "dialog",
-        "directory", "document", "emphasis", "feed", "figure", "form", "generic", "grid", "gridcell", "group", "heading",
-        "image", "img", "insertion", "link", "list", "listbox", "listitem", "log", "main", "mark", "marquee", "math", "menu",
-        "menubar", "menuitem", "menuitemcheckbox", "menuitemradio", "meter", "navigation", "none", "note", "option",
-        "paragraph", "presentation", "progressbar", "radio", "radiogroup", "region", "row", "rowgroup", "rowheader",
-        "scrollbar", "search", "searchbox", "sectionfooter", "sectionheader", "separator", "slider", "spinbutton", "status",
-        "strong", "subscript", "suggestion", "superscript", "switch", "tab", "table", "tablist", "tabpanel", "term",
-        "textbox", "time", "timer", "toolbar", "tooltip", "tree", "treegrid", "treeitem",
-
-        // DPUB-ARIA
-        "doc-abstract", "doc-acknowledgments", "doc-afterword", "doc-appendix", "doc-backlink", "doc-biblioentry",
-        "doc-bibliography", "doc-biblioref", "doc-chapter", "doc-colophon", "doc-conclusion", "doc-cover", "doc-credit",
-        "doc-credits", "doc-dedication", "doc-endnote", "doc-endnotes", "doc-epigraph", "doc-epilogue", "doc-errata",
-        "doc-example", "doc-footnote", "doc-foreword", "doc-glossary", "doc-glossref", "doc-index", "doc-introduction",
-        "doc-noteref", "doc-notice", "doc-pagebreak", "doc-pagefooter", "doc-pageheader", "doc-pagelist", "doc-part",
-        "doc-preface", "doc-prologue", "doc-pullquote", "doc-qna", "doc-subtitle", "doc-tip", "doc-toc",
-
-        // Graphics ARIA
-        "graphics-document", "graphics-object", "graphics-symbol",
-    };
-
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
@@ -57,7 +34,7 @@ public sealed class InvalidAriaRoleRule : IHtmlRule
             }
 
             var tokens = value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length > 0 && !tokens.Any(Roles.Contains))
+            if (tokens.Length > 0 && !tokens.Any(Aria.IsRole))
             {
                 yield return new WebRuleMatch(
                     attribute.Node,

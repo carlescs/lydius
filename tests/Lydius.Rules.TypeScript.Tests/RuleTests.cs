@@ -9,9 +9,9 @@ namespace Lydius.Rules.TypeScript.Tests;
 /// removed before analysis, so neither the secrets analyzer nor the C# rules flag this file when Lydius scans its own
 /// repository.
 /// </summary>
-public sealed class RuleTests
+public sealed partial class RuleTests
 {
-    public static TheoryData<string, string> Positives => Cases(
+    public static TheoryData<string, string> Positives => Cases(SonarQubePositives,
         // Code injection
         ("typescript/code-injection",
         [
@@ -252,7 +252,7 @@ public sealed class RuleTests
             "class C { constructor(private readonly a: number, private readonly b: number) {} getA() { return this.a; } getB() { return this.b; } }",
         ]));
 
-    public static TheoryData<string, string> NearMisses => Cases(
+    public static TheoryData<string, string> NearMisses => Cases(SonarQubeNearMisses,
         // Code injection: constants, functions, and methods that happen to be called eval
         ("typescript/code-injection",
         [
@@ -559,10 +559,10 @@ public sealed class RuleTests
     }
 
     /// <summary>One row per code snippet, for each rule.</summary>
-    private static TheoryData<string, string> Cases(params (string Rule, string[] Snippets)[] rules)
+    private static TheoryData<string, string> Cases((string Rule, string[] Snippets)[] more, params (string Rule, string[] Snippets)[] rules)
     {
         var data = new TheoryData<string, string>();
-        foreach (var (rule, snippets) in rules)
+        foreach (var (rule, snippets) in rules.Concat(more))
         {
             foreach (var snippet in snippets)
             {

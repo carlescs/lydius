@@ -1,5 +1,6 @@
 using Lydius.Analyzers.Web.Rules;
 using Lydius.Analyzers.Web.Syntax;
+using Lydius.Core.Analysis;
 using Lydius.Core.Findings;
 using Lydius.Plugins;
 
@@ -21,19 +22,6 @@ namespace Lydius.Rules.Web;
     Group = "Accessibility")]
 public sealed class UnknownAriaAttributeRule : IHtmlRule
 {
-    private static readonly HashSet<string> Attributes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "aria-actions", "aria-activedescendant", "aria-atomic", "aria-autocomplete", "aria-braillelabel",
-        "aria-brailleroledescription", "aria-busy", "aria-checked", "aria-colcount", "aria-colindex", "aria-colindextext",
-        "aria-colspan", "aria-controls", "aria-current", "aria-describedby", "aria-description", "aria-details",
-        "aria-disabled", "aria-dropeffect", "aria-errormessage", "aria-expanded", "aria-flowto", "aria-grabbed",
-        "aria-haspopup", "aria-hidden", "aria-invalid", "aria-keyshortcuts", "aria-label", "aria-labelledby", "aria-level",
-        "aria-live", "aria-modal", "aria-multiline", "aria-multiselectable", "aria-orientation", "aria-owns",
-        "aria-placeholder", "aria-posinset", "aria-pressed", "aria-readonly", "aria-relevant", "aria-required",
-        "aria-roledescription", "aria-rowcount", "aria-rowindex", "aria-rowindextext", "aria-rowspan", "aria-selected",
-        "aria-setsize", "aria-sort", "aria-valuemax", "aria-valuemin", "aria-valuenow", "aria-valuetext",
-    };
-
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
@@ -43,7 +31,7 @@ public sealed class UnknownAriaAttributeRule : IHtmlRule
             foreach (var attribute in element.Attributes)
             {
                 var name = AttributeName(attribute.Name);
-                if (name.StartsWith("aria-", StringComparison.OrdinalIgnoreCase) && !Attributes.Contains(name))
+                if (name.StartsWith("aria-", StringComparison.OrdinalIgnoreCase) && !Aria.IsAttribute(name))
                 {
                     yield return new WebRuleMatch(
                         attribute.Node,
