@@ -31,6 +31,7 @@ import {
   LineDatum,
   severityParts,
 } from '../../../../models/chart.model';
+import { PageSlideDirective } from '../../../../directives/page-slide.directive';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
 import {
@@ -140,6 +141,7 @@ function projectGateMetric(
     CoveragePercentPipe,
     SkeletonComponent,
     LoadErrorComponent,
+    PageSlideDirective,
     PercentPipe,
     RouterLink,
     ColumnChartComponent,

@@ -140,7 +140,7 @@
               </span>
             }
           </div>
-          <div role="rowgroup" class="divide-y divide-line">
+          <div role="rowgroup" class="divide-y divide-line" [appPageSlide]="projectPage()">
             @for (row of pagedProjects(); track row.project.id) {
               <div role="row" [class]="'grid grid-cols-2 gap-y-3 py-3 lg:items-center ' + cols">
                 <div role="cell" class="col-span-2 min-w-0 lg:col-span-1">
@@ -404,6 +404,7 @@
               <ul
                 class="flex flex-col divide-y divide-line border-y border-line"
                 aria-label="Vulnerability feed"
+                [appPageSlide]="page.page"
                 [class.opacity-60]="feed.isLoading()"
               >
                 @for (item of page.items; track item.advisoryId) {
