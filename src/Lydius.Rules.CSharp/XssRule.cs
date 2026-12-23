@@ -88,7 +88,7 @@ public sealed partial class XssRule : ICSharpRule
                 : null;
         }
 
-        if (call.Name is "WriteAsync" or "Write" && ResponseWriteArgument(call, invocation, model, ct) is { } body
+        if (call.Name is "WriteAsync" or "Write" && ResponseWriteArgument(call, invocation) is { } body
             && UnencodedHowBuilt(body, model, ct) is { } written
             && (ContainsHtmlTag(body, model, ct) || SetsHtmlContentType(invocation)))
         {
@@ -205,7 +205,7 @@ public sealed partial class XssRule : ICSharpRule
         return type.Is("Microsoft.AspNetCore.Mvc.ControllerBase") || type.Is("System.Web.Mvc.Controller") ? "Content" : null;
     }
 
-    private static ExpressionSyntax? ResponseWriteArgument(CallTarget call, InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken ct)
+    private static ExpressionSyntax? ResponseWriteArgument(CallTarget call, InvocationExpressionSyntax invocation)
     {
         if (call.ContainingType is { IsResolved: true } resolved)
         {

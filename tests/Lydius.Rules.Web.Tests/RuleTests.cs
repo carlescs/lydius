@@ -6,9 +6,9 @@ using Lydius.Core.Findings;
 namespace Lydius.Rules.Web.Tests;
 
 /// <summary>Each rule on small HTML and CSS snippets: <c>css/</c> rules on CSS, <c>html/</c> rules on HTML.</summary>
-public sealed class RuleTests
+public sealed partial class RuleTests
 {
-    public static TheoryData<string, string> Positives => Cases(
+    public static TheoryData<string, string> Positives => Cases(SonarQubePositives,
         ("html/cleartext-url",
         [
             """<script src="http://cdn.example.com/app.js"></script>""",
@@ -246,7 +246,7 @@ public sealed class RuleTests
             "<style>.menu > li:focus { outline: none; }</style>",
         ]));
 
-    public static TheoryData<string, string> NearMisses => Cases(
+    public static TheoryData<string, string> NearMisses => Cases(SonarQubeNearMisses,
         // HTTPS, relative URLs, links (navigation), this machine, and bindings
         ("html/cleartext-url",
         [
@@ -574,15 +574,22 @@ public sealed class RuleTests
     [InlineData("""<style>@import "http://example.com/a.css";</style>""", Severity.Medium)]
     [InlineData("""<style>a { background: url(http://example.com/a.png) }</style>""", Severity.Low)]
     public void Active_content_over_http_is_medium_and_media_low(string code, Severity severity) =>
-        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+        Assert.Equal(severity, Assert.Single(AnalyzeAlone(code)).Severity);
 
     [Fact]
     public void Css_in_a_style_element_is_reported_on_the_html_files_lines()
     {
-        var finding = Assert.Single(Analyze("<!DOCTYPE html>\n<html lang=\"en\">\n<head><title>x</title>\n<style>\n  .a {\n    color: red;\n    margin: 0;\n    color: blue;\n  }\n</style>"));
+        var finding = Assert.Single(AnalyzeAlone("<!DOCTYPE html>\n<html lang=\"en\">\n<head><title>x</title>\n<style>\n  .a {\n    color: red;\n    margin: 0;\n    color: blue;\n  }\n</style>"));
 
         Assert.Equal(("css/duplicate-property", 8), (finding.RuleId, finding.Location.StartLine ?? 0));
     }
+
+    /// <summary>
+    /// The findings of the rules under test in this file: its snippets were written for one rule each, and the rules in
+    /// <c>RuleTests.SonarQube.cs</c> also find problems in them.
+    /// </summary>
+    private static List<Finding> AnalyzeAlone(string code) =>
+        [.. Analyze(code).Where(f => !SonarQubePositives.Any(r => r.Rule == f.RuleId))];
 
     /// <summary>Snippets with a tag are HTML (so CSS rules also see their <c>&lt;style&gt;</c> elements); the others CSS.</summary>
     private static List<Finding> Analyze(string code)
@@ -592,10 +599,10 @@ public sealed class RuleTests
     }
 
     /// <summary>One row per code snippet, for each rule.</summary>
-    private static TheoryData<string, string> Cases(params (string Rule, string[] Snippets)[] rules)
+    private static TheoryData<string, string> Cases((string Rule, string[] Snippets)[] more, params (string Rule, string[] Snippets)[] rules)
     {
         var data = new TheoryData<string, string>();
-        foreach (var (rule, snippets) in rules)
+        foreach (var (rule, snippets) in rules.Concat(more))
         {
             foreach (var snippet in snippets)
             {

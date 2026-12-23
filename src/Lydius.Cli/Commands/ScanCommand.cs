@@ -221,7 +221,6 @@ internal static class ScanCommand
         ParseResult parseResult, CliEnvironment environment, ScanOptions options, ScanContext context, CancellationToken ct)
     {
         var projectRules = await context.Server.GetProjectRulesAsync(ct);
-        WriteProjectRules(context.Output, projectRules);
 
         // The project's exclusions add to --exclude (ADR 0060). Coverage reports are still looked for under the
         // project's excluded paths (tests/** often holds them), so the search only skips --exclude.
@@ -239,6 +238,7 @@ internal static class ScanCommand
             : FindReports("--trivy", context.Workspace, coverageOptions.ReportSearch, parseResult.GetValue(options.Trivy) ?? [], TrivyAnalyzer.WellKnownNames, context.Error);
 
         var catalog = PluginCatalog.Read(PluginsPath(parseResult.GetValue(options.Plugins), environment));
+        WriteProjectRules(context.Output, catalog, projectRules);
         ScanReport.WritePlugins(context.Output, context.Error, catalog);
 
         var (sca, findings, snippets, architectureMetrics) = await AnalyzeAsync(
@@ -418,7 +418,7 @@ internal static class ScanCommand
     /// Says which rules the project turned off, which severities the server changed and which paths the project leaves out
     /// (ADR 0020, 0048, 0060).
     /// </summary>
-    private static void WriteProjectRules(TextWriter output, ProjectRulesResponse projectRules)
+    private static void WriteProjectRules(TextWriter output, PluginCatalog catalog, ProjectRulesResponse projectRules)
     {
         if (projectRules.AnalysisExclusions is { Count: > 0 } analysisExclusions)
         {
@@ -430,9 +430,17 @@ internal static class ScanCommand
             output.WriteLine($"Paths excluded from coverage for this project: {string.Join(", ", coverageExclusions)}");
         }
 
-        if (projectRules.DisabledRules.Count > 0)
+        // Many rules are off unless a project turns them on: those are no news, so only their number is told.
+        var offByDefault = catalog.Plugins.SelectMany(p => p.Rules).Where(r => !r.EnabledByDefault).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var disabled = projectRules.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToLookup(offByDefault.Contains);
+        if (disabled[false].Any())
         {
-            output.WriteLine($"Rules turned off for this project: {string.Join(", ", projectRules.DisabledRules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))}");
+            output.WriteLine($"Rules turned off for this project: {string.Join(", ", disabled[false])}");
+        }
+
+        if (disabled[true].Any())
+        {
+            output.WriteLine($"Optional rules not turned on for this project: {disabled[true].Count()}");
         }
 
         if (projectRules.SeverityOverrides is { Count: > 0 } severities)
@@ -524,6 +532,8 @@ internal static class ScanCommand
         var disabled = projectRules.DisabledRules.ToHashSet(StringComparer.Ordinal);
         using var plugins = LoadedPlugins.Load(catalog);
         RuleParameters ParametersOf(RuleDefinition rule) => new(rule.Parameters, projectRules.RuleSettings?.For(rule.Id));
+        IReadOnlyList<T> CreateEnabled<T>()
+            where T : class => plugins.CreateRules<T>(ParametersOf, rule => !disabled.Contains(rule.Id));
 
         var sca = await new ScaAnalyzer(lydius).ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, sca.Problems);
@@ -535,19 +545,19 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, secrets.Problems);
         ScanReport.WriteSecretsScan(output, secrets);
 
-        var csharp = await new CSharpAnalyzer(plugins.CreateRules<ICSharpRule>(ParametersOf), solution).ScanAsync(workspace, options, ct);
+        var csharp = await new CSharpAnalyzer(CreateEnabled<ICSharpRule>(), solution).ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, csharp.Problems);
         ScanReport.WriteCSharpScan(output, csharp);
 
-        var typescript = await new TypeScriptAnalyzer(plugins.CreateRules<ITypeScriptRule>(ParametersOf)).ScanAsync(workspace, options, ct);
+        var typescript = await new TypeScriptAnalyzer(CreateEnabled<ITypeScriptRule>()).ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, typescript.Problems);
         ScanReport.WriteTypeScriptScan(output, typescript);
 
-        var java = await new JavaAnalyzer(plugins.CreateRules<IJavaRule>(ParametersOf)).ScanAsync(workspace, options, ct);
+        var java = await new JavaAnalyzer(CreateEnabled<IJavaRule>()).ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, java.Problems);
         ScanReport.WriteJavaScan(output, java);
 
-        var web = await new WebAnalyzer(plugins.CreateRules<IHtmlRule>(ParametersOf), plugins.CreateRules<ICssRule>(ParametersOf))
+        var web = await new WebAnalyzer(CreateEnabled<IHtmlRule>(), CreateEnabled<ICssRule>())
             .ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, web.Problems);
         ScanReport.WriteWebScan(output, web);

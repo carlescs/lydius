@@ -44,7 +44,7 @@ public sealed class RegexDosRule : ICSharpRule
             {
                 BaseObjectCreationExpressionSyntax creation => Constructor(creation, model, ct),
                 InvocationExpressionSyntax invocation => StaticCall(invocation, model, ct),
-                AttributeSyntax attribute => GeneratedRegex(attribute, model, ct),
+                AttributeSyntax attribute => GeneratedRegex(attribute),
                 _ => null,
             };
 
@@ -103,7 +103,7 @@ public sealed class RegexDosRule : ICSharpRule
     }
 
     /// <summary>[GeneratedRegex("…", options, matchTimeoutMilliseconds)].</summary>
-    private static Sink? GeneratedRegex(AttributeSyntax attribute, SemanticModel model, CancellationToken ct)
+    private static Sink? GeneratedRegex(AttributeSyntax attribute)
     {
         var name = TypeRef.FromSyntax(attribute.Name)?.Name;
         if (name is not ("GeneratedRegex" or "GeneratedRegexAttribute") || attribute.ArgumentList?.Arguments is not [var first, ..] arguments)

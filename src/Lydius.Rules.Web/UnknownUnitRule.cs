@@ -39,10 +39,11 @@ public sealed class UnknownUnitRule : ICssRule
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        foreach (var unit in tree.Root.Descendants("unit"))
+        foreach (var unit in tree.Nodes("unit"))
         {
             ct.ThrowIfCancellationRequested();
-            if (!Units.Contains(unit.Text) && unit.Parent is { Kind: "integer_value" or "float_value" } number)
+            if (!Units.Contains(unit.Text) && unit.Parent is { Kind: "integer_value" or "float_value" } number
+                && !number.Ancestors().Any(a => a.Kind is "selectors" or "import_statement" || a.IsError))
             {
                 yield return new WebRuleMatch(
                     number,

@@ -11,7 +11,7 @@ namespace Lydius.Analyzers.TypeScript.Tests;
 /// <summary>The whole analyzer on a copy of <c>tests/fixtures/typescript/vulnerable-app</c> (its README lists the findings).</summary>
 public sealed class TypeScriptAnalyzerTests : IDisposable
 {
-    private static readonly IReadOnlyList<ITypeScriptRule> Rules = RuleFactory.Create<ITypeScriptRule>(typeof(XssRule).Assembly);
+    private static readonly IReadOnlyList<ITypeScriptRule> Rules = RuleFactory.Create<ITypeScriptRule>(typeof(XssRule).Assembly, include: r => r.EnabledByDefault);
 
     private static readonly (string File, int Line, string Rule, Severity Severity)[] Expected =
     [

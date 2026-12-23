@@ -9,6 +9,7 @@ namespace Lydius.Analyzers.Java.Syntax;
 public sealed class JavaNode : IEquatable<JavaNode>
 {
     private readonly TreeSitter.Node node;
+    private string? kind;
 
     internal JavaNode(JavaSyntaxTree tree, TreeSitter.Node node)
     {
@@ -19,7 +20,7 @@ public sealed class JavaNode : IEquatable<JavaNode>
     public JavaSyntaxTree Tree { get; }
 
     /// <summary>The grammar's node type, e.g. <c>method_invocation</c>; for anonymous nodes, the token (<c>=</c>, <c>+</c>).</summary>
-    public string Kind => node.Type;
+    public string Kind => kind ??= node.Type;
 
     public string Text => node.Text;
 
@@ -28,6 +29,12 @@ public sealed class JavaNode : IEquatable<JavaNode>
 
     /// <summary>A syntax error, or a token the parser had to assume.</summary>
     public bool IsError => node.IsError || node.IsMissing;
+
+    /// <summary>Where the node starts in <see cref="JavaSyntaxTree.Text"/>, to tell adjacent nodes from separated ones.</summary>
+    public int StartIndex => node.StartIndex;
+
+    /// <summary>Where the node ends in <see cref="JavaSyntaxTree.Text"/>, exclusive.</summary>
+    public int EndIndex => node.EndIndex;
 
     /// <summary>1-based.</summary>
     public int StartLine => node.StartPosition.Row + 1;

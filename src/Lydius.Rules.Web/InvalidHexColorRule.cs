@@ -22,7 +22,7 @@ public sealed class InvalidHexColorRule : ICssRule
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        foreach (var color in tree.Root.Descendants("color_value"))
+        foreach (var color in tree.Nodes("color_value"))
         {
             ct.ThrowIfCancellationRequested();
             var digits = color.Text.TrimStart('#');

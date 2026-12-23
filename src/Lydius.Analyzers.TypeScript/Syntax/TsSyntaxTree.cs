@@ -32,6 +32,7 @@ public sealed class TsSyntaxTree : IDisposable
     private readonly TreeSitter.Language language;
     private readonly TreeSitter.Parser parser;
     private readonly TreeSitter.Tree tree;
+    private Dictionary<string, List<TsNode>>? nodesByKind;
     private Dictionary<string, ImportedName>? imports;
 
     private TsSyntaxTree(TsDialect dialect, string text)
@@ -114,6 +115,30 @@ public sealed class TsSyntaxTree : IDisposable
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The named nodes of the given kinds, in document order within each kind. The tree is walked once, however many
+    /// rules ask (ADR 0079).
+    /// </summary>
+    public IEnumerable<TsNode> Nodes(params IReadOnlyList<string> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        if (nodesByKind is null)
+        {
+            nodesByKind = new Dictionary<string, List<TsNode>>(StringComparer.Ordinal) { [Root.Kind] = [Root] };
+            foreach (var node in Root.Descendants())
+            {
+                if (!nodesByKind.TryGetValue(node.Kind, out var sameKind))
+                {
+                    nodesByKind[node.Kind] = sameKind = [];
+                }
+
+                sameKind.Add(node);
+            }
+        }
+
+        return kinds.SelectMany(kind => nodesByKind.GetValueOrDefault(kind) ?? []);
     }
 
     public void Dispose()

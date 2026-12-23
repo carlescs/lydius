@@ -14,9 +14,9 @@ namespace Lydius.Rules.CSharp.Tests;
 /// </summary>
 public sealed partial class RuleTests
 {
-    public static TheoryData<string, string> Positives => WithMore(CorePositives, MorePositives);
+    public static TheoryData<string, string> Positives => WithMore(CorePositives, [.. MorePositives, .. Flat(SonarQubePositives)]);
 
-    public static TheoryData<string, string> NearMisses => WithMore(CoreNearMisses, MoreNearMisses);
+    public static TheoryData<string, string> NearMisses => WithMore(CoreNearMisses, [.. MoreNearMisses, .. Flat(SonarQubeNearMisses)]);
 
     private static TheoryData<string, string> WithMore(TheoryData<string, string> data, (string RuleId, string Code)[] more)
     {
@@ -27,6 +27,9 @@ public sealed partial class RuleTests
 
         return data;
     }
+
+    private static IEnumerable<(string RuleId, string Code)> Flat((string Rule, string[] Snippets)[] rules) =>
+        rules.SelectMany(r => r.Snippets.Select(code => (r.Rule, code)));
 
     private static TheoryData<string, string> CorePositives => new()
     {
@@ -676,7 +679,7 @@ public sealed partial class RuleTests
     [InlineData("""using System.Diagnostics; class C { void M(string f) { Process.Start("git", "log " + f); } }""", Severity.Medium)]
     [InlineData("""using System.Diagnostics; class C { void M(string f) { var p = new ProcessStartInfo { FileName = "/usr/bin/git", Arguments = $"log {f}" }; } }""", Severity.Medium)]
     public void Arguments_for_a_shell_are_high_and_for_other_programs_medium(string code, Severity severity) =>
-        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+        Assert.Equal(severity, Assert.Single(AnalyzeAlone(code)).Severity);
 
     [Theory]
     [InlineData("""using System.Security.Cryptography; class C { object M() => DES.Create(); }""", Severity.High)]
@@ -697,7 +700,7 @@ public sealed partial class RuleTests
     [InlineData("""using System.Threading.Tasks; class C { async Task<int> M(Task<int> t) { await Task.Yield(); return t.Result; } }""", Severity.Medium)]
     [InlineData("""using System.Threading.Tasks; class C { int M(Task<int> t) => t.Result; }""", Severity.Low)]
     public void Severities_follow_the_risk(string code, Severity severity) =>
-        Assert.Equal(severity, Assert.Single(Analyze(code)).Severity);
+        Assert.Equal(severity, Assert.Single(AnalyzeAlone(code)).Severity);
 
     [Fact]
     public void Null_dereferences_are_found_when_the_project_turns_nullable_analysis_off()
@@ -709,7 +712,7 @@ public sealed partial class RuleTests
         var tree = unit.Trees.Single();
 
         var findings = new CSharpAnalyzer(TestRules.All).Analyze("Code.cs", tree.GetRoot(TestContext.Current.CancellationToken), compilation.GetSemanticModel(tree), TestContext.Current.CancellationToken)
-            .Where(f => f.RuleId != MissingNamespace).ToList();
+            .Where(f => f.RuleId == "csharp/null-dereference").ToList();
 
         var finding = Assert.Single(findings);
         Assert.Equal(("csharp/null-dereference", Severity.Low), (finding.RuleId, finding.Severity));
@@ -721,7 +724,7 @@ public sealed partial class RuleTests
     [InlineData("""using System.Threading.Tasks; class C { int M(Task<int> t) { if (!t.Wait(1000)) return -1; return t.Result; } }""")]
     public void Result_after_a_wait_with_a_timeout_is_not_reported_again(string code)
     {
-        var finding = Assert.Single(Analyze(code));
+        var finding = Assert.Single(AnalyzeAlone(code));
 
         Assert.Equal(("csharp/sync-over-async", Severity.Low), (finding.RuleId, finding.Severity));
         Assert.StartsWith(".Wait()", finding.Message, StringComparison.Ordinal);
@@ -730,7 +733,7 @@ public sealed partial class RuleTests
     [Fact]
     public void Local_connection_strings_are_low()
     {
-        var finding = Assert.Single(Analyze("""class C { string M() => "Host=localhost;Port=5432;Username=dev;Pass@@word=devpass1"; }"""));
+        var finding = Assert.Single(AnalyzeAlone("""class C { string M() => "Host=localhost;Port=5432;Username=dev;Pass@@word=devpass1"; }"""));
 
         Assert.Equal(Severity.Low, finding.Severity);
         Assert.Contains("local server", finding.Message, StringComparison.Ordinal);
@@ -739,7 +742,7 @@ public sealed partial class RuleTests
     [Fact]
     public void Messages_never_contain_the_credential()
     {
-        var findings = Analyze("""class C { const string DbPassword = "hunter2"; string M() => "Server=db;Pass@@word=Winter2025;"; }""");
+        var findings = AnalyzeAlone("""class C { const string DbPassword = "hunter2"; string M() => "Server=db;Pass@@word=Winter2025;"; }""");
 
         Assert.Equal(2, findings.Count);
         Assert.All(findings, f => Assert.DoesNotContain("hunter2", f.Message, StringComparison.Ordinal));
@@ -749,7 +752,7 @@ public sealed partial class RuleTests
     [Fact]
     public void Findings_name_the_member_and_link_the_cwe()
     {
-        var finding = Assert.Single(Analyze("""namespace Shop; class Orders { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }"""));
+        var finding = Assert.Single(AnalyzeAlone("""namespace Shop; class Orders { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }"""));
 
         Assert.Equal(FindingKind.Sast, finding.Kind);
         Assert.Equal(new Uri("https://cwe.mitre.org/data/definitions/328.html"), finding.HelpUri);
@@ -761,21 +764,21 @@ public sealed partial class RuleTests
     {
         const string Code = "class C { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }";
 
-        var original = Analyze(Code).Single().Fingerprint;
-        var moved = Analyze("\n\n// moved\n" + Code.Replace("HashData(b)", "HashData( b )", StringComparison.Ordinal).Replace("(b)", "(b)", StringComparison.Ordinal)).Single();
-        var renamed = Analyze(Code.Replace("Hash(", "Digest(", StringComparison.Ordinal)).Single().Fingerprint;
+        var original = AnalyzeAlone(Code).Single().Fingerprint;
+        var moved = AnalyzeAlone("\n\n// moved\n" + Code.Replace("HashData(b)", "HashData( b )", StringComparison.Ordinal).Replace("(b)", "(b)", StringComparison.Ordinal)).Single();
+        var renamed = AnalyzeAlone(Code.Replace("Hash(", "Digest(", StringComparison.Ordinal)).Single().Fingerprint;
 
         Assert.Equal(4, moved.Location.StartLine);
         Assert.NotEqual(original, renamed);
-        Assert.Equal(Analyze("\n\n" + Code).Single().Fingerprint, original);
+        Assert.Equal(AnalyzeAlone("\n\n" + Code).Single().Fingerprint, original);
     }
 
     [Fact]
     public void Async_void_fingerprints_ignore_the_method_body_and_distinguish_methods()
     {
-        var first = Assert.Single(Analyze("""using System.Threading.Tasks; class C { async void Save() { await Task.Yield(); } }"""));
-        var edited = Assert.Single(Analyze("""using System.Threading.Tasks; class C { async void Save() { await Task.Delay(1); await Task.Yield(); } }"""));
-        var both = Analyze("""using System.Threading.Tasks; class C { async void Save() => await Task.Yield(); async void Load() => await Task.Yield(); }""");
+        var first = Assert.Single(AnalyzeAlone("""using System.Threading.Tasks; class C { async void Save() { await Task.Yield(); } }"""));
+        var edited = Assert.Single(AnalyzeAlone("""using System.Threading.Tasks; class C { async void Save() { await Task.Delay(1); await Task.Yield(); } }"""));
+        var both = AnalyzeAlone("""using System.Threading.Tasks; class C { async void Save() => await Task.Yield(); async void Load() => await Task.Yield(); }""");
 
         Assert.Equal(first.Fingerprint, edited.Fingerprint);
         Assert.Equal(2, both.Select(f => f.Fingerprint).Distinct().Count());
@@ -808,6 +811,13 @@ public sealed partial class RuleTests
 
     /// <summary>Every rule's findings but <c>csharp/missing-namespace</c>: most snippets declare their types globally to stay short.</summary>
     internal static List<Finding> Analyze(string code) => [.. AnalyzeWithEveryRule(code).Where(f => f.RuleId != MissingNamespace)];
+
+    /// <summary>
+    /// The findings of the rules under test in this file: its snippets were written for one rule each, and the rules in
+    /// <c>RuleTests.SonarQube.cs</c> also find code smells in them.
+    /// </summary>
+    private static List<Finding> AnalyzeAlone(string code) =>
+        [.. Analyze(code).Where(f => !SonarQubePositives.Any(r => r.Rule == f.RuleId))];
 
     private static List<Finding> AnalyzeWithEveryRule(string code)
     {

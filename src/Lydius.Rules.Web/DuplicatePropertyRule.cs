@@ -24,7 +24,7 @@ public sealed class DuplicatePropertyRule : ICssRule
     public IEnumerable<WebRuleMatch> Analyze(WebSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        foreach (var block in tree.Root.Descendants("block"))
+        foreach (var block in tree.Nodes("block"))
         {
             ct.ThrowIfCancellationRequested();
             var seen = new Dictionary<string, WebNode>(StringComparer.Ordinal);

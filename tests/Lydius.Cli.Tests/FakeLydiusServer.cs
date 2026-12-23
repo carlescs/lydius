@@ -1,6 +1,7 @@
 using Lydius.Cli.Server;
 using Lydius.Core.Contracts;
 using Lydius.Core.Findings;
+using Lydius.Plugins;
 using Lydius.Testing;
 
 namespace Lydius.Cli.Tests;
@@ -48,7 +49,11 @@ internal sealed class FakeLydiusServer : ILydiusServer
             return AzureDevOps;
         });
 
-    /// <summary>What <see cref="GetProjectRulesAsync"/> answers.</summary>
+    /// <summary>The rules off by default in the CLI's own plugins, which a real server also reports as off.</summary>
+    private static readonly string[] OffByDefault =
+        [.. PluginCatalog.Read(PluginCatalog.DefaultPath).Plugins.SelectMany(p => p.Rules).Where(r => !r.EnabledByDefault).Select(r => r.Id)];
+
+    /// <summary>The rules the project turned off, besides those that are off by default.</summary>
     public List<string> DisabledRules { get; } = [];
 
     /// <summary>The project's paths left out of the analysis and of coverage (ADR 0060).</summary>
@@ -78,7 +83,7 @@ internal sealed class FakeLydiusServer : ILydiusServer
         }
 
         return Task.FromResult(new ProjectRulesResponse(
-            [.. DisabledRules], settings, SeverityOverrides.Count > 0 ? SeverityOverrides : null, [.. AnalysisExclusions], [.. CoverageExclusions]));
+            [.. OffByDefault, .. DisabledRules], settings, SeverityOverrides.Count > 0 ? SeverityOverrides : null, [.. AnalysisExclusions], [.. CoverageExclusions]));
     }
 
     public Task<IReadOnlyList<AdvisoryMatch>> QueryAsync(IReadOnlyList<PackageVersion> packages, CancellationToken ct) =>

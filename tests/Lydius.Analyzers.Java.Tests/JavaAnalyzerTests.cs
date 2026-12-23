@@ -11,13 +11,15 @@ namespace Lydius.Analyzers.Java.Tests;
 /// <summary>The whole analyzer on a copy of <c>tests/fixtures/java/vulnerable-app</c> (its README lists the findings).</summary>
 public sealed class JavaAnalyzerTests : IDisposable
 {
-    private static readonly IReadOnlyList<IJavaRule> Rules = RuleFactory.Create<IJavaRule>(typeof(SqlInjectionRule).Assembly);
+    private static readonly IReadOnlyList<IJavaRule> Rules = RuleFactory.Create<IJavaRule>(typeof(SqlInjectionRule).Assembly, include: r => r.EnabledByDefault);
 
     private static readonly (string File, int Line, string Rule, Severity Severity)[] Expected =
     [
         ("src/main/java/com/example/shop/data/OrderRepository.java", 10, "java/hardcoded-credential", Severity.High),
+        ("src/main/java/com/example/shop/data/OrderRepository.java", 10, "java/unused-private-member", Severity.Low),
         ("src/main/java/com/example/shop/data/OrderRepository.java", 20, "java/sql-injection", Severity.High),
         ("src/main/java/com/example/shop/data/OrderRepository.java", 32, "java/empty-catch", Severity.Low),
+        ("src/main/java/com/example/shop/security/Tokens.java", 12, "java/utility-class-constructor", Severity.Low),
         ("src/main/java/com/example/shop/security/Tokens.java", 17, "java/insecure-random", Severity.Medium),
         ("src/main/java/com/example/shop/security/Tokens.java", 27, "java/weak-hash", Severity.Medium),
         ("src/main/java/com/example/shop/security/Tokens.java", 35, "java/weak-cipher", Severity.High),
@@ -74,7 +76,7 @@ public sealed class JavaAnalyzerTests : IDisposable
     {
         var analyzer = new JavaAnalyzer(Rules);
         const string code = "class A {\n  byte[] f() throws Exception { return java.security.MessageDigest.getInstance(\"MD5\").digest(); }\n}\n";
-        const string movedCode = "// header\n\nclass A {\n  void other() {}\n\n  byte[] f() throws Exception {\n    return java.security.MessageDigest.getInstance(\"MD5\").digest();\n  }\n}\n";
+        const string movedCode = "// header\n\nclass A {\n  int other() { return 1; }\n\n  byte[] f() throws Exception {\n    return java.security.MessageDigest.getInstance(\"MD5\").digest();\n  }\n}\n";
         var first = Assert.Single(analyzer.Analyze("A.java", code, TestContext.Current.CancellationToken));
         var moved = Assert.Single(analyzer.Analyze("A.java", movedCode, TestContext.Current.CancellationToken));
 

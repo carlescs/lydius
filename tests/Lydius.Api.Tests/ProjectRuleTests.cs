@@ -9,6 +9,7 @@ using Lydius.Data.Entities;
 using Lydius.Plugins;
 using Lydius.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lydius.Api.Tests;
 
@@ -40,7 +41,7 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/rules", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(RuleCatalog.VulnerableDependencyId, rules[0].Id);
-        Assert.Equal(182, rules.Count); // the built-in advisories plus the first-party plugins' 107 C#, 10 Java, 14 secret, 22 TypeScript and 28 HTML/CSS rules
+        Assert.Equal(1464, rules.Count); // the built-in advisories plus the first-party plugins' 371 C#, 517 Java, 14 secret, 440 TypeScript and 121 HTML/CSS rules
         var weakHash = rules.Single(r => r.Id == "csharp/weak-hash");
         Assert.Equal((FindingKind.Sast, Severity.Medium, "lydius.csharp"), (weakHash.Kind, weakHash.Severity, weakHash.PluginId));
         foreach (var rule in (string[])[ComplexityRule, CognitiveRule])
@@ -50,15 +51,15 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
         }
     }
 
-    private static readonly string[] OffByDefault =
-        ["csharp/high-coupling", "csharp/low-cohesion", "csharp/unsafe-code", "typescript/high-coupling", "typescript/low-cohesion"];
+    private string[] OffByDefault { get; } =
+        [.. server.Services.GetRequiredService<IRuleRegistry>().All.Where(r => !r.EnabledByDefault).Select(r => r.Id).Order(StringComparer.Ordinal)];
 
     /// <summary>Rule states as a client sends them.</summary>
     private static Dictionary<string, string> States(params (string Rule, string State)[] states) =>
         states.ToDictionary(s => s.Rule, s => s.State);
 
     /// <summary>The rules off by default, plus <paramref name="also"/> and less <paramref name="but"/>, sorted.</summary>
-    private static string[] Off(string[]? also = null, string[]? but = null) =>
+    private string[] Off(string[]? also = null, string[]? but = null) =>
         [.. OffByDefault.Concat(also ?? []).Except(but ?? []).Distinct().Order(StringComparer.Ordinal)];
 
     private async Task<IReadOnlyList<string>> DisabledForCliAsync(string token)
@@ -97,6 +98,9 @@ public sealed class ProjectRuleTests(LydiusTestServer server) : IClassFixture<Ly
 
         var catalog = (await admin.GetFromJsonAsync<List<RuleDefinition>>("/api/rules", Ct))!;
         Assert.Equal(OffByDefault, catalog.Where(r => !r.EnabledByDefault).Select(r => r.Id).Order(StringComparer.Ordinal));
+        Assert.Superset(
+            new HashSet<string> { "csharp/high-coupling", "csharp/low-cohesion", "csharp/unsafe-code", "typescript/high-coupling", "typescript/low-cohesion" },
+            OffByDefault.ToHashSet());
 
         // A new project chose nothing, and the CLI leaves those rules out.
         Assert.Empty((await admin.GetFromJsonAsync<ProjectDetail>($"/api/projects/{id}", Ct))!.RuleStates);
