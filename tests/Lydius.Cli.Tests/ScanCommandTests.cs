@@ -97,9 +97,9 @@ public sealed class ScanCommandTests
             $$"""
             namespace App; class Billing
             {
-                const string Password = "{{key}}";
-                const string AdminPassword = "hunter2";
-                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+                public const string Password = "{{key}}";
+                public const string AdminPassword = "hunter2";
+                public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
             }
             """,
             TestContext.Current.CancellationToken);
@@ -178,8 +178,8 @@ public sealed class ScanCommandTests
             """
             namespace App; class Billing
             {
-                const string AdminPassword = "hunter2";
-                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+                public const string AdminPassword = "hunter2";
+                public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
             }
             """,
             TestContext.Current.CancellationToken);
@@ -189,7 +189,8 @@ public sealed class ScanCommandTests
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Equal(["csharp/hardcoded-credential"], server.Uploads.Single().Findings.Select(f => f.RuleId));
-        Assert.Contains("Rules turned off for this project: csharp/weak-hash", output, StringComparison.Ordinal);
+        Assert.Contains($"Rules turned off for this project: csharp/weak-hash{Environment.NewLine}", output, StringComparison.Ordinal);
+        Assert.Matches(@"Optional rules not turned on for this project: \d+", output);
         Assert.DoesNotContain("MD5", output, StringComparison.Ordinal);
     }
 
@@ -200,7 +201,7 @@ public sealed class ScanCommandTests
         const string Code = """
             namespace App; class Billing
             {
-                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+                public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
             }
             """;
         foreach (var path in (string[])["src/Billing.cs", "samples/Demo/Billing.cs", "src/Billing.Designer.cs", "vendor/Billing.cs"])
@@ -239,7 +240,7 @@ public sealed class ScanCommandTests
             """
             namespace App; class Billing
             {
-                byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
+                public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);
             }
             """,
             TestContext.Current.CancellationToken);
@@ -276,7 +277,7 @@ public sealed class ScanCommandTests
             """
             namespace App; class Router
             {
-                int Route(int a, int b)
+                public int Route(int a, int b)
                 {
                     if (a > 0 && b > 0) { return 1; }
                     return a > b ? 2 : 3;
@@ -302,7 +303,7 @@ public sealed class ScanCommandTests
             """
             namespace App; class Router
             {
-                int Route(int a, bool b)
+                public int Route(int a, bool b)
                 {
                     if (a > 0)
                     {
@@ -337,7 +338,7 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
-            "namespace App; class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
+            "namespace App; class Router { public int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
             TestContext.Current.CancellationToken);
         server.MaxCyclomaticComplexity = 4;
 
@@ -352,7 +353,7 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Router.cs"),
-            "namespace App; class Router { int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
+            "namespace App; class Router { public int Route(int a, int b) { if (a > 0 && b > 0) { return 1; } return a > b ? 2 : 3; } }",
             TestContext.Current.CancellationToken);
         server.MaxCyclomaticComplexity = 1;
         server.MaxCognitiveComplexity = 1;
@@ -370,16 +371,15 @@ public sealed class ScanCommandTests
         var key = FakeSecrets.Get("stripe-secret-key");
         // Too short for the secret rules: only the credential finding on its line masks it, in every snippet.
         var weak = "hunt" + "er2";
-        var body = string.Concat(Enumerable.Range(1, 10).Select(i => $"    int F{i}() => {i};\n"));
+        var body = string.Concat(Enumerable.Range(1, 10).Select(i => $"    public int F{i}() => {i};\n"));
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Billing.cs"),
             "namespace App; class Billing\n{\n" + body
-                + $"    const string Password = \"{key}\";\n"
-                + $"    const string AdminPassword = \"{weak}\";\n"
-                + "    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}\n",
+                + $"    public const string Password = \"{key}\";\n"
+                + $"    public const string AdminPassword = \"{weak}\";\n"
+                + "    public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}\n",
             TestContext.Current.CancellationToken);
 
-        server.DisabledRules.Add("csharp/low-cohesion");
         await RunAsync(Scan(repo.Path));
 
         var findings = server.Uploads.Single().Findings;
@@ -393,8 +393,8 @@ public sealed class ScanCommandTests
         Assert.Equal((15, 11), (hash.Line, hash.Snippet!.StartLine));
         var lines = hash.Snippet.Text.Split('\n');
         Assert.Equal(6, lines.Length);
-        Assert.Equal("    int F9() => 9;", lines[0]);
-        Assert.Equal("    const string AdminPassword = \"*******\";", lines[3]);
+        Assert.Equal("    public int F9() => 9;", lines[0]);
+        Assert.Equal("    public const string AdminPassword = \"*******\";", lines[3]);
         Assert.Equal("}", lines[^1]);
     }
 
@@ -404,7 +404,7 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Hashing.cs"),
-            "namespace App; class Hashing { byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }",
+            "namespace App; class Hashing { public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b); }",
             TestContext.Current.CancellationToken);
 
         await RunAsync(Scan(repo.Path, "--no-snippets"));
@@ -419,11 +419,11 @@ public sealed class ScanCommandTests
         using var repo = await GitRepository.CreateAsync("main");
         await File.WriteAllTextAsync(
             Path.Combine(repo.Path, "Hashing.cs"),
-            "class Hashing\n{\n    byte[] Hash(byte[] b) => System.Security.Cryptography.SHA256.HashData(b);\n}\n",
+            "class Hashing\n{\n    public byte[] Hash(byte[] b) => System.Security.Cryptography.SHA256.HashData(b);\n}\n",
             TestContext.Current.CancellationToken);
         server.FixedCode.Add(new FixedFindingCode(
             42, "csharp/weak-hash", "Hashing.cs", 3, null,
-            new CodeSnippet(1, "class Hashing\n{\n    byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}")));
+            new CodeSnippet(1, "class Hashing\n{\n    public byte[] Hash(byte[] b) => System.Security.Cryptography.MD5.HashData(b);\n}")));
         server.FixedCode.Add(new FixedFindingCode(43, "csharp/weak-hash", "Deleted.cs", 1, null, new CodeSnippet(1, "class Deleted { }")));
 
         var (exitCode, output, _) = await RunAsync(Scan(repo.Path));

@@ -9,6 +9,7 @@ namespace Lydius.Analyzers.Web.Syntax;
 public sealed class WebNode : IEquatable<WebNode>
 {
     private readonly TreeSitter.Node node;
+    private string? kind;
 
     internal WebNode(WebSyntaxTree tree, TreeSitter.Node node)
     {
@@ -19,7 +20,7 @@ public sealed class WebNode : IEquatable<WebNode>
     public WebSyntaxTree Tree { get; }
 
     /// <summary>The grammar's node type, e.g. <c>element</c>; for anonymous nodes, the token (<c>{</c>, <c>;</c>).</summary>
-    public string Kind => node.Type;
+    public string Kind => kind ??= node.Type;
 
     public string Text => node.Text;
 
@@ -28,6 +29,12 @@ public sealed class WebNode : IEquatable<WebNode>
 
     /// <summary>A syntax error, or a token the parser had to assume.</summary>
     public bool IsError => node.IsError || node.IsMissing;
+
+    /// <summary>Where the node starts in <see cref="WebSyntaxTree.Text"/>, to tell adjacent nodes from separated ones.</summary>
+    public int StartIndex => node.StartIndex;
+
+    /// <summary>Where the node ends in <see cref="WebSyntaxTree.Text"/>, exclusive.</summary>
+    public int EndIndex => node.EndIndex;
 
     /// <summary>1-based, in the file: CSS in an HTML <c>&lt;style&gt;</c> element counts from the file's first line.</summary>
     public int StartLine => node.StartPosition.Row + 1 + Tree.LineOffset;

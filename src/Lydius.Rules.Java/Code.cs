@@ -36,7 +36,7 @@ internal static class Code
             }
         }
 
-        if (!declared && EnclosingType(identifier) is { } type && type != scope)
+        if (!declared && EnclosingType(identifier) is { } type && !type.Equals(scope))
         {
             foreach (var value in FieldValues(type, name))
             {

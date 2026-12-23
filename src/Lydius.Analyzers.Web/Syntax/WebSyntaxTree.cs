@@ -16,6 +16,7 @@ public sealed class WebSyntaxTree : IDisposable
     private readonly TreeSitter.Language language;
     private readonly TreeSitter.Parser parser;
     private readonly TreeSitter.Tree tree;
+    private Dictionary<string, List<WebNode>>? nodesByKind;
 
     private WebSyntaxTree(WebLanguage kind, string text, int lineOffset)
     {
@@ -53,6 +54,30 @@ public sealed class WebSyntaxTree : IDisposable
         Language == WebLanguage.Html
             ? Root.Descendants().Where(n => n.Kind is "element" or "script_element" or "style_element").Select(HtmlElement.Create).OfType<HtmlElement>()
             : [];
+
+    /// <summary>
+    /// The named nodes of the given kinds, in document order within each kind. The tree is walked once, however many
+    /// rules ask (ADR 0079).
+    /// </summary>
+    public IEnumerable<WebNode> Nodes(params IReadOnlyList<string> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        if (nodesByKind is null)
+        {
+            nodesByKind = new Dictionary<string, List<WebNode>>(StringComparer.Ordinal) { [Root.Kind] = [Root] };
+            foreach (var node in Root.Descendants())
+            {
+                if (!nodesByKind.TryGetValue(node.Kind, out var sameKind))
+                {
+                    nodesByKind[node.Kind] = sameKind = [];
+                }
+
+                sameKind.Add(node);
+            }
+        }
+
+        return kinds.SelectMany(kind => nodesByKind.GetValueOrDefault(kind) ?? []);
+    }
 
     public void Dispose()
     {
