@@ -1,6 +1,6 @@
 # 0078 — A leaner overview
 
-Status: accepted. Amends ADR 0028 (overview page) and ADR 0042.
+Status: accepted. Amends ADR 0028 (overview page) and ADR 0042. The order below is now the default layout, which users can change (ADR 0080).
 
 ## Context
 

@@ -23,8 +23,11 @@ internal static class AuthEndpoints
 
     public sealed record NotificationPreferencesRequest(bool? MainGateFailed, bool? MergeRequestGateFailed);
 
-    /// <summary>The projects to hide from the overview's chart: the whole list, replacing the saved one.</summary>
-    public sealed record OverviewPreferencesRequest(IReadOnlyList<Guid>? HiddenProjects);
+    /// <summary>
+    /// The projects to hide from the overview's table and the places of its panels: whole lists, replacing the saved
+    /// ones. An empty layout goes back to the default.
+    /// </summary>
+    public sealed record OverviewPreferencesRequest(IReadOnlyList<Guid>? HiddenProjects, IReadOnlyList<OverviewPanel?>? Layout);
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
@@ -42,8 +45,8 @@ internal static class AuthEndpoints
 
         auth.MapPost("/password", ChangePasswordAsync).RequireAuthorization(LydiusAuthentication.UserPolicy).RequireRateLimiting(SignInRateLimit);
 
-        // The signed-in user's own dashboard preferences: theme (ADR 0027), notifications (ADR 0028) and the projects
-        // hidden from the overview's chart (ADR 0042).
+        // The signed-in user's own dashboard preferences: theme (ADR 0027), notifications (ADR 0028), and the overview's
+        // hidden projects (ADR 0042) and layout (ADR 0080).
         auth.MapPut("/preferences", SetPreferencesAsync).RequireAuthorization(LydiusAuthentication.UserPolicy);
 
         return api;
@@ -117,14 +120,20 @@ internal static class AuthEndpoints
 
         var notifications = request.Notifications;
         var hiddenProjects = request.Overview?.HiddenProjects;
+        var layout = request.Overview?.Layout;
         var nothing = request.Theme is null && notifications?.MainGateFailed is null && notifications?.MergeRequestGateFailed is null
-            && hiddenProjects is null;
+            && hiddenProjects is null && layout is null;
         if (nothing || (request.Theme is not null && !UserThemes.All.Contains(request.Theme)))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["theme"] = [$"One of {string.Join(", ", UserThemes.All)} is required."],
             });
+        }
+
+        if (layout is not null && OverviewLayouts.Validate(layout) is { } layoutError)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["overview.layout"] = [layoutError] });
         }
 
         user.Theme = request.Theme ?? user.Theme;
@@ -136,6 +145,11 @@ internal static class AuthEndpoints
             var requested = hiddenProjects.Distinct().ToList();
             var existing = await db.Projects.Where(p => requested.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
             user.HiddenOverviewProjectIds = requested.Where(existing.Contains).ToList();
+        }
+
+        if (layout is not null)
+        {
+            user.OverviewLayout = layout.Count == 0 ? null : [.. layout.OfType<OverviewPanel>()];
         }
 
         await db.SaveChangesAsync(ct);

@@ -19,6 +19,11 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
         overrides => SeverityOverridesJson.Serialize(overrides).GetHashCode(StringComparison.Ordinal),
         overrides => SeverityOverridesJson.Deserialize(SeverityOverridesJson.Serialize(overrides)));
 
+    private static readonly ValueComparer<List<OverviewPanel>?> OverviewLayoutComparer = new(
+        (a, b) => OverviewLayoutJson.Serialize(a) == OverviewLayoutJson.Serialize(b),
+        panels => panels == null ? 0 : OverviewLayoutJson.Serialize(panels)!.GetHashCode(StringComparison.Ordinal),
+        panels => panels == null ? null : OverviewLayoutJson.Deserialize(OverviewLayoutJson.Serialize(panels)));
+
     private static readonly ValueComparer<List<BranchRetentionRule>?> BranchRetentionRulesComparer = new(
         (a, b) => BranchRetentionRulesJson.SerializeNullable(a) == BranchRetentionRulesJson.SerializeNullable(b),
         rules => rules == null ? 0 : BranchRetentionRulesJson.Serialize(rules).GetHashCode(StringComparison.Ordinal),
@@ -268,6 +273,12 @@ public sealed class LydiusDbContext(DbContextOptions<LydiusDbContext> options) :
             user.Property(u => u.Theme).HasMaxLength(16).HasDefaultValue(UserThemes.System);
             user.Property(u => u.NotifyMainGateFailed).HasDefaultValue(true);
             user.Property(u => u.HiddenOverviewProjectIds).HasDefaultValueSql("'{}'::uuid[]");
+            user.Property(u => u.OverviewLayout)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    panels => OverviewLayoutJson.Serialize(panels),
+                    json => OverviewLayoutJson.Deserialize(json),
+                    OverviewLayoutComparer);
             user.HasMany<UserPasskey>().WithOne(p => p.User).HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PushSubscription>().WithOne(s => s.User).HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             user.HasMany<PersonalAccessToken>().WithOne(t => t.User).HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);

@@ -4,6 +4,7 @@ import {
   CreateAdminRequest,
   CurrentUser,
   NotificationPreferences,
+  OverviewPanelLayout,
   Session,
 } from '../models/session.model';
 import { Theme } from '../models/theme.model';
@@ -120,9 +121,14 @@ export class AuthService {
     return this.savePreferences({ notifications });
   }
 
-  /** Saves the projects the signed-in user hides from the overview's chart (the whole list). */
+  /** Saves the projects the signed-in user hides from the overview's table (the whole list). */
   setHiddenOverviewProjects(hiddenProjects: readonly string[]): Promise<CurrentUser> {
     return this.savePreferences({ overview: { hiddenProjects } });
+  }
+
+  /** Saves where the signed-in user put the overview's panels; an empty list is the default layout (ADR 0080). */
+  setOverviewLayout(layout: readonly OverviewPanelLayout[]): Promise<CurrentUser> {
+    return this.savePreferences({ overview: { layout } });
   }
 
   private async savePreferences(body: object): Promise<CurrentUser> {
