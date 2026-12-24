@@ -240,11 +240,9 @@ describe('MergeRequestPageComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
-      'Could not load this merge request.',
-    );
+    expect(element.textContent).toContain('Merge request not found');
     expect(element.querySelector('a[href="/projects/p1/merge-requests"]')?.textContent).toContain(
-      'Back to merge requests',
+      'All merge requests',
     );
 
     const other = TestBed.createComponent(MergeRequestPageComponent);

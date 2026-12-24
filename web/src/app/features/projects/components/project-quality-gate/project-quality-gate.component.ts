@@ -20,6 +20,7 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { ProjectDetail, UpdateProjectRequest } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ToastService } from '../../../../services/toast.service';
+import { trackUnsavedChanges } from '../../../../services/unsaved-changes.service';
 
 /**
  * Per-project quality gate configuration: either inherit the server's global policy or define a
@@ -65,6 +66,7 @@ export class ProjectQualityGateComponent {
   });
 
   constructor() {
+    trackUnsavedChanges(this.dirty);
     effect(() => {
       const current = this.project();
       const override = current.qualityGate ?? null;

@@ -23,7 +23,7 @@ public sealed class RuleRegistry : IRuleRegistry
         RuleCatalog.VulnerableDependencyId,
         FindingKind.Sca,
         "Vulnerable dependency",
-        "NuGet and npm packages in lockfiles with a known OSV advisory. Each finding takes the advisory's id and severity.",
+        "NuGet, npm and Maven packages with a known OSV advisory. Each finding takes the advisory's id and severity.",
         null,
         new("https://osv.dev/"));
 

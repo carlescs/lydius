@@ -12,6 +12,7 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { ToastService } from '../../../../services/toast.service';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { trackUnsavedChanges } from '../../../../services/unsaved-changes.service';
 
 /** The most patterns per list, as the server enforces it. */
 export const MAX_EXCLUSION_PATTERNS = 200;
@@ -75,6 +76,7 @@ export class ProjectExclusionsComponent {
   });
 
   constructor() {
+    trackUnsavedChanges(this.dirty);
     effect(() => this.reset(this.project()));
   }
 

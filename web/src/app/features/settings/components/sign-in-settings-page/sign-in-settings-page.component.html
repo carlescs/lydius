@@ -1,4 +1,8 @@
 <section class="flex max-w-4xl flex-col gap-4">
+  <app-page-header>
+    <ng-container pageBreadcrumb><a routerLink="/settings">Settings</a></ng-container>
+    <h1 pageTitle>Sign-in</h1>
+  </app-page-header>
   <section class="card flex flex-col gap-4" aria-labelledby="passkeys-title">
     <div class="flex flex-col gap-1">
       <h2 id="passkeys-title">Passkeys</h2>
@@ -72,7 +76,7 @@
   } @else if (providers.value()!.providers.length === 0) {
     <p class="message">
       No providers yet. People sign in with passwords{{
-        settings.value()?.passkeysEnabled === false ? '' : ' and passkeys'
+        settings.hasValue() && !settings.value().passkeysEnabled ? '' : ' and passkeys'
       }}.
     </p>
   } @else {

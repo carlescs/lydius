@@ -1,5 +1,13 @@
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
-import { DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /**
@@ -32,14 +40,17 @@ export class InfiniteVirtualScrollDirective {
       }
     });
 
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => this.syncMinHeight());
+    // The viewport renders its wrapper after this constructor has run.
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
       const wrapper = this.elementRef.nativeElement.querySelector(
         '.cdk-virtual-scroll-content-wrapper',
       );
-      if (wrapper) observer.observe(wrapper);
+      if (!wrapper) return;
+      const observer = new ResizeObserver(() => this.syncMinHeight());
+      observer.observe(wrapper);
       this.destroyRef.onDestroy(() => observer.disconnect());
-    }
+    });
   }
 
   private syncMinHeight(): void {

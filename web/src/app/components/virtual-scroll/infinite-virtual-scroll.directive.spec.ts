@@ -48,6 +48,28 @@ describe('CDK virtual scroll with InfiniteVirtualScrollDirective', () => {
     expect(rows.length).toBeLessThan(100);
   });
 
+  it('follows the height of the rows, which the viewport renders after the directive', () => {
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(element: Element) {
+          observed.push(element);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      TestBed.createComponent(HostComponent).detectChanges();
+      expect(observed.some((e) => e.classList.contains('cdk-virtual-scroll-content-wrapper'))).toBe(
+        true,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('emits loadMore when all loaded items fit within the rendered range', async () => {
     Object.defineProperty(window, 'innerHeight', { value: 500, configurable: true });
     const fixture = TestBed.createComponent(HostComponent);

@@ -1,6 +1,14 @@
 <section class="flex flex-col gap-4">
   @if (detail.error()) {
-    <app-load-error (retry)="detail.reload()">Could not load this analysis.</app-load-error>
+    <app-page-error
+      [error]="detail.error()"
+      missingTitle="Analysis not found"
+      missingText="Old analyses are cleaned up after a while, and deleted with their branch."
+      [backLink]="['/projects', projectId()]"
+      backLabel="Go to the project"
+      (retry)="detail.reload()"
+      >Could not load this analysis.</app-page-error
+    >
   } @else if (detail.value(); as d) {
     @let a = d.analysis;
     <app-page-header>

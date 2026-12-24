@@ -8,7 +8,7 @@ import {
   numberAttribute,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { WhenPipe } from '../../../../pipes/when.pipe';
@@ -64,7 +64,7 @@ function changedParam<K extends keyof ArchitectureFilter>(
     ShortShaPipe,
     WhenPipe,
     SkeletonComponent,
-    LoadErrorComponent,
+    ProjectLoadErrorComponent,
     ProjectHeaderComponent,
     ArchitectureTabComponent,
   ],

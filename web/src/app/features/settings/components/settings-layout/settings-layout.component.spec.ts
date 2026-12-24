@@ -33,10 +33,10 @@ describe('SettingsLayoutComponent', () => {
     return harness.routeNativeElement!;
   }
 
-  it('shows the heading, and the route declares a menu of the sections', async () => {
+  it('shows the page of the section, and the route declares a menu of the sections', async () => {
     const element = await render('/settings/users');
 
-    expect(element.querySelector('h1')?.textContent).toContain('Settings');
+    expect(element.textContent).toContain('section page');
     expect(element.querySelector('nav')).toBeNull();
     const menu = TestBed.inject(SidebarService).menu()!;
     expect(menu.scope).toBe('/settings');

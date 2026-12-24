@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { ListToolbarComponent } from '../../../../components/list-toolbar/list-toolbar.component';
@@ -17,6 +17,7 @@ import { LoadErrorComponent } from '../../../../components/load-error/load-error
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
 import { WhenPipe } from '../../../../pipes/when.pipe';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 
 /**
  * Admins list, add and remove users, change their role and reset their password. `?q=…&role=admin` searches
@@ -25,6 +26,8 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
 @Component({
   selector: 'app-users-page',
   imports: [
+    PageHeaderComponent,
+    RouterLink,
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,

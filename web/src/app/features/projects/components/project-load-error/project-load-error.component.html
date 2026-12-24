@@ -1,0 +1,9 @@
+<app-page-error
+  [error]="error()"
+  missingTitle="Project not found"
+  missingText="It may have been deleted, or the link is wrong."
+  backLink="/projects"
+  backLabel="All projects"
+  (retry)="retry.emit()"
+  >Could not load this project.</app-page-error
+>

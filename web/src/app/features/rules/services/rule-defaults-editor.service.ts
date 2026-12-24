@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Severity } from '../../../models/analysis.model';
 import { apiErrorMessage } from '../../../services/api.service';
 import { ToastService } from '../../../services/toast.service';
+import { trackUnsavedChanges } from '../../../services/unsaved-changes.service';
 import { ServerSettingsService } from '../../settings/services/server-settings.service';
 import {
   defaultState,
@@ -31,8 +32,12 @@ export class RuleDefaultsEditor {
   readonly overrides = signal<SeverityOverrides>({});
   /** Rule states as edited (not saved yet); a rule left out follows its plugin's default. */
   readonly states = signal<RuleStates>({});
-  private readonly savedOverrides = computed(() => this.settings.value()?.severityOverrides ?? {});
-  private readonly savedStates = computed(() => this.settings.value()?.ruleStates ?? {});
+  /** `value()` throws while the settings could not be loaded. */
+  private readonly saved = computed(() =>
+    this.settings.hasValue() ? this.settings.value() : undefined,
+  );
+  private readonly savedOverrides = computed(() => this.saved()?.severityOverrides ?? {});
+  private readonly savedStates = computed(() => this.saved()?.ruleStates ?? {});
   readonly dirty = computed(
     () =>
       !sameOverrides(this.overrides(), this.savedOverrides()) ||
@@ -42,6 +47,7 @@ export class RuleDefaultsEditor {
   readonly saveError = signal<string | null>(null);
 
   constructor() {
+    trackUnsavedChanges(this.dirty);
     // Follow the settings as loaded (again after each save).
     effect(() => this.overrides.set(this.savedOverrides()));
     effect(() => this.states.set(this.savedStates()));

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../guards/unsaved-changes.guard';
 import { SIDEBAR_MENU } from '../../services/sidebar.service';
 import { ArchitecturePageComponent } from './components/architecture-page/architecture-page.component';
 import { DependenciesPageComponent } from './components/dependencies-page/dependencies-page.component';
@@ -65,24 +66,28 @@ export const PROJECT_SETTINGS_ROUTES: Routes = [
   {
     path: ':projectId',
     component: ProjectSettingsPageComponent,
+    canDeactivate: [unsavedChangesGuard],
     data: { [SIDEBAR_MENU]: projectSettingsMenu },
     title: 'Project settings · Lydius',
   },
   {
     path: ':projectId/rules',
     component: ProjectSettingsPageComponent,
+    canDeactivate: [unsavedChangesGuard],
     data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'rules' },
     title: 'Project rules · Lydius',
   },
   {
     path: ':projectId/quality-gate',
     component: ProjectSettingsPageComponent,
+    canDeactivate: [unsavedChangesGuard],
     data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'quality-gate' },
     title: 'Project quality gate · Lydius',
   },
   {
     path: ':projectId/exclusions',
     component: ProjectSettingsPageComponent,
+    canDeactivate: [unsavedChangesGuard],
     data: { [SIDEBAR_MENU]: projectSettingsMenu, section: 'exclusions' },
     title: 'Project exclusions · Lydius',
   },

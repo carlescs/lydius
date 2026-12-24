@@ -99,7 +99,8 @@ describe('DependenciesPageComponent', () => {
   it('lists the latest main analysis dependencies in a grid', async () => {
     const fixture = await render();
 
-    expect(element(fixture).querySelector('h1')?.textContent).toContain('alpha');
+    expect(element(fixture).querySelector('h1')?.textContent).toBe('Dependencies');
+    expect(element(fixture).querySelector('.breadcrumb')?.textContent).toContain('alpha');
     expect(gridNames(fixture)).toEqual(['lodash', 'minimist', 'mkdirp', 'Newtonsoft.Json']);
     expect(element(fixture).textContent).toContain('With advisories');
     const advisory = element(fixture).querySelector('tbody a');

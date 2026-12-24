@@ -328,7 +328,7 @@ describe('ProjectPageComponent', () => {
     await fixture.whenStable();
 
     const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
-      (a) => a.textContent?.trim() === 'Settings',
+      (a) => a.textContent?.trim() === 'Project settings',
     );
     expect(link?.getAttribute('href')).toBe('/settings/projects/p1');
   });
@@ -340,7 +340,7 @@ describe('ProjectPageComponent', () => {
     await fixture.whenStable();
 
     expect(setTitle).toHaveBeenCalledWith('/projects/p1', 'alpha');
-    expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('nav:not(.breadcrumb)')).toBeNull();
   });
 
   it('shows no settings link to other users', async () => {
@@ -350,7 +350,7 @@ describe('ProjectPageComponent', () => {
     await fixture.whenStable();
 
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
-    expect(links.some((a) => a.textContent?.trim() === 'Settings')).toBe(false);
+    expect(links.some((a) => a.textContent?.trim() === 'Project settings')).toBe(false);
   });
 
   it('charts the issues of the latest analyses by severity', async () => {

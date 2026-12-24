@@ -1,14 +1,17 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
+    <app-project-load-error [error]="project.error()" (retry)="project.reload()" />
   } @else if (project.value(); as detail) {
     @if (mergeRequest.error()) {
-      <app-load-error (retry)="mergeRequest.reload()"
-        >Could not load this merge request.</app-load-error
+      <app-page-error
+        [error]="mergeRequest.error()"
+        missingTitle="Merge request not found"
+        missingText="Lydius has no analysis of it: it may not have been scanned yet, or its analyses were cleaned up."
+        [backLink]="['/projects', detail.id, 'merge-requests']"
+        backLabel="All merge requests"
+        (retry)="mergeRequest.reload()"
+        >Could not load this merge request.</app-page-error
       >
-      <p>
-        <a [routerLink]="['/projects', detail.id, 'merge-requests']">Back to merge requests</a>
-      </p>
     } @else if (mergeRequest.value(); as mr) {
       <app-page-header>
         <ng-container pageBreadcrumb>

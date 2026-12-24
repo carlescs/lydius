@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../../../services/auth.service';
 import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testing/dialogs';
 import { currentUser } from '../../../../testing/fixtures';
@@ -29,7 +29,7 @@ describe('UsersPageComponent', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [UsersPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
 

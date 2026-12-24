@@ -101,7 +101,7 @@
     @if (d.modules.length > 0) {
       <section class="flex flex-col gap-2">
         <h2 class="text-sm font-semibold text-fg-muted">Modules ({{ d.modules.length }})</h2>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" role="region" aria-label="Modules" tabindex="0">
           <table class="table">
             <thead>
               <tr>
@@ -182,7 +182,7 @@
       @if (d.types.length === 0) {
         <p class="message">No types match the current filter.</p>
       } @else {
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" role="region" aria-label="Types" tabindex="0">
           <table class="table">
             <thead>
               <tr>

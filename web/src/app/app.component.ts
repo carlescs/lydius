@@ -11,6 +11,7 @@ import { AuthService } from './services/auth.service';
 import { LiveUpdatesService } from './services/live-updates.service';
 import { SidebarService } from './services/sidebar.service';
 import { ThemeService } from './services/theme.service';
+import { UnsavedChangesService } from './services/unsaved-changes.service';
 import { ToastOutletComponent } from './components/toast-outlet/toast-outlet.component';
 
 @Component({
@@ -25,7 +26,11 @@ import { ToastOutletComponent } from './components/toast-outlet/toast-outlet.com
   ],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block min-h-dvh', '(document:keydown)': 'onKeydown($event)' },
+  host: {
+    class: 'block min-h-dvh',
+    '(document:keydown)': 'onKeydown($event)',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
 export class AppComponent {
   /** Navigation is only for signed-in users (ADR 0015); setup and sign-in get the brand panel. */
@@ -44,12 +49,18 @@ export class AppComponent {
    * would make the router leave the page.
    */
   private readonly dialogs = inject(DialogService);
+  private readonly unsaved = inject(UnsavedChangesService);
 
   /** `?` lists the keyboard shortcuts, once signed in. */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key !== '?' || !this.user() || !isShortcutKey(event)) return;
     event.preventDefault();
     this.dialogs.showShortcuts();
+  }
+
+  /** Closing or reloading the tab: the browser asks first while there are unsaved changes. */
+  protected onBeforeUnload(event: Event): void {
+    if (this.user() && this.unsaved.hasChanges()) event.preventDefault();
   }
 
   protected skipToMain(event: Event, main: HTMLElement): void {

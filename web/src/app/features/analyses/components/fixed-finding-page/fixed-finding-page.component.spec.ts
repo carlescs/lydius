@@ -54,7 +54,7 @@ describe('FixedFindingPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  async function render(body: FixedFindingDetail | null = detail) {
+  async function render(body: FixedFindingDetail | null = detail, status = 404) {
     const fixture = TestBed.createComponent(FixedFindingPageComponent);
     fixture.componentRef.setInput('analysisId', 'a2');
     fixture.componentRef.setInput('findingId', '7');
@@ -65,7 +65,7 @@ describe('FixedFindingPageComponent', () => {
     if (body) {
       request.flush(body);
     } else {
-      request.flush('', { status: 404, statusText: 'Not Found' });
+      request.flush('', { status, statusText: 'Error' });
     }
     await fixture.whenStable();
     fixture.detectChanges();
@@ -128,10 +128,17 @@ describe('FixedFindingPageComponent', () => {
   });
 
   it('reports a fix that cannot be loaded', async () => {
-    const element = await render(null);
+    const element = await render(null, 500);
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       'Could not load this fixed issue.',
     );
+  });
+
+  it('says when the fix does not exist any more', async () => {
+    const element = await render(null);
+
+    expect(element.querySelector('h1')?.textContent).toBe('Fixed issue not found');
+    expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 });

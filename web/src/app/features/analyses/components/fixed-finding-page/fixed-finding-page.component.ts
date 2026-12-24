@@ -8,7 +8,7 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { RulesService } from '../../../rules/services/rules.service';
 import { FindingKindPipe } from '../../pipes/finding-kind.pipe';
 import { AnalysesService } from '../../services/analyses.service';
-import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageErrorComponent } from '../../../../components/page-error/page-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { nameProjectMenu } from '../../../projects/project-menus';
@@ -23,7 +23,7 @@ import { nameProjectMenu } from '../../../projects/project-menus';
   selector: 'app-fixed-finding-page',
   imports: [
     SkeletonComponent,
-    LoadErrorComponent,
+    PageErrorComponent,
     RouterLink,
     CodeDiffComponent,
     CodeViewerComponent,
@@ -39,6 +39,7 @@ export class FixedFindingPageComponent {
   private readonly service = inject(AnalysesService);
 
   /** Route parameters: the fixing analysis and the baseline's finding. */
+  readonly projectId = input('');
   readonly analysisId = input.required<string>();
   readonly findingId = input.required<string>();
 

@@ -72,7 +72,7 @@ describe('HeaderComponent', () => {
     expect(userMenu()).toBeNull();
   });
 
-  it('opens a user menu with a settings entry pointing to account settings', async () => {
+  it('opens a user menu with an entry for the account page', async () => {
     await render(true);
 
     userMenuTrigger().click();
@@ -82,11 +82,11 @@ describe('HeaderComponent', () => {
     expect(menu).toBeTruthy();
     expect(menu.textContent).toContain('Ada');
     expect(userMenuTrigger().getAttribute('aria-expanded')).toBe('true');
-    const settingsItem = menu.querySelector<HTMLAnchorElement>('a[role="menuitem"]')!;
-    expect(settingsItem.textContent?.trim()).toBe('Settings');
-    expect(settingsItem.getAttribute('href')).toBe('/account');
+    const accountItem = menu.querySelector<HTMLAnchorElement>('a[role="menuitem"]')!;
+    expect(accountItem.textContent?.trim()).toBe('Account');
+    expect(accountItem.getAttribute('href')).toBe('/account');
 
-    settingsItem.click();
+    accountItem.click();
     fixture.detectChanges();
     expect(userMenu()).toBeNull();
   });

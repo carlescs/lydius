@@ -1,9 +1,10 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
+    <app-project-load-error [error]="project.error()" (retry)="project.reload()" />
   } @else if (project.value(); as detail) {
     <app-project-header
       [project]="detail"
+      section="Dependencies"
       [selectedBranch]="selectedBranch()"
       [includeAllBranches]="allBranches()"
       (branchChange)="selectBranch($event)"

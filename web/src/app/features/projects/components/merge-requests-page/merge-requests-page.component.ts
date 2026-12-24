@@ -19,6 +19,7 @@ import { MergeRequestSummary } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
@@ -36,6 +37,7 @@ import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
+    ProjectLoadErrorComponent,
     RouterLink,
     GateBadgeComponent,
     IconComponent,

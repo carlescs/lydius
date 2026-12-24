@@ -1,5 +1,6 @@
 import { IsActiveMatchOptions, Routes } from '@angular/router';
 import { adminGuard } from '../../guards/auth.guard';
+import { unsavedChangesGuard } from '../../guards/unsaved-changes.guard';
 import { SIDEBAR_MENU, SidebarMenuFactory } from '../../services/sidebar.service';
 import { QualityGateSettingsPageComponent } from './components/quality-gate-settings-page/quality-gate-settings-page.component';
 import { ServerSettingsPageComponent } from './components/server-settings-page/server-settings-page.component';
@@ -80,11 +81,13 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'quality-gate',
         component: QualityGateSettingsPageComponent,
+        canDeactivate: [unsavedChangesGuard],
         title: 'Quality gate · Settings · Lydius',
       },
       {
         path: 'server',
         component: ServerSettingsPageComponent,
+        canDeactivate: [unsavedChangesGuard],
         title: 'Server · Settings · Lydius',
       },
       {

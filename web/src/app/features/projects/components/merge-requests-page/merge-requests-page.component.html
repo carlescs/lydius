@@ -1,8 +1,8 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
+    <app-project-load-error [error]="project.error()" (retry)="project.reload()" />
   } @else if (project.value(); as detail) {
-    <app-project-header [project]="detail" [showBranchPicker]="false" />
+    <app-project-header [project]="detail" section="Merge requests" [showBranchPicker]="false" />
 
     @if (mergeRequests.error()) {
       <app-load-error (retry)="mergeRequests.reload()"
@@ -11,7 +11,6 @@
     } @else if (mergeRequests.value(); as result) {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2>Merge requests</h2>
           @if (result.effectiveWindowDays > 0 && !all()) {
             <p class="sub">Analyzed in the last {{ result.effectiveWindowDays }} day(s).</p>
           }
