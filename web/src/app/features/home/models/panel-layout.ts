@@ -32,7 +32,7 @@ export const PANELS: readonly PanelDefinition[] = [
   { id: 'open-trend', title: 'Open over time', x: 0, y: 4, w: 3, h: 2 },
   { id: 'scans', title: 'Scans per day', x: 3, y: 4, w: 3, h: 2 },
   { id: 'recent', title: 'Recent analyses', x: 0, y: 6, w: 3, h: 3 },
-  { id: 'feed', title: 'Vulnerability feed', x: 3, y: 6, w: 3, h: 3 },
+  { id: 'feed', title: 'Advisory feed', x: 3, y: 6, w: 3, h: 3 },
 ];
 
 const DEFINITIONS = new Map<string, PanelDefinition>(PANELS.map((p) => [p.id, p]));

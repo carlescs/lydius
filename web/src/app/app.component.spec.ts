@@ -146,7 +146,7 @@ describe('AppComponent', () => {
     expect(dialogs[0].textContent).toContain('Keyboard shortcuts');
     expect(dialogs[0].textContent).toContain('Show these shortcuts');
     // No page here offers j/k, so the dialog leaves them out.
-    expect(dialogs[0].textContent).not.toContain('Next finding');
+    expect(dialogs[0].textContent).not.toContain('Next issue');
     TestBed.inject(Dialog).closeAll();
   });
 });

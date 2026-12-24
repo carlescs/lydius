@@ -210,7 +210,7 @@ public sealed class PushNotificationTests(LydiusTestServer server) : IClassFixtu
         var message = received[1];
         using var payload = JsonDocument.Parse(browser.Decrypt(message.Body));
         var notification = payload.RootElement.GetProperty("notification");
-        Assert.StartsWith("New vulnerability · ", notification.GetProperty("title").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("New advisory · ", notification.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.Contains("GHSA-xvch-5gv4-984h", notification.GetProperty("body").GetString(), StringComparison.Ordinal);
         Assert.Equal(
             $"/projects/{projectId}/analyses/{second.AnalysisId}",

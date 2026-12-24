@@ -7,7 +7,7 @@
         [ngTemplateOutlet]="tick"
         [ngTemplateOutletContext]="{
           $implicit: items(),
-          label: 'Select the ' + items().length + ' loaded findings of ' + group().label,
+          label: 'Select the ' + items().length + ' loaded issues of ' + group().label,
         }"
       />
     </td>
@@ -49,7 +49,7 @@
   @if (rows.error()) {
     <tr>
       <td [attr.colspan]="columns()" class="text-danger">
-        <span role="alert">Could not load these findings.</span>
+        <span role="alert">Could not load these issues.</span>
       </td>
     </tr>
   } @else if (rows.isLoading() && items().length === 0) {

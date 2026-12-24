@@ -64,7 +64,7 @@ const CATEGORY_NOUNS: Readonly<Record<Category, string>> = {
   code: 'code issues',
   'code-smells': 'code smells',
   hotspots: 'security hotspots',
-  advisories: 'vulnerabilities',
+  advisories: 'advisories',
 };
 
 /** What the projects table sorts by; `status` is failing first, then most severe. */
@@ -190,7 +190,7 @@ export class HomePageComponent {
     { key: 'code', label: 'Code issues' },
     { key: 'code-smells', label: 'Code smells' },
     { key: 'hotspots', label: 'Hotspots' },
-    { key: 'advisories', label: 'Vulnerabilities' },
+    { key: 'advisories', label: 'Advisories' },
     { key: 'coverage', label: 'Coverage' },
   ];
   /** The projects shown, sorted; coverage goes lowest first, with projects without it last. */
@@ -318,7 +318,7 @@ export class HomePageComponent {
           ),
           projectGateMetric(
             'advisories',
-            'Vulnerabilities',
+            'Advisories',
             'advisories',
             project.advisorySeverities,
             analysis.advisoryNewIssues,
@@ -403,8 +403,8 @@ export class HomePageComponent {
       ),
       tile(
         'advisories',
-        'Vulnerabilities',
-        'Vulnerabilities',
+        'Advisories',
+        'Advisories',
         all((p) => p.advisorySeverities),
         added((a) => a.advisoryNewIssues),
       ),

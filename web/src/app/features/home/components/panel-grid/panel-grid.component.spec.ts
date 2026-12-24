@@ -100,10 +100,10 @@ describe('PanelGridComponent', () => {
   it('moves a panel with the pointer, the others making room', () => {
     fakeBoxes('feed', { left: 680, top: 180, width: 320, height: 160 });
 
-    pointer('Move Vuln', 'pointerdown', 690, 190);
-    pointer('Move Vuln', 'pointermove', 15, 5, 2); // another finger
+    pointer('Move Advis', 'pointerdown', 690, 190);
+    pointer('Move Advis', 'pointermove', 15, 5, 2); // another finger
     expect(cell('feed')).toBe('4,1,2,1');
-    pointer('Move Vuln', 'pointermove', 15, 5);
+    pointer('Move Advis', 'pointermove', 15, 5);
     expect([cell('feed'), cell('summary')]).toEqual(['0,0,2,1', '0,1,6,1']);
     // The element stays where it was in the page, or it would lose the pointer.
     expect(order()).toEqual(['summary', 'scans', 'feed']);
@@ -111,11 +111,11 @@ describe('PanelGridComponent', () => {
     expect(element.querySelector('[data-testid="drop-target"]')).not.toBeNull();
     expect(window.scrollBy).toHaveBeenCalledWith({ top: -20 });
 
-    pointer('Move Vuln', 'pointerup', 15, 5);
+    pointer('Move Advis', 'pointerup', 15, 5);
     expect(order()).toEqual(['feed', 'summary', 'scans']);
     expect(panel('feed').style.transform).toBe('');
     expect(element.querySelector('[data-testid="drop-target"]')).toBeNull();
-    pointer('Move Vuln', 'pointermove', 900, 500);
+    pointer('Move Advis', 'pointermove', 900, 500);
     expect(cell('feed')).toBe('0,0,2,1');
   });
 
@@ -133,7 +133,7 @@ describe('PanelGridComponent', () => {
   });
 
   it('hides panels and shows them again', () => {
-    for (const name of ['Summary', 'Scans', 'Vulnerability']) {
+    for (const name of ['Summary', 'Scans', 'Advisory']) {
       button(`Hide ${name}`).click();
       fixture.detectChanges();
     }

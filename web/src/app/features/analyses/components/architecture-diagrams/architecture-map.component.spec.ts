@@ -183,7 +183,7 @@ describe('ArchitectureMapComponent', () => {
     expect(inspector).toBeTruthy();
     expect(inspector?.textContent).toContain('UserController');
     expect(inspector?.textContent).toContain('Ce 28 is above the maximum of 25');
-    expect(inspector?.textContent).toContain('Findings in UserController.cs');
+    expect(inspector?.textContent).toContain('Issues in UserController.cs');
   });
 
   it('opens the inspector for the selected module, navigates neighbours, and emits actions', () => {

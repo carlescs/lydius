@@ -102,7 +102,7 @@ export class FindingsFiltersComponent {
     if (total === undefined) return '';
     const open = this.facets().severities.reduce((sum, s) => sum + s.count, 0);
     const filtered = this.activeFilters().length > 0 && !this.filter().dismissed;
-    const noun = (filtered ? open : total) === 1 ? 'finding' : 'findings';
+    const noun = (filtered ? open : total) === 1 ? 'issue' : 'issues';
     return filtered ? `${total} of ${open} ${noun}` : `${total} ${noun}`;
   });
 

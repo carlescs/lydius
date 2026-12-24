@@ -250,7 +250,7 @@ export class FindingPageComponent {
       };
     }
     return {
-      label: LIST_LABELS[this.listTab()] ?? 'All findings',
+      label: LIST_LABELS[this.listTab()] ?? 'All issues',
       link: ['/projects', projectId, 'analyses', this.analysisId()],
       params: this.listParams(),
     };
@@ -259,8 +259,8 @@ export class FindingPageComponent {
 
   /** `j` opens the next finding of the list and `k` the previous one, as in most review tools. */
   private readonly shortcuts = useShortcuts([
-    { keys: ['j'], action: 'Next finding' },
-    { keys: ['k'], action: 'Previous finding' },
+    { keys: ['j'], action: 'Next issue' },
+    { keys: ['k'], action: 'Previous issue' },
   ]);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   /** Set by `j`/`k`: once the next finding shows, focus goes to its heading, so readers hear it. */
@@ -462,7 +462,7 @@ export class FindingPageComponent {
     if (dismissal) {
       this.setDismissal(dismissal);
       this.focusNext = true;
-      this.toasts.show('Finding dismissed.');
+      this.toasts.show('Issue dismissed.');
     }
   }
 
@@ -470,7 +470,7 @@ export class FindingPageComponent {
     const d = this.detail.value();
     if (!d) return;
     const confirmed = await this.dialogs.confirm({
-      title: 'Reopen this finding?',
+      title: 'Reopen this issue?',
       message:
         'It counts as an open issue again, and fails the quality gate when new on a later scan.',
       confirmLabel: 'Reopen',
@@ -481,9 +481,9 @@ export class FindingPageComponent {
     try {
       await this.service.reopen(this.analysisId(), d.finding.id);
       this.setDismissal(null);
-      this.toasts.show('Finding reopened.');
+      this.toasts.show('Issue reopened.');
     } catch (error) {
-      this.actionError.set(apiErrorMessage(error, 'The finding could not be reopened.'));
+      this.actionError.set(apiErrorMessage(error, 'The issue could not be reopened.'));
     } finally {
       this.busy.set(false);
     }

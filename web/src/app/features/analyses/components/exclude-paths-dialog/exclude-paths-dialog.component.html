@@ -2,18 +2,18 @@
   <h2 id="exclude-paths-title">Leave folders out of the analysis</h2>
   <p class="text-sm text-fg-muted">
     Vendored or generated code fills the list without being yours to fix. Folders you pick are added
-    to the project's analysis exclusions: from the next scan they are not scanned, and their
-    findings are neither new nor fixed. This analysis stays as it is.
+    to the project's analysis exclusions: from the next scan they are not scanned, and their issues
+    are neither new nor fixed. This analysis stays as it is.
   </p>
 </div>
 
 @if (loading()) {
-  <p class="message">Finding the folders of these findings…</p>
+  <p class="message">Finding the folders of these issues…</p>
 } @else if (folders().length === 0 && !error()) {
-  <p class="message">No folder holds more than one of these findings.</p>
+  <p class="message">No folder holds more than one of these issues.</p>
 } @else if (folders().length > 0) {
   <fieldset class="flex flex-col gap-1">
-    <legend class="field-label mb-2">Folders with most findings</legend>
+    <legend class="field-label mb-2">Folders with most issues</legend>
     @for (folder of folders(); track folder.pattern) {
       <label class="checkbox justify-between rounded-md px-2 py-1.5 hover:bg-surface-muted">
         <span class="flex min-w-0 items-center gap-2">
@@ -27,7 +27,7 @@
           <code class="[overflow-wrap:anywhere]">{{ folder.pattern }}</code>
         </span>
         <span class="shrink-0 text-[0.8125rem] text-fg-muted tabular-nums"
-          >{{ folder.count }} {{ folder.count === 1 ? 'finding' : 'findings' }}</span
+          >{{ folder.count }} {{ folder.count === 1 ? 'issue' : 'issues' }}</span
         >
       </label>
     }
@@ -52,7 +52,7 @@
       Exclude {{ selected().size }} {{ selected().size === 1 ? 'folder' : 'folders' }} ({{
         selectedCount()
       }}
-      findings)
+      issues)
     }
   </button>
 </div>

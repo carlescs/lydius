@@ -252,7 +252,7 @@ export class FindingsTableComponent implements OnInit {
     const count = this.selection.count();
     if (!(await firstValueFrom(ref.closed))) return;
     this.selection.clear();
-    this.toasts.show(count === 1 ? 'Finding dismissed.' : `${count} findings dismissed.`);
+    this.toasts.show(count === 1 ? 'Issue dismissed.' : `${count} issues dismissed.`);
     this.dismissed.emit();
     // The open groups and the counts around the list, also without a live connection.
     this.live.refresh();

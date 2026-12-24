@@ -318,7 +318,7 @@ describe('ProjectPageComponent', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    expect(element.textContent).toContain('Dependency advisories 3· 1 new· 2 existing');
+    expect(element.textContent).toContain('Open advisories 3· 1 new· 2 existing');
     expect(element.textContent).toContain('All 3 advisories');
     element.querySelector<HTMLButtonElement>('button[aria-label^="Critical: 1"]')?.click();
 

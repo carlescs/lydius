@@ -467,11 +467,11 @@
               <!-- The newest advisories: all of them, or those open on the main branches. -->
               <div class="card flex h-full min-w-0 flex-col">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h2>Vulnerability feed</h2>
+                  <h2>Advisory feed</h2>
                   <div
                     class="inline-flex rounded-md border border-line p-0.5"
                     role="group"
-                    aria-label="Vulnerability feed scope"
+                    aria-label="Advisory feed scope"
                   >
                     @for (option of feedScopes; track option.scope) {
                       <button
@@ -493,7 +493,7 @@
                 <div class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
                   @if (feed.error()) {
                     <app-load-error (retry)="feed.reload()"
-                      >Could not load the vulnerability feed.</app-load-error
+                      >Could not load the advisory feed.</app-load-error
                     >
                   } @else if (feedView(); as page) {
                     @if (page.total === 0) {
@@ -501,14 +501,14 @@
                         @if (feedScope() === 'all') {
                           No advisories have been synced yet.
                         } @else {
-                          No dependency vulnerabilities are open on your main branches.
+                          No advisories are open on your main branches.
                         }
                       </p>
                     } @else {
                       <div [appPageSlide]="page.page">
                         <ul
                           class="flex flex-col divide-y divide-line"
-                          aria-label="Vulnerability feed"
+                          aria-label="Advisory feed"
                           [class.opacity-60]="feed.isLoading()"
                         >
                           @for (item of page.items; track item.advisoryId) {
@@ -576,7 +576,7 @@
                     class="mt-3"
                     [(page)]="feedPage"
                     [count]="feedPageCount()"
-                    label="Vulnerability feed"
+                    label="Advisory feed"
                   />
                 }
               </div>

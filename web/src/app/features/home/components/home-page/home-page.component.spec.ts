@@ -174,7 +174,7 @@ describe('HomePageComponent', () => {
       'Code issues 3 1 critical & high · +1 new',
       'Code smells 5 no critical or high · +5 new',
       'Security hotspots 2 no critical or high · +2 new',
-      'Vulnerabilities 3 3 critical & high · +3 new',
+      'Advisories 3 3 critical & high · +3 new',
     ]);
     expect(
       [...element.querySelectorAll('dl app-segmented-bar [role=img]')].map((bar) =>
@@ -185,7 +185,7 @@ describe('HomePageComponent', () => {
       'Code issues by severity: High: 1 (33%), Low: 2 (67%)',
       'Code smells by severity: Low: 5 (100%)',
       'Security hotspots by severity: Medium: 2 (100%)',
-      'Vulnerabilities by severity: Critical: 3 (100%)',
+      'Advisories by severity: Critical: 3 (100%)',
     ]);
     expect(element.querySelector('dl a')?.getAttribute('href')).toBe('/projects?status=failed');
   });
@@ -194,7 +194,7 @@ describe('HomePageComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     const tiles = [...element.querySelectorAll('dl > div')].map((tile) => parts(tile));
-    expect(tiles[4]).toBe('Vulnerabilities 0 nothing open');
+    expect(tiles[4]).toBe('Advisories 0 nothing open');
   });
 
   it('lists every project with its gate, failing first', async () => {
@@ -228,7 +228,7 @@ describe('HomePageComponent', () => {
     expect(cell(zeta, 'findings')).toBe('Code issues 1 +1 new');
     expect(cell(zeta, 'code-smells')).toBe('Code smells 5 +5 new');
     expect(cell(zeta, 'hotspots')).toBe('Security hotspots 2 +2 new');
-    expect(cell(zeta, 'advisories')).toBe('Vulnerabilities 3 +3 new');
+    expect(cell(zeta, 'advisories')).toBe('Advisories 3 +3 new');
     expect(cell(zeta, 'coverage')).toBe('Coverage 71.4% 58.2% of new code');
     expect(cell(alpha, 'coverage')).toBe('Coverage – not reported');
   });
@@ -309,9 +309,7 @@ describe('HomePageComponent', () => {
   ];
 
   const feedButtons = (element: HTMLElement) => [
-    ...element.querySelectorAll<HTMLButtonElement>(
-      '[aria-label="Vulnerability feed scope"] button',
-    ),
+    ...element.querySelectorAll<HTMLButtonElement>('[aria-label="Advisory feed scope"] button'),
   ];
 
   it('lists the advisories affecting the projects by default', async () => {
@@ -321,7 +319,7 @@ describe('HomePageComponent', () => {
       ['All advisories', 'false'],
       ['Affecting my projects', 'true'],
     ]);
-    const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
+    const items = [...element.querySelectorAll('[aria-label="Advisory feed"] > li')];
     expect(items).toHaveLength(1);
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[0])).toContain('Prototype pollution in qs');
@@ -350,7 +348,7 @@ describe('HomePageComponent', () => {
       'true',
       'false',
     ]);
-    const items = [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')];
+    const items = [...element.querySelectorAll('[aria-label="Advisory feed"] > li')];
     expect(items).toHaveLength(2);
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[1])).toContain('GHSA-other');
@@ -365,11 +363,11 @@ describe('HomePageComponent', () => {
     const pageOf = (page: number, all = advisories) =>
       feedOf(all.slice((page - 1) * 10, page * 10), page, all.length);
     const ids = (element: HTMLElement) =>
-      [...element.querySelectorAll('[aria-label="Vulnerability feed"] > li')].map((li) =>
+      [...element.querySelectorAll('[aria-label="Advisory feed"] > li')].map((li) =>
         text(li.querySelector('.font-medium')),
       );
     const pager = (element: HTMLElement) =>
-      element.querySelector<HTMLElement>('[aria-label="Vulnerability feed pages"]');
+      element.querySelector<HTMLElement>('[aria-label="Advisory feed pages"]');
     const go = (fixture: ComponentFixture<HomePageComponent>, label: string) => {
       pager(fixture.nativeElement)!
         .querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
@@ -430,7 +428,7 @@ describe('HomePageComponent', () => {
       expectFeed('all', 2).flush(null, { status: 500, statusText: 'Server error' });
       await fixture.whenStable();
 
-      expect(element.textContent).toContain('Could not load the vulnerability feed.');
+      expect(element.textContent).toContain('Could not load the advisory feed.');
       go(fixture, 'Previous page');
       expectFeed('all', 1).flush(pageOf(1));
       await fixture.whenStable();
@@ -454,10 +452,8 @@ describe('HomePageComponent', () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('[aria-label="Vulnerability feed"]')).toBeNull();
-    expect(element.textContent).toContain(
-      'No dependency vulnerabilities are open on your main branches.',
-    );
+    expect(element.querySelector('[aria-label="Advisory feed"]')).toBeNull();
+    expect(element.textContent).toContain('No advisories are open on your main branches.');
 
     feedButtons(element)[0].click();
     fixture.detectChanges();
@@ -481,7 +477,7 @@ describe('HomePageComponent', () => {
     for (const [name, label] of [
       ['Smells', '7 open code smells'],
       ['Hotspots', '8 open security hotspots'],
-      ['Vulnerabilities', '9 open vulnerabilities'],
+      ['Advisories', '9 open advisories'],
     ]) {
       button(kinds, name).click();
       fixture.detectChanges();

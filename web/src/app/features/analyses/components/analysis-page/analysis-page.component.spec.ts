@@ -354,7 +354,7 @@ describe('AnalysisPageComponent', () => {
     ).nativeElement as HTMLElement;
 
     expect(element.querySelector('app-segmented-bar')).toBeNull();
-    expect(element.textContent).toContain('All findings are dismissed.');
+    expect(element.textContent).toContain('All issues are dismissed.');
     const select = [
       ...element.querySelectorAll<HTMLSelectElement>('app-findings-filters select'),
     ].find((s) => s.closest('label')?.textContent?.includes('Dismissed'))!;
@@ -472,7 +472,7 @@ describe('AnalysisPageComponent', () => {
 
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Findings 4',
+      'Code issues 4',
       'Code smells 0',
       'Security hotspots 0',
       'Advisories 0',
@@ -511,7 +511,7 @@ describe('AnalysisPageComponent', () => {
     const element = (await render({ ruleId: 'nope' }, { ...page, items: [], total: 0 }))
       .nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain('No findings match these filters.');
+    expect(element.textContent).toContain('No issues match these filters.');
   });
 
   it('shows coverage in the stats and in its own tab', async () => {
@@ -552,7 +552,7 @@ describe('AnalysisPageComponent', () => {
     expect(stats).toContain('New code60%');
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Findings 4',
+      'Code issues 4',
       'Code smells 0',
       'Security hotspots 0',
       'Advisories 0',
@@ -667,6 +667,32 @@ describe('AnalysisPageComponent', () => {
     expect(headers).toHaveLength(2);
     expect(headers[0].textContent).toContain('200');
     expect(element.querySelector('app-pager')).toBeNull();
+  });
+
+  it('says when the issues cannot be loaded, and loads them again on request', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+    const findings = (r: { url: string }) => r.url === '/api/analyses/a2/findings';
+    http.expectOne(findings).flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Could not load the issues.');
+
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Try again'))!
+      .click();
+    TestBed.tick();
+    http.expectOne(findings).flush(page);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('Could not load the issues.');
+    expect(element.querySelectorAll('app-findings-table tbody tr')).toHaveLength(2);
   });
 
   it('loads more findings via infinite scroll and links each', async () => {
@@ -820,7 +846,7 @@ describe('AnalysisPageComponent', () => {
       expect(request.request.params.has('blocking')).toBe(false);
       expect(
         element.querySelector('nav[aria-label="Analysis"] [aria-current="page"]')?.textContent,
-      ).toContain('Findings');
+      ).toContain('Code issues');
     });
   });
 

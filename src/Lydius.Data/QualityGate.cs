@@ -144,7 +144,7 @@ public static class QualityGate
             var noun = condition.Category switch
             {
                 QualityGateCategory.Code => "code issues",
-                QualityGateCategory.Advisories => "dependency advisories",
+                QualityGateCategory.Advisories => "advisories",
                 QualityGateCategory.Hotspots => "security hotspots",
                 QualityGateCategory.CodeSmells => "code smells",
                 _ => "issues",
@@ -162,8 +162,8 @@ public static class QualityGate
     {
         (QualityGateCategory.Code, true) => "code issue",
         (QualityGateCategory.Code, false) => "code issues",
-        (QualityGateCategory.Advisories, true) => "dependency advisory",
-        (QualityGateCategory.Advisories, false) => "dependency advisories",
+        (QualityGateCategory.Advisories, true) => "advisory",
+        (QualityGateCategory.Advisories, false) => "advisories",
         (QualityGateCategory.Hotspots, true) => "security hotspot",
         (QualityGateCategory.Hotspots, false) => "security hotspots",
         (QualityGateCategory.CodeSmells, true) => "code smell",

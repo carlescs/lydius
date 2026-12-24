@@ -104,8 +104,8 @@ internal sealed class PushNotifier(LydiusDbContext db, WebPushKeys keys, WebPush
             .ToListAsync(ct);
 
         var title = analysis.AdvisoryNewIssues == 1
-            ? $"New vulnerability · {analysis.Project}"
-            : $"New vulnerabilities · {analysis.Project}";
+            ? $"New advisory · {analysis.Project}"
+            : $"New advisories · {analysis.Project}";
         string body;
         if (topFindings.Count > 0)
         {

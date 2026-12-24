@@ -683,7 +683,7 @@ describe('ArchitectureGraphCanvasComponent', () => {
         '[aria-label="Selected node"] a',
       ) as HTMLAnchorElement;
 
-      expect(link.textContent).toContain('Findings in OrderService.cs');
+      expect(link.textContent).toContain('Issues in OrderService.cs');
       expect(link.getAttribute('href')).toBe(
         '/projects/p1/analyses/a1?tab=findings&q=src%2FOrderService.cs',
       );

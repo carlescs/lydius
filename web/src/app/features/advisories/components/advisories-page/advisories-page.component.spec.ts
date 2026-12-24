@@ -97,6 +97,15 @@ describe('AdvisoriesPageComponent', () => {
     expect(link).toBeTruthy();
   });
 
+  it('says when no advisory is open in the projects', async () => {
+    const elementPromise = render({ scope: 'projects' });
+    http.match(list).forEach((r) => r.flush({ items: [], total: 0, page: 1, pageSize: 50 }));
+    const element = await elementPromise;
+
+    expect(element.textContent).toContain('No advisories are open on your main branches.');
+    expect(button(element, 'Show all advisories')).toBeTruthy();
+  });
+
   it('sends the filters and sort as query params', async () => {
     const elementPromise = render({
       q: 'lodash',

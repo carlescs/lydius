@@ -55,8 +55,8 @@ export class DismissDialogComponent {
         apiErrorMessage(
           error,
           this.count === 1
-            ? 'The finding could not be dismissed.'
-            : 'The findings could not be dismissed.',
+            ? 'The issue could not be dismissed.'
+            : 'The issues could not be dismissed.',
         ),
       );
     } finally {

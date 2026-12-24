@@ -74,7 +74,7 @@ export class ExcludePathsDialogComponent implements OnInit {
         ),
       );
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not load the folders of these findings.'));
+      this.error.set(apiErrorMessage(error, 'Could not load the folders of these issues.'));
     } finally {
       this.loading.set(false);
     }

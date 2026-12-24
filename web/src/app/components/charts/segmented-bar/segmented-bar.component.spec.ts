@@ -8,7 +8,7 @@ describe('SegmentedBarComponent', () => {
 
   async function render(inputs: Record<string, unknown>): Promise<void> {
     fixture = TestBed.createComponent(SegmentedBarComponent);
-    fixture.componentRef.setInput('label', 'Findings by severity');
+    fixture.componentRef.setInput('label', 'Issues by severity');
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
@@ -55,7 +55,7 @@ describe('SegmentedBarComponent', () => {
     await render({ parts, variant: 'thin' });
 
     expect(element.querySelector('[role=img]')?.getAttribute('aria-label')).toBe(
-      'Findings by severity: Critical: 1 (0%), Low: 300 (100%)',
+      'Issues by severity: Critical: 1 (0%), Low: 300 (100%)',
     );
     expect(element.querySelector('ul')).toBeNull();
   });
@@ -64,7 +64,7 @@ describe('SegmentedBarComponent', () => {
     await render({ parts: severityParts([]), variant: 'thin' });
 
     expect(element.querySelector('[role=img]')?.getAttribute('aria-label')).toBe(
-      'Findings by severity: none',
+      'Issues by severity: none',
     );
   });
 });
