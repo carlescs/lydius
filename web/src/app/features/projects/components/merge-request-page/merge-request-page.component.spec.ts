@@ -44,6 +44,21 @@ describe('MergeRequestPageComponent', () => {
     }),
   };
 
+  const blocking = {
+    items: [
+      {
+        id: 5,
+        severity: 'High',
+        message: 'SQL built by concatenation.',
+        filePath: 'src/Orders.cs',
+        line: 12,
+      },
+    ],
+    total: 12,
+    page: 1,
+    pageSize: 10,
+  };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [MergeRequestPageComponent],
@@ -80,6 +95,13 @@ describe('MergeRequestPageComponent', () => {
     });
     const trendReq = http.expectOne('/api/projects/p1/merge-requests/42/trend?limit=30');
     trendReq.flush(trend);
+    if (request.latestAnalysis.gateFailures?.length) {
+      // Asked once the merge request is there.
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne((r) => r.params.get('blocking') === 'true').flush(blocking);
+      });
+    }
     await fixture.whenStable();
     return fixture;
   }
@@ -89,6 +111,18 @@ describe('MergeRequestPageComponent', () => {
     await render([]);
 
     expect(setTitle).toHaveBeenCalledWith('/projects/p1', project.name);
+  });
+
+  it('lists the issues that block it, with a link to all of them', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+    const list = element.querySelector('section[aria-labelledby="blocking-heading"]')!;
+
+    expect(list.querySelector('li')?.textContent).toContain('src/Orders.cs:12');
+    expect(list.querySelector('li a')?.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/5?tab=blocking',
+    );
+    const all = list.querySelector('a[href="/projects/p1/analyses/a2?tab=blocking"]');
+    expect(all?.textContent).toContain('All 12 blocking issues');
   });
 
   it('shows merge request title, branches, external link, and runs', async () => {

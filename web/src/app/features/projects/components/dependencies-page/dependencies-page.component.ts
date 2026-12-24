@@ -27,6 +27,7 @@ import {
   ECOSYSTEMS,
 } from '../../models/dependency.model';
 import { matches } from '../../services/dependency-graph';
+import { branchLabel } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
 import { DependencyGraphComponent } from '../dependency-graph/dependency-graph.component';
 import { DependencyGridComponent } from '../dependency-grid/dependency-grid.component';
@@ -92,6 +93,7 @@ export class DependenciesPageComponent {
   private readonly graphRef = viewChild(DependencyGraphComponent);
   private readonly treeRef = viewChild(DependencyTreeComponent);
 
+  protected readonly branchLabel = branchLabel;
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,

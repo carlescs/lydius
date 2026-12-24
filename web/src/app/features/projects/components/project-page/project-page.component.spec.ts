@@ -80,9 +80,13 @@ describe('ProjectPageComponent', () => {
 
     expect(card.querySelector('h2')?.textContent).toContain('No analyses yet');
     expect(card.textContent).toContain('LYDIUS_TOKEN');
-    expect(card.querySelector('pre')?.textContent).toContain(
-      `lydius scan --path . --server ${location.origin}`,
-    );
+    const code = () => card.querySelector('pre')?.textContent;
+    expect(code()).toContain(`LYDIUS_SERVER_URL: ${location.origin}`);
+
+    [...card.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Other')!.click();
+    await fixture.whenStable();
+    expect(code()).toContain(`lydius scan --path . --server ${location.origin}`);
+    expect(card.querySelector('[aria-label="Copy the CI configuration"]')).not.toBeNull();
   });
 
   it('shows the latest analyses of the main branch by default', async () => {

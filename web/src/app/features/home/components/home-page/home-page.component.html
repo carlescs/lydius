@@ -253,8 +253,24 @@
                               }
                             </div>
                             @if (row.analysis; as a) {
+                              @if (!row.failed) {
+                                <!-- In a narrow panel only failing projects are shown in full. -->
+                                <div role="cell" class="sub col-span-2 -mt-2 @2xl:hidden">
+                                  {{ format(row.open) }} open
+                                  @if (row.severeCount > 0) {
+                                    · {{ format(row.severeCount) }} critical &amp; high
+                                  }
+                                  @if (a.coverage?.linePercent != null) {
+                                    · {{ a.coverage?.linePercent | coveragePercent }} coverage
+                                  }
+                                </div>
+                              }
                               @for (m of row.metrics; track m.id) {
-                                <div role="cell" class="min-w-0">
+                                <div
+                                  role="cell"
+                                  class="min-w-0"
+                                  [class]="row.failed ? '' : 'hidden @2xl:block'"
+                                >
                                   <a
                                     class="flex min-w-0 flex-col gap-1 text-fg no-underline hover:no-underline"
                                     [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
@@ -286,7 +302,11 @@
                                   </a>
                                 </div>
                               }
-                              <div role="cell" class="min-w-0">
+                              <div
+                                role="cell"
+                                class="min-w-0"
+                                [class]="row.failed ? '' : 'hidden @2xl:block'"
+                              >
                                 <a
                                   class="flex min-w-0 flex-col text-fg no-underline hover:no-underline"
                                   [routerLink]="['/projects', row.project.id, 'analyses', a.id]"
@@ -508,23 +528,26 @@
                                 @if (item.summary) {
                                   <p class="break-words">{{ item.summary }}</p>
                                 }
-                                @for (a of item.affected; track a.findingId) {
+                                @for (a of projectsOf(item); track a.projectId) {
                                   <p class="sub break-words">
-                                    <a [routerLink]="['/projects', a.projectId]">{{
-                                      a.projectName
-                                    }}</a>
-                                    ·
                                     <a
-                                      [routerLink]="[
-                                        '/projects',
-                                        a.projectId,
-                                        'analyses',
-                                        a.analysisId,
-                                        'findings',
-                                        a.findingId,
-                                      ]"
-                                      >{{ a.message }}</a
+                                      [routerLink]="
+                                        a.finding
+                                          ? [
+                                              '/projects',
+                                              a.projectId,
+                                              'analyses',
+                                              a.finding.analysisId,
+                                              'findings',
+                                              a.finding.findingId,
+                                            ]
+                                          : ['/advisories', item.advisoryId]
+                                      "
+                                      >{{ a.projectName }}</a
                                     >
+                                    @if (a.packages) {
+                                      · {{ a.packages }}
+                                    }
                                     @if (a.isNew) {
                                       · new
                                     }

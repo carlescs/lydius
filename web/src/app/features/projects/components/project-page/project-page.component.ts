@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -27,7 +26,7 @@ import { ProjectHeaderComponent } from '../project-header/project-header.compone
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
-import { AuthService } from '../../../../services/auth.service';
+import { CiSetupComponent } from '../ci-setup/ci-setup.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
@@ -56,6 +55,7 @@ const RECENT_ANALYSES = 5;
     ShortShaPipe,
     ProjectHeaderComponent,
     AnalysisHistoryComponent,
+    CiSetupComponent,
   ],
   templateUrl: './project-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,9 +64,6 @@ export class ProjectPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(ProjectsService);
   private readonly locale = inject(LOCALE_ID);
-  protected readonly isAdmin = inject(AuthService).isAdmin;
-  /** This dashboard's address, which the CLI's `--server` takes. */
-  protected readonly serverUrl = inject(DOCUMENT).location.origin;
   private readonly percent = new CoveragePercentPipe();
 
   /** Route parameter. */

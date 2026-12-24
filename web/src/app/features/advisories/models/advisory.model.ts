@@ -10,14 +10,6 @@ export const ADVISORY_SCOPES: readonly { readonly scope: AdvisoryScope; readonly
     { scope: 'all', label: 'All advisories' },
   ];
 
-/** An advisory as open in one project. */
-export interface AffectedProjectDetail extends AffectedProject {
-  /** The lockfile or image that brings the package. */
-  readonly filePath: string;
-  /** The affected package, once per installed version. */
-  readonly packages: readonly { readonly name: string; readonly version: string }[];
-}
-
 /** Package ecosystems, as the API serializes them. */
 export type Ecosystem = 'NuGet' | 'npm' | 'Maven';
 
@@ -40,7 +32,7 @@ export interface AdvisoryListItem {
   readonly withdrawn: string | null;
   readonly packages: readonly AdvisoryPackageRef[];
   /** The projects it is open in, on their main branch, by name. */
-  readonly affected: readonly AffectedProjectDetail[];
+  readonly affected: readonly AffectedProject[];
 }
 
 /** One event of an affected range; exactly one property is set. */
@@ -76,7 +68,7 @@ export interface AdvisoryDetail {
   readonly withdrawn: string | null;
   readonly packages: readonly AdvisoryPackageDetail[];
   /** The projects it is open in, on their main branch, by name. */
-  readonly affected: readonly AffectedProjectDetail[];
+  readonly affected: readonly AffectedProject[];
 }
 
 /** A page of advisories. */

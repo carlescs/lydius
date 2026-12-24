@@ -115,6 +115,67 @@
         />
       </div>
 
+      @if (hasBlocking(latest)) {
+        <section
+          class="rounded-lg border border-line bg-surface px-4 py-4 sm:px-6"
+          aria-labelledby="blocking-heading"
+        >
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="blocking-heading" class="mb-0">
+              Blocking issues
+              @if (blockingPage(); as page) {
+                <span class="font-normal text-fg-muted tabular-nums">{{ page.total }}</span>
+              }
+            </h2>
+            @if ((blockingPage()?.total ?? 0) > blockingShown) {
+              <a
+                class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+                [routerLink]="analysisLink"
+                [queryParams]="{ tab: 'blocking' }"
+                >All {{ blockingPage()?.total }} blocking issues
+                <app-icon name="chevron-right" class="size-4"
+              /></a>
+            }
+          </div>
+          @if (blockingIssues.error()) {
+            <app-load-error (retry)="blockingIssues.reload()"
+              >Could not load the blocking issues.</app-load-error
+            >
+          } @else if (blockingPage(); as page) {
+            <ul class="divide-y divide-line" aria-labelledby="blocking-heading">
+              @for (f of page.items; track f.id) {
+                <li class="flex items-start gap-3 py-2.5 text-sm">
+                  <app-severity-badge class="shrink-0" [severity]="f.severity" />
+                  <div class="min-w-0">
+                    <a
+                      class="break-words text-fg hover:text-primary"
+                      [routerLink]="[
+                        '/projects',
+                        projectId(),
+                        'analyses',
+                        latest.id,
+                        'findings',
+                        f.id,
+                      ]"
+                      [queryParams]="{ tab: 'blocking' }"
+                      >{{ f.message }}</a
+                    >
+                    <code
+                      class="mt-0.5 block text-[0.8125rem] [overflow-wrap:anywhere] text-fg-muted"
+                      >{{ f.filePath }}{{ f.line ? ':' + f.line : '' }}</code
+                    >
+                  </div>
+                </li>
+              } @empty {
+                <li class="message py-2.5">Every blocking issue was dismissed since this run.</li>
+              }
+            </ul>
+          } @else {
+            <app-skeleton />
+          }
+        </section>
+      }
+
       @if (trend.value(); as points) {
         @let coverage = coveragePoints();
         @if (points.length > 1 || coverage.length > 1) {

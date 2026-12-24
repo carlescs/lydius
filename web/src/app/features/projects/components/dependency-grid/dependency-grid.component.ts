@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -34,6 +35,7 @@ type DependencyRow =
 @Component({
   selector: 'app-dependency-grid',
   imports: [
+    NgTemplateOutlet,
     ScrollingModule,
     NamePartsPipe,
     RouterLink,

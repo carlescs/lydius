@@ -35,6 +35,7 @@ import { PageSlideDirective } from '../../../../directives/page-slide.directive'
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { AuthService } from '../../../../services/auth.service';
 import { DialogService } from '../../../../services/dialog.service';
+import { feedProjects } from '../../models/feed-projects';
 import {
   DEFAULT_FEED_SCOPE,
   FeedScope,
@@ -242,6 +243,7 @@ export class HomePageComponent {
     computation: ({ scope, value }, previous) =>
       value ?? (previous?.source.scope === scope ? previous.value : undefined),
   });
+  protected readonly projectsOf = (item: VulnerabilityFeedItem) => feedProjects(item.affected);
   protected readonly feedPageCount = computed(() => {
     const view = this.feedView();
     return view ? Math.max(1, Math.ceil(view.total / view.pageSize)) : 1;
