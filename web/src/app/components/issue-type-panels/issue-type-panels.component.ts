@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
-import { AnalysisSummary, hasBlockingIssues } from '../../models/analysis.model';
+import { AnalysisSummary } from '../../models/analysis.model';
 import { IconComponent, IconName } from '../icon/icon.component';
 
 interface IssueTypePanel {
@@ -31,7 +31,6 @@ export class IssueTypePanelsComponent {
   readonly analysis = input.required<AnalysisSummary>();
   readonly baseLink = input<string | readonly string[]>([]);
   readonly defaultTab = input<string | null>(null);
-  readonly blocking = input<boolean | null>(null);
 
   protected readonly panels = computed<readonly IssueTypePanel[]>(() => {
     const a = this.analysis();
@@ -95,11 +94,5 @@ export class IssueTypePanelsComponent {
 
   protected tabParams(tab: string, extra: Params = {}): Params {
     return { tab: tab === this.defaultTab() ? null : tab, ...extra };
-  }
-
-  /** A count links to the whole of what it counts, not only its blocking issues (ADR 0070). */
-  protected listParams(tab: string, extra: Params = {}): Params {
-    const failed = this.blocking() !== null || hasBlockingIssues(this.analysis());
-    return this.tabParams(tab, failed ? { ...extra, blocking: false } : extra);
   }
 }

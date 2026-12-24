@@ -193,7 +193,9 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
 
         var blocking = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{failed.AnalysisId}/findings?blocking=true", Ct))!;
         Assert.Equal(["A", "csharp/sql-injection"], blocking.Items.Select(f => f.RuleId).Order(StringComparer.Ordinal));
-        Assert.Equal(2, blocking.Total);
+        // The filters of that list count it, not the whole analysis.
+        Assert.Equal((2, 2, 0), (blocking.Total, blocking.Facets.Total, blocking.Facets.DismissedCount));
+        Assert.Equal(2, blocking.Facets.Severities.Sum(x => x.Count));
 
         // With the code kinds only, as on the dashboard's findings tab.
         var code = (await reader.GetFromJsonAsync<FindingsPage>($"/api/analyses/{failed.AnalysisId}/findings?blocking=true&kind=Sast&kind=Secret", Ct))!;

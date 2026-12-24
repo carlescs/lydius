@@ -40,7 +40,7 @@
 
       @let latest = mr.latestAnalysis;
       @let analysisLink = ['/projects', projectId(), 'analyses', latest.id];
-      <!-- With blocking issues the analysis opens on them, so the other counts' links turn that off (ADR 0070). -->
+      <!-- With blocking issues the analysis opens on them, so the link to the whole of it turns that off (ADR 0070). -->
       @let blocking = hasBlocking(latest) ? false : null;
       <!-- The verdict of the latest run leads; the counts behind it follow, the ones at zero left out. -->
       <div
@@ -67,9 +67,7 @@
             }}</b>
             <span class="text-fg-muted"> new</span></a
           >
-          <a
-            [routerLink]="analysisLink"
-            [queryParams]="{ tab: 'findings', existingOnly: true, blocking: blocking }"
+          <a [routerLink]="analysisLink" [queryParams]="{ tab: 'findings', existingOnly: true }"
             ><b class="text-fg">{{ latest.codeExistingIssues }}</b
             ><span class="text-fg-muted"> existing</span></a
           >
@@ -82,9 +80,7 @@
             >
           }
           @if ((latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0) > 0) {
-            <a
-              [routerLink]="analysisLink"
-              [queryParams]="{ tab: 'code-smells', blocking: blocking }"
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'code-smells' }"
               ><b class="text-fg">{{
                 (latest.codeSmellNewIssues ?? 0) + (latest.codeSmellExistingIssues ?? 0)
               }}</b
@@ -92,7 +88,7 @@
             >
           }
           @if ((latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0) > 0) {
-            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'hotspots', blocking: blocking }"
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'hotspots' }"
               ><b class="text-fg">{{
                 (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0)
               }}</b
@@ -100,7 +96,7 @@
             >
           }
           @if (advisories(latest) > 0) {
-            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'advisories', blocking: blocking }"
+            <a [routerLink]="analysisLink" [queryParams]="{ tab: 'advisories' }"
               ><b class="text-fg">{{ advisories(latest) }}</b
               ><span class="text-fg-muted"> advisories</span></a
             >
@@ -116,7 +112,6 @@
           class="max-sm:hidden"
           [analysis]="latest"
           [baseLink]="analysisLink"
-          [blocking]="blocking"
         />
       </div>
 

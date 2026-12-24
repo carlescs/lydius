@@ -7,7 +7,7 @@ import {
   input,
   numberAttribute,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
@@ -183,6 +183,23 @@ export class IssuesPageComponent {
   protected readonly severityParts = computed(() => {
     const latest = this.findings.latest();
     return latest ? severityParts(latest.facets.severities) : [];
+  });
+
+  /** The list as query parameters for the finding pages it links to, which link back here. */
+  protected readonly listParams = computed<Params>(() => {
+    const filter = this.filter();
+    const category = this.category();
+    return {
+      from: 'issues',
+      branch: this.branch() ?? null,
+      allBranches: this.allBranches() ? true : null,
+      tab: category === 'code' ? 'findings' : category,
+      severity: filter.severity ?? null,
+      ruleId: filter.ruleId ?? null,
+      newOnly: filter.newOnly ? true : null,
+      dismissed: filter.dismissed ?? null,
+      ...listQueryParams({ ...filter, groupBy: this.groupBy() }),
+    };
   });
 
   protected applyFilter(change: Partial<FindingFilter>): void {

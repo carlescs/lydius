@@ -5,7 +5,7 @@ export type FindingKind = 'Sast' | 'Sca' | 'Secret';
 /** Why an issue is dismissed: the rule is wrong here, or the team accepts the issue. */
 export type DismissalReason = 'FalsePositive' | 'WontFix';
 
-/** A dismissed issue: left out of open issues and the quality gate from the branch's next scan on. */
+/** A dismissed issue: left out of open issues, their counts and the quality gate. */
 export interface IssueDismissal {
   readonly reason: DismissalReason;
   readonly comment: string | null;
@@ -92,6 +92,21 @@ export interface FindingsPage {
   readonly groups?: readonly FindingGroupSummary[] | null;
   /** How the list is grouped, or `none`; `groupBy=auto` is decided by the server. */
   readonly groupedBy?: FindingGroupBy | null;
+}
+
+/** A finding next to another in a list, and the analysis it belongs to. */
+export interface FindingNeighbour {
+  readonly id: number;
+  readonly analysisId: string;
+}
+
+/** `GET /api/analyses/{id}/findings/{findingId}/neighbours`: all null when the list does not have the finding. */
+export interface FindingNeighbours {
+  /** Its place in the list, from 1. */
+  readonly position: number | null;
+  readonly total: number;
+  readonly previous: FindingNeighbour | null;
+  readonly next: FindingNeighbour | null;
 }
 
 /** One group header of a grouped list; its findings are fetched with `group` when it is opened. */
@@ -237,18 +252,10 @@ export interface FixedFindingDetail {
 }
 
 /** Query parameter parsers shared by the pages that list findings. */
-/** `?blocking=`: true or false when set; missing lets the analysis page decide (ADR 0070). */
+/** `?blocking=`: true or false when set; the analysis page opens a failed analysis on its blocking issues when missing (ADR 0070). */
 export const toBlocking = (value: unknown): boolean | undefined => {
   if (value === true || value === 'true') return true;
   return value === false || value === 'false' ? false : undefined;
-};
-/** The `blocking` query parameter: true when on, false when it was turned off, else left out. */
-export const blockingParam = (
-  blocking: boolean | undefined,
-  turnedOff: boolean,
-): boolean | null => {
-  if (blocking) return true;
-  return turnedOff ? false : null;
 };
 export const toFindingSort = (value: unknown): FindingSort | undefined =>
   FINDING_SORTS.find((s) => s === value);

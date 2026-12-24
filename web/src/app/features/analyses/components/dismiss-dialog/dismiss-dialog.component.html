@@ -1,9 +1,12 @@
 <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <div class="flex flex-col gap-2">
-    <h2 id="dismiss-dialog-title">Dismiss this finding?</h2>
+    <h2 id="dismiss-dialog-title">
+      {{ count === 1 ? 'Dismiss this finding?' : 'Dismiss ' + count + ' findings?' }}
+    </h2>
     <p class="text-sm text-fg-muted">
       The same code is dismissed in every scan of every branch of this project: it is left out of
-      open issues, of the issue counts and of the quality gate. You can reopen it at any time.
+      open issues, of the issue counts and of the quality gate. You can reopen
+      {{ count === 1 ? 'it' : 'each of them' }} at any time.
     </p>
   </div>
 
@@ -18,7 +21,10 @@
       />
       <span>
         False positive
-        <span class="sub block">The rule is wrong here: this is not a problem.</span>
+        <span class="sub block"
+          >The rule is wrong here:
+          {{ count === 1 ? 'this is not a problem' : 'these are not problems' }}.</span
+        >
       </span>
     </label>
     <label class="checkbox items-start">
@@ -30,7 +36,10 @@
       />
       <span>
         Won’t fix
-        <span class="sub block">A real issue the team accepts, for now or for good.</span>
+        <span class="sub block"
+          >{{ count === 1 ? 'A real issue' : 'Real issues' }} the team accepts, for now or for
+          good.</span
+        >
       </span>
     </label>
   </fieldset>
@@ -57,6 +66,8 @@
     <button type="button" class="btn" (click)="ref.close()" [disabled]="submitting()">
       Cancel
     </button>
-    <button type="submit" class="btn btn-primary" [disabled]="submitting()">Dismiss</button>
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+      {{ count === 1 ? 'Dismiss' : 'Dismiss ' + count + ' findings' }}
+    </button>
   </div>
 </form>

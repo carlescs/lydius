@@ -77,6 +77,11 @@ export class LiveUpdatesService {
     return resource;
   }
 
+  /** Reloads what is on the page after a change made here, which the server's own event may not reach. */
+  refresh(): void {
+    this.received({ kind: 'issues', projectId: null });
+  }
+
   /** Tries again now, for the indicator's "click to reconnect". */
   reconnect(): void {
     const connection = this.connection;

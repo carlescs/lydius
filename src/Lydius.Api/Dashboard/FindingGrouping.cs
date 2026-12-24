@@ -77,6 +77,23 @@ internal static class FindingGrouping
             .ThenBy(g => g.Key, StringComparer.Ordinal)];
     }
 
+    /// <summary>What places a finding in a grouped list.</summary>
+    public sealed record Place(long Id, Guid AnalysisId, string RuleId, FindingKind Kind, string FilePath, Severity Severity);
+
+    /// <summary>Sorted findings in the order a grouped list shows them: group by group, keeping their order within each.</summary>
+    public static List<Place> InGroupOrder(IReadOnlyList<Place> sorted, IReadOnlyList<FindingGroup> groups, string by, IRuleRegistry rules)
+    {
+        var ranks = groups.Select((g, i) => (g.Key, Rank: i)).ToDictionary(g => g.Key, g => g.Rank, StringComparer.Ordinal);
+        string KeyOf(Place f) => by switch
+        {
+            "rule" => f.RuleId,
+            "file" => f.FilePath,
+            "severity" => f.Severity.ToString(),
+            _ => RuleGroups.Of(rules, f.Kind, f.RuleId),
+        };
+        return [.. sorted.OrderBy(f => ranks.GetValueOrDefault(KeyOf(f), int.MaxValue))];
+    }
+
     /// <summary>The findings of one group.</summary>
     public static async Task<IQueryable<FindingRecord>> InGroupAsync(
         IQueryable<FindingRecord> query, string by, string key, IRuleRegistry rules, CancellationToken ct)
