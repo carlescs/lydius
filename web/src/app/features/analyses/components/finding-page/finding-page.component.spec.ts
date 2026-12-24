@@ -573,4 +573,25 @@ describe('FindingPageComponent', () => {
     expect(element.querySelector('[data-testid="dismissal"]')).toBeNull();
     expect(button(element, 'Dismiss')).toBeTruthy();
   });
+
+  it('stays dismissed and says so when reopening fails', async () => {
+    const element = await render({
+      ...detail,
+      finding: {
+        ...detail.finding,
+        dismissal: { reason: 'FalsePositive', comment: null, by: 'ana', at: '2026-12-04' },
+      },
+    });
+
+    button(element, 'Reopen')!.click();
+    await clickDialogButton('Reopen');
+    http
+      .expectOne('/api/analyses/a2/findings/7/dismissal')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+    TestBed.tick();
+
+    expect(element.textContent).toContain('The issue could not be reopened.');
+    expect(element.querySelector('[data-testid="dismissal"]')).toBeTruthy();
+  });
 });

@@ -669,6 +669,32 @@ describe('AnalysisPageComponent', () => {
     expect(element.querySelector('app-pager')).toBeNull();
   });
 
+  it('says when the issues cannot be loaded, and loads them again on request', async () => {
+    const fixture = TestBed.createComponent(AnalysisPageComponent);
+    fixture.componentRef.setInput('projectId', 'p1');
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/analyses/a2').flush(detail);
+    await settle();
+    const findings = (r: { url: string }) => r.url === '/api/analyses/a2/findings';
+    http.expectOne(findings).flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Could not load the issues.');
+
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Try again'))!
+      .click();
+    TestBed.tick();
+    http.expectOne(findings).flush(page);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('Could not load the issues.');
+    expect(element.querySelectorAll('app-findings-table tbody tr')).toHaveLength(2);
+  });
+
   it('loads more findings via infinite scroll and links each', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');

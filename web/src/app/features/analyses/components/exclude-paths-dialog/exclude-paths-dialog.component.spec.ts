@@ -79,4 +79,36 @@ describe('ExcludePathsDialogComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(close).toHaveBeenCalledWith(['vendor/']);
   });
+
+  it('says when no folder holds several issues', async () => {
+    const fixture = TestBed.createComponent(ExcludePathsDialogComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/projects/p1').flush({ id: 'p1' });
+    http
+      .expectOne((r) => r.url.startsWith('/api/analyses/a2/findings'))
+      .flush({ items: [], total: 0, page: 1, pageSize: 50, groupedBy: 'file', groups: [] });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No folder holds more than one of these issues.');
+    expect(element.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it('says when the folders cannot be loaded', async () => {
+    const fixture = TestBed.createComponent(ExcludePathsDialogComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/projects/p1').flush({ id: 'p1' });
+    http
+      .expectOne((r) => r.url.startsWith('/api/analyses/a2/findings'))
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load the folders of these issues.',
+    );
+    expect(element.textContent).not.toContain('No folder holds');
+  });
 });

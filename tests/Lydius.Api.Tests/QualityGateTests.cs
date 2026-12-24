@@ -83,6 +83,22 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
     }
 
     [Fact]
+    public async Task A_passed_gate_on_advisories_alone_names_them()
+    {
+        var (projectId, token) = await server.CreateProjectAsync();
+        await SetProjectGateAsync(
+            projectId,
+            new QualityGatePolicy(
+                [new(QualityGateScope.New, Severity.High, QualityGateSeverityMatch.AtOrAbove, 0, QualityGateCategory.Advisories)]));
+        await UploadAsync(token, "main", "a1a1a1a");
+
+        var passed = await UploadAsync(token, "main", "b2b2b2b");
+
+        Assert.Equal(GateStatus.Passed, passed.Gate);
+        Assert.Equal("No new critical or high advisories.", passed.GateReason);
+    }
+
+    [Fact]
     public Task Conditions_count_security_hotspots_separately_from_code_issues() =>
         AssertCategorySeparatedAsync(
             new CategoryCase(
