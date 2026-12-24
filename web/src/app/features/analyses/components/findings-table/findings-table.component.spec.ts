@@ -137,6 +137,17 @@ describe('FindingsTableComponent grouping', () => {
     http.match((r) => r.params.has('group')).forEach((r) => r.flush(page([])));
   });
 
+  it('opens the first group with the worst issue, when that is critical or high', async () => {
+    const groups = Array.from({ length: 6 }, (_, i) => group(`Group ${i}`));
+    groups[1] = group('Group 1', { worst: 'High' });
+    groups[3] = group('Group 3', { worst: 'Critical' });
+    await render(groups);
+
+    const open = headers().map((h) => h.getAttribute('aria-expanded') === 'true');
+    expect(open).toEqual([false, false, false, true, false, false]);
+    http.expectOne((r) => r.params.get('group') === 'Group 3').flush(page([finding(1)]));
+  });
+
   it('shows more of a big group, 50 at a time', async () => {
     await render([group('Injection', { count: 120 })]);
     http

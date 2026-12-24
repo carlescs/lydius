@@ -1,0 +1,47 @@
+@let chosen = snippet();
+<div
+  class="mb-4 inline-flex flex-wrap rounded-md border border-line p-0.5"
+  role="group"
+  aria-label="CI service"
+>
+  @for (s of snippets(); track s.id) {
+    <button
+      type="button"
+      class="min-h-9 cursor-pointer rounded px-3 py-1 text-sm font-medium transition-colors"
+      [class]="s.id === chosen.id ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'"
+      [attr.aria-pressed]="s.id === chosen.id"
+      (click)="service.set(s.id)"
+    >
+      {{ s.label }}
+    </button>
+  }
+</div>
+<ol class="flex list-decimal flex-col gap-3 pl-5">
+  <li>
+    Save the project's token as {{ chosen.tokenPlace }}.
+    @if (isAdmin()) {
+      <a class="underline" [routerLink]="['/settings/projects', project().id]"
+        >Issue a token in the settings</a
+      >.
+    } @else {
+      An admin issues it in the project's settings.
+    }
+  </li>
+  <li>
+    <span class="flex items-center justify-between gap-2">
+      <span class="min-w-0 [overflow-wrap:anywhere]"
+        >Add this to <code>{{ chosen.file }}</code>:</span
+      >
+      <app-copy-button class="shrink-0" [value]="chosen.code" label="CI configuration" />
+    </span>
+    <pre
+      class="mt-1 overflow-x-auto rounded-md border border-line bg-surface-muted px-3 py-2 text-[0.8125rem]"
+      tabindex="0"
+      [attr.aria-label]="chosen.label + ' configuration'"
+    ><code>{{ chosen.code }}</code></pre>
+  </li>
+  <li>
+    Replace <code class="[overflow-wrap:anywhere]">{{ feed }}</code> with the NuGet feed your team
+    gets the <code>Lydius.Cli</code> package from, and push.
+  </li>
+</ol>

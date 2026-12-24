@@ -1,3 +1,27 @@
+<ng-template #advisories let-d>
+  @if (d.advisories.length > 0) {
+    <div class="flex flex-col items-start gap-1">
+      <app-severity-badge [severity]="d.advisories[0].severity" />
+      <span class="text-[0.8125rem] [overflow-wrap:anywhere]">
+        @for (a of d.advisories; track a.id; let last = $last) {
+          <a
+            [routerLink]="[
+              '/projects',
+              projectId(),
+              'analyses',
+              analysisId(),
+              'findings',
+              a.findingId,
+            ]"
+            >{{ a.id }}</a>{{ last ? '' : ', ' }}
+        }
+      </span>
+    </div>
+  } @else {
+    <span class="text-fg-muted">None</span>
+  }
+</ng-template>
+
 <div>
   <cdk-virtual-scroll-viewport
     scrollWindow
@@ -18,13 +42,27 @@
             >
               Package
             </button>
+            <!-- On phones the advisories are under the package, and so is their sort button. -->
+            <button
+              type="button"
+              class="ml-4 cursor-pointer uppercase hover:text-fg sm:hidden"
+              [class.text-fg]="sort() === 'severity'"
+              [attr.aria-pressed]="sort() === 'severity'"
+              (click)="sortChange.emit('severity')"
+            >
+              Advisories
+            </button>
           </th>
-          <th scope="col">Version</th>
+          <th scope="col" class="hidden sm:table-cell">Version</th>
           <th scope="col" class="hidden sm:table-cell">Type</th>
           @if (showLockfile()) {
             <th scope="col" class="hidden md:table-cell">Manifest</th>
           }
-          <th scope="col" [attr.aria-sort]="sort() === 'severity' ? 'descending' : null">
+          <th
+            scope="col"
+            class="hidden sm:table-cell"
+            [attr.aria-sort]="sort() === 'severity' ? 'descending' : null"
+          >
             <button
               type="button"
               class="cursor-pointer uppercase hover:text-fg"
@@ -56,9 +94,20 @@
                     {{ d.description }}
                   </p>
                 }
-                <div class="sub sm:hidden">{{ d.isDirect ? 'Direct' : 'Transitive' }}</div>
+                <div class="sub sm:hidden">
+                  <code class="[overflow-wrap:anywhere]">{{ d.version }}</code> ·
+                  {{ d.isDirect ? 'Direct' : 'Transitive' }}
+                </div>
+                @if (d.advisories.length > 0) {
+                  <div class="mt-1.5 sm:hidden">
+                    <ng-container
+                      [ngTemplateOutlet]="advisories"
+                      [ngTemplateOutletContext]="{ $implicit: d }"
+                    />
+                  </div>
+                }
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <code class="[overflow-wrap:anywhere]">{{ d.version }}</code>
               </td>
               <td class="hidden sm:table-cell">
@@ -73,28 +122,11 @@
                   <code>{{ d.manifestPath }}</code>
                 </td>
               }
-              <td>
-                @if (d.advisories.length > 0) {
-                  <div class="flex flex-col items-start gap-1">
-                    <app-severity-badge [severity]="d.advisories[0].severity" />
-                    <span class="text-[0.8125rem] [overflow-wrap:anywhere]">
-                      @for (a of d.advisories; track a.id; let last = $last) {
-                        <a
-                          [routerLink]="[
-                            '/projects',
-                            projectId(),
-                            'analyses',
-                            analysisId(),
-                            'findings',
-                            a.findingId,
-                          ]"
-                          >{{ a.id }}</a>{{ last ? '' : ', ' }}
-                      }
-                    </span>
-                  </div>
-                } @else {
-                  <span class="text-fg-muted">None</span>
-                }
+              <td class="hidden sm:table-cell">
+                <ng-container
+                  [ngTemplateOutlet]="advisories"
+                  [ngTemplateOutletContext]="{ $implicit: d }"
+                />
               </td>
             </tr>
           }

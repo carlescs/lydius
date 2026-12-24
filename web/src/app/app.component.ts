@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { BrandComponent } from './components/brand/brand.component';
 import { HeaderComponent } from './components/header/header.component';
 import { IconComponent } from './components/icon/icon.component';
@@ -69,6 +71,19 @@ export class AppComponent {
   protected onBeforeUnload(event: Event): void {
     if (this.user() && this.unsaved.hasChanges()) event.preventDefault();
   }
+
+  private readonly router = inject(Router);
+  /**
+   * Tables and charts use the width of a wide screen, so file paths wrap less; settings and the account are
+   * forms, easier to read narrow.
+   */
+  protected readonly wide = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((event) => !/^\/(settings|account)\b/.test(event.urlAfterRedirects)),
+    ),
+    { initialValue: false },
+  );
 
   protected skipToMain(event: Event, main: HTMLElement): void {
     event.preventDefault();

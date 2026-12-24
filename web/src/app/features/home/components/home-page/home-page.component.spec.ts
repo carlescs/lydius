@@ -294,6 +294,8 @@ describe('HomePageComponent', () => {
           findingId: 7,
           message: 'qs 1.0.0 is affected by GHSA-new. Fixed in 1.0.1.',
           isNew: true,
+          filePath: 'package-lock.json',
+          packages: [{ name: 'qs', version: '1.0.0' }],
         },
       ],
     },
@@ -324,10 +326,10 @@ describe('HomePageComponent', () => {
     expect(text(items[0])).toContain('GHSA-new');
     expect(text(items[0])).toContain('Prototype pollution in qs');
     expect(text(items[0])).toContain('High');
-    expect(items[0].querySelector('a[href="/projects/p-zeta"]')?.textContent).toContain('zeta');
     expect(
       items[0].querySelector('a[href="/projects/p-zeta/analyses/a2/findings/7"]')?.textContent,
-    ).toContain('qs 1.0.0 is affected by GHSA-new. Fixed in 1.0.1.');
+    ).toContain('zeta');
+    expect(text(items[0])).toContain('· qs 1.0.0');
     expect(text(items[0])).toContain('· new');
     const link = items[0].querySelector('a[href="https://osv.dev/vulnerability/GHSA-new"]');
     expect(link?.textContent).toContain('GHSA-new');

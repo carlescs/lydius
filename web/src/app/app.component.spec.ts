@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app.component';
 import { currentUser } from './testing/fixtures';
 import { FakeSwUpdate, provideFakeSwUpdate } from './testing/service-worker';
@@ -50,6 +50,21 @@ describe('AppComponent', () => {
     expect(element.querySelector('[data-testid="app-loading"]')?.textContent).toContain(
       'Loading Lydius…',
     );
+  });
+
+  it('gives pages the width of a wide screen, but settings', async () => {
+    await loadSession(http, currentUser());
+    const element = await render(true);
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', children: [] }]);
+    const wide = () => element.querySelector('main')!.classList.contains('2xl:max-w-[100rem]');
+
+    await router.navigateByUrl('/projects/p1/issues');
+    TestBed.tick();
+    expect(wide()).toBe(true);
+    await router.navigateByUrl('/settings/rules');
+    TestBed.tick();
+    expect(wide()).toBe(false);
   });
 
   it('gives signed-in users the header, sidebar and a router outlet', async () => {

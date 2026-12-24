@@ -138,23 +138,22 @@ export class FindingsTableComponent implements OnInit {
     this.groupLimits.update((m) => ({ ...m, [key]: limit }));
   }
 
-  /** Groups that start open although the list is long: the first ones with new findings. */
-  private readonly openedForNew = computed(
-    () =>
-      new Set(
-        (this.groups() ?? [])
-          .filter((g) => g.newCount > 0)
-          .slice(0, AUTO_OPEN_NEW_GROUPS)
-          .map((g) => g.key),
-      ),
-  );
+  /** Groups that start open although the list is long: the first ones with new findings, and the worst one
+   * when that is critical or high. */
+  private readonly openedFirst = computed(() => {
+    const groups = this.groups() ?? [];
+    const open = groups.filter((g) => g.newCount > 0).slice(0, AUTO_OPEN_NEW_GROUPS);
+    const worst =
+      groups.find((g) => g.worst === 'Critical') ?? groups.find((g) => g.worst === 'High');
+    return new Set([...open, ...(worst ? [worst] : [])].map((g) => g.key));
+  });
 
   protected isOpen(key: string): boolean {
     const own = this.overrides()[key];
     if (own !== undefined) return own;
     const mode = this.mode();
     if (mode) return mode === 'all';
-    return (this.groups()?.length ?? 0) < COLLAPSE_FROM_GROUPS || this.openedForNew().has(key);
+    return (this.groups()?.length ?? 0) < COLLAPSE_FROM_GROUPS || this.openedFirst().has(key);
   }
 
   protected toggleRepeat(openKey: string): void {

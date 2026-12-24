@@ -182,41 +182,6 @@
                               >+{{ latest.codeNewIssues }} new</span
                             >
                           }
-                          @let codeSmellTotal =
-                            (latest.codeSmellNewIssues ?? 0) +
-                            (latest.codeSmellExistingIssues ?? 0);
-                          @if (codeSmellTotal > 0) {
-                            <span class="text-xs font-medium text-fg-muted tabular-nums">
-                              {{ codeSmellTotal }} code smells
-                            </span>
-                          }
-                          @let hotspotTotal =
-                            (latest.hotspotNewIssues ?? 0) + (latest.hotspotExistingIssues ?? 0);
-                          @if (hotspotTotal > 0) {
-                            <span class="text-xs font-medium text-fg-muted tabular-nums">
-                              {{ hotspotTotal }} hotspots
-                            </span>
-                          }
-                          @if (latest.advisoryNewIssues + latest.advisoryExistingIssues > 0) {
-                            <span
-                              class="text-xs font-medium text-fg-muted tabular-nums"
-                              [title]="
-                                latest.advisoryNewIssues +
-                                ' new and ' +
-                                latest.advisoryExistingIssues +
-                                ' existing dependency advisories'
-                              "
-                              >{{
-                                latest.advisoryNewIssues + latest.advisoryExistingIssues
-                              }}
-                              advisories</span
-                            >
-                          }
-                          @if (latest.fixedIssues > 0) {
-                            <span class="text-xs font-medium text-success tabular-nums"
-                              >-{{ latest.fixedIssues }} fixed</span
-                            >
-                          }
                           @if (row.critical > 0) {
                             <span
                               class="inline-flex items-center gap-1 rounded bg-severity-critical/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-fg tabular-nums"

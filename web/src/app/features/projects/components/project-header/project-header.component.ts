@@ -11,7 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { AuthService } from '../../../../services/auth.service';
 import { SidebarService } from '../../../../services/sidebar.service';
-import { BranchSummary, ProjectDetail } from '../../models/project.model';
+import { branchLabel, BranchSummary, ProjectDetail } from '../../models/project.model';
 import { projectMenuScope } from '../../project-menus';
 
 /**
@@ -34,6 +34,7 @@ export class ProjectHeaderComponent {
   readonly branchChange = output<string>();
   readonly includeAllBranchesChange = output<boolean>();
 
+  protected readonly branchLabel = branchLabel;
   protected readonly isAdmin = inject(AuthService).isAdmin;
 
   protected readonly hiddenBranchCount = computed(() => {

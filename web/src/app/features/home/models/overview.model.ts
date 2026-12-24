@@ -53,6 +53,10 @@ export interface AffectedProject {
   readonly message: string;
   /** First reported by the project's latest scan. */
   readonly isNew: boolean;
+  /** The lockfile or image that brings the package. */
+  readonly filePath: string;
+  /** The affected package, once per installed version. */
+  readonly packages: readonly { readonly name: string; readonly version: string }[];
 }
 
 /** One advisory of the vulnerability feed. */

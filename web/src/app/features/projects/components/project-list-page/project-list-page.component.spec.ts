@@ -159,7 +159,7 @@ describe('ProjectListPageComponent', () => {
 
     const row = element.querySelector('table:not(details table) tbody tr')!;
     expect(row.textContent).toContain('+2 new');
-    expect(row.textContent).toContain('-1 fixed');
+    expect(row.textContent).not.toContain('fixed');
     expect(row.textContent).toContain('1 crit');
     expect(row.textContent).toContain('2 high');
     expect(row.textContent).toContain('4 dismissed');

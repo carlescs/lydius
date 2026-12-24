@@ -4,6 +4,10 @@ import { QualityGatePolicy } from '../../../models/quality-gate.model';
 import { FindingKind } from '../../analyses/models/finding.model';
 import { RuleSettings, RuleStates, SeverityOverrides } from '../../rules/models/rule.model';
 
+/** A branch's name, marked when it is the main branch under another name ("trunk (main)", never "main (main)"). */
+export const branchLabel = (branch: { readonly name: string; readonly isMain: boolean }): string =>
+  branch.isMain && branch.name !== 'main' ? `${branch.name} (main)` : branch.name;
+
 /** One recent main-branch analysis of a project, for the projects list's gate strip and sparkline. */
 export interface ProjectTrendPoint {
   readonly analysisId: string;

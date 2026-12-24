@@ -97,7 +97,7 @@
                       >
                         @for (b of detail.branches; track b.id) {
                           <option [value]="b.name" [selected]="b.id === selectedBranch()?.id">
-                            {{ b.name }}{{ b.isMain ? ' (main)' : '' }}
+                            {{ branchLabel(b) }}
                           </option>
                         }
                       </select>
