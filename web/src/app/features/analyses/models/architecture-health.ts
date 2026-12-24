@@ -87,6 +87,16 @@ export function moduleHealth(m: ModuleMetrics): ArchitectureHealth {
   return m.distance >= DISTANCE_NEAR ? 'near' : 'within';
 }
 
+/** Worst first: by distance from the main sequence, then by coupling. Isolated modules, whose distance means nothing, last. */
+export function modulesByHealth(modules: readonly ModuleMetrics[]): ModuleMetrics[] {
+  const distance = (m: ModuleMetrics) => (isIsolated(m) ? -1 : m.distance);
+  const coupling = (m: ModuleMetrics) => m.afferentCoupling + m.efferentCoupling;
+  return [...modules].sort(
+    (a, b) =>
+      distance(b) - distance(a) || coupling(b) - coupling(a) || a.name.localeCompare(b.name),
+  );
+}
+
 /** The last `keep` parts of a module name, with its own separator (`.` for namespaces, `/` for directories). */
 export function shortModuleName(name: string, keep: number): string {
   const separator = name.includes('/') ? '/' : '.';

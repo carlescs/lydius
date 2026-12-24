@@ -299,6 +299,30 @@ describe('ProjectRulesComponent', () => {
     expect(code.querySelector('h2')?.textContent).toContain('2 of 4 on');
   });
 
+  it('sets only the rules the filters show when a whole plugin is changed', async () => {
+    fixture.componentRef.setInput('filter', { plugin: 'lydius.csharp', q: 'complexity' });
+    await fixture.whenStable();
+    expect(element.querySelectorAll('select[data-rule]')).toHaveLength(2);
+    expect(element.textContent).toContain('2 of 6 rules');
+
+    await click(button('All shown off'));
+    expect(element.querySelector('app-save-bar')?.textContent).toContain('2 rules changed');
+    fixture.componentRef.setInput('filter', {});
+    await fixture.whenStable();
+
+    expect(runs('csharp/cyclomatic-complexity')).toBe(false);
+    expect(runs('csharp/sql-injection')).toBe(true);
+  });
+
+  it('names the rule with an invalid setting by the save button, also when filtered out', async () => {
+    await typeComplexity('');
+    fixture.componentRef.setInput('filter', { plugin: 'lydius.secrets' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-save-bar')?.textContent).toContain('Check the settings of');
+    expect(button('Save rules').disabled).toBe(true);
+  });
+
   it('shows why saving failed', async () => {
     await pickState('csharp/weak-hash', 'Disabled');
     await click(button('Save rules'));

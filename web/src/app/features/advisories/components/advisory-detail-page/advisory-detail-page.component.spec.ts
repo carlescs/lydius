@@ -32,6 +32,18 @@ describe('AdvisoryDetailPageComponent', () => {
         versions: [],
       },
     ],
+    affected: [
+      {
+        projectId: 'p1',
+        projectName: 'shop-api',
+        analysisId: 'a1',
+        findingId: 7,
+        message: '',
+        isNew: true,
+        filePath: 'web/package-lock.json',
+        packages: [{ name: 'lodash', version: '4.17.19' }],
+      },
+    ],
   };
 
   beforeEach(() => {
@@ -75,16 +87,32 @@ describe('AdvisoryDetailPageComponent', () => {
     expect(osvLink?.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('shows a load error when the advisory is missing', async () => {
+  it('leads to the projects it is open in, with the versions they use', async () => {
+    const rendering = render();
+    http.expectOne('/api/advisories/GHSA-35jh-r3h4-6jhm').flush(detail);
+    const element = await rendering;
+
+    expect(element.textContent).toContain('Your projects (1)');
+    const link = element.querySelector('a[href="/projects/p1/analyses/a1/findings/7"]')!;
+    expect(link.textContent).toBe('shop-api');
+    expect(link.closest('li')?.textContent).toContain('lodash 4.17.19');
+  });
+
+  it('says when no project has it open', async () => {
+    const rendering = render();
+    http.expectOne('/api/advisories/GHSA-35jh-r3h4-6jhm').flush({ ...detail, affected: [] });
+    expect((await rendering).textContent).toContain('Not open in any project');
+  });
+
+  it('says that a missing advisory does not exist', async () => {
     const elementPromise = render('GHSA-0000-0000-0000');
     http
       .expectOne('/api/advisories/GHSA-0000-0000-0000')
       .flush('', { status: 404, statusText: 'Not Found' });
     const element = await elementPromise;
     fixture.detectChanges();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
-      'Could not load the advisory.',
-    );
+    expect(element.querySelector('h1')?.textContent).toBe('Advisory not found');
+    expect(element.querySelector('a')?.getAttribute('href')).toBe('/advisories');
   });
 
   it('renders multiple affected entries for the same package', async () => {

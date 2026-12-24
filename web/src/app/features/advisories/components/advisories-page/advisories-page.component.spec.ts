@@ -23,6 +23,7 @@ describe('AdvisoriesPageComponent', () => {
           { ecosystem: 'npm', name: 'lodash' },
           { ecosystem: 'npm', name: 'lodash-es' },
         ],
+        affected: [{ projectName: 'shop-api' }, { projectName: 'shop-api' }],
       },
     ],
     total: 1,
@@ -113,6 +114,33 @@ describe('AdvisoriesPageComponent', () => {
     await elementPromise;
   });
 
+  it("lists the projects' advisories unless all are asked for, and names the projects", async () => {
+    const rendering = render();
+    const request = http.expectOne(list);
+    expect(request.request.params.get('scope')).toBe('projects');
+    request.flush(page);
+    const element = await rendering;
+    expect(element.querySelector('[title="shop-api"]')?.textContent?.trim()).toBe('shop-api');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    button(element, 'All advisories')!.click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { scope: 'all' },
+      queryParamsHandling: 'merge',
+    });
+    fixture.componentRef.setInput('scope', 'all');
+    TestBed.tick();
+    http.expectOne((r) => list(r) && r.params.get('scope') === 'all').flush(page);
+  });
+
+  it('offers every advisory when none affects a project', async () => {
+    const rendering = render({ q: 'log4j' });
+    http.expectOne(list).flush({ ...page, items: [], total: 0 });
+    const element = await rendering;
+    expect(element.textContent).toContain('No advisories affecting your projects match');
+    expect(button(element, 'Search all advisories')).toBeDefined();
+  });
+
   it('shows a load error when the request fails', async () => {
     const elementPromise = render();
     http
@@ -174,7 +202,7 @@ describe('AdvisoriesPageComponent', () => {
   });
 
   it('distinguishes empty filter results and no synced advisories', async () => {
-    const noMatchesPromise = render({ q: 'nonexistent' });
+    const noMatchesPromise = render({ scope: 'all', q: 'nonexistent' });
     http
       .expectOne((req) => req.url === '/api/advisories')
       .flush({ items: [], total: 0, page: 1, pageSize: 50 });
@@ -182,7 +210,7 @@ describe('AdvisoriesPageComponent', () => {
     fixture.detectChanges();
     expect(noMatches.textContent).toContain('No advisories match these filters.');
 
-    const emptyPromise = render();
+    const emptyPromise = render({ scope: 'all' });
     http
       .expectOne((req) => req.url === '/api/advisories')
       .flush({ items: [], total: 0, page: 1, pageSize: 50 });

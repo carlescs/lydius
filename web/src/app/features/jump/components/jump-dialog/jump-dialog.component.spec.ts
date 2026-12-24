@@ -101,7 +101,7 @@ describe('JumpDialogComponent', () => {
     await open('/projects/p1/issues');
     type('log4j');
 
-    expect(options()).toEqual(['Code issues of alpha with “log4j”', 'Advisories with “log4j”']);
+    expect(options()).toEqual(['Code issues of alpha with “log4j”', 'All advisories with “log4j”']);
     press('Enter');
     await vi.waitFor(() => expect(router.url).toBe('/projects/p1/issues?q=log4j'));
   });

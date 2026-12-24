@@ -89,6 +89,7 @@ export class ArchitecturePageComponent {
   readonly level = input(undefined, { transform: toLevel });
   readonly node = input<string | undefined>();
   readonly cycles = input(false, { transform: booleanAttribute });
+  readonly modules = input<string | undefined>();
 
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
@@ -113,6 +114,7 @@ export class ArchitecturePageComponent {
     level: this.level(),
     node: this.node() || undefined,
     cycles: this.cycles() || undefined,
+    allModules: this.modules() === 'all' || undefined,
   }));
 
   protected selectBranch(name: string): void {
@@ -133,6 +135,7 @@ export class ArchitecturePageComponent {
       level: changedParam(patch, 'level', 'modules'),
       node: changedParam(patch, 'node'),
       cycles: changedParam(patch, 'cycles', false) && 'true',
+      modules: changedParam(patch, 'allModules', false) && 'all',
     });
   }
 

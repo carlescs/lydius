@@ -1,27 +1,21 @@
-import {
-  booleanAttribute,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ListToolbarComponent } from '../../../../components/list-toolbar/list-toolbar.component';
-import { ActiveFilter } from '../../../../components/list-toolbar/list-toolbar.model';
+import { SaveBarComponent } from '../../../../components/save-bar/save-bar.component';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
-import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import { apiErrorMessage } from '../../../../services/api.service';
+import { RuleDisclosure } from '../../models/rule-disclosure';
+import { filterRules, toRuleFilter } from '../../models/rule-filter';
 import {
+  changedRulesText,
   defaultState,
   groupRules,
   RULE_STATES,
+  RuleDefinition,
   RuleParameterDefinition,
-  RuleState,
 } from '../../models/rule.model';
 import { RuleDefaultsEditor } from '../../services/rule-defaults-editor.service';
 import { RulesService } from '../../services/rules.service';
+import { RuleFilterChange, RuleToolbarComponent } from '../rule-toolbar/rule-toolbar.component';
 import { SeveritySelectComponent } from '../severity-select/severity-select.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
@@ -38,6 +32,8 @@ const DEFAULTS_COLLAPSED_KEY = 'lydius.rules.defaultsCollapsed';
  * change their severity for every project here, and roll both back to the rule's own (ADR 0048, 0069).
  * `?q=…&status=Disabled&severity=High&changed=true` searches the rules (name, id, description, group), shows those
  * with one state or of one severity, or only those with a severity changed (ADR 0058).
+ * The rules are listed by plugin and group, closed until opened when they are many, and the filters live in the query
+ * string (ADR 0085).
  */
 @Component({
   selector: 'app-rules-page',
@@ -47,7 +43,8 @@ const DEFAULTS_COLLAPSED_KEY = 'lydius.rules.defaultsCollapsed';
     SkeletonComponent,
     LoadErrorComponent,
     IconComponent,
-    ListToolbarComponent,
+    RuleToolbarComponent,
+    SaveBarComponent,
     SeverityBadgeComponent,
     SeveritySelectComponent,
   ],
@@ -61,57 +58,48 @@ export class RulesPageComponent {
   protected readonly editor = inject(RuleDefaultsEditor);
   private readonly router = inject(Router);
 
-  /** Query parameters. */
-  readonly q = input<string, unknown>('', {
-    transform: (v) => (typeof v === 'string' ? v : ''),
-  });
-  readonly severity = input(undefined, {
-    transform: (v: unknown): Severity | undefined => SEVERITIES.find((s) => s === v),
-  });
-  readonly changed = input(false, { transform: booleanAttribute });
-  readonly status = input(undefined, {
-    transform: (v: unknown): RuleState | undefined => RULE_STATES.find((s) => s === v),
-  });
+  /** Query parameters, read by `toRuleFilter`. */
+  readonly q = input<string | undefined>();
+  readonly plugin = input<string | undefined>();
+  readonly type = input<string | undefined>();
+  readonly status = input<string | undefined>();
+  readonly severity = input<string | undefined>();
+  readonly changed = input<string | undefined>();
 
-  protected readonly severities = SEVERITIES;
+  protected readonly filter = computed(() =>
+    toRuleFilter({
+      q: this.q(),
+      plugin: this.plugin(),
+      type: this.type(),
+      status: this.status(),
+      severity: this.severity(),
+      changed: this.changed(),
+    }),
+  );
+
   protected readonly ruleStates = RULE_STATES;
   protected readonly defaultState = defaultState;
   protected readonly rules = this.service.rules();
   protected readonly plugins = this.service.plugins();
 
-  /** The rules that match the search and filters; a severity means the one a rule has now. */
-  protected readonly visibleRules = computed(() => {
-    const search = this.q().trim().toLowerCase();
-    const severity = this.severity();
-    const changed = this.changed();
-    const status = this.status();
-    return this.rules.value().filter((rule) => {
-      const current = this.editor.overrideOf(rule) ?? rule.severity;
-      return (
-        (!status || this.editor.stateOf(rule) === status) &&
-        (!severity || current === severity) &&
-        (!changed || rule.id in this.editor.overrides()) &&
-        (!search ||
-          `${rule.name} ${rule.id} ${rule.description} ${rule.group ?? ''}`
-            .toLowerCase()
-            .includes(search))
-      );
-    });
-  });
+  /** The rules that match the search and filters; status and severity mean the ones a rule has now. */
+  protected readonly visibleRules = computed(() =>
+    filterRules(this.rules.hasValue() ? this.rules.value() : [], this.filter(), {
+      state: (rule) => this.editor.stateOf(rule),
+      severity: (rule) => this.editor.overrideOf(rule) ?? rule.severity,
+      changed: (rule) => this.editor.isChanged(rule),
+    }),
+  );
+  protected readonly filtered = computed(() => Object.values(this.filter()).some(Boolean));
   protected readonly groups = computed(() => groupRules(this.visibleRules()));
-
-  protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => [
-    ...(this.q().trim() ? [{ key: 'q', label: `“${this.q().trim()}”` }] : []),
-    ...(this.status() ? [{ key: 'status', label: this.status()! }] : []),
-    ...(this.severity() ? [{ key: 'severity', label: this.severity()! }] : []),
-    ...(this.changed() ? [{ key: 'changed', label: 'Severity changed' }] : []),
-  ]);
-  protected readonly summary = computed(() => {
-    const total = this.rules.value().length;
-    const shown = this.visibleRules().length;
-    const noun = total === 1 ? 'rule' : 'rules';
-    return this.activeFilters().length > 0 ? `${shown} of ${total} ${noun}` : `${total} ${noun}`;
-  });
+  protected readonly disclosure = new RuleDisclosure(
+    this.groups,
+    computed(() => JSON.stringify(this.filter())),
+  );
+  protected readonly changedCount = computed(
+    () => this.rules.value().filter((rule) => this.editor.isChanged(rule)).length,
+  );
+  protected readonly unsavedText = computed(() => changedRulesText(this.editor.unsaved()));
 
   /** How many of the listed rules are turned on or off against their default. */
   protected readonly stateCount = computed(
@@ -123,23 +111,20 @@ export class RulesPageComponent {
   );
   /** Whether the plugins list is shown; plugins left out stay shown either way. */
   protected readonly pluginsOpen = signal(!readCollapsed(PLUGINS_COLLAPSED_KEY));
-  /** Whether the defaults card shows its explanation and reset; saving stays reachable either way. */
+  /** Whether the defaults card shows its explanation and reset. */
   protected readonly defaultsOpen = signal(!readCollapsed(DEFAULTS_COLLAPSED_KEY));
   protected readonly reloading = signal(false);
   protected readonly reloadError = signal<string | null>(null);
 
-  protected setParam(name: 'q' | 'status' | 'severity' | 'changed', value: string | boolean): void {
-    void this.router.navigate([], {
-      queryParams: { [name]: value || null },
-      queryParamsHandling: 'merge',
-    });
+  protected setFilter(queryParams: RuleFilterChange): void {
+    void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });
   }
 
-  protected clearFilters(): void {
-    void this.router.navigate([], {
-      queryParams: { q: null, status: null, severity: null, changed: null },
-      queryParamsHandling: 'merge',
-    });
+  /** "12 on, 2 changed": what a closed group holds. */
+  protected describeGroup(rules: readonly RuleDefinition[]): string {
+    const on = rules.filter((rule) => this.editor.stateOf(rule) === 'Enabled').length;
+    const changed = rules.filter((rule) => this.editor.isChanged(rule)).length;
+    return `${on} on${changed > 0 ? `, ${changed} changed` : ''}`;
   }
 
   /** Every listed rule back to its own state and severity (saved with the button next to it). */

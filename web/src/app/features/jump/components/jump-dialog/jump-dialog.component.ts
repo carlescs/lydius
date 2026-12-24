@@ -116,10 +116,10 @@ export class JumpDialogComponent {
       entries: [
         ...issues,
         {
-          label: `Advisories with “${query}”`,
+          label: `All advisories with “${query}”`,
           icon: 'search',
           link: ['/advisories'],
-          queryParams: { q: query },
+          queryParams: { scope: 'all', q: query },
         },
       ],
       more: 0,

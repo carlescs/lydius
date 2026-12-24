@@ -127,6 +127,37 @@ describe('ArchitectureTabComponent', () => {
     return fixture;
   }
 
+  it('lists the modules furthest from the main sequence until all are asked for', async () => {
+    const [template] = metricsResponse.modules;
+    const modules = Array.from({ length: 25 }, (_, i) => ({
+      ...template,
+      name: `App.M${i}`,
+      distance: i / 25,
+    }));
+    // No coupling either way: its distance means nothing.
+    const isolated = { ...template, name: 'App.Alone', distance: 1, afferentCoupling: 0 };
+    const fixture = await render({ ...metricsResponse, modules: [isolated, ...modules] });
+    const element = fixture.nativeElement as HTMLElement;
+    const names = () =>
+      [...element.querySelectorAll('[aria-label="Modules"] tbody tr')].map((r) =>
+        r.querySelector('td')?.textContent?.trim(),
+      );
+    expect(names()).toHaveLength(20);
+    expect(names()[0]).toBe('App.M24');
+    expect(element.querySelector('[data-testid="metrics-help"]')?.textContent).toContain('LCOM4');
+
+    const emitted: Partial<ArchitectureFilter>[] = [];
+    fixture.componentInstance.filterChange.subscribe((f) => emitted.push(f));
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Show all 26'))!
+      .click();
+    expect(emitted).toEqual([{ allModules: true }]);
+    fixture.componentRef.setInput('filter', { ...defaultFilter, allModules: true });
+    fixture.detectChanges();
+    expect(names()).toHaveLength(26);
+    expect(names().at(-1)).toBe('App.Alone');
+  });
+
   it('renders summary tiles, modules, and types and emits filter changes', async () => {
     const fixture = await render();
     const emitted: Partial<ArchitectureFilter>[] = [];

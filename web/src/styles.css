@@ -83,6 +83,11 @@
 }
 
 @layer base {
+  /* Fields reached with Tab scroll clear of the save bar. */
+  html:has(app-save-bar) {
+    scroll-padding-bottom: 8rem;
+  }
+
   :root {
     color-scheme: light;
   }

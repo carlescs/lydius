@@ -109,6 +109,23 @@ export function sameOverrides(a: SeverityOverrides, b: SeverityOverrides): boole
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 }
 
+/** The keys whose values differ between two maps, such as the rules an edit changed. */
+export function changedKeys<T>(
+  a: Readonly<Record<string, T>>,
+  b: Readonly<Record<string, T>>,
+  same: (x: T | undefined, y: T | undefined) => boolean = Object.is,
+): string[] {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (key) => !same(a[key], b[key]),
+  );
+}
+
+/** "3 rules changed" for the save bar; empty when none is. */
+export function changedRulesText(ruleIds: ReadonlySet<string>): string {
+  if (ruleIds.size === 0) return '';
+  return `${ruleIds.size} ${ruleIds.size === 1 ? 'rule' : 'rules'} changed, not saved`;
+}
+
 /** `overrides` with `ruleId` set to `severity`, or left out when `severity` is null. */
 export function withOverride(
   overrides: SeverityOverrides,

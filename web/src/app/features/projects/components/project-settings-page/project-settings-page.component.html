@@ -12,7 +12,12 @@
     </app-page-header>
     @switch (section()) {
       @case ('rules') {
-        <app-project-rules [project]="detail" (saved)="project.reload()" />
+        <app-project-rules
+          [project]="detail"
+          [filter]="ruleFilter()"
+          (filterChange)="setRuleFilter($event)"
+          (saved)="project.reload()"
+        />
       }
       @case ('quality-gate') {
         <app-project-quality-gate [project]="detail" (saved)="project.reload()" />

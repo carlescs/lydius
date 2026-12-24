@@ -3,6 +3,8 @@ import { Router, RouterLink } from '@angular/router';
 import { pageTitle } from '../../../../services/page-title';
 import { UnsavedChangesService } from '../../../../services/unsaved-changes.service';
 import { SidebarService } from '../../../../services/sidebar.service';
+import { RuleFilterChange } from '../../../rules/components/rule-toolbar/rule-toolbar.component';
+import { toRuleFilter } from '../../../rules/models/rule-filter';
 import { projectSettingsMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectExclusionsComponent } from '../project-exclusions/project-exclusions.component';
@@ -51,6 +53,25 @@ export class ProjectSettingsPageComponent {
   /** Route data; General when missing. */
   readonly section = input<ProjectSettingsSection | undefined>();
 
+  /** Query parameters: the filters of the Rules section. */
+  readonly q = input<string | undefined>();
+  readonly plugin = input<string | undefined>();
+  readonly type = input<string | undefined>();
+  readonly status = input<string | undefined>();
+  readonly severity = input<string | undefined>();
+  readonly changed = input<string | undefined>();
+
+  protected readonly ruleFilter = computed(() =>
+    toRuleFilter({
+      q: this.q(),
+      plugin: this.plugin(),
+      type: this.type(),
+      status: this.status(),
+      severity: this.severity(),
+      changed: this.changed(),
+    }),
+  );
+
   /** The router sets inputs that a route has no data for to undefined, so a default would be lost. */
   private readonly sectionOrGeneral = computed(() => this.section() ?? 'general');
 
@@ -71,6 +92,10 @@ export class ProjectSettingsPageComponent {
         sidebar.setTitle(projectSettingsMenuScope(this.router, detail.id), detail.name);
       }
     });
+  }
+
+  protected setRuleFilter(queryParams: RuleFilterChange): void {
+    void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });
   }
 
   protected onDeleted(): void {

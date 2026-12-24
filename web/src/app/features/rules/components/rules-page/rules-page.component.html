@@ -145,28 +145,8 @@
               Reset all to defaults
             </button>
           }
-          <button
-            type="button"
-            class="btn"
-            (click)="editor.discard()"
-            [disabled]="editor.saving() || !editor.dirty()"
-          >
-            Discard changes
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            data-test="save-defaults"
-            (click)="editor.save()"
-            [disabled]="editor.saving() || !editor.dirty() || !editor.settings.hasValue()"
-          >
-            Save rules
-          </button>
         </div>
       </div>
-      @if (editor.saveError(); as message) {
-        <p class="message-error" role="alert">{{ message }}</p>
-      }
       @if (editor.settings.error()) {
         <app-load-error (retry)="editor.settings.reload()"
           >Could not load the rule settings.</app-load-error
@@ -174,58 +154,14 @@
       }
     </div>
 
-    @if (rules.value().length > 10 || activeFilters().length > 0) {
-      <app-list-toolbar
-        searchLabel="Search rules"
-        [search]="q()"
-        [activeFilters]="activeFilters()"
-        [summary]="summary()"
-        (searchChange)="setParam('q', $event)"
-        (removeFilter)="setParam($any($event), '')"
-        (clearAll)="clearFilters()"
-      >
-        <ng-container filters>
-          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-            <span>Status</span>
-            <select
-              #statusSelect
-              class="input w-auto"
-              data-test="status-filter"
-              (change)="setParam('status', statusSelect.value)"
-            >
-              <option value="" [selected]="!status()">All</option>
-              @for (s of ruleStates; track s) {
-                <option [value]="s" [selected]="s === status()">{{ s }}</option>
-              }
-            </select>
-          </label>
-          <label class="flex items-center gap-1.5 text-sm text-fg-muted">
-            <span>Severity</span>
-            <select
-              #severitySelect
-              class="input w-auto"
-              (change)="setParam('severity', severitySelect.value)"
-            >
-              <option value="" [selected]="!severity()">All</option>
-              @for (s of severities; track s) {
-                <option [value]="s" [selected]="s === severity()">{{ s }}</option>
-              }
-            </select>
-          </label>
-          @if (overrideCount() > 0 || changed()) {
-            <label class="checkbox text-fg-muted">
-              <input
-                #changedOnly
-                type="checkbox"
-                class="size-4 accent-primary"
-                [checked]="changed()"
-                (change)="setParam('changed', changedOnly.checked)"
-              />
-              Severity changed ({{ overrideCount() }})
-            </label>
-          }
-        </ng-container>
-      </app-list-toolbar>
+    @if (rules.value().length > 10 || filtered()) {
+      <app-rule-toolbar
+        [rules]="rules.value()"
+        [filter]="filter()"
+        [shown]="visibleRules().length"
+        [changedCount]="changedCount()"
+        (filterChange)="setFilter($event)"
+      />
       @if (visibleRules().length === 0) {
         <p class="message">No rules match these filters.</p>
       }
@@ -233,104 +169,154 @@
 
     @for (group of groups(); track group.key) {
       <div class="flex flex-col gap-2">
-        <h2 class="text-sm font-semibold">
-          {{ group.label }} <span class="muted">({{ group.rules.length }})</span>
-        </h2>
-        <div class="table-scroll">
-          <table class="table max-md:block">
-            <thead class="max-md:hidden">
-              <tr>
-                <th scope="col">Rule</th>
-                <th scope="col">Status</th>
-                <th scope="col">Severity</th>
-                <th scope="col" class="hidden md:table-cell">Finds</th>
-              </tr>
-            </thead>
-            @for (section of group.sections; track section.label) {
-              <tbody class="max-md:block" [attr.data-section]="section.label">
-                @if (section.label) {
-                  <tr class="max-md:block">
-                    <th scope="colgroup" colspan="4" class="bg-surface-muted max-md:block">
-                      {{ section.label }} <span class="muted">({{ section.rules.length }})</span>
-                    </th>
-                  </tr>
-                }
-                @for (rule of section.rules; track rule.id) {
-                  <tr
-                    class="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:border-b max-md:border-line max-md:px-3 max-md:py-3"
-                  >
-                    <td class="min-w-60 max-md:w-full max-md:min-w-0 max-md:border-0 max-md:p-0">
-                      @if (rule.helpUri) {
-                        <a [href]="rule.helpUri" target="_blank" rel="noopener">{{ rule.name }}</a>
-                      } @else {
-                        {{ rule.name }}
-                      }
-                      <div class="sub flex flex-wrap items-center gap-1.5">
-                        <code class="break-all">{{ rule.id }}</code>
-                        @if (rule.isSecurityHotspot) {
-                          <span class="badge bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                            >Security hotspot</span
-                          >
-                        }
-                        @if (rule.isCodeSmell) {
-                          <span class="badge bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                            >Code smell</span
-                          >
-                        }
-                      </div>
-                      <div class="sub md:hidden">{{ rule.description }}</div>
-                      @for (parameter of rule.parameters; track parameter.name) {
-                        <div class="sub md:hidden">Setting · {{ describe(parameter) }}</div>
-                      }
-                    </td>
-                    <td class="max-md:border-0 max-md:p-0">
-                      <select
-                        #stateSelect
-                        class="input w-auto py-1"
-                        [attr.aria-label]="'Status of ' + rule.name"
-                        [attr.data-state]="rule.id"
-                        [disabled]="editor.saving() || !editor.settings.hasValue()"
-                        (change)="editor.setState(rule, $any(stateSelect.value))"
-                      >
-                        @for (state of ruleStates; track state) {
-                          <option [value]="state" [selected]="state === editor.stateOf(rule)">
-                            {{ state }}{{ state === defaultState(rule) ? ' (default)' : '' }}
-                          </option>
-                        }
-                      </select>
-                    </td>
-                    <td class="max-md:border-0 max-md:p-0">
-                      @if (rule.severity && editor.settings.hasValue()) {
-                        <app-severity-select
-                          [ruleId]="rule.id"
-                          [ruleName]="rule.name"
-                          [value]="editor.overrideOf(rule)"
-                          [fallback]="rule.severity"
-                          fallbackLabel="Default"
-                          [disabled]="editor.saving()"
-                          (valueChange)="editor.setOverride(rule, $event)"
-                        />
-                      } @else if (rule.severity) {
-                        <app-severity-badge [severity]="rule.severity" />
-                      } @else {
-                        <span class="sub whitespace-nowrap">Per advisory</span>
-                      }
-                    </td>
-                    <td class="hidden md:table-cell">
-                      {{ rule.description }}
-                      @for (parameter of rule.parameters; track parameter.name) {
-                        <div class="sub" data-test="parameter">
-                          Setting · {{ describe(parameter) }}
-                        </div>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            }
-          </table>
+        @let open = disclosure.isOpen(group);
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 class="text-sm font-semibold">
+            <button
+              type="button"
+              class="flex min-h-9 cursor-pointer items-center gap-1.5 text-left"
+              [attr.aria-expanded]="open"
+              (click)="disclosure.toggle(group)"
+            >
+              <app-icon [name]="open ? 'chevron-down' : 'chevron-right'" class="size-4 shrink-0" />
+              <span
+                >{{ group.label }} <span class="muted">({{ group.rules.length }})</span></span
+              >
+            </button>
+          </h2>
+          <span class="text-sm text-fg-muted tabular-nums">{{ describeGroup(group.rules) }}</span>
         </div>
+        @if (open) {
+          <div class="table-scroll">
+            <table class="table max-md:block">
+              <thead class="max-md:hidden">
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col" class="hidden md:table-cell">Finds</th>
+                </tr>
+              </thead>
+              @for (section of group.sections; track section.label) {
+                <tbody class="max-md:block" [attr.data-section]="section.label">
+                  @if (section.label) {
+                    <tr class="max-md:block">
+                      <th scope="colgroup" colspan="4" class="bg-surface-muted max-md:block">
+                        <button
+                          type="button"
+                          class="flex min-h-7 w-full cursor-pointer items-center gap-1.5 text-left"
+                          [attr.aria-expanded]="disclosure.isOpen(group, section)"
+                          (click)="disclosure.toggle(group, section)"
+                        >
+                          <app-icon
+                            [name]="
+                              disclosure.isOpen(group, section) ? 'chevron-down' : 'chevron-right'
+                            "
+                            class="size-4 shrink-0"
+                          />
+                          <span class="flex-1"
+                            >{{ section.label }}
+                            <span class="muted">({{ section.rules.length }})</span></span
+                          >
+                          <span class="muted font-normal normal-case tabular-nums">{{
+                            describeGroup(section.rules)
+                          }}</span>
+                        </button>
+                      </th>
+                    </tr>
+                  }
+                  @if (disclosure.isOpen(group, section)) {
+                    @for (rule of section.rules; track rule.id) {
+                      <tr
+                        class="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:border-b max-md:border-line max-md:px-3 max-md:py-3"
+                      >
+                        <td
+                          class="min-w-60 max-md:w-full max-md:min-w-0 max-md:border-0 max-md:p-0"
+                        >
+                          @if (rule.helpUri) {
+                            <a [href]="rule.helpUri" target="_blank" rel="noopener">{{
+                              rule.name
+                            }}</a>
+                          } @else {
+                            {{ rule.name }}
+                          }
+                          <div class="sub flex flex-wrap items-center gap-1.5">
+                            <code class="break-all">{{ rule.id }}</code>
+                            @if (rule.isSecurityHotspot) {
+                              <span class="badge bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                                >Security hotspot</span
+                              >
+                            }
+                            @if (rule.isCodeSmell) {
+                              <span class="badge bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                >Code smell</span
+                              >
+                            }
+                          </div>
+                          <div class="sub md:hidden">{{ rule.description }}</div>
+                          @for (parameter of rule.parameters; track parameter.name) {
+                            <div class="sub md:hidden">Setting · {{ describe(parameter) }}</div>
+                          }
+                        </td>
+                        <td class="max-md:border-0 max-md:p-0">
+                          <select
+                            #stateSelect
+                            class="input w-auto py-1"
+                            [attr.aria-label]="'Status of ' + rule.name"
+                            [attr.data-state]="rule.id"
+                            [disabled]="editor.saving() || !editor.settings.hasValue()"
+                            (change)="editor.setState(rule, $any(stateSelect.value))"
+                          >
+                            @for (state of ruleStates; track state) {
+                              <option [value]="state" [selected]="state === editor.stateOf(rule)">
+                                {{ state }}{{ state === defaultState(rule) ? ' (default)' : '' }}
+                              </option>
+                            }
+                          </select>
+                        </td>
+                        <td class="max-md:border-0 max-md:p-0">
+                          @if (rule.severity && editor.settings.hasValue()) {
+                            <app-severity-select
+                              [ruleId]="rule.id"
+                              [ruleName]="rule.name"
+                              [value]="editor.overrideOf(rule)"
+                              [fallback]="rule.severity"
+                              fallbackLabel="Default"
+                              [disabled]="editor.saving()"
+                              (valueChange)="editor.setOverride(rule, $event)"
+                            />
+                          } @else if (rule.severity) {
+                            <app-severity-badge [severity]="rule.severity" />
+                          } @else {
+                            <span class="sub whitespace-nowrap">Per advisory</span>
+                          }
+                        </td>
+                        <td class="hidden md:table-cell">
+                          {{ rule.description }}
+                          @for (parameter of rule.parameters; track parameter.name) {
+                            <div class="sub" data-test="parameter">
+                              Setting · {{ describe(parameter) }}
+                            </div>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              }
+            </table>
+          </div>
+        }
       </div>
     }
+
+    <app-save-bar
+      saveLabel="Save rules"
+      [changes]="unsavedText()"
+      [saving]="editor.saving()"
+      [error]="editor.saveError()"
+      (save)="editor.save()"
+      (discard)="editor.discard()"
+    />
   }
 </section>

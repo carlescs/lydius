@@ -3,14 +3,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
-import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageErrorComponent } from '../../../../components/page-error/page-error.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
-import { AdvisoryRangeEvent } from '../../models/advisory.model';
+import { AdvisoryDetail, AdvisoryRangeEvent } from '../../models/advisory.model';
+import { pageTitle } from '../../../../services/page-title';
 import { AdvisoriesService } from '../../services/advisories.service';
 
 /**
- * `/advisories/:id`: full detail of one advisory — its aliases (CVEs), severity, dates, and the
- * affected version ranges of every package it affects.
+ * `/advisories/:id`: full detail of one advisory: its aliases (CVEs), severity and dates, the projects
+ * it is open in (ADR 0085), and the affected version ranges of every package.
  */
 @Component({
   selector: 'app-advisory-detail-page',
@@ -18,7 +20,8 @@ import { AdvisoriesService } from '../../services/advisories.service';
     DatePipe,
     RouterLink,
     SkeletonComponent,
-    LoadErrorComponent,
+    PageErrorComponent,
+    PageHeaderComponent,
     IconComponent,
     SeverityBadgeComponent,
   ],
@@ -35,6 +38,13 @@ export class AdvisoryDetailPageComponent {
   protected readonly advisory = computed(() =>
     this.result.hasValue() ? this.result.value() : undefined,
   );
+
+  private readonly tabTitle = pageTitle(this.result, (a) => [a.id, 'Advisories']);
+
+  /** A project counts once, however many of its lockfiles bring the package. */
+  protected projectCount(a: AdvisoryDetail): number {
+    return new Set(a.affected.map((p) => p.projectId)).size;
+  }
 
   /** External OSV page for this advisory. */
   protected osvUrl(id: string): string {
