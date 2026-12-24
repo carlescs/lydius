@@ -51,6 +51,14 @@ export interface SidebarMenu {
   readonly awaitsTitle?: boolean;
   readonly icon: IconName;
   readonly items: readonly SidebarMenuItem[];
+  /** Set on a project's menu: its title then switches project (ADR 0084). */
+  readonly project?: SidebarMenuProject;
+}
+
+/** The project a menu is about, and where the same page of another project is. */
+export interface SidebarMenuProject {
+  readonly id: string;
+  readonly linkFor: (projectId: string) => readonly string[];
 }
 
 /** A menu as the sidebar shows it: `pending` while its page has yet to name it. */
@@ -108,6 +116,12 @@ export class SidebarService {
   readonly shownLevel = signal(-1);
   /** The innermost page menu, if any. */
   readonly menu = computed(() => this.menus().at(-1) ?? null);
+
+  /** The menu of the project the user is in, if any. */
+  readonly projectMenu = computed(() => {
+    const menu = this.menu();
+    return menu?.project ? { ...menu, project: menu.project } : null;
+  });
 
   private readonly router = inject(Router);
   private readonly injector = inject(EnvironmentInjector);

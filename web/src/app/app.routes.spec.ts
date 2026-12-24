@@ -88,9 +88,16 @@ describe('app routes', () => {
       await router.navigateByUrl(url);
       expect(router.url).toBe(url);
       expect(sidebar.menu()?.scope).toBe('/projects/p1');
-      expect(sidebar.isActiveUnder(sidebar.menu()!.items[0])).toBe(true);
-      expect(sidebar.isActiveUnder(sidebar.menu()!.items[1])).toBe(false);
+      const current = sidebar.menu()!.items.filter((item) => sidebar.isActiveUnder(item));
+      expect(current.map((item) => item.label)).toEqual(['Analyses']);
     }
+  });
+
+  it("has a project's analyses at their own page, in its menu", async () => {
+    await loadSession(http, currentUser());
+    await router.navigateByUrl('/projects/p1/analyses');
+    expect(router.url).toBe('/projects/p1/analyses');
+    expect(TestBed.inject(SidebarService).menu()?.scope).toBe('/projects/p1');
   });
 
   it('moves old analysis links under their project, keeping the query', async () => {

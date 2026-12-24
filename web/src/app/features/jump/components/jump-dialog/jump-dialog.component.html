@@ -1,0 +1,71 @@
+<div class="flex items-center gap-3 border-b border-line px-4">
+  <app-icon name="search" class="text-fg-muted" />
+  <input
+    #field
+    type="text"
+    class="h-13 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-fg-muted"
+    role="combobox"
+    aria-controls="jump-list"
+    aria-expanded="true"
+    aria-autocomplete="list"
+    autocomplete="off"
+    spellcheck="false"
+    [attr.aria-label]="switching ? 'Find a project' : 'Search projects, pages and issues'"
+    [attr.aria-activedescendant]="activeEntry() ? 'jump-' + entries().indexOf(activeEntry()) : null"
+    [placeholder]="switching ? 'Find a project' : 'Search projects, pages and issues'"
+    [value]="query()"
+    (input)="query.set(field.value)"
+    (keydown)="onKeydown($event)"
+  />
+</div>
+
+<div
+  id="jump-list"
+  class="max-h-[min(26rem,60dvh)] overflow-y-auto p-2"
+  role="listbox"
+  [attr.aria-label]="switching ? 'Projects' : 'Results'"
+>
+  @for (group of groups(); track group.label) {
+    <div role="group" [attr.aria-label]="group.label">
+      <p class="truncate px-2.5 pt-2 pb-1 text-xs font-semibold text-fg-muted" role="presentation">
+        {{ group.label }}
+      </p>
+      @for (entry of group.entries; track entry.link.join('/') + entry.label) {
+        @let index = entries().indexOf(entry);
+        <a
+          class="flex min-h-10 items-center gap-3 rounded-md px-2.5 py-1.5 text-sm text-fg no-underline hover:bg-surface-muted hover:no-underline aria-selected:bg-primary/10"
+          role="option"
+          tabindex="-1"
+          [id]="'jump-' + index"
+          [attr.aria-selected]="entry === activeEntry()"
+          [routerLink]="entry.link"
+          [queryParams]="entry.queryParams"
+          (click)="onClick($event)"
+        >
+          <app-icon [name]="entry.icon" class="size-4 text-fg-muted" />
+          <span class="min-w-0 flex-1 break-words">{{ entry.label }}</span>
+          @if (entry.hint) {
+            <span class="shrink-0 text-xs text-fg-muted">{{ entry.hint }}</span>
+          }
+        </a>
+      }
+      @if (group.more > 0) {
+        <p class="px-2.5 py-1.5 text-xs text-fg-muted" role="presentation">
+          {{ group.more }} more. Type a name to find one.
+        </p>
+      }
+    </div>
+  }
+</div>
+
+<p class="sr-only" role="status">{{ entries().length }} results</p>
+@if (projects.error()) {
+  <p class="border-t border-line px-4 py-3 text-sm text-danger" role="alert">
+    Could not load the projects.
+    <button type="button" class="btn ml-2" (click)="projects.reload()">Try again</button>
+  </p>
+} @else if (entries().length === 0) {
+  <p class="px-4 pb-4 text-sm text-fg-muted">
+    {{ projects.isLoading() ? 'Loading projects…' : 'No project has that name.' }}
+  </p>
+}

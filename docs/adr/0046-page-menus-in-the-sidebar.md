@@ -1,6 +1,6 @@
 # 0046 — Page menus in the sidebar
 
-Status: accepted. Refines ADR 0016.
+Status: accepted. Refines ADR 0016. Amended by ADR 0084 (project switcher, Overview).
 
 ## Context
 

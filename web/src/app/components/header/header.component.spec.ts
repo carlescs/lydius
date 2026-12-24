@@ -5,6 +5,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { JumpService } from '../../services/jump.service';
 import { LiveUpdatesService } from '../../services/live-updates.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { currentUser } from '../../testing/fixtures';
@@ -60,6 +61,13 @@ describe('HeaderComponent', () => {
   afterEach(() => {
     fixture?.destroy();
     http.verify();
+  });
+
+  it('opens the search', async () => {
+    await render(true);
+    const open = vi.spyOn(TestBed.inject(JumpService), 'open').mockResolvedValue();
+    button('Search or jump to').click();
+    expect(open).toHaveBeenCalledWith();
   });
 
   it('shows the signed-in user as a badge with initials', async () => {

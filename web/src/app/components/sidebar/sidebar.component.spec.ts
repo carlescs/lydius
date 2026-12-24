@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes } from '@angular/router';
 import { of } from 'rxjs';
 import { SIDEBAR_MENU, SidebarMenuFactory, SidebarService } from '../../services/sidebar.service';
+import { JumpService } from '../../services/jump.service';
 import { currentUser } from '../../testing/fixtures';
 import { loadSession } from '../../testing/session';
 import { SidebarComponent } from './sidebar.component';
@@ -185,6 +186,25 @@ describe('SidebarComponent', () => {
       await fixture.whenStable();
       expect(nav('alpha')).toBeTruthy();
       expect(heading().textContent?.trim()).toBe('alpha');
+    });
+
+    it("switches project from the name of a project's menu", async () => {
+      const link = (other: string) => ['/projects', other];
+      const menu: SidebarMenuFactory = (route) => ({
+        ...projectMenu(route),
+        project: { id: 'p1', linkFor: link },
+      });
+      await render(true, true, [
+        { path: 'projects/:id', component: BlankPage, data: { [SIDEBAR_MENU]: menu } },
+      ]);
+      const jump = vi.spyOn(TestBed.inject(JumpService), 'open').mockResolvedValue();
+      await TestBed.inject(Router).navigateByUrl('/projects/p1');
+      TestBed.inject(SidebarService).setTitle('/projects/p1', 'alpha');
+      await fixture.whenStable();
+
+      button('Switch project').click();
+      expect(button('Switch project').textContent).toContain('alpha');
+      expect(jump).toHaveBeenCalledWith('project');
     });
 
     it('goes back to the main menu and returns to the page menu', async () => {

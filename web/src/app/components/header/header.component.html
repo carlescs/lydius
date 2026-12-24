@@ -15,7 +15,18 @@
   <app-brand class="lg:hidden" />
 
   @if (user(); as current) {
-    <div class="ml-auto flex items-center gap-1 sm:gap-2">
+    <button
+      type="button"
+      class="ml-auto inline-flex size-10 cursor-pointer items-center justify-center gap-2.5 rounded-md text-sm transition-colors hover:bg-white/10 lg:ml-0 lg:h-9 lg:w-80 lg:justify-start lg:border lg:border-line lg:px-3 lg:text-fg-muted lg:hover:border-primary lg:hover:bg-surface"
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Control+K Meta+K"
+      (click)="jump.open()"
+    >
+      <app-icon name="search" class="lg:size-4" />
+      <span class="sr-only flex-1 text-left lg:not-sr-only lg:flex-1">Search or jump to…</span>
+      <kbd class="hidden font-sans text-xs lg:inline" aria-hidden="true">{{ searchKey }}</kbd>
+    </button>
+    <div class="flex items-center gap-1 sm:gap-2 lg:ml-auto">
       @if (live.settled() && !live.connected()) {
         <button
           type="button"

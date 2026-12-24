@@ -85,7 +85,7 @@ describe('ProjectPageComponent', () => {
     );
   });
 
-  it('shows the main branch history by default', async () => {
+  it('shows the latest analyses of the main branch by default', async () => {
     const fixture = await render();
 
     const request = http.expectOne((r) => r.url === '/api/branches/b-main/analyses');
@@ -100,6 +100,8 @@ describe('ProjectPageComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h2')?.textContent).toContain('main');
+    const all = [...element.querySelectorAll('a')].find((a) => a.textContent?.includes('All 2'));
+    expect(all?.getAttribute('href')).toBe('/projects/p1/analyses');
     const links = Array.from(element.querySelectorAll('tbody a')).map((a) =>
       a.getAttribute('href'),
     );

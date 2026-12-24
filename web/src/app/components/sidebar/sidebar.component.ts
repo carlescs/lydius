@@ -13,6 +13,7 @@ import {
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { JumpService } from '../../services/jump.service';
 import { ServerInfoService } from '../../services/server-info.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { BrandComponent } from '../brand/brand.component';
@@ -51,6 +52,7 @@ export class SidebarComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly sidebar = inject(SidebarService);
+  private readonly jump = inject(JumpService);
   private readonly serverInfo = inject(ServerInfoService).info;
 
   protected readonly isAdmin = this.auth.isAdmin;
@@ -86,6 +88,10 @@ export class SidebarComponent {
     { label: 'Projects', path: '/projects', icon: 'folder', exact: false },
     { label: 'Advisories', path: '/advisories', icon: 'shield', exact: false },
   ]);
+
+  protected switchProject(): void {
+    void this.jump.open('project');
+  }
 
   constructor() {
     const navigations = this.router.events

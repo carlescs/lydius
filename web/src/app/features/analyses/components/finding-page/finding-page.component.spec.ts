@@ -120,7 +120,7 @@ describe('FindingPageComponent', () => {
     expect(links).toEqual([
       '/projects',
       '/projects/p1',
-      '/projects/p1?branch=feature%2Fx',
+      '/projects/p1/analyses?branch=feature%2Fx',
       '/projects/p1/analyses/a2',
     ]);
   });
@@ -184,6 +184,9 @@ describe('FindingPageComponent', () => {
       place: placed(1, 2, null, 8),
     });
 
+    const crumbs = [...element.querySelectorAll('.breadcrumb a')].map((a) => a.textContent?.trim());
+    expect(crumbs).toEqual(['Projects', 'alpha', 'Issues']);
+    expect(element.querySelector('dd a[href^="/projects/p1/analyses/"]')).not.toBeNull();
     const [back, next] = element.querySelectorAll('[data-testid="finding-nav"] a');
     expect(back.textContent).toContain('All issues');
     expect(back.getAttribute('href')).toBe(

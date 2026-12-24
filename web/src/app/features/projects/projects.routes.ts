@@ -7,6 +7,7 @@ import { IssuesPageComponent } from './components/issues-page/issues-page.compon
 import { ManageProjectsPageComponent } from './components/manage-projects-page/manage-projects-page.component';
 import { MergeRequestPageComponent } from './components/merge-request-page/merge-request-page.component';
 import { MergeRequestsPageComponent } from './components/merge-requests-page/merge-requests-page.component';
+import { ProjectAnalysesPageComponent } from './components/project-analyses-page/project-analyses-page.component';
 import { ProjectListPageComponent } from './components/project-list-page/project-list-page.component';
 import { ProjectPageComponent } from './components/project-page/project-page.component';
 import { projectMenu, projectSettingsMenu } from './project-menus';
@@ -49,6 +50,13 @@ export const PROJECTS_ROUTES: Routes = [
     component: ArchitecturePageComponent,
     data: { [SIDEBAR_MENU]: projectMenu },
     title: 'Architecture · Lydius',
+  },
+  {
+    path: ':projectId/analyses',
+    pathMatch: 'full',
+    component: ProjectAnalysesPageComponent,
+    data: { [SIDEBAR_MENU]: projectMenu },
+    title: 'Analyses · Lydius',
   },
   {
     // An analysis and its findings stay inside the project, with its menu (ADR 0059).

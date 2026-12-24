@@ -1,4 +1,3 @@
-import { ScrollingModule } from '@angular/cdk/scrolling';
 import { DOCUMENT } from '@angular/common';
 import {
   booleanAttribute,
@@ -8,25 +7,22 @@ import {
   inject,
   input,
   LOCALE_ID,
-  numberAttribute,
+  signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { SegmentedBarComponent } from '../../../../components/charts/segmented-bar/segmented-bar.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
 import { ColumnChartComponent } from '../../../../components/charts/column-chart/column-chart.component';
 import { LineChartComponent } from '../../../../components/charts/line-chart/line-chart.component';
-import { GateBadgeComponent } from '../../../../components/gate-badge/gate-badge.component';
 import { GateVerdictComponent } from '../../../../components/gate-verdict/gate-verdict.component';
 import { IssueTypePanelsComponent } from '../../../../components/issue-type-panels/issue-type-panels.component';
-import { InfiniteScrollFooterComponent } from '../../../../components/virtual-scroll/infinite-scroll-footer.component';
-import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
-import { createInfiniteList } from '../../../../components/virtual-scroll/infinite-list';
-import { AnalysisSummary, hasBlockingIssues, SEVERITIES } from '../../../../models/analysis.model';
+import { hasBlockingIssues, SEVERITIES } from '../../../../models/analysis.model';
 import { BarPart, SEVERITY_SERIES, severityParts } from '../../../../models/chart.model';
 import { coverageLinePoints, trendColumns } from '../../../../models/trend-charts';
 import { CoveragePercentPipe } from '../../../../pipes/coverage-percent.pipe';
 import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
+import { AnalysisHistoryComponent } from '../analysis-history/analysis-history.component';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
@@ -35,10 +31,13 @@ import { AuthService } from '../../../../services/auth.service';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
 
+/** Analyses listed here; the project's Analyses page has them all. */
+const RECENT_ANALYSES = 5;
+
 /**
- * `/projects/:projectId?branch=<name>&allBranches=true&page=<n>`: the analyses tab of a project,
- * with the latest analysis of a branch, its issues and coverage over the latest analyses and the
- * branch's history.
+ * `/projects/:projectId?branch=<name>&allBranches=true`: how a project is doing, on one of its branches
+ * (ADR 0084): the latest analysis, its issues by severity, issues and coverage over time and the most
+ * recent analyses.
  */
 @Component({
   selector: 'app-project-page',
@@ -48,19 +47,15 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
     LoadErrorComponent,
     ProjectLoadErrorComponent,
     RouterLink,
-    ScrollingModule,
     ColumnChartComponent,
     LineChartComponent,
     IconComponent,
     SegmentedBarComponent,
-    GateBadgeComponent,
     GateVerdictComponent,
     IssueTypePanelsComponent,
-    InfiniteScrollFooterComponent,
-    InfiniteVirtualScrollDirective,
     ShortShaPipe,
-    CoveragePercentPipe,
     ProjectHeaderComponent,
+    AnalysisHistoryComponent,
   ],
   templateUrl: './project-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,9 +75,6 @@ export class ProjectPageComponent {
   readonly branch = input<string | undefined>();
   /** Query parameter: show branches outside the project's active day window. */
   readonly allBranches = input(false, { transform: booleanAttribute });
-  /** Query parameter: history page, from 1. */
-  readonly page = input(1, { transform: (v: unknown) => Math.max(1, numberAttribute(v, 1)) });
-
   protected readonly project = this.service.project(this.projectId, {
     branch: this.branch,
     includeAllBranches: this.allBranches,
@@ -102,18 +94,13 @@ export class ProjectPageComponent {
    */
   protected readonly hasBlocking = hasBlockingIssues;
 
-  protected readonly trackByAnalysisId = (_: number, a: AnalysisSummary) => a.id;
-
-  protected readonly history = createInfiniteList(
-    (page) =>
-      this.service.branchHistory(
-        computed(() => this.selectedBranch()?.id),
-        page,
-      ),
-    {
-      enabled: computed(() => !!this.selectedBranch()?.id),
-      resetKey: computed(() => this.selectedBranch()?.id ?? ''),
-    },
+  private readonly firstPage = signal(1);
+  protected readonly recent = this.service.branchHistory(
+    computed(() => this.selectedBranch()?.id),
+    this.firstPage,
+  );
+  protected readonly recentAnalyses = computed(() =>
+    this.recent.hasValue() ? this.recent.value().items.slice(0, RECENT_ANALYSES) : [],
   );
 
   protected readonly trend = this.service.branchTrend(computed(() => this.selectedBranch()?.id));
@@ -178,13 +165,6 @@ export class ProjectPageComponent {
   protected toggleAllBranches(includeAll: boolean): void {
     void this.router.navigate([], {
       queryParams: { allBranches: includeAll ? true : null },
-      queryParamsHandling: 'merge',
-    });
-  }
-
-  protected goToPage(page: number): void {
-    void this.router.navigate([], {
-      queryParams: { page: page > 1 ? page : null },
       queryParamsHandling: 'merge',
     });
   }

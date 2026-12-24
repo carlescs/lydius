@@ -16,9 +16,11 @@
       <ng-container pageBreadcrumb>
         <a routerLink="/projects">Projects</a> /
         <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
-        <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
-          a.branchName
-        }}</a>
+        <a
+          [routerLink]="['/projects', d.projectId, 'analyses']"
+          [queryParams]="{ branch: a.branchName }"
+          >{{ a.branchName }}</a
+        >
         /
         <a
           [routerLink]="['/projects', d.projectId, 'analyses', a.id]"

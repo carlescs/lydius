@@ -11,6 +11,16 @@ const EXACT_ACTIVE: IsActiveMatchOptions = {
 
 const SUBSET_ACTIVE: IsActiveMatchOptions = { ...EXACT_ACTIVE, paths: 'subset' };
 
+/**
+ * The page of another project that corresponds to `route`'s: its section (`:projectId/issues`), not what is
+ * within it, as an analysis or a merge request belongs to one project.
+ */
+function sectionOf(route: ActivatedRouteSnapshot): string[] {
+  const path = route.routeConfig?.path?.split('/') ?? [];
+  const id = path.indexOf(':projectId');
+  return path.slice(id + 1, id + 2);
+}
+
 /** The scope of a project's menu; `ProjectHeaderComponent` names it with the project's name. */
 export function projectMenuScope(router: Router, projectId: string): string {
   return router.createUrlTree(['/projects', projectId]).toString();
@@ -41,19 +51,30 @@ export const projectMenu: SidebarMenuFactory = (route: ActivatedRouteSnapshot): 
   const id = route.paramMap.get('projectId')!;
   const branch = route.queryParamMap.get('branch');
   const branchParams = { branch };
+  const analyses = `/projects/${encodeURIComponent(id)}/analyses`;
+  // A finding opened from the project's issues is under the analyses, but the user is still in the issues.
+  const fromIssues = route.queryParamMap.get('from') === 'issues';
   return {
     scope: projectMenuScope(inject(Router), id),
     title: 'Project',
     awaitsTitle: true,
     icon: 'folder',
+    project: { id, linkFor: (other) => ['/projects', other, ...sectionOf(route)] },
     items: [
       {
-        label: 'Analyses',
-        icon: 'clock',
+        label: 'Overview',
+        icon: 'home',
         link: ['/projects', id],
         queryParams: branchParams,
         activeOptions: EXACT_ACTIVE,
-        alsoActiveUnder: `/projects/${encodeURIComponent(id)}/analyses`,
+      },
+      {
+        label: 'Analyses',
+        icon: 'clock',
+        link: ['/projects', id, 'analyses'],
+        queryParams: branchParams,
+        activeOptions: EXACT_ACTIVE,
+        alsoActiveUnder: fromIssues ? undefined : analyses,
       },
       {
         label: 'Issues',
@@ -61,6 +82,7 @@ export const projectMenu: SidebarMenuFactory = (route: ActivatedRouteSnapshot): 
         link: ['/projects', id, 'issues'],
         queryParams: branchParams,
         activeOptions: EXACT_ACTIVE,
+        alsoActiveUnder: fromIssues ? analyses : undefined,
       },
       {
         label: 'Merge requests',
@@ -98,6 +120,7 @@ export const projectSettingsMenu: SidebarMenuFactory = (
     title: 'Project',
     awaitsTitle: true,
     icon: 'folder',
+    project: { id, linkFor: (other) => ['/settings/projects', other, ...sectionOf(route)] },
     items: [
       { label: 'General', icon: 'settings', link: base, activeOptions: EXACT_ACTIVE },
       { label: 'Rules', icon: 'shield', link: [...base, 'rules'], activeOptions: EXACT_ACTIVE },
