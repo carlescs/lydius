@@ -163,13 +163,13 @@ public readonly record struct IssueCounts(
     }
 
     /// <summary>
-    /// Counts again, and evaluates the gate again, for every analysis of the project that reports
-    /// <paramref name="fingerprint"/>, after its issues were dismissed or reopened. Saves nothing; the caller does.
+    /// Counts again, and evaluates the gate again, for every analysis of the project that reports one of the
+    /// <paramref name="fingerprints"/>, after their issues were dismissed or reopened. Saves nothing; the caller does.
     /// </summary>
-    public static async Task RecountAsync(LydiusDbContext db, Guid projectId, string fingerprint, CancellationToken ct)
+    public static async Task RecountAsync(LydiusDbContext db, Guid projectId, IReadOnlyCollection<string> fingerprints, CancellationToken ct)
     {
         var analyses = await db.Analyses
-            .Where(a => a.Branch!.ProjectId == projectId && a.Findings.Any(f => f.Fingerprint == fingerprint))
+            .Where(a => a.Branch!.ProjectId == projectId && a.Findings.Any(f => fingerprints.Contains(f.Fingerprint)))
             .ToListAsync(ct);
         if (analyses.Count == 0)
         {

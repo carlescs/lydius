@@ -29,7 +29,7 @@ describe('GateVerdictComponent', () => {
     );
     const link = one.querySelector('[data-testid="blocking-link"]')!;
     expect(link.textContent).toContain('Show the blocking issue');
-    expect(link.getAttribute('href')).toBe('/projects/p1/analyses/a1?blocking=true');
+    expect(link.getAttribute('href')).toBe('/projects/p1/analyses/a1?tab=blocking');
 
     TestBed.resetTestingModule();
     const several = render(

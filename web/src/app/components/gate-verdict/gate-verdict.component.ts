@@ -28,8 +28,8 @@ export class GateVerdictComponent {
   readonly analysis = input.required<AnalysisSummary>();
   /** The analysis page's route, for the link to its blocking issues. */
   readonly analysisLink = input.required<readonly unknown[]>();
-  /** The query string of the blocking issues' list; the analysis page's own `blocking` view when missing. */
-  readonly blockingParams = input<Params>({ blocking: true });
+  /** The query string of the blocking issues' list; the analysis page's blocking tab when missing. */
+  readonly blockingParams = input<Params>({ tab: 'blocking' });
   readonly framed = input(false);
 
   protected readonly passed = computed(() => this.analysis().gate === 'Passed');

@@ -89,6 +89,9 @@ internal static class DashboardEndpoints
 
         api.MapGet("/analyses/{id:guid}/findings/{findingId:long}", GetFindingAsync);
 
+        // Its place in a filtered list, and the findings before and after it (ADR 0083).
+        api.MapGet("/analyses/{id:guid}/findings/{findingId:long}/neighbours", GetNeighboursAsync);
+
         api.MapGet("/analyses/{id:guid}/dependencies", ListDependenciesAsync);
 
         // The analysis's code coverage: totals, files and lines (ADR 0051).
@@ -589,29 +592,17 @@ internal static class DashboardEndpoints
         return new CategoryTotals(code, codeSmells, hotspots, advisories);
     }
 
-    /// <summary>The findings a list shows: the blocking ones, or the counted and dismissed ones the filter asks for.</summary>
-    private static IQueryable<FindingRecord> Listed(
-        FindingFilter filter, IQueryable<FindingRecord> counted, IQueryable<FindingRecord> dismissed, Guid analysisId, IReadOnlyList<GateFailure> failures) =>
-        filter.Blocking == true
-            ? Blocking(counted, analysisId, failures)
-            : filter.Dismissed switch
-            {
-                true => dismissed,
-                false => counted,
-                null => counted.Concat(dismissed),
-            };
+    /// <summary>A findings list before paging: what it lists, and the findings its facets count.</summary>
+    private sealed record FindingList(
+        IQueryable<FindingRecord> Query, IQueryable<FindingRecord> Counted, IQueryable<FindingRecord> Dismissed, Guid BranchId);
 
-    private static async Task<IResult> ListFindingsAsync(
-        Guid id,
-        [AsParameters] FindingFilter filter,
-        LydiusDbContext db,
-        IRuleRegistry rules,
-        CancellationToken ct)
+    /// <summary>The findings of an analysis that <paramref name="filter"/> lists; null when there is no such analysis.</summary>
+    private static async Task<FindingList?> FindingListAsync(Guid id, FindingFilter filter, LydiusDbContext db, CancellationToken ct)
     {
         var analysis = await db.Analyses.Where(a => a.Id == id).Select(a => new { a.BranchId, a.GateFailures }).SingleOrDefaultAsync(ct);
         if (analysis is null)
         {
-            return Results.NotFound();
+            return null;
         }
 
         var branchId = analysis.BranchId;
@@ -626,8 +617,20 @@ internal static class DashboardEndpoints
         counted = counted.Matching(new FindingCriteria(Kinds: filter.Kind, Hotspot: filter.Hotspot, CodeSmell: filter.CodeSmell));
         dismissed = dismissed.Matching(new FindingCriteria(Kinds: filter.Kind, Hotspot: filter.Hotspot, CodeSmell: filter.CodeSmell));
 
-        // Blocking issues (ADR 0070): those the failed gate conditions counted. Dismissed ones never count.
-        var listed = Listed(filter, counted, dismissed, id, analysis.GateFailures);
+        // Blocking issues (ADR 0070): those the failed gate conditions counted. They are a list of their own, so its
+        // facets count only them; dismissed ones never count.
+        if (filter.Blocking == true)
+        {
+            counted = Blocking(counted, id, analysis.GateFailures);
+            dismissed = dismissed.Where(_ => false);
+        }
+
+        var listed = filter.Dismissed switch
+        {
+            true => dismissed,
+            false => counted,
+            null => counted.Concat(dismissed),
+        };
 
         // A finding of an earlier analysis is not new on the branch now.
         var query = listed
@@ -635,6 +638,63 @@ internal static class DashboardEndpoints
             .Where(f => filter.NewOnly != true || f.AnalysisId == id)
             // "Existing" is what the panels count besides the new ones: everything that was in the baseline.
             .Where(f => filter.ExistingOnly != true || !f.IsNew);
+        return new FindingList(query, counted, dismissed, branchId);
+    }
+
+    private static IResult UnknownGroupBy() =>
+        Results.BadRequest($"groupBy must be auto or one of {string.Join(", ", FindingGrouping.Kinds)}.");
+
+    /// <summary>
+    /// Where a finding is in a list of its analysis, and the findings before and after it, in the order the list shows
+    /// them: group by group when it is grouped (ADR 0083). All empty when the list does not have the finding.
+    /// </summary>
+    private static async Task<IResult> GetNeighboursAsync(
+        Guid id,
+        long findingId,
+        [AsParameters] FindingFilter filter,
+        LydiusDbContext db,
+        IRuleRegistry rules,
+        CancellationToken ct)
+    {
+        if (await FindingListAsync(id, filter, db, ct) is not { } list)
+        {
+            return Results.NotFound();
+        }
+
+        var groupedBy = await FindingGrouping.ChooseAsync(list.Query, filter.GroupBy, false, ct);
+        if (groupedBy is null)
+        {
+            return UnknownGroupBy();
+        }
+
+        var rows = await list.Query
+            .Sorted(filter.Sort)
+            .Select(f => new FindingGrouping.Place(f.Id, f.AnalysisId, f.RuleId, f.Kind, f.FilePath, f.Severity))
+            .ToListAsync(ct);
+        if (groupedBy != FindingGrouping.None)
+        {
+            var groups = await FindingGrouping.SummariesAsync(list.Query, id, groupedBy, rules, ct);
+            rows = FindingGrouping.InGroupOrder(rows, groups, groupedBy, rules);
+        }
+
+        var index = rows.FindIndex(r => r.Id == findingId);
+        FindingNeighbour? At(int i) => index >= 0 && i >= 0 && i < rows.Count ? new(rows[i].Id, rows[i].AnalysisId) : null;
+        return Results.Ok(new FindingNeighbours(index < 0 ? null : index + 1, rows.Count, At(index - 1), At(index + 1)));
+    }
+
+    private static async Task<IResult> ListFindingsAsync(
+        Guid id,
+        [AsParameters] FindingFilter filter,
+        LydiusDbContext db,
+        IRuleRegistry rules,
+        CancellationToken ct)
+    {
+        if (await FindingListAsync(id, filter, db, ct) is not { } list)
+        {
+            return Results.NotFound();
+        }
+
+        var (query, counted, dismissed, branchId) = list;
         var (pageNumber, size) = Paging(filter.Page, filter.PageSize);
 
         // Grouped lists (ADR 0058): the groups over the whole result, then the findings of the group that is opened.
@@ -642,7 +702,7 @@ internal static class DashboardEndpoints
         var groupedBy = await FindingGrouping.ChooseAsync(query, filter.GroupBy, filter.Group is not null, ct);
         if (groupedBy is null)
         {
-            return Results.BadRequest($"groupBy must be auto or one of {string.Join(", ", FindingGrouping.Kinds)}.");
+            return UnknownGroupBy();
         }
 
         if (groupedBy != FindingGrouping.None)

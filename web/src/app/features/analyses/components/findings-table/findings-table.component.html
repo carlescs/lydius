@@ -1,4 +1,21 @@
-<ng-template #findingLink let-f let-index="index" let-content="content">
+<ng-template #tick let-findings let-label="label">
+  @if (selection.stateOf(findings); as state) {
+    <!-- The label makes the target larger than the box. -->
+    <label class="-m-2 flex cursor-pointer p-2">
+      <input
+        #box
+        type="checkbox"
+        class="mt-0.5 size-4 cursor-pointer accent-primary"
+        [checked]="state === 'all'"
+        [indeterminate]="state === 'some'"
+        [attr.aria-label]="label"
+        (change)="selection.set(findings, box.checked)"
+      />
+    </label>
+  }
+</ng-template>
+
+<ng-template #findingLink let-f let-content="content">
   <!-- Links to the finding's page, or for a fixed finding to the fix. -->
   <a
     class="no-underline decoration-primary underline-offset-2 hover:underline"
@@ -8,7 +25,9 @@
         ? ['/projects', projectId(), 'analyses', fixedIn(), 'fixed', f.id]
         : ['/projects', projectId(), 'analyses', f.analysisId ?? analysisId(), 'findings', f.id]
     "
-    [queryParams]="fixedIn() ? null : itemParams(index)"
+    [queryParams]="fixedIn() ? null : listParams()"
+    [attr.data-finding]="f.id"
+    (click)="leaveFor(f, $event)"
     [attr.aria-label]="content === 'location' ? f.message + ', ' + location(f) : null"
   >
     @if (content === 'location') {
@@ -55,7 +74,7 @@
     />
     <ng-container
       [ngTemplateOutlet]="findingLink"
-      [ngTemplateOutletContext]="{ $implicit: row.finding, index: row.index, content: 'location' }"
+      [ngTemplateOutletContext]="{ $implicit: row.finding, content: 'location' }"
     />
   </div>
   @if (row.finding.dismissal?.comment; as comment) {
@@ -68,6 +87,17 @@
   @if (row.kind === 'repeat') {
     <!-- One issue in several places (ADR 0072): the message once, its places folded under it. -->
     <tr>
+      @if (selectable()) {
+        <td class="w-px pr-0">
+          <ng-container
+            [ngTemplateOutlet]="tick"
+            [ngTemplateOutletContext]="{
+              $implicit: row.findings,
+              label: 'Select every loaded location of ' + f.message,
+            }"
+          />
+        </td>
+      }
       <td><app-severity-badge [severity]="f.severity" /></td>
       <td class="min-w-48">
         <button
@@ -114,6 +144,17 @@
     <!-- A place of a repeated issue: the location is the link, the message is in the header above. Its badges and
          dismissal comment go with the location, in the Location column (under the message on phones). -->
     <tr class="bg-surface-muted/40">
+      @if (selectable()) {
+        <td class="w-px pr-0">
+          <ng-container
+            [ngTemplateOutlet]="tick"
+            [ngTemplateOutletContext]="{
+              $implicit: [f],
+              label: 'Select ' + f.message + ', ' + location(f),
+            }"
+          />
+        </td>
+      }
       <td></td>
       <td class="min-w-48">
         <div class="pl-6 md:hidden">
@@ -126,6 +167,17 @@
     </tr>
   } @else {
     <tr>
+      @if (selectable()) {
+        <td class="w-px pr-0">
+          <ng-container
+            [ngTemplateOutlet]="tick"
+            [ngTemplateOutletContext]="{
+              $implicit: [f],
+              label: 'Select ' + f.message + ', ' + location(f),
+            }"
+          />
+        </td>
+      }
       <td><app-severity-badge [severity]="f.severity" /></td>
       <td class="min-w-48">
         <div class="break-words">
@@ -133,7 +185,7 @@
           <!-- The message is the link, in the text colour: a list of blue paragraphs is hard to scan. -->
           <ng-container
             [ngTemplateOutlet]="findingLink"
-            [ngTemplateOutletContext]="{ $implicit: f, index: row.index, content: 'message' }"
+            [ngTemplateOutletContext]="{ $implicit: f, content: 'message' }"
           />
         </div>
         @if (f.dismissal?.comment; as comment) {
@@ -182,6 +234,21 @@
 <ng-template #headerRow>
   <thead>
     <tr>
+      @if (selectable()) {
+        <th scope="col" class="w-px pr-0">
+          @if (groups()) {
+            <span class="sr-only">Select</span>
+          } @else {
+            <ng-container
+              [ngTemplateOutlet]="tick"
+              [ngTemplateOutletContext]="{
+                $implicit: findings(),
+                label: 'Select every loaded finding',
+              }"
+            />
+          }
+        </th>
+      }
       <th scope="col" class="w-px" [attr.aria-sort]="sortable() ? ariaSort('severity') : null">
         @if (sortable()) {
           <button
@@ -244,6 +311,8 @@
           [open]="isOpen(g.key)"
           [limit]="limitFor(g.key)"
           [rowTemplate]="rowTemplate"
+          [tickTemplate]="selectable() ? tick : null"
+          [columns]="columns()"
           [isRepeatOpen]="isRepeatOpen"
           (toggled)="toggle(g.key)"
           (limitChange)="setLimit(g.key, $event)"
@@ -284,4 +353,32 @@
     (loadMore)="loadMore.emit()"
     (retry)="retryLoadMore.emit()"
   />
+}
+
+@if (selection.count(); as count) {
+  <!-- Stays in view while the list scrolls. -->
+  <div
+    class="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-2.5 shadow-lg"
+    role="region"
+    aria-label="Selected findings"
+    data-testid="selection-bar"
+  >
+    <p class="text-sm tabular-nums" role="status">
+      {{ count }} selected
+      @if (count > maxSelected) {
+        <span class="text-danger">({{ maxSelected }} at most)</span>
+      }
+    </p>
+    <div class="flex gap-2">
+      <button type="button" class="btn" (click)="selection.clear()">Clear</button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="count > maxSelected"
+        (click)="dismissSelected()"
+      >
+        Dismiss…
+      </button>
+    </div>
+  </div>
 }

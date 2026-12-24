@@ -120,7 +120,7 @@ describe('MergeRequestPageComponent', () => {
     expect(verdict?.textContent).toContain('Gate failed');
     expect(verdict?.textContent).toContain('Latest run');
     expect(element.querySelector('[data-testid="blocking-link"]')?.getAttribute('href')).toBe(
-      '/projects/p1/analyses/a2?blocking=true',
+      '/projects/p1/analyses/a2?tab=blocking',
     );
 
     // The other counts open the whole list, not the blocking issues the failed analysis opens on.
@@ -129,12 +129,12 @@ describe('MergeRequestPageComponent', () => {
       a.getAttribute('href'),
     );
     expect(codeLinks).toEqual([
-      '/projects/p1/analyses/a2?tab=findings&blocking=false',
-      '/projects/p1/analyses/a2?tab=findings&blocking=false',
-      '/projects/p1/analyses/a2?tab=findings&newOnly=true&blocking=false',
-      '/projects/p1/analyses/a2?tab=findings&existingOnly=true&blocking=false',
+      '/projects/p1/analyses/a2?tab=findings',
+      '/projects/p1/analyses/a2?tab=findings',
+      '/projects/p1/analyses/a2?tab=findings&newOnly=true',
+      '/projects/p1/analyses/a2?tab=findings&existingOnly=true',
       '/projects/p1/analyses/a2?tab=fixed&category=code',
-      '/projects/p1/analyses/a2?tab=findings&dismissed=only&blocking=false',
+      '/projects/p1/analyses/a2?tab=findings&dismissed=only',
     ]);
   });
 
@@ -162,7 +162,7 @@ describe('MergeRequestPageComponent', () => {
       a.textContent?.includes('Existing'),
     );
     expect(advExisting?.getAttribute('href')).toBe(
-      '/projects/p1/analyses/a2?tab=advisories&existingOnly=true&blocking=false',
+      '/projects/p1/analyses/a2?tab=advisories&existingOnly=true',
     );
     const codePanel = element.querySelector('[data-testid="panel-code"]')!;
     const dismissed = [...codePanel.querySelectorAll<HTMLAnchorElement>('a')].find((a) =>
@@ -170,7 +170,7 @@ describe('MergeRequestPageComponent', () => {
     );
     expect(dismissed?.textContent).toContain('4');
     expect(dismissed?.getAttribute('href')).toBe(
-      '/projects/p1/analyses/a2?tab=findings&dismissed=only&blocking=false',
+      '/projects/p1/analyses/a2?tab=findings&dismissed=only',
     );
 
     const counts = element.querySelector('[data-testid="merge-request-counts"]')?.textContent;

@@ -1,5 +1,22 @@
+<!-- A group's findings can be ticked together once they are loaded. -->
+@let tick = open() && items().length > 0 ? tickTemplate() : null;
 <tr>
-  <th scope="colgroup" colspan="3" class="bg-surface-muted p-0 font-normal">
+  @if (tick) {
+    <td class="w-px bg-surface-muted pr-0">
+      <ng-container
+        [ngTemplateOutlet]="tick"
+        [ngTemplateOutletContext]="{
+          $implicit: items(),
+          label: 'Select the ' + items().length + ' loaded findings of ' + group().label,
+        }"
+      />
+    </td>
+  }
+  <th
+    scope="colgroup"
+    [attr.colspan]="columns() - (tick ? 1 : 0)"
+    class="bg-surface-muted p-0 font-normal"
+  >
     <button
       type="button"
       class="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm tracking-normal text-fg normal-case"
@@ -31,17 +48,17 @@
   }
   @if (rows.error()) {
     <tr>
-      <td colspan="3" class="text-danger">
+      <td [attr.colspan]="columns()" class="text-danger">
         <span role="alert">Could not load these findings.</span>
       </td>
     </tr>
   } @else if (rows.isLoading() && items().length === 0) {
     <tr>
-      <td colspan="3" class="text-fg-muted">Loading…</td>
+      <td [attr.colspan]="columns()" class="text-fg-muted">Loading…</td>
     </tr>
   } @else if (canShowMore()) {
     <tr #moreRow>
-      <td colspan="3">
+      <td [attr.colspan]="columns()">
         <button
           type="button"
           class="cursor-pointer text-[0.8125rem] text-primary hover:underline"
@@ -53,7 +70,7 @@
     </tr>
   } @else if (group().count > maximum) {
     <tr>
-      <td colspan="3" class="text-[0.8125rem] text-fg-muted">
+      <td [attr.colspan]="columns()" class="text-[0.8125rem] text-fg-muted">
         Showing the first {{ maximum }} of {{ group().count }}. Narrow the filters to see the rest.
       </td>
     </tr>

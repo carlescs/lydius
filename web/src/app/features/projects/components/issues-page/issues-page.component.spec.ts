@@ -139,8 +139,12 @@ describe('IssuesPageComponent', () => {
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('tbody a'),
     ].map((a) => a.getAttribute('href'));
     expect(links).toEqual([
-      '/projects/p1/analyses/a2/findings/7',
-      '/projects/p1/analyses/a1/findings/9',
+      expect.stringMatching(
+        /^\/projects\/p1\/analyses\/a2\/findings\/7\?from=issues&.*tab=findings/,
+      ),
+      expect.stringMatching(
+        /^\/projects\/p1\/analyses\/a1\/findings\/9\?from=issues&.*tab=findings/,
+      ),
     ]);
   });
 

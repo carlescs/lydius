@@ -83,7 +83,6 @@ export class FindingsFiltersComponent {
   protected readonly activeFilters = computed<readonly ActiveFilter[]>(() => {
     const f = this.filter();
     const chips: ActiveFilter[] = [];
-    if (f.blocking) chips.push({ key: 'blocking', label: 'Failing the gate' });
     if (f.q) chips.push({ key: 'q', label: `“${f.q}”` });
     if (f.severity) chips.push({ key: 'severity', label: f.severity });
     if (f.ruleId) chips.push({ key: 'ruleId', label: f.ruleId });
@@ -148,8 +147,6 @@ export class FindingsFiltersComponent {
         return this.setNewOnly(false);
       case 'existingOnly':
         return this.filterChange.emit({ existingOnly: false });
-      case 'blocking':
-        return this.filterChange.emit({ blocking: false });
       default:
         return this.setDismissed('');
     }
@@ -163,7 +160,6 @@ export class FindingsFiltersComponent {
       newOnly: false,
       existingOnly: false,
       dismissed: undefined,
-      blocking: false,
     });
   }
 }

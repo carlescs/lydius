@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -6,7 +6,8 @@ import { clickDialogButton, hasOpenDialog, openDialog } from '../../../../testin
 import { analysisSummary } from '../../../../testing/fixtures';
 import { FakeEditor, provideFakeMonaco } from '../../../../testing/monaco';
 import { RuleDefinition } from '../../../rules/models/rule.model';
-import { FindingDetail, FindingItem, FindingsPage } from '../../models/finding.model';
+import { FindingDetail, FindingNeighbours } from '../../models/finding.model';
+import { LiveUpdatesService } from '../../../../services/live-updates.service';
 import { FindingPageComponent } from './finding-page.component';
 import { toastMessages } from '../../../../testing/toasts';
 
@@ -52,27 +53,29 @@ describe('FindingPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  function listPage(items: readonly FindingItem[], page = 1, total = items.length): FindingsPage {
-    return {
-      items,
-      total,
-      page,
-      pageSize: 50,
-      facets: { severities: [], rules: [], newCount: 0, total, dismissedCount: 0 },
-    };
-  }
+  /** The finding's place in its list, with the ids of the findings around it. */
+  const placed = (
+    position: number | null,
+    total: number,
+    previous: number | null = null,
+    next: number | null = null,
+  ): FindingNeighbours => ({
+    position,
+    total,
+    previous: previous ? { id: previous, analysisId: 'a2' } : null,
+    next: next ? { id: next, analysisId: 'a2' } : null,
+  });
+  const isNeighbours = (r: HttpRequest<unknown>) => r.url.endsWith('/neighbours');
 
-  /** Renders the page: the finding, the rules (none known by default) and the list it is on (only it). */
+  /** Renders the page: the finding, the rules (none known by default) and its place in the list (alone). */
   let fixture: ComponentFixture<FindingPageComponent>;
 
   async function render(
     body: FindingDetail | null = detail,
     options: {
       readonly rules?: readonly RuleDefinition[];
-      readonly list?: FindingsPage;
+      readonly place?: FindingNeighbours;
       readonly query?: Record<string, string>;
-      /** Neighbouring list pages the page asks for when the finding is at an edge of its own. */
-      readonly neighbours?: readonly FindingsPage[];
     } = {},
   ) {
     fixture = TestBed.createComponent(FindingPageComponent);
@@ -88,21 +91,7 @@ describe('FindingPageComponent', () => {
     if (body) {
       request.flush(body);
       await settle();
-      http
-        .expectOne((r) => r.url === '/api/analyses/a2/findings')
-        .flush(options.list ?? listPage([body.finding]));
-      if (options.neighbours?.length) {
-        await settle();
-        for (const neighbour of options.neighbours) {
-          http
-            .expectOne(
-              (r) =>
-                r.url === '/api/analyses/a2/findings' &&
-                r.params.get('page') === String(neighbour.page),
-            )
-            .flush(neighbour);
-        }
-      }
+      http.expectOne(isNeighbours).flush(options.place ?? placed(1, 1));
     } else {
       request.flush('', { status: 500, statusText: 'Error' });
     }
@@ -162,18 +151,17 @@ describe('FindingPageComponent', () => {
   });
 
   it('links to the list it was opened from and to the findings around it', async () => {
-    const item = (id: number): FindingItem => ({ ...detail.finding, id });
     const element = await render(detail, {
-      query: { severity: 'High', page: '2' },
-      list: listPage([item(6), item(7), item(8)], 2, 103),
+      query: { severity: 'High', groupBy: 'file' },
+      place: placed(52, 103, 6, 8),
     });
 
     const nav = element.querySelector('[data-testid="finding-nav"]')!;
     const hrefs = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
-      '/projects/p1/analyses/a2?tab=findings&severity=High&page=2',
-      '/projects/p1/analyses/a2/findings/6?tab=findings&severity=High&page=2',
-      '/projects/p1/analyses/a2/findings/8?tab=findings&severity=High&page=2',
+      '/projects/p1/analyses/a2?tab=findings&severity=High&groupBy=file',
+      '/projects/p1/analyses/a2/findings/6?tab=findings&severity=High&groupBy=file',
+      '/projects/p1/analyses/a2/findings/8?tab=findings&severity=High&groupBy=file',
     ]);
     expect(nav.textContent).toContain('52 of 103');
 
@@ -181,22 +169,50 @@ describe('FindingPageComponent', () => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
     expect(navigate).toHaveBeenLastCalledWith(
       ['/projects', 'p1', 'analyses', 'a2', 'findings', 8],
-      {
-        queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
-      },
+      { queryParams: expect.objectContaining({ severity: 'High' }) },
     );
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
     expect(navigate).toHaveBeenLastCalledWith(
       ['/projects', 'p1', 'analyses', 'a2', 'findings', 6],
-      {
-        queryParams: expect.objectContaining({ severity: 'High', page: 2 }),
-      },
+      { queryParams: expect.objectContaining({ severity: 'High' }) },
     );
   });
 
+  it("links back to the project's issues when it was opened there", async () => {
+    const element = await render(detail, {
+      query: { from: 'issues', branch: 'feature/x', tab: 'code-smells' },
+      place: placed(1, 2, null, 8),
+    });
+
+    const [back, next] = element.querySelectorAll('[data-testid="finding-nav"] a');
+    expect(back.textContent).toContain('All issues');
+    expect(back.getAttribute('href')).toBe(
+      '/projects/p1/issues?branch=feature%2Fx&category=code-smells',
+    );
+    expect(next.getAttribute('href')).toBe(
+      '/projects/p1/analyses/a2/findings/8?from=issues&branch=feature%2Fx&tab=code-smells',
+    );
+  });
+
+  it('asks for its place among the blocking issues of every kind', async () => {
+    fixture = TestBed.createComponent(FindingPageComponent);
+    fixture.componentRef.setInput('analysisId', 'a2');
+    fixture.componentRef.setInput('findingId', '7');
+    fixture.componentRef.setInput('tab', 'blocking');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/rules').flush([]);
+    http.expectOne('/api/analyses/a2/findings/7').flush(detail);
+    await settle();
+
+    const { params } = http.expectOne(isNeighbours).request;
+    expect(params.get('blocking')).toBe('true');
+    expect(params.has('kind')).toBe(false);
+    expect(params.has('page')).toBe(false);
+  });
+
   it('moves focus to the heading of the finding that j opens', async () => {
-    const item = (id: number): FindingItem => ({ ...detail.finding, id });
-    const element = await render(detail, { list: listPage([item(7), item(8)]) });
+    const element = await render(detail, { place: placed(1, 2, null, 8) });
     document.body.appendChild(element);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
@@ -208,29 +224,12 @@ describe('FindingPageComponent', () => {
       .expectOne('/api/analyses/a2/findings/8')
       .flush({ ...detail, finding: { ...detail.finding, id: 8 } });
     await settle();
-    http
-      .expectOne((r) => r.url === '/api/analyses/a2/findings')
-      .flush(listPage([item(7), item(8)]));
+    http.expectOne(isNeighbours).flush(placed(2, 2, 7));
     await settle();
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(element.querySelector('h1'));
     element.remove();
-  });
-
-  it('finds the next finding on the next page of the list', async () => {
-    const item = (id: number): FindingItem => ({ ...detail.finding, id });
-    const items = [...Array.from({ length: 49 }, (_, i) => item(100 + i)), item(7)];
-    const element = await render(detail, {
-      list: listPage(items, 1, 51),
-      neighbours: [listPage([item(9)], 2, 51)],
-    });
-
-    const next = element.querySelector<HTMLAnchorElement>('a[aria-label="Next finding"]');
-    expect(next?.getAttribute('href')).toBe(
-      '/projects/p1/analyses/a2/findings/9?tab=findings&page=2',
-    );
-    expect(element.textContent).toContain('50 of 51');
   });
 
   it('shows the affected code with the finding lines highlighted', async () => {
@@ -446,7 +445,7 @@ describe('FindingPageComponent', () => {
     TestBed.tick();
     http.expectOne('/api/analyses/a2/findings/7').flush(detail);
     await settle();
-    http.expectOne((r) => r.url === '/api/analyses/a2/findings').flush(listPage([detail.finding]));
+    http.expectOne(isNeighbours).flush(placed(1, 1));
     await settle();
     expect(element.querySelector('h1')?.textContent).toContain('csharp/sql-injection');
   });
@@ -481,6 +480,42 @@ describe('FindingPageComponent', () => {
     expect(banner?.textContent).toContain('Only used in tests.');
     expect(button(element, 'Dismiss')).toBeUndefined();
     expect(toastMessages()).toContain('Finding dismissed.');
+  });
+
+  it('goes on to the next finding after dismissing, though the list no longer has this one', async () => {
+    const element = await render(detail, { place: placed(3, 9, 6, 8) });
+    document.body.appendChild(element);
+
+    button(element, 'Dismiss')!.click();
+    (await openDialog()).querySelector('form')!.dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/analyses/a2/findings/7/dismissal')
+      .flush({ reason: 'FalsePositive', comment: null, by: 'ana', at: '2026-12-04T10:00:00Z' });
+    await settle();
+    // Another dashboard, or this one, reloads the list without the finding.
+    TestBed.inject(LiveUpdatesService).refresh();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    TestBed.tick();
+    http.match('/api/analyses/a2/findings/7').forEach((r) =>
+      r.flush({
+        ...detail,
+        finding: {
+          ...detail.finding,
+          dismissal: { reason: 'FalsePositive', comment: null, by: 'ana', at: '2026-12-04' },
+        },
+      }),
+    );
+    http.match(isNeighbours).forEach((r) => r.flush(placed(null, 8)));
+    http.match('/api/rules').forEach((r) => r.flush([]));
+    await settle();
+    fixture.detectChanges();
+
+    const next = element.querySelector<HTMLAnchorElement>('[data-testid="dismissal"] a')!;
+    expect(next.textContent).toContain('Next finding');
+    expect(next.getAttribute('href')).toBe('/projects/p1/analyses/a2/findings/8?tab=findings');
+    expect(element.querySelector('[data-testid="finding-nav"]')?.textContent).toContain('3 of 9');
+    expect(document.activeElement).toBe(next);
+    element.remove();
   });
 
   it('keeps the dismiss dialog open with the API error', async () => {

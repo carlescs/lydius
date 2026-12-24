@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { FindingFilter, FindingGroupSummary, FindingItem } from '../../models/finding.model';
+import { openDialog } from '../../../../testing/dialogs';
 import { FindingsTableComponent } from './findings-table.component';
 
 const finding = (id: number, over: Partial<FindingItem> = {}): FindingItem => ({
@@ -164,6 +165,71 @@ describe('FindingsTableComponent grouping', () => {
         120,
       ),
     );
+  });
+
+  const box = (label: string) =>
+    [...el().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((b) =>
+      b.getAttribute('aria-label')?.startsWith(label),
+    )!;
+
+  it('has no checkboxes unless findings can be dismissed there', async () => {
+    await render(null, [finding(1)]);
+    expect(el().querySelector('input[type="checkbox"]')).toBeNull();
+    expect(el().querySelectorAll('thead th')).toHaveLength(3);
+  });
+
+  it('dismisses the ticked findings together, leaving dismissed ones out', async () => {
+    const dismissal = { reason: 'WontFix' as const, comment: null, by: 'ana', at: '2026-12-04' };
+    await render(null, [finding(1), finding(2, { dismissal }), finding(3)]);
+    fixture.componentRef.setInput('selectable', true);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.dismissed.subscribe(emitted);
+
+    expect(box('Select Message 2')).toBeUndefined();
+    box('Select Message 1').click();
+    fixture.detectChanges();
+    expect(el().querySelector('[data-testid="selection-bar"]')?.textContent).toContain(
+      '1 selected',
+    );
+    expect(box('Select every loaded finding').indeterminate).toBe(true);
+    box('Select every loaded finding').click();
+    fixture.detectChanges();
+    const bar = el().querySelector('[data-testid="selection-bar"]')!;
+    expect(bar.textContent).toContain('2 selected');
+
+    bar.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    const dialog = await openDialog();
+    expect(dialog.textContent).toContain('Dismiss 2 findings?');
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    const request = http.expectOne('/api/analyses/a1/findings/dismissals');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      reason: 'FalsePositive',
+      comment: null,
+      findingIds: [1, 3],
+    });
+    request.flush({ ...dismissal, reason: 'FalsePositive' });
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledOnce();
+    expect(el().querySelector('[data-testid="selection-bar"]')).toBeNull();
+  });
+
+  it('forgets the ticks when the list changes, but not when more of it loads', async () => {
+    await render(null, [finding(1)]);
+    fixture.componentRef.setInput('selectable', true);
+    fixture.detectChanges();
+    box('Select Message 1').click();
+
+    fixture.componentRef.setInput('filter', { ...filter, page: 2 });
+    fixture.detectChanges();
+    expect(el().querySelector('[data-testid="selection-bar"]')).not.toBeNull();
+    fixture.componentRef.setInput('filter', { ...filter, severity: 'High' });
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(el().querySelector('[data-testid="selection-bar"]')).toBeNull();
   });
 });
 

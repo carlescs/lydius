@@ -38,6 +38,8 @@ export interface InfiniteList<T, R extends PagedResult<T>> {
   loadMore(): void;
   /** Retries the failed page request. */
   retry(): void;
+  /** Loads the list again from its first page, once items were taken out of it. */
+  reload(): void;
 }
 
 /**
@@ -139,6 +141,10 @@ export function createInfiniteList<R extends PagedResult<unknown>, K>(
     },
     retry() {
       resource.reload();
+    },
+    reload() {
+      if (page() > 1) page.set(1);
+      else resource.reload();
     },
   };
 }

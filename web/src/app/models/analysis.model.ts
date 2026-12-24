@@ -96,27 +96,6 @@ export const blockingCount = (a: AnalysisSummary): number | null =>
 export const hasBlockingIssues = (a: AnalysisSummary): boolean =>
   a.gate === 'Failed' && (a.gateFailures?.length ?? 0) > 0;
 
-/** Where the blocking issues are listed: the advisories, hotspots or code smells tab when only that category failed (ADR 0057). */
-export const blockingTab = (
-  a: AnalysisSummary,
-): 'findings' | 'code-smells' | 'hotspots' | 'advisories' => {
-  if (a.gateFailures?.length) {
-    if (a.gateFailures.every((f) => f.category === 'Advisories')) return 'advisories';
-    if (a.gateFailures.every((f) => f.category === 'Hotspots')) return 'hotspots';
-    if (a.gateFailures.every((f) => f.category === 'CodeSmells')) return 'code-smells';
-  }
-  return 'findings';
-};
-
-/**
- * Whether the blocking issues can be in several categories (ADR 0057): a failed condition counts all of them, or
- * the conditions count different ones. No single tab's category filter may then narrow the blocking list.
- */
-export const blockingSpansCategories = (a: AnalysisSummary): boolean => {
-  const categories = new Set((a.gateFailures ?? []).map((f) => f.category));
-  return categories.has('All') || categories.size > 1;
-};
-
 /** Aggregate coupling and cohesion metrics of an analysis. */
 export interface ArchitectureMetricsSummary {
   readonly moduleCount: number;

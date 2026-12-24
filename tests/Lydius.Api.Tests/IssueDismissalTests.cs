@@ -61,6 +61,78 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
     }
 
     [Fact]
+    public async Task Several_findings_are_dismissed_at_once_or_not_at_all()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        var third = Finding("csharp/weak-hash", Severity.High, "src/Third.cs");
+        await UploadAsync(token, "main", "a1a1a1a");
+        var analysis = await UploadAsync(token, "feature/x", "b2b2b2b", WeakHash, SqlInjection, third);
+        var other = await UploadAsync(token, "main", "c3c3c3c", WeakHash);
+        var (_, user) = await server.CreateSignedInUserAsync(isAdmin: false);
+        var sql = await FindingIdAsync(user, analysis.AnalysisId, SqlInjection.RuleId);
+        var thirdId = await FindingIdAsync(user, analysis.AnalysisId, third.RuleId);
+        var elsewhere = await FindingIdAsync(user, other.AnalysisId, WeakHash.RuleId);
+        var url = $"/api/analyses/{analysis.AnalysisId}/findings/dismissals";
+
+        // A finding of another analysis, no findings, too many or no reason: nothing changes.
+        Assert.Equal(HttpStatusCode.NotFound, (await user.PutAsJsonAsync(url, new { findingIds = new[] { sql, elsewhere }, reason = "WontFix" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync(url, new { findingIds = Array.Empty<long>(), reason = "WontFix" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync(url, new { findingIds = Enumerable.Range(1, 501), reason = "WontFix" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync(url, new { findingIds = new[] { sql } }, Ct)).StatusCode);
+        using var anonymous = server.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PutAsJsonAsync(url, new { findingIds = new[] { sql }, reason = "WontFix" }, Ct)).StatusCode);
+        var before = await user.GetFromJsonAsync<FindingsPage>($"/api/analyses/{analysis.AnalysisId}/findings", Ct);
+        Assert.Equal(0, before!.Facets.DismissedCount);
+
+        var response = await user.PutAsJsonAsync(url, new { findingIds = new[] { sql, thirdId, sql }, reason = "WontFix", comment = "Legacy." }, Ct);
+        var dismissal = await response.Content.ReadFromJsonAsync<IssueDismissal>(Ct);
+        var after = await user.GetFromJsonAsync<FindingsPage>($"/api/analyses/{analysis.AnalysisId}/findings?dismissed=true", Ct);
+        var detail = await user.GetFromJsonAsync<AnalysisDetail>($"/api/analyses/{analysis.AnalysisId}", Ct);
+
+        Assert.Equal((DismissalReason.WontFix, "Legacy."), (dismissal!.Reason, dismissal.Comment));
+        Assert.Equal([sql, thirdId], after!.Items.Select(f => f.Id).Order());
+        Assert.All(after.Items, f => Assert.Equal(dismissal, f.Dismissal));
+        // The gate that the two high issues failed passes now.
+        Assert.Equal(GateStatus.Failed, analysis.Gate);
+        Assert.Equal((GateStatus.Passed, 2), (detail!.Analysis.Gate, detail.Analysis.DismissedIssues));
+    }
+
+    [Fact]
+    public async Task A_finding_knows_its_neighbours_in_the_order_of_the_list()
+    {
+        var (_, token) = await server.CreateProjectAsync();
+        // By severity: a (critical), b, c, d. By file: x has b and d, y has a and c; y comes first, with the critical one.
+        var a = Finding("rule/a", Severity.Critical, "src/y.cs");
+        var b = Finding("rule/b", Severity.High, "src/x.cs");
+        var c = Finding("rule/c", Severity.Medium, "src/y.cs");
+        var d = Finding("rule/d", Severity.Low, "src/x.cs");
+        var analysis = await UploadAsync(token, "main", "a1a1a1a", a, b, c, d);
+        using var admin = server.CreateClient(LydiusTestServer.AdminKey);
+        var ids = (await admin.GetFromJsonAsync<FindingsPage>($"/api/analyses/{analysis.AnalysisId}/findings", Ct))!.Items.ToDictionary(f => f.RuleId, f => f.Id);
+
+        async Task<FindingNeighbours> OfAsync(string rule, string query) =>
+            (await admin.GetFromJsonAsync<FindingNeighbours>($"/api/analyses/{analysis.AnalysisId}/findings/{ids[rule]}/neighbours?{query}", Ct))!;
+
+        var flat = await OfAsync(b.RuleId, "");
+        var first = await OfAsync(a.RuleId, "");
+        var byFile = await OfAsync(b.RuleId, "groupBy=file");
+        var filtered = await OfAsync(d.RuleId, "severity=Low&severity=Medium");
+        var missing = await OfAsync(d.RuleId, "severity=High");
+        await admin.PutAsJsonAsync(DismissalUrl(analysis.AnalysisId, ids[b.RuleId]), new { reason = "WontFix" }, Ct);
+        var dismissed = await OfAsync(b.RuleId, "dismissed=false");
+
+        Assert.Equal((2, 4, ids[a.RuleId], ids[c.RuleId]), (flat.Position, flat.Total, flat.Previous!.Id, flat.Next!.Id));
+        Assert.Null(first.Previous);
+        Assert.Equal((3, 4, ids[c.RuleId], ids[d.RuleId]), (byFile.Position, byFile.Total, byFile.Previous!.Id, byFile.Next!.Id));
+        Assert.Equal((2, 2, ids[c.RuleId]), (filtered.Position, filtered.Total, filtered.Previous!.Id));
+        Assert.Null(filtered.Next);
+        Assert.Equal(new FindingNeighbours(null, 1, null, null), missing);
+        Assert.Equal(new FindingNeighbours(null, 3, null, null), dismissed);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(new Uri($"/api/analyses/{Guid.NewGuid()}/findings/1/neighbours", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(new Uri($"/api/analyses/{analysis.AnalysisId}/findings/1/neighbours?groupBy=nope", UriKind.Relative), Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_dismissed_issue_does_not_fail_the_gate_and_stays_dismissed_where_it_is_merged()
     {
         var (_, token) = await server.CreateProjectAsync();

@@ -18,6 +18,7 @@ import {
   FindingDetail,
   FindingFilter,
   FindingItem,
+  FindingNeighbours,
   FindingScope,
   FindingsPage,
   FixedFindingDetail,
@@ -158,6 +159,29 @@ export class AnalysesService {
     );
   }
 
+  /** Where a finding is in a list of the analysis, and the findings before and after it (ADR 0083). */
+  neighbours(
+    analysisId: Signal<string | undefined>,
+    findingId: Signal<string>,
+    filter: Signal<FindingFilter>,
+    scope: Signal<FindingScope>,
+  ) {
+    return this.live.keepFresh(
+      httpResource<FindingNeighbours>(() => {
+        const analysis = analysisId();
+        if (!analysis) return undefined;
+        const { page: _, pageSize: __, ...params } = findingParams(filter());
+        if (scope() === 'branch') params['scope'] = 'Branch';
+        return {
+          url: this.api.url(
+            `/analyses/${encodeURIComponent(analysis)}/findings/${encodeURIComponent(findingId())}/neighbours`,
+          ),
+          params,
+        };
+      }),
+    );
+  }
+
   /** A finding of the baseline that the analysis fixed, with the code before and after the fix. */
   fixedFinding(analysisId: Signal<string | undefined>, findingId: Signal<string | undefined>) {
     return this.live.keepFresh(
@@ -259,18 +283,21 @@ export class AnalysesService {
     );
   }
 
-  /** Dismisses the finding's issue on its branch; resolves to the dismissal. */
+  /** Dismisses the issues of findings of the analysis, all or none; resolves to their dismissal. */
   dismiss(
     analysisId: string,
-    findingId: number,
+    findingIds: readonly number[],
     reason: DismissalReason,
     comment: string,
   ): Promise<IssueDismissal> {
+    const dismissal = { reason, comment: comment.trim() || null };
     return firstValueFrom(
-      this.api.put<IssueDismissal>(this.dismissalPath(analysisId, findingId), {
-        reason,
-        comment: comment.trim() || null,
-      }),
+      findingIds.length === 1
+        ? this.api.put<IssueDismissal>(this.dismissalPath(analysisId, findingIds[0]), dismissal)
+        : this.api.put<IssueDismissal>(
+            `/analyses/${encodeURIComponent(analysisId)}/findings/dismissals`,
+            { ...dismissal, findingIds },
+          ),
     );
   }
 

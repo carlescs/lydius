@@ -25,11 +25,16 @@ describe('findingRows', () => {
     expect(rows[1]).toMatchObject({ openKey: '|k', open: false, finding: items[1] });
   });
 
-  it("lists an open repeat's findings under it, with their index in the list", () => {
+  it("lists an open repeat's findings under it", () => {
     const rows = findingRows(items, (key) => key === 'g|k', 'g');
 
-    expect(
-      rows.map((r) => (r.kind === 'finding' ? [r.finding.id, r.index, r.nested] : 'header')),
-    ).toEqual([[1, 0, false], 'header', [2, 1, true], [3, 2, true], [4, 3, false]]);
+    expect(rows.map((r) => (r.kind === 'finding' ? [r.finding.id, r.nested] : 'header'))).toEqual([
+      [1, false],
+      'header',
+      [2, true],
+      [3, true],
+      [4, false],
+    ]);
+    expect(rows[1]).toMatchObject({ findings: [items[1], items[2]] });
   });
 });

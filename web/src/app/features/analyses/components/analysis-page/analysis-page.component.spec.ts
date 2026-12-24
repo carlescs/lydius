@@ -310,7 +310,6 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: 'show',
-        blocking: null,
         page: null,
       },
     });
@@ -327,7 +326,6 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
-        blocking: null,
         page: null,
       },
     });
@@ -400,7 +398,6 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
-        blocking: null,
         page: null,
       },
     });
@@ -415,7 +412,6 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
-        blocking: null,
         page: null,
       },
     });
@@ -444,7 +440,6 @@ describe('AnalysisPageComponent', () => {
         order: null,
         groupBy: null,
         dismissed: null,
-        blocking: null,
         page: null,
       },
     });
@@ -674,7 +669,7 @@ describe('AnalysisPageComponent', () => {
     expect(element.querySelector('app-pager')).toBeNull();
   });
 
-  it('loads more findings via infinite scroll and links each with its page', async () => {
+  it('loads more findings via infinite scroll and links each', async () => {
     const fixture = TestBed.createComponent(AnalysisPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
     fixture.componentRef.setInput('analysisId', 'a2');
@@ -715,7 +710,7 @@ describe('AnalysisPageComponent', () => {
     ].map((a) => a.getAttribute('href'));
     expect(links).toEqual([
       '/projects/p1/analyses/a2/findings/1',
-      '/projects/p1/analyses/a2/findings/2?page=2',
+      '/projects/p1/analyses/a2/findings/2',
     ]);
   });
   it('narrows the fixed issues to the category its panel counts', async () => {
@@ -789,16 +784,30 @@ describe('AnalysisPageComponent', () => {
       expect(verdict.textContent).toContain('Gate failed');
       const link = verdict.querySelector('[data-testid="blocking-link"]')!;
       expect(link.textContent).toContain('Show the 14 blocking issues');
-      expect(link.getAttribute('href')).toBe('/?blocking=true');
+      expect(link.getAttribute('href')).toBe('/?tab=blocking');
 
-      // Turning them off sticks, rather than falling back to the default.
-      element
-        .querySelector<HTMLButtonElement>('[aria-label="Remove filter: Failing the gate"]')!
-        .click();
+      // They have a tab of their own; the others count and list every issue of their kind.
+      const links = [...element.querySelectorAll('nav[aria-label="Analysis"] a')];
+      expect(links[0].textContent).toMatch(/Blocking\s*14/);
+      expect(links[0].getAttribute('aria-current')).toBe('page');
+      expect(links[1].getAttribute('href')).toBe('/?tab=findings');
+
+      // A filter keeps the tab, as it would no longer be the default.
+      const severity = element.querySelector<HTMLSelectElement>('app-findings-filters select')!;
+      severity.value = 'Critical';
+      severity.dispatchEvent(new Event('change'));
       fixture.detectChanges();
       expect(navigate).toHaveBeenCalledWith([], {
-        queryParams: expect.objectContaining({ blocking: false, page: null }),
+        queryParams: expect.objectContaining({ tab: 'blocking', severity: 'Critical' }),
       });
+    });
+
+    it('reads older links to the blocking issues', async () => {
+      const { request, element } = await renderFailed({ blocking: 'true', tab: 'findings' });
+      expect(request.request.params.get('blocking')).toBe('true');
+      expect(
+        element.querySelector('nav[aria-label="Analysis"] [aria-current="page"]')?.textContent,
+      ).toContain('Blocking');
     });
 
     it('lists everything when another filter is set, or blocking is off', async () => {
@@ -809,7 +818,9 @@ describe('AnalysisPageComponent', () => {
     it('lists everything when the blocking issues are turned off', async () => {
       const { request, element } = await renderFailed({ blocking: 'false' });
       expect(request.request.params.has('blocking')).toBe(false);
-      expect(element.textContent).not.toContain('Failing the gate');
+      expect(
+        element.querySelector('nav[aria-label="Analysis"] [aria-current="page"]')?.textContent,
+      ).toContain('Findings');
     });
   });
 

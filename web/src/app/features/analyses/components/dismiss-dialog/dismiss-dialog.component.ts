@@ -2,19 +2,19 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from '../../../../services/api.service';
-import { DismissalReason, FindingItem, IssueDismissal } from '../../models/finding.model';
+import { DismissalReason, IssueDismissal } from '../../models/finding.model';
 import { AnalysesService } from '../../services/analyses.service';
 
-/** What the dialog needs: the finding and the analysis it was opened from. */
+/** What the dialog needs: the findings to dismiss, all of the analysis given. */
 export interface DismissDialogData {
   readonly analysisId: string;
-  readonly finding: FindingItem;
+  readonly findingIds: readonly number[];
 }
 
 export const MAX_DISMISSAL_COMMENT_LENGTH = 1000;
 
 /**
- * Dismisses a finding's issue as a false positive or won't fix, with an optional comment.
+ * Dismisses the issues of one or more findings as a false positive or won't fix, with an optional comment.
  * Closes with the dismissal once saved; errors stay in the dialog.
  */
 @Component({
@@ -29,6 +29,7 @@ export class DismissDialogComponent {
   protected readonly ref = inject<DialogRef<IssueDismissal>>(DialogRef);
   protected readonly data = inject<DismissDialogData>(DIALOG_DATA);
 
+  protected readonly count = this.data.findingIds.length;
   protected readonly maxCommentLength = MAX_DISMISSAL_COMMENT_LENGTH;
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -47,10 +48,17 @@ export class DismissDialogComponent {
     try {
       const { reason, comment } = this.form.getRawValue();
       this.ref.close(
-        await this.analyses.dismiss(this.data.analysisId, this.data.finding.id, reason, comment),
+        await this.analyses.dismiss(this.data.analysisId, this.data.findingIds, reason, comment),
       );
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'The finding could not be dismissed.'));
+      this.error.set(
+        apiErrorMessage(
+          error,
+          this.count === 1
+            ? 'The finding could not be dismissed.'
+            : 'The findings could not be dismissed.',
+        ),
+      );
     } finally {
       this.submitting.set(false);
     }

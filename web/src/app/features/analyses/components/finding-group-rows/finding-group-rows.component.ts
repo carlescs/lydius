@@ -52,6 +52,9 @@ export class FindingGroupRowsComponent {
   readonly limit = input(GROUP_ROWS_STEP);
   /** The table's row template, given a `FindingRow` as `$implicit`. */
   readonly rowTemplate = input.required<TemplateRef<unknown>>();
+  /** The table's checkbox template, given findings as `$implicit` and a `label`; null without checkboxes. */
+  readonly tickTemplate = input<TemplateRef<unknown> | null>(null);
+  readonly columns = input(3);
   /** Whether a repeated issue of the table is open (ADR 0072). */
   readonly isRepeatOpen = input<(openKey: string) => boolean>(() => false);
   readonly toggled = output<void>();

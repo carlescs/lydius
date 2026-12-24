@@ -291,6 +291,13 @@ public sealed record FindingGroup(string Key, string Label, int Count, Severity 
 /// <param name="Groups">Set when the list is grouped (<c>groupBy=</c>) and no group is opened: the groups over the whole filtered list, and no items.</param>
 public sealed record FindingsPage(IReadOnlyList<FindingItem> Items, int Total, int Page, int PageSize, FindingFacets Facets, IReadOnlyList<FindingGroup>? Groups = null, string? GroupedBy = null);
 
+/// <summary>A finding next to another in a list, and the analysis it belongs to.</summary>
+public sealed record FindingNeighbour(long Id, Guid AnalysisId);
+
+/// <summary>A finding's place in a filtered list (ADR 0083).</summary>
+/// <param name="Position">Its place, from 1; null when the list does not have it.</param>
+public sealed record FindingNeighbours(int? Position, int Total, FindingNeighbour? Previous, FindingNeighbour? Next);
+
 /// <summary>An advisory affecting a dependency: one SCA finding of the same analysis.</summary>
 public sealed record DependencyAdvisory(string Id, Severity Severity, long FindingId);
 

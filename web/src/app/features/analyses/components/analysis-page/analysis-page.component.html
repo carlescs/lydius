@@ -76,11 +76,7 @@
           ><b [class]="a.codeNewIssues > 0 ? 'text-danger' : 'text-fg'">{{ a.codeNewIssues }}</b>
           <span class="text-fg-muted"> new</span></a
         >
-        <a
-          [routerLink]="[]"
-          [queryParams]="
-            tabParams('findings', { existingOnly: true, blocking: blockingParams() ? false : null })
-          "
+        <a [routerLink]="[]" [queryParams]="tabParams('findings', { existingOnly: true })"
           ><b class="text-fg">{{ a.codeExistingIssues }}</b
           ><span class="text-fg-muted"> existing</span></a
         >
@@ -91,7 +87,7 @@
           >
         }
         @if ((a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0) > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('code-smells', wholeList())"
+          <a [routerLink]="[]" [queryParams]="tabParams('code-smells')"
             ><b class="text-fg">{{
               (a.codeSmellNewIssues ?? 0) + (a.codeSmellExistingIssues ?? 0)
             }}</b
@@ -99,13 +95,13 @@
           >
         }
         @if ((a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('hotspots', wholeList())"
+          <a [routerLink]="[]" [queryParams]="tabParams('hotspots')"
             ><b class="text-fg">{{ (a.hotspotNewIssues ?? 0) + (a.hotspotExistingIssues ?? 0) }}</b
             ><span class="text-fg-muted"> hotspots</span></a
           >
         }
         @if (a.advisoryNewIssues + a.advisoryExistingIssues > 0) {
-          <a [routerLink]="[]" [queryParams]="tabParams('advisories', wholeList())"
+          <a [routerLink]="[]" [queryParams]="tabParams('advisories')"
             ><b class="text-fg">{{ a.advisoryNewIssues + a.advisoryExistingIssues }}</b
             ><span class="text-fg-muted"> advisories</span></a
           >
@@ -120,8 +116,7 @@
       <app-issue-type-panels
         class="max-sm:hidden"
         [analysis]="a"
-        [defaultTab]="defaultTab()"
-        [blocking]="blockingParams() ? false : null"
+        [defaultTab]="hasBlocking() ? null : listTab()"
       />
     </div>
 
@@ -129,6 +124,7 @@
       <ul class="tabs">
         @for (link of tabs; track link.id) {
           @if (
+            (link.id !== 'blocking' || hasBlocking() || currentTab() === 'blocking') &&
             (link.id !== 'coverage' || a.coverage || currentTab() === 'coverage') &&
             (link.id !== 'architecture' || a.architectureMetrics || currentTab() === 'architecture')
           ) {
@@ -137,7 +133,7 @@
                 class="tab"
                 [class.tab-active]="link.id === currentTab()"
                 [routerLink]="[]"
-                [queryParams]="tabParams(link.id, link.id === 'fixed' ? {} : wholeList())"
+                [queryParams]="tabParams(link.id)"
                 [attr.aria-current]="link.id === currentTab() ? 'page' : null"
               >
                 {{ link.label }}
@@ -147,6 +143,11 @@
                   }}</span>
                 } @else if (link.id === 'architecture') {
                   <!-- Not a count of problems, so no number. -->
+                } @else if (link.id === 'blocking') {
+                  <!-- Unknown until opened when several conditions failed, as they can count the same issue. -->
+                  @if (blockingCount() !== null) {
+                    <span class="tabular-nums">{{ blockingCount() }}</span>
+                  }
                 } @else {
                   <span class="tabular-nums">{{
                     link.id === 'fixed'
@@ -223,13 +224,15 @@
       @if (result.facets.total === 0) {
         <p class="message">
           {{
-            currentTab() === 'advisories'
-              ? 'No vulnerable dependencies. Nothing to update here.'
-              : currentTab() === 'hotspots'
-                ? 'No security hotspots. Nothing to review here.'
-                : currentTab() === 'code-smells'
-                  ? 'No code smells. Nothing to clean up here.'
-                  : 'No findings. Nothing to fix here.'
+            currentTab() === 'blocking'
+              ? 'Nothing fails the quality gate any more.'
+              : currentTab() === 'advisories'
+                ? 'No vulnerable dependencies. Nothing to update here.'
+                : currentTab() === 'hotspots'
+                  ? 'No security hotspots. Nothing to review here.'
+                  : currentTab() === 'code-smells'
+                    ? 'No code smells. Nothing to clean up here.'
+                    : 'No findings. Nothing to fix here.'
           }}
         </p>
       } @else {
@@ -286,6 +289,8 @@
               [sort]="filter().sort ?? ''"
               (sortChange)="applyFilter({ sort: $event })"
               [listParams]="listParams()"
+              [selectable]="true"
+              (dismissed)="findings.reload()"
               [total]="findings.total()"
               [pageSize]="result.pageSize"
               [hasMore]="findings.hasMore()"
