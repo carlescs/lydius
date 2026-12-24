@@ -14,7 +14,7 @@ export const ANALYSES_ROUTES: Routes = [
       import('./components/finding-page/finding-page.component').then(
         (m) => m.FindingPageComponent,
       ),
-    title: 'Finding · Lydius',
+    title: 'Issue · Lydius',
   },
   {
     path: ':analysisId/fixed/:findingId',

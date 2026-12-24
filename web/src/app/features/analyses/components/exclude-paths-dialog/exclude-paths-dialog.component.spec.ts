@@ -61,7 +61,7 @@ describe('ExcludePathsDialogComponent', () => {
     const labels = [...element.querySelectorAll('label')].map((l) =>
       l.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(labels).toEqual(['vendor/36 findings', 'src/4 findings']);
+    expect(labels).toEqual(['vendor/36 issues', 'src/4 issues']);
     const save = [...element.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Exclude'),
     )!;
@@ -69,7 +69,7 @@ describe('ExcludePathsDialogComponent', () => {
 
     element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     fixture.detectChanges();
-    expect(save.textContent).toContain('Exclude 1 folder (36 findings)');
+    expect(save.textContent).toContain('Exclude 1 folder (36 issues)');
     save.click();
 
     const patch = http.expectOne('/api/admin/projects/p1');

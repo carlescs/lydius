@@ -237,15 +237,15 @@ describe('FindingsTableComponent grouping', () => {
     expect(el().querySelector('[data-testid="selection-bar"]')?.textContent).toContain(
       '1 selected',
     );
-    expect(box('Select every loaded finding').indeterminate).toBe(true);
-    box('Select every loaded finding').click();
+    expect(box('Select every loaded issue').indeterminate).toBe(true);
+    box('Select every loaded issue').click();
     fixture.detectChanges();
     const bar = el().querySelector('[data-testid="selection-bar"]')!;
     expect(bar.textContent).toContain('2 selected');
 
     bar.querySelector<HTMLButtonElement>('.btn-primary')!.click();
     const dialog = await openDialog();
-    expect(dialog.textContent).toContain('Dismiss 2 findings?');
+    expect(dialog.textContent).toContain('Dismiss 2 issues?');
     dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
     const request = http.expectOne('/api/analyses/a1/findings/dismissals');
     expect(request.request.method).toBe('PUT');

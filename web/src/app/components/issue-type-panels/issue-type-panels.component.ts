@@ -19,7 +19,7 @@ interface IssueTypePanel {
 
 /**
  * Four summary panels — one for each finding type (Code issues, Code smells, Security hotspots,
- * Vulnerabilities) — showing total, new, existing, fixed, and dismissed counts.
+ * Advisories) — showing total, new, existing, fixed, and dismissed counts.
  */
 @Component({
   selector: 'app-issue-type-panels',
@@ -80,7 +80,7 @@ export class IssueTypePanelsComponent {
       {
         id: 'advisories',
         category: 'advisories',
-        label: 'Vulnerabilities',
+        label: 'Advisories',
         icon: 'package',
         tab: 'advisories',
         total: a.advisoryNewIssues + a.advisoryExistingIssues,

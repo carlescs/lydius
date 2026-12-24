@@ -89,7 +89,7 @@ describe('FindingsFiltersComponent', () => {
         .querySelector<HTMLButtonElement>(`button[aria-label="Remove filter: ${label}"]`)!
         .click();
 
-    expect(el().textContent).toContain('4 findings');
+    expect(el().textContent).toContain('4 issues');
     remove('“sql”');
     remove('High');
     remove('a/sql');
@@ -117,7 +117,7 @@ describe('FindingsFiltersComponent', () => {
   it('counts the findings that match among the open ones', () => {
     render({ severity: 'Low' });
 
-    expect(el().textContent).toContain('4 of 4 findings');
+    expect(el().textContent).toContain('4 of 4 issues');
   });
 
   it('has no group control without a grouping', () => {

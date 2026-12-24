@@ -240,7 +240,7 @@
               [routerLink]="['/projects', projectId(), 'analyses', analysisId()]"
               [queryParams]="{ tab: 'findings', q: i.node.filePath }"
               [title]="i.node.filePath + ':' + i.node.line"
-              >Findings in {{ i.node.filePath.split('/').pop() }}</a
+              >Issues in {{ i.node.filePath.split('/').pop() }}</a
             >
           }
         </div>

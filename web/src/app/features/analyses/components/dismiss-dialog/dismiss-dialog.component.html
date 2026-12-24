@@ -1,7 +1,7 @@
 <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <div class="flex flex-col gap-2">
     <h2 id="dismiss-dialog-title">
-      {{ count === 1 ? 'Dismiss this finding?' : 'Dismiss ' + count + ' findings?' }}
+      {{ count === 1 ? 'Dismiss this issue?' : 'Dismiss ' + count + ' issues?' }}
     </h2>
     <p class="text-sm text-fg-muted">
       The same code is dismissed in every scan of every branch of this project: it is left out of
@@ -51,7 +51,7 @@
       formControlName="comment"
       rows="3"
       [attr.maxlength]="maxCommentLength"
-      placeholder="Why, for whoever reads this finding later"
+      placeholder="Why, for whoever reads this issue later"
     ></textarea>
     @if (form.controls.comment.invalid) {
       <span class="field-error">At most {{ maxCommentLength }} characters.</span>
@@ -67,7 +67,7 @@
       Cancel
     </button>
     <button type="submit" class="btn btn-primary" [disabled]="submitting()">
-      {{ count === 1 ? 'Dismiss' : 'Dismiss ' + count + ' findings' }}
+      {{ count === 1 ? 'Dismiss' : 'Dismiss ' + count + ' issues' }}
     </button>
   </div>
 </form>

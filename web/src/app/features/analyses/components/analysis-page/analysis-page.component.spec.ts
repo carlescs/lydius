@@ -354,7 +354,7 @@ describe('AnalysisPageComponent', () => {
     ).nativeElement as HTMLElement;
 
     expect(element.querySelector('app-segmented-bar')).toBeNull();
-    expect(element.textContent).toContain('All findings are dismissed.');
+    expect(element.textContent).toContain('All issues are dismissed.');
     const select = [
       ...element.querySelectorAll<HTMLSelectElement>('app-findings-filters select'),
     ].find((s) => s.closest('label')?.textContent?.includes('Dismissed'))!;
@@ -472,7 +472,7 @@ describe('AnalysisPageComponent', () => {
 
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Findings 4',
+      'Code issues 4',
       'Code smells 0',
       'Security hotspots 0',
       'Advisories 0',
@@ -511,7 +511,7 @@ describe('AnalysisPageComponent', () => {
     const element = (await render({ ruleId: 'nope' }, { ...page, items: [], total: 0 }))
       .nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain('No findings match these filters.');
+    expect(element.textContent).toContain('No issues match these filters.');
   });
 
   it('shows coverage in the stats and in its own tab', async () => {
@@ -552,7 +552,7 @@ describe('AnalysisPageComponent', () => {
     expect(stats).toContain('New code60%');
     const tabs = [...element.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
     expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Findings 4',
+      'Code issues 4',
       'Code smells 0',
       'Security hotspots 0',
       'Advisories 0',
@@ -820,7 +820,7 @@ describe('AnalysisPageComponent', () => {
       expect(request.request.params.has('blocking')).toBe(false);
       expect(
         element.querySelector('nav[aria-label="Analysis"] [aria-current="page"]')?.textContent,
-      ).toContain('Findings');
+      ).toContain('Code issues');
     });
   });
 

@@ -19,10 +19,10 @@ class PageComponent {
 describe('pageTitle', () => {
   it('keeps the route title while loading, then names the page', async () => {
     const title = TestBed.inject(Title);
-    title.setTitle('Finding · Lydius');
+    title.setTitle('Issue · Lydius');
     const fixture = TestBed.createComponent(PageComponent);
     await fixture.whenStable();
-    expect(title.getTitle()).toBe('Finding · Lydius');
+    expect(title.getTitle()).toBe('Issue · Lydius');
 
     fixture.componentInstance.name.set('SQL injection');
     await fixture.whenStable();

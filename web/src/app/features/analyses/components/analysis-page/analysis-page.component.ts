@@ -180,7 +180,7 @@ export class AnalysisPageComponent {
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'blocking', label: 'Blocking' },
-    { id: 'findings', label: 'Findings' },
+    { id: 'findings', label: 'Code issues' },
     { id: 'code-smells', label: 'Code smells' },
     { id: 'hotspots', label: 'Security hotspots' },
     { id: 'advisories', label: 'Advisories' },

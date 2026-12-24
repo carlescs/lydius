@@ -79,7 +79,7 @@ public sealed class QualityGateTests(LydiusTestServer server) : IClassFixture<Ly
         // Two new high advisories exceed the advisory limit.
         var twoAdvisories = await UploadAsync(token, "main", "d4d4d4d", HighB, HighC, Finding("H", Severity.High));
         Assert.Equal(GateStatus.Failed, twoAdvisories.Gate);
-        Assert.Equal("2 new critical or high dependency advisories (max 1).", twoAdvisories.GateReason);
+        Assert.Equal("2 new critical or high advisories (max 1).", twoAdvisories.GateReason);
     }
 
     [Fact]

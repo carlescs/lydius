@@ -189,7 +189,7 @@ describe('MergeRequestPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     const advisories = element.querySelector('[data-testid="panel-advisories"]')!;
-    expect(advisories.textContent).toContain('Vulnerabilities');
+    expect(advisories.textContent).toContain('Advisories');
     expect(advisories.textContent).toContain('5');
     expect(advisories.textContent).toContain('2');
     const advExisting = [...advisories.querySelectorAll<HTMLAnchorElement>('a')].find((a) =>

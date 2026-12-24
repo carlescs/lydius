@@ -94,7 +94,7 @@
                   <h3
                     class="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] font-normal text-fg-muted"
                   >
-                    Dependency advisories
+                    Open advisories
                     <span class="font-semibold text-fg tabular-nums">{{ advisories }}</span>
                     @if (latest.advisoryNewIssues > 0) {
                       <span class="font-medium text-danger tabular-nums"
@@ -116,7 +116,7 @@
                 </div>
                 <app-segmented-bar
                   [parts]="advisoryParts"
-                  label="Dependency advisories of the latest analysis by severity"
+                  label="Advisories of the latest analysis by severity"
                   [selectable]="true"
                   (partSelect)="openAdvisorySeverity($event)"
                 />
@@ -138,8 +138,8 @@
               <div class="card min-w-0">
                 <h2>Issues over the latest analyses</h2>
                 <p class="mb-3 text-[0.8125rem] text-fg-muted">
-                  Findings of each of the last {{ points.length }} analyses of {{ current?.name }},
-                  by severity. Select a column to open its analysis.
+                  Issues of each of the last {{ points.length }} analyses of {{ current?.name }}, by
+                  severity. Select a column to open its analysis.
                 </p>
                 <app-column-chart
                   [series]="severitySeries"

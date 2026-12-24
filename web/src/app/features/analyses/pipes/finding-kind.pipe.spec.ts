@@ -6,6 +6,6 @@ describe('FindingKindPipe', () => {
 
     expect(pipe.transform('Sast')).toBe('Code issue');
     expect(pipe.transform('Secret')).toBe('Secret');
-    expect(pipe.transform('Sca')).toBe('Dependency advisory');
+    expect(pipe.transform('Sca')).toBe('Advisory');
   });
 });

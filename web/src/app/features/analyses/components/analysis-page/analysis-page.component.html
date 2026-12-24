@@ -221,7 +221,7 @@
         <app-skeleton shape="table" />
       }
     } @else if (findings.initialError()) {
-      <app-load-error (retry)="findings.retry()">Could not load the findings.</app-load-error>
+      <app-load-error (retry)="findings.retry()">Could not load the issues.</app-load-error>
     } @else if (findings.latest(); as result) {
       @if (result.facets.total === 0) {
         <p class="message">
@@ -234,16 +234,16 @@
                   ? 'No security hotspots. Nothing to review here.'
                   : currentTab() === 'code-smells'
                     ? 'No code smells. Nothing to clean up here.'
-                    : 'No findings. Nothing to fix here.'
+                    : 'No issues. Nothing to fix here.'
           }}
         </p>
       } @else {
         @if (result.facets.severities.length > 0) {
           <div class="max-w-2xl">
-            <h2 class="sr-only">Findings by severity</h2>
+            <h2 class="sr-only">Issues by severity</h2>
             <app-segmented-bar
               [parts]="severityParts()"
-              label="Findings by severity; select one to show only those, again to show all"
+              label="Issues by severity; select one to show only those, again to show all"
               [selectable]="true"
               [selected]="filter().severity"
               (partSelect)="selectSeverity($event)"
@@ -260,7 +260,7 @@
         />
         @if (isAdmin() && filter().dismissed !== 'only') {
           <p class="-mt-2 text-right text-[0.8125rem] text-fg-muted">
-            Findings in vendored or generated code?
+            Issues in vendored or generated code?
             <button
               type="button"
               class="cursor-pointer font-medium text-primary hover:underline"
@@ -274,8 +274,8 @@
           <p class="message">
             {{
               result.facets.total === result.facets.dismissedCount && !isFiltered()
-                ? 'All findings are dismissed.'
-                : 'No findings match these filters.'
+                ? 'All issues are dismissed.'
+                : 'No issues match these filters.'
             }}
           </p>
         } @else {

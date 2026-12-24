@@ -83,7 +83,7 @@ export const QUALITY_GATE_CATEGORIES: readonly {
   { value: 'Code', label: 'Code issues' },
   { value: 'CodeSmells', label: 'Code smells' },
   { value: 'Hotspots', label: 'Security hotspots' },
-  { value: 'Advisories', label: 'Dependency advisories' },
+  { value: 'Advisories', label: 'Advisories' },
   { value: 'All', label: 'All issues' },
 ];
 
@@ -194,7 +194,7 @@ const CATEGORY_NOUNS: Readonly<Record<QualityGateCategory, string>> = {
   Code: 'code issues',
   CodeSmells: 'code smells',
   Hotspots: 'security hotspots',
-  Advisories: 'dependency advisories',
+  Advisories: 'advisories',
 };
 
 export function describeQualityGateCondition(condition: QualityGateCondition): string {

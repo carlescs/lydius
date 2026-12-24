@@ -442,7 +442,7 @@ describe('FindingPageComponent', () => {
 
   it('reports a finding that cannot be loaded, and loads it again on request', async () => {
     const element = await render(null);
-    expect(element.textContent).toContain('Could not load this finding.');
+    expect(element.textContent).toContain('Could not load this issue.');
 
     button(element, 'Try again')!.click();
     TestBed.tick();
@@ -482,7 +482,7 @@ describe('FindingPageComponent', () => {
     expect(banner?.textContent).toContain('by ana');
     expect(banner?.textContent).toContain('Only used in tests.');
     expect(button(element, 'Dismiss')).toBeUndefined();
-    expect(toastMessages()).toContain('Finding dismissed.');
+    expect(toastMessages()).toContain('Issue dismissed.');
   });
 
   it('goes on to the next finding after dismissing, though the list no longer has this one', async () => {
@@ -517,7 +517,7 @@ describe('FindingPageComponent', () => {
     fixture.detectChanges();
 
     const next = element.querySelector<HTMLAnchorElement>('[data-testid="dismissal"] a')!;
-    expect(next.textContent).toContain('Next finding');
+    expect(next.textContent).toContain('Next issue');
     expect(next.getAttribute('href')).toBe('/projects/p1/analyses/a2/findings/8?tab=findings');
     expect(element.querySelector('[data-testid="finding-nav"]')?.textContent).toContain('3 of 9');
     expect(document.activeElement).toBe(next);
