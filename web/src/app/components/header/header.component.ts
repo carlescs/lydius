@@ -13,6 +13,8 @@ import {
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { JumpService } from '../../services/jump.service';
+import { commandKey } from '../../services/keyboard';
 import { LiveUpdatesService } from '../../services/live-updates.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { BrandComponent } from '../brand/brand.component';
@@ -39,8 +41,8 @@ export function initialsOf(name: string): string {
 
 /**
  * The app's top bar for signed-in users: on smaller screens it holds the navigation drawer toggle
- * and brand; on every screen size it right-aligns the user badge, which opens a menu with account
- * settings and sign-out.
+ * and brand; on every screen size it has the search (ADR 0084) and right-aligns the user badge,
+ * which opens a menu with account settings and sign-out.
  */
 @Component({
   selector: 'app-header',
@@ -56,6 +58,10 @@ export class HeaderComponent {
 
   private readonly menuButton = viewChild.required<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly menuTrigger = viewChild<ElementRef<HTMLButtonElement>>('menuTrigger');
+
+  protected readonly jump = inject(JumpService);
+  /** The key that opens the search, as this keyboard names it. */
+  protected readonly searchKey = commandKey() + ' K';
 
   protected readonly user = this.auth.user;
   protected readonly drawerOpen = this.sidebar.drawerOpen;

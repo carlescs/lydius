@@ -1,6 +1,6 @@
 # 0059: Analyses live under their project in the dashboard
 
-Status: accepted
+Status: accepted. Amended by ADR 0084 (Analyses is a page of its own, apart from the project's Overview).
 
 ## Context
 

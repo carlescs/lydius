@@ -18,6 +18,11 @@ describe('project menus', () => {
             data: { [SIDEBAR_MENU]: projectMenu },
           },
           {
+            path: 'projects/:projectId/analyses',
+            data: { [SIDEBAR_MENU]: projectMenu },
+            children: [{ path: ':analysisId/findings/:findingId', component: BlankPage }],
+          },
+          {
             path: 'settings/projects/:projectId/rules',
             component: BlankPage,
             data: { [SIDEBAR_MENU]: projectSettingsMenu },
@@ -37,12 +42,29 @@ describe('project menus', () => {
 
     expect(menu.scope).toBe('/projects/p1');
     expect(menu.items.map((i) => [i.label, i.link, i.queryParams])).toEqual([
-      ['Analyses', ['/projects', 'p1'], { branch: 'feature/x' }],
+      ['Overview', ['/projects', 'p1'], { branch: 'feature/x' }],
+      ['Analyses', ['/projects', 'p1', 'analyses'], { branch: 'feature/x' }],
       ['Issues', ['/projects', 'p1', 'issues'], { branch: 'feature/x' }],
       ['Merge requests', ['/projects', 'p1', 'merge-requests'], null],
       ['Dependencies', ['/projects', 'p1', 'dependencies'], { branch: 'feature/x' }],
       ['Architecture', ['/projects', 'p1', 'architecture'], { branch: 'feature/x' }],
     ]);
+  });
+
+  it('is still in the issues at a finding opened from them', async () => {
+    const at = async (url: string) => {
+      const menu = await menuAt(url);
+      const sidebar = TestBed.inject(SidebarService);
+      return menu.items.filter((i) => sidebar.isActiveUnder(i)).map((i) => i.label);
+    };
+
+    expect(await at('/projects/p1/analyses/a1/findings/7')).toEqual(['Analyses']);
+    expect(await at('/projects/p1/analyses/a1/findings/7?from=issues')).toEqual(['Issues']);
+  });
+
+  it('leads to the same section of another project', async () => {
+    const issues = await menuAt('/projects/p1/issues?branch=feature%2Fx');
+    expect(issues.project!.linkFor('p2')).toEqual(['/projects', 'p2', 'issues']);
   });
 
   it("lists a project's settings sections", async () => {

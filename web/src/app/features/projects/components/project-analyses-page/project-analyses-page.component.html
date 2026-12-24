@@ -1,0 +1,65 @@
+<section class="flex flex-col gap-4">
+  @if (project.error()) {
+    <app-project-load-error [error]="project.error()" (retry)="project.reload()" />
+  } @else if (project.value(); as detail) {
+    <app-project-header
+      section="Analyses"
+      [project]="detail"
+      [selectedBranch]="selectedBranch()"
+      [includeAllBranches]="allBranches()"
+      (branchChange)="selectBranch($event)"
+      (includeAllBranchesChange)="toggleAllBranches($event)"
+    />
+
+    @if (detail.branches.length === 0) {
+      <p class="message">
+        No analyses yet. Run a scan in this repository's CI:
+        <a [routerLink]="['/projects', detail.id]">see how</a>.
+      </p>
+    } @else {
+      <section class="rounded-lg border border-line bg-surface" aria-labelledby="history-heading">
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 pb-2 sm:px-6 sm:pt-5"
+        >
+          <h2 id="history-heading" class="mb-0 break-words">
+            Analyses of {{ selectedBranch()?.name }}
+          </h2>
+          @if (history.latest(); as result) {
+            <span class="sub"
+              >{{ result.total }} {{ result.total === 1 ? 'analysis' : 'analyses' }}</span
+            >
+          }
+        </div>
+        @if (history.initialError()) {
+          <app-load-error (retry)="history.retry()"
+            >Could not load the analysis history.</app-load-error
+          >
+        } @else if (history.latest(); as result) {
+          <div>
+            <app-analysis-history
+              [projectId]="detail.id"
+              [analyses]="history.items()"
+              [hasMore]="history.hasMore()"
+              [loading]="history.isLoadingMore()"
+              (loadMore)="history.loadMore()"
+            />
+            <app-infinite-scroll-footer
+              class="block px-4 pb-4 empty:hidden sm:px-6"
+              [loaded]="history.items().length"
+              [total]="history.total()"
+              [hasMore]="history.hasMore()"
+              [loading]="history.isLoadingMore()"
+              [error]="history.loadMoreError()"
+              (loadMore)="history.loadMore()"
+              (retry)="history.retry()"
+            />
+          </div>
+        } @else {
+          <app-skeleton class="px-4 pb-4 sm:px-6" />
+        }
+      </section>
+    }
+  } @else {
+    <app-skeleton shape="page" />
+  }
+</section>

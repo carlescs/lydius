@@ -1,0 +1,72 @@
+<cdk-virtual-scroll-viewport
+  scrollWindow
+  class="block"
+  [itemSize]="41"
+  [minBufferPx]="400"
+  [maxBufferPx]="800"
+  appInfiniteVirtualScroll
+  [hasMore]="hasMore()"
+  [loading]="loading()"
+  (loadMore)="loadMore.emit()"
+>
+  <table
+    class="table [&_tbody_tr:last-child>td]:border-b-0 [&_tr>*:first-child]:pl-4 sm:[&_tr>*:first-child]:pl-6 [&_tr>*:last-child]:pr-4 sm:[&_tr>*:last-child]:pr-6"
+  >
+    <thead>
+      <tr>
+        <th scope="col">Analyzed</th>
+        <th scope="col" class="hidden sm:table-cell">Commit</th>
+        <th scope="col">Quality gate</th>
+        <th scope="col" class="numeric">New</th>
+        <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
+        <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
+        <th scope="col" class="numeric hidden md:table-cell">Coverage</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *cdkVirtualFor="let a of analyses(); trackBy: trackByAnalysisId">
+        <td>
+          <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
+            a.createdAt | when
+          }}</a>
+        </td>
+        <td class="hidden sm:table-cell">
+          <code>{{ a.commitSha | shortSha }}</code>
+          @if (a.mergeRequestId) {
+            <a
+              class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted no-underline hover:border-primary hover:text-fg hover:no-underline"
+              [routerLink]="['/projects', projectId(), 'merge-requests', a.mergeRequestId]"
+              [title]="
+                (a.mergeRequestTitle ? a.mergeRequestTitle + ' · ' : '') +
+                'Merge request ' +
+                a.mergeRequestId +
+                ' into ' +
+                a.targetBranch
+              "
+              >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</a
+            >
+          }
+        </td>
+        <td>
+          <span class="flex items-center gap-2">
+            <app-gate-badge [status]="a.gate" [reason]="a.gateReason" />
+            <!-- The columns count code issues only, so say what failed the gate. -->
+            @if (a.gate === 'Failed') {
+              <span
+                class="hidden max-w-64 truncate text-[0.8125rem] text-fg-muted lg:inline"
+                [title]="a.gateReason"
+                >{{ a.gateReason }}</span
+              >
+            }
+          </span>
+        </td>
+        <td class="numeric">{{ a.codeNewIssues }}</td>
+        <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
+        <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
+        <td class="numeric hidden md:table-cell">
+          {{ a.coverage?.linePercent | coveragePercent }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</cdk-virtual-scroll-viewport>

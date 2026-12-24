@@ -16,13 +16,21 @@
       <ng-container pageBreadcrumb>
         <a routerLink="/projects">Projects</a> /
         <a [routerLink]="['/projects', d.projectId]">{{ d.projectName }}</a> /
-        <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ branch: a.branchName }">{{
-          a.branchName
-        }}</a>
-        /
-        <a [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
-          ><code>{{ a.commitSha | shortSha }}</code></a
-        >
+        @if (fromIssues()) {
+          <a [routerLink]="list().link" [queryParams]="list().params" [state]="returnState"
+            >Issues</a
+          >
+        } @else {
+          <a
+            [routerLink]="['/projects', d.projectId, 'analyses']"
+            [queryParams]="{ branch: a.branchName }"
+            >{{ a.branchName }}</a
+          >
+          /
+          <a [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
+            ><code>{{ a.commitSha | shortSha }}</code></a
+          >
+        }
       </ng-container>
       <h1
         #heading
@@ -187,6 +195,15 @@
         <dt>Learn more</dt>
         <dd class="[overflow-wrap:anywhere]">
           <a [href]="helpUri" rel="noopener noreferrer" target="_blank">{{ helpUri }}</a>
+        </dd>
+      }
+      @if (fromIssues()) {
+        <dt>Analysis</dt>
+        <dd>
+          <a [routerLink]="['/projects', d.projectId, 'analyses', a.id]"
+            ><code>{{ a.commitSha | shortSha }}</code></a
+          >
+          of {{ a.branchName }}
         </dd>
       }
     </dl>

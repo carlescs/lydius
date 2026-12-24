@@ -6,7 +6,8 @@ import { IconComponent } from './components/icon/icon.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { AppUpdateService } from './services/app-update.service';
 import { DialogService } from './services/dialog.service';
-import { isShortcutKey } from './services/keyboard';
+import { JumpService } from './services/jump.service';
+import { isSearchKey, isShortcutKey } from './services/keyboard';
 import { AuthService } from './services/auth.service';
 import { LiveUpdatesService } from './services/live-updates.service';
 import { SidebarService } from './services/sidebar.service';
@@ -49,10 +50,16 @@ export class AppComponent {
    * would make the router leave the page.
    */
   private readonly dialogs = inject(DialogService);
+  private readonly jump = inject(JumpService);
   private readonly unsaved = inject(UnsavedChangesService);
 
-  /** `?` lists the keyboard shortcuts, once signed in. */
+  /** Once signed in, Ctrl+K searches and `?` lists the keyboard shortcuts. */
   protected onKeydown(event: KeyboardEvent): void {
+    if (this.user() && isSearchKey(event)) {
+      event.preventDefault();
+      void this.jump.open();
+      return;
+    }
     if (event.key !== '?' || !this.user() || !isShortcutKey(event)) return;
     event.preventDefault();
     this.dialogs.showShortcuts();

@@ -189,99 +189,32 @@
         }
       }
 
-      <section class="rounded-lg border border-line bg-surface" aria-labelledby="history-heading">
+      <section
+        class="rounded-lg border border-line bg-surface"
+        aria-labelledby="recent-analyses-heading"
+      >
         <div
           class="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 pb-2 sm:px-6 sm:pt-5"
         >
-          <h2 id="history-heading" class="mb-0 break-words">History of {{ current?.name }}</h2>
-          @if (history.latest(); as result) {
-            <span class="sub"
-              >{{ result.total }} {{ result.total === 1 ? 'analysis' : 'analyses' }}</span
-            >
+          <h2 id="recent-analyses-heading" class="mb-0 break-words">
+            Recent analyses of {{ current?.name }}
+          </h2>
+          @if (recent.hasValue()) {
+            <a
+              class="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium"
+              [routerLink]="['/projects', detail.id, 'analyses']"
+              [queryParams]="{ branch: branchParam() }"
+              >All {{ recent.value().total }} analyses
+              <app-icon name="chevron-right" class="size-4"
+            /></a>
           }
         </div>
-        @if (history.initialError()) {
-          <app-load-error (retry)="history.retry()"
-            >Could not load the analysis history.</app-load-error
+        @if (recent.error()) {
+          <app-load-error (retry)="recent.reload()"
+            >Could not load the latest analyses.</app-load-error
           >
-        } @else if (history.latest(); as result) {
-          <div>
-            <cdk-virtual-scroll-viewport
-              scrollWindow
-              class="block"
-              [itemSize]="41"
-              [minBufferPx]="400"
-              [maxBufferPx]="800"
-              appInfiniteVirtualScroll
-              [hasMore]="history.hasMore()"
-              [loading]="history.isLoadingMore()"
-              (loadMore)="history.loadMore()"
-            >
-              <table
-                class="table [&_tbody_tr:last-child>td]:border-b-0 [&_tr>*:first-child]:pl-4 sm:[&_tr>*:first-child]:pl-6 [&_tr>*:last-child]:pr-4 sm:[&_tr>*:last-child]:pr-6"
-              >
-                <thead>
-                  <tr>
-                    <th scope="col">Analyzed</th>
-                    <th scope="col" class="hidden sm:table-cell">Commit</th>
-                    <th scope="col">Quality gate</th>
-                    <th scope="col" class="numeric">New</th>
-                    <th scope="col" class="numeric hidden sm:table-cell">Existing</th>
-                    <th scope="col" class="numeric hidden sm:table-cell">Fixed</th>
-                    <th scope="col" class="numeric hidden md:table-cell">Coverage</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *cdkVirtualFor="let a of history.items(); trackBy: trackByAnalysisId">
-                    <td>
-                      <a [routerLink]="['/projects', projectId(), 'analyses', a.id]">{{
-                        a.createdAt | when
-                      }}</a>
-                    </td>
-                    <td class="hidden sm:table-cell">
-                      <code>{{ a.commitSha | shortSha }}</code>
-                      @if (a.mergeRequestId) {
-                        <a
-                          class="ml-1 inline-block rounded-full border border-line px-2 text-[0.8125rem] whitespace-nowrap text-fg-muted no-underline hover:border-primary hover:text-fg hover:no-underline"
-                          [routerLink]="[
-                            '/projects',
-                            detail.id,
-                            'merge-requests',
-                            a.mergeRequestId,
-                          ]"
-                          [title]="
-                            (a.mergeRequestTitle ? a.mergeRequestTitle + ' · ' : '') +
-                            'Merge request ' +
-                            a.mergeRequestId +
-                            ' into ' +
-                            a.targetBranch
-                          "
-                          >MR {{ a.mergeRequestId }} → {{ a.targetBranch }}</a
-                        >
-                      }
-                    </td>
-                    <td><app-gate-badge [status]="a.gate" [reason]="a.gateReason" /></td>
-                    <td class="numeric">{{ a.codeNewIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.codeExistingIssues }}</td>
-                    <td class="numeric hidden sm:table-cell">{{ a.fixedIssues }}</td>
-                    <td class="numeric hidden md:table-cell">
-                      {{ a.coverage?.linePercent | coveragePercent }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </cdk-virtual-scroll-viewport>
-            <app-infinite-scroll-footer
-              class="block px-4 pb-4 empty:hidden sm:px-6"
-              [loaded]="history.items().length"
-              [total]="history.total()"
-              [hasMore]="history.hasMore()"
-              [loading]="history.isLoadingMore()"
-              [error]="history.loadMoreError()"
-              (loadMore)="history.loadMore()"
-              (retry)="history.retry()"
-            />
-          </div>
+        } @else if (recent.hasValue()) {
+          <app-analysis-history [projectId]="detail.id" [analyses]="recentAnalyses()" />
         } @else {
           <app-skeleton class="px-4 pb-4 sm:px-6" />
         }

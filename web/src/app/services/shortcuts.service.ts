@@ -1,3 +1,4 @@
+import { commandKey } from './keyboard';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 
 /** A keyboard shortcut, as the shortcuts dialog lists it. */
@@ -8,6 +9,7 @@ export interface Shortcut {
 
 /** Shortcuts that work on every page. */
 const GLOBAL_SHORTCUTS: readonly Shortcut[] = [
+  { keys: [commandKey(), 'K'], action: 'Search, or jump to a project or page' },
   { keys: ['?'], action: 'Show these shortcuts' },
   { keys: ['Esc'], action: 'Close a dialog or the full-screen view' },
 ];

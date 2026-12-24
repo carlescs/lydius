@@ -102,6 +102,21 @@ describe('AppComponent', () => {
     element.remove();
   });
 
+  it('opens the search with Ctrl+K, also from a field', async () => {
+    await loadSession(http, currentUser());
+    await render(true);
+    const field = document.body.appendChild(document.createElement('input'));
+
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(document.querySelector('.cdk-dialog-container [role="combobox"]')).not.toBeNull();
+    });
+    http.expectOne('/api/projects').flush([]);
+    TestBed.inject(Dialog).closeAll();
+    field.remove();
+  });
+
   it('lists the keyboard shortcuts on ?', async () => {
     await loadSession(http, currentUser());
     await render(true);
