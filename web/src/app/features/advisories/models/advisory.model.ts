@@ -1,4 +1,22 @@
 import { PagedResult, Severity } from '../../../models/analysis.model';
+import { AffectedProject } from '../../home/models/overview.model';
+
+/** Which advisories the list shows: those open on a project's main branch, or every synced one (ADR 0085). */
+export type AdvisoryScope = 'projects' | 'all';
+
+export const ADVISORY_SCOPES: readonly { readonly scope: AdvisoryScope; readonly label: string }[] =
+  [
+    { scope: 'projects', label: 'Affecting my projects' },
+    { scope: 'all', label: 'All advisories' },
+  ];
+
+/** An advisory as open in one project. */
+export interface AffectedProjectDetail extends AffectedProject {
+  /** The lockfile or image that brings the package. */
+  readonly filePath: string;
+  /** The affected package, once per installed version. */
+  readonly packages: readonly { readonly name: string; readonly version: string }[];
+}
 
 /** Package ecosystems, as the API serializes them. */
 export type Ecosystem = 'NuGet' | 'npm' | 'Maven';
@@ -21,6 +39,8 @@ export interface AdvisoryListItem {
   readonly modified: string;
   readonly withdrawn: string | null;
   readonly packages: readonly AdvisoryPackageRef[];
+  /** The projects it is open in, on their main branch, by name. */
+  readonly affected: readonly AffectedProjectDetail[];
 }
 
 /** One event of an affected range; exactly one property is set. */
@@ -55,6 +75,8 @@ export interface AdvisoryDetail {
   readonly modified: string;
   readonly withdrawn: string | null;
   readonly packages: readonly AdvisoryPackageDetail[];
+  /** The projects it is open in, on their main branch, by name. */
+  readonly affected: readonly AffectedProjectDetail[];
 }
 
 /** A page of advisories. */

@@ -98,9 +98,63 @@
       (filterChange)="filterChange.emit($event)"
     />
 
+    <details class="text-sm" data-testid="metrics-help">
+      <summary class="cursor-pointer text-primary">What Ca, Ce, I, A, D and LCOM4 mean</summary>
+      <dl
+        class="mt-2 grid max-w-3xl grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-fg-muted [&_dt]:font-medium [&_dt]:text-fg"
+      >
+        <dt>Ca</dt>
+        <dd>
+          Incoming (afferent) coupling: how many others depend on it. A change here reaches them.
+        </dd>
+        <dt>Ce</dt>
+        <dd>
+          Outgoing (efferent) coupling: how many others it depends on. Lower is easier to change.
+        </dd>
+        <dt>I</dt>
+        <dd>
+          Instability, Ce / (Ca + Ce): from 0, only depended on, to 1, only depending on others.
+          Neither end is bad in itself.
+        </dd>
+        <dt>A</dt>
+        <dd>Abstractness: the share of its types that are abstract classes or interfaces.</dd>
+        <dt>D</dt>
+        <dd>
+          Distance from the main sequence, |A + I − 1|: 0 is balanced. Near 1 it is either concrete
+          and widely used, so hard to change, or abstract and barely used. It says nothing about a
+          module without coupling, listed last.
+        </dd>
+        <dt>LCOM4</dt>
+        <dd>
+          Lack of cohesion: the groups of methods in a type that share nothing. 1 is cohesive; more
+          suggests it could be split.
+        </dd>
+      </dl>
+    </details>
+
     @if (d.modules.length > 0) {
       <section class="flex flex-col gap-2">
-        <h2 class="text-sm font-semibold text-fg-muted">Modules ({{ d.modules.length }})</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 class="text-sm font-semibold text-fg-muted">Modules ({{ d.modules.length }})</h2>
+          @if (d.modules.length > modulesShown) {
+            <p class="text-sm text-fg-muted">
+              {{
+                filter().allModules
+                  ? 'All of them, furthest from the main sequence (D) first.'
+                  : 'The ' + modulesShown + ' furthest from the main sequence (D).'
+              }}
+              <button
+                type="button"
+                class="cursor-pointer text-primary hover:underline"
+                (click)="filterChange.emit({ allModules: !filter().allModules })"
+              >
+                {{
+                  filter().allModules ? 'Show only ' + modulesShown : 'Show all ' + d.modules.length
+                }}
+              </button>
+            </p>
+          }
+        </div>
         <div class="overflow-x-auto" role="region" aria-label="Modules" tabindex="0">
           <table class="table">
             <thead>
@@ -117,7 +171,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (m of d.modules; track m.language + ':' + m.name) {
+              @for (m of modules(); track m.language + ':' + m.name) {
                 <tr>
                   <td class="font-mono text-xs">
                     {{ m.name }}

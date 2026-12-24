@@ -13,6 +13,14 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { RuleParameterFieldComponent } from '../../../rules/components/rule-parameter-field/rule-parameter-field.component';
 import { SeveritySelectComponent } from '../../../rules/components/severity-select/severity-select.component';
 import {
+  RuleFilterChange,
+  RuleToolbarComponent,
+} from '../../../rules/components/rule-toolbar/rule-toolbar.component';
+import { RuleDisclosure } from '../../../rules/models/rule-disclosure';
+import { filterRules, RuleFilter } from '../../../rules/models/rule-filter';
+import {
+  changedKeys,
+  changedRulesText,
   effectiveState,
   groupRules,
   parameterError,
@@ -36,6 +44,8 @@ import {
 import { RulesService } from '../../../rules/services/rules.service';
 import { ProjectDetail } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { IconComponent } from '../../../../components/icon/icon.component';
+import { SaveBarComponent } from '../../../../components/save-bar/save-bar.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
@@ -46,13 +56,16 @@ import { trackUnsavedChanges } from '../../../../services/unsaved-changes.servic
  * settings, or the project's own: on or off; ADR 0069), grouped by plugin, and a
  * form control for each parameter a rule declares, built from its definition (ADR 0040), and the severity
  * its findings get: inherited from the server-wide settings, or the project's own (ADR 0048). Saved together.
- * Admins only.
+ * The rules are listed like the server's in Settings (ADR 0085). Admins only.
  */
 @Component({
   selector: 'app-project-rules',
   imports: [
     SkeletonComponent,
     LoadErrorComponent,
+    IconComponent,
+    SaveBarComponent,
+    RuleToolbarComponent,
     SeveritySelectComponent,
     RuleParameterFieldComponent,
   ],
@@ -68,7 +81,25 @@ export class ProjectRulesComponent {
   readonly saved = output();
 
   protected readonly rules = inject(RulesService).rules();
-  protected readonly groups = computed(() => groupRules(this.rules.value()));
+  /** The filters, from the page's query string. */
+  readonly filter = input<RuleFilter>({});
+  readonly filterChange = output<RuleFilterChange>();
+
+  protected readonly visibleRules = computed(() =>
+    filterRules(this.rules.hasValue() ? this.rules.value() : [], this.filter(), {
+      state: (rule) => (this.isEnabled(rule) ? 'Enabled' : 'Disabled'),
+      severity: (rule) => this.overrideOf(rule) ?? this.inherited(rule),
+      changed: (rule) => this.isChanged(rule),
+    }),
+  );
+  protected readonly filtered = computed(() => Object.values(this.filter()).some(Boolean));
+  protected readonly groups = computed(() => groupRules(this.visibleRules()));
+  protected readonly disclosure = new RuleDisclosure(
+    this.groups,
+    computed(() => JSON.stringify(this.filter())),
+  );
+  /** The buttons that change a whole group say when they leave out rules the filters hide. */
+  protected readonly bulk = computed(() => (this.filtered() ? 'All shown' : 'All'));
 
   protected readonly ruleStates = RULE_STATES;
   /** The project's rule states as edited (not saved yet); rules left out inherit. */
@@ -83,22 +114,40 @@ export class ProjectRulesComponent {
   protected readonly overrideCount = computed(
     () => this.rules.value().filter((rule) => rule.id in this.overrides()).length,
   );
-  /** Every parameter holds a valid value. */
-  protected readonly settingsValid = computed(() =>
-    this.rules
-      .value()
-      .every((rule) =>
-        rule.parameters.every(
-          (parameter) => parameterError(parameter, this.valueOf(rule, parameter)) === null,
-        ),
-      ),
+  /** How many of the listed rules the project sets up for itself. */
+  protected readonly changedCount = computed(
+    () => this.rules.value().filter((rule) => this.isChanged(rule)).length,
   );
+  /** Names the rule whose setting has no valid value: it may be in a closed group. */
+  protected readonly problem = computed(() => {
+    const invalid = this.rules
+      .value()
+      .find((rule) =>
+        rule.parameters.some(
+          (parameter) => parameterError(parameter, this.valueOf(rule, parameter)) !== null,
+        ),
+      );
+    return invalid ? `Check the settings of ${invalid.name}.` : null;
+  });
   protected readonly dirty = computed(
     () =>
       !sameStates(this.states(), this.project().ruleStates) ||
       !sameSettings(this.toSave(), this.project().ruleSettings) ||
       !sameOverrides(this.overrides(), this.project().severityOverrides ?? {}),
   );
+  protected readonly unsavedText = computed(() => {
+    if (!this.dirty()) return '';
+    const saved = this.project();
+    const sameValues = (a: RuleSettings[string] = {}, b: RuleSettings[string] = {}) =>
+      sameSettings({ rule: a }, { rule: b });
+    return changedRulesText(
+      new Set([
+        ...changedKeys(this.states(), saved.ruleStates),
+        ...changedKeys(this.overrides(), saved.severityOverrides ?? {}),
+        ...changedKeys(this.toSave(), saved.ruleSettings, sameValues),
+      ]),
+    );
+  });
   protected readonly enabledCount = computed(
     () => this.rules.value().filter((rule) => this.isEnabled(rule)).length,
   );
@@ -129,6 +178,15 @@ export class ProjectRulesComponent {
   /** `''` inherits again. */
   protected setState(rule: RuleDefinition, state: RuleState | ''): void {
     this.states.set(withState(this.states(), rule.id, state || null));
+  }
+
+  /** Whether the project chose the rule's state, severity or settings, as edited. */
+  protected isChanged(rule: RuleDefinition): boolean {
+    return (
+      rule.id in this.states() ||
+      rule.id in this.overrides() ||
+      rule.parameters.some((p) => this.valueOf(rule, p) !== p.default)
+    );
   }
 
   /** The severity a rule gets without a project override: the server-wide one, else its own. */

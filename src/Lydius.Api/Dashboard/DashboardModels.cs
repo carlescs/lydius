@@ -350,13 +350,17 @@ public enum FeedScope
 /// <summary>A project whose latest main-branch analysis has an advisory open.</summary>
 /// <param name="Message">The finding's message: the package and version affected, and the fixed versions.</param>
 /// <param name="IsNew">The latest scan reported it for the first time.</param>
+/// <param name="FilePath">The lockfile or image that brings the package.</param>
+/// <param name="Packages">The affected package, once per installed version.</param>
 public sealed record AffectedProject(
     Guid ProjectId,
     string ProjectName,
     Guid AnalysisId,
     long FindingId,
     string Message,
-    bool IsNew);
+    bool IsNew,
+    string FilePath,
+    IReadOnlyList<PackageRef> Packages);
 
 /// <summary>An advisory of the home page's vulnerability feed.</summary>
 /// <param name="AdvisoryId">OSV id, e.g. GHSA-xxxx-xxxx-xxxx.</param>

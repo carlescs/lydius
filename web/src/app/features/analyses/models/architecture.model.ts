@@ -10,7 +10,7 @@ export type ArchitectureLevel = 'modules' | 'types';
 /**
  * The architecture tab's query string (ADR 0006): `q` and `language` filter the diagrams and the tables alike; `view`,
  * `level`, `node` (the selected module name or type key) and `cycles` (only what is in a dependency cycle) are the
- * diagrams' own (ADR 0071).
+ * diagrams' own (ADR 0071). `modules=all` lists every module in the table.
  */
 export interface ArchitectureFilter {
   readonly q?: string;
@@ -21,6 +21,8 @@ export interface ArchitectureFilter {
   readonly level?: ArchitectureLevel;
   readonly node?: string;
   readonly cycles?: boolean;
+  /** Every module in the modules table, instead of the ones furthest from the main sequence (ADR 0085). */
+  readonly allModules?: boolean;
 }
 
 /** Modules or types that depend on each other, directly or through one another (ADR 0071). */

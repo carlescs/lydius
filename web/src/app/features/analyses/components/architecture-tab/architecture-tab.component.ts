@@ -8,6 +8,7 @@ import {
   languageLabel,
   limitsFor,
   moduleHealth,
+  modulesByHealth,
   typeHealth,
   typeKey,
 } from '../../models/architecture-health';
@@ -30,6 +31,9 @@ export const ARCHITECTURE_SORTS: readonly {
   { value: 'Instability', label: 'Highest instability (I)' },
   { value: 'Name', label: 'Type name' },
 ];
+
+/** Modules listed until all of them are asked for. */
+const MODULES_SHOWN = 20;
 
 /** Only what the tables load by: changing the diagram, level or selected node must not reload them. */
 const sameListFilter = (a: ArchitectureFilter, b: ArchitectureFilter) =>
@@ -67,6 +71,12 @@ export class ArchitectureTabComponent {
   private readonly typeCycleOf = computed(() =>
     cycleMembership(this.data.value()?.typeCycles ?? []),
   );
+
+  protected readonly modulesShown = MODULES_SHOWN;
+  protected readonly modules = computed(() => {
+    const all = modulesByHealth(this.data.value()?.modules ?? []);
+    return this.filter().allModules ? all : all.slice(0, MODULES_SHOWN);
+  });
 
   /** How many modules and types are in a dependency cycle. */
   protected readonly cycleCounts = computed(() => ({

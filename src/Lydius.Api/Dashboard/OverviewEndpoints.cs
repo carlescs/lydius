@@ -108,44 +108,17 @@ internal static class OverviewEndpoints
         LydiusDbContext db,
         CancellationToken ct)
     {
-        var feedScope = scope switch
-        {
-            null => FeedScope.All,
-            _ when string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase) => FeedScope.All,
-            _ when string.Equals(scope, "projects", StringComparison.OrdinalIgnoreCase) => FeedScope.Projects,
-            _ => (FeedScope?)null,
-        };
+        var feedScope = OpenAdvisories.ParseScope(scope);
         if (feedScope is null)
         {
             return Results.BadRequest();
         }
 
-        var latestMain = await db.Projects
-            .AsNoTracking()
-            .Select(p => new
-            {
-                p.Id,
-                p.Name,
-                AnalysisId = db.Analyses
-                    .Where(a => a.Branch!.ProjectId == p.Id && a.Branch.IsMain)
-                    .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-                    .Select(a => (Guid?)a.Id)
-                    .FirstOrDefault(),
-            })
-            .ToListAsync(ct);
-        var projectOfAnalysis = latestMain
-            .Where(p => p.AnalysisId is not null)
-            .ToDictionary(p => p.AnalysisId!.Value, p => (p.Id, p.Name));
-        var analysisIds = projectOfAnalysis.Keys.ToList();
-        var openFindings = db.Findings
-            .AsNoTracking()
-            .Where(f => analysisIds.Contains(f.AnalysisId) && f.Kind == FindingKind.Sca)
-            .NotDismissed(db);
-
+        var open = await OpenAdvisories.LoadAsync(db, ct);
         var advisories = db.Advisories.AsNoTracking().Where(a => a.Withdrawn == null);
         if (feedScope == FeedScope.Projects)
         {
-            var openIds = await openFindings.Select(f => f.RuleId).Distinct().ToListAsync(ct);
+            var openIds = open.AdvisoryIds;
             advisories = advisories.Where(a => openIds.Contains(a.Id));
         }
 
@@ -156,28 +129,14 @@ internal static class OverviewEndpoints
             .Skip((pageNumber - 1) * size).Take(size)
             .Select(a => new { a.Id, a.Summary, a.Severity, a.Published })
             .ToListAsync(ct);
-        var pageIds = rows.Select(a => a.Id).ToList();
-        var affected = (await openFindings
-                .Where(f => pageIds.Contains(f.RuleId))
-                .OrderBy(f => f.Id)
-                .Select(f => new { f.Id, f.AnalysisId, f.RuleId, f.Message, f.IsNew })
-                .ToListAsync(ct))
-            .ToLookup(f => f.RuleId);
+        var affected = await open.AffectedAsync([.. rows.Select(a => a.Id)], ct);
 
         IReadOnlyList<VulnerabilityFeedItem> items = [.. rows.Select(a => new VulnerabilityFeedItem(
             a.Id,
             a.Summary,
             a.Severity,
             a.Published,
-            [.. affected[a.Id]
-                .Select(f => new AffectedProject(
-                    projectOfAnalysis[f.AnalysisId].Id,
-                    projectOfAnalysis[f.AnalysisId].Name,
-                    f.AnalysisId,
-                    f.Id,
-                    f.Message,
-                    f.IsNew))
-                .OrderBy(p => p.ProjectName, StringComparer.OrdinalIgnoreCase)],
+            [.. affected[a.Id]],
             Core.Rules.RuleCatalog.AdvisoryHelpUri(a.Id)))];
         return Results.Ok(new PagedResult<VulnerabilityFeedItem>(items, total, pageNumber, size));
     }

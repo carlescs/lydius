@@ -2,10 +2,34 @@
   <header class="flex flex-col gap-1">
     <h1>Advisories</h1>
     <p class="text-sm text-fg-muted">
-      Security advisories (CVEs/GHSAs) affecting open-source packages, synced from OSV. They match
-      the dependencies of your projects' scans.
+      @if (scope() === 'projects') {
+        Known vulnerabilities (CVEs/GHSAs) in the dependencies of your projects, by the latest
+        analysis of each main branch.
+      } @else {
+        Every security advisory (CVE/GHSA) of open-source packages the server synced from OSV.
+      }
     </p>
   </header>
+
+  <div
+    class="inline-flex self-start rounded-md border border-line p-0.5"
+    role="group"
+    aria-label="Advisories to show"
+  >
+    @for (option of scopes; track option.scope) {
+      <button
+        type="button"
+        class="min-h-9 cursor-pointer rounded px-3 py-1 text-sm font-medium transition-colors"
+        [class]="
+          option.scope === scope() ? 'bg-surface-muted text-fg' : 'text-fg-muted hover:text-fg'
+        "
+        [attr.aria-pressed]="option.scope === scope()"
+        (click)="showScope(option.scope)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
 
   <app-list-toolbar
     searchLabel="Search advisories"
@@ -61,8 +85,26 @@
   } @else if (advisories.items().length === 0) {
     @if (activeFilters().length > 0) {
       <div class="card flex flex-wrap items-center justify-between gap-3">
-        <p class="message">No advisories match these filters.</p>
-        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+        <p class="message">
+          {{
+            scope() === 'projects'
+              ? 'No advisories affecting your projects match these filters.'
+              : 'No advisories match these filters.'
+          }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          @if (scope() === 'projects') {
+            <button type="button" class="btn" (click)="showScope('all')">
+              Search all advisories
+            </button>
+          }
+          <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+        </div>
+      </div>
+    } @else if (scope() === 'projects') {
+      <div class="card flex flex-wrap items-center justify-between gap-3">
+        <p class="message">No dependency vulnerabilities are open on your main branches.</p>
+        <button type="button" class="btn" (click)="showScope('all')">Show all advisories</button>
       </div>
     } @else {
       <p class="message">No advisories have been synced yet.</p>
@@ -107,9 +149,10 @@
                 </button>
               </th>
               <th scope="col" class="hidden w-1/4 md:table-cell">Packages</th>
+              <th scope="col" class="hidden w-1/6 md:table-cell">Projects</th>
               <th
                 scope="col"
-                class="hidden w-48 md:table-cell"
+                class="hidden w-44 md:table-cell"
                 [attr.aria-sort]="ariaSort('published')"
               >
                 <button
@@ -129,6 +172,7 @@
               *cdkVirtualFor="let item of advisories.items(); trackBy: trackById"
               [style.height.px]="rowHeight"
             >
+              @let projects = projectNames(item);
               <td>
                 <a [routerLink]="['/advisories', item.id]" class="block truncate font-medium">{{
                   item.id
@@ -146,6 +190,11 @@
               </td>
               <td class="w-28 md:w-32">
                 <app-severity-badge [severity]="item.severity" />
+                @if (projects.length > 0) {
+                  <div class="sub mt-1 truncate md:hidden">
+                    {{ projects.length === 1 ? projects[0] : projects.length + ' projects' }}
+                  </div>
+                }
               </td>
               <td class="hidden md:table-cell">
                 @if (item.packages.length > 0) {
@@ -153,6 +202,17 @@
                   <div class="sub line-clamp-3 break-words" [title]="packages">{{ packages }}</div>
                 } @else {
                   <span class="sub">—</span>
+                }
+              </td>
+              <td class="hidden md:table-cell">
+                @if (projects.length > 0) {
+                  <div class="line-clamp-3 text-sm break-words" [title]="projects.join(', ')">
+                    {{ projects.join(', ') }}
+                  </div>
+                } @else {
+                  <span class="sub"
+                    ><span aria-hidden="true">—</span><span class="sr-only">None</span></span
+                  >
                 }
               </td>
               <td class="hidden md:table-cell">

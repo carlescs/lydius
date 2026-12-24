@@ -1,34 +1,28 @@
 <section class="flex flex-col gap-4">
-  <a
-    routerLink="/advisories"
-    class="flex items-center gap-1 text-sm text-fg-muted no-underline hover:no-underline"
-  >
-    <app-icon name="chevron-left" class="size-4" />
-    All advisories
-  </a>
-
   @if (result.error()) {
-    <app-load-error (retry)="result.reload()">Could not load the advisory.</app-load-error>
-  } @else if (result.isLoading() && !result.hasValue()) {
-    <app-skeleton />
+    <app-page-error
+      [error]="result.error()"
+      missingTitle="Advisory not found"
+      missingText="The server has not synced an advisory with this id."
+      backLink="/advisories"
+      backLabel="All advisories"
+      (retry)="result.reload()"
+      >Could not load the advisory.</app-page-error
+    >
   } @else if (advisory(); as a) {
-    <header class="flex flex-col gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="m-0">{{ a.id }}</h2>
+    <app-page-header>
+      <ng-container pageBreadcrumb><a routerLink="/advisories">Advisories</a></ng-container>
+      <h1 pageTitle class="flex flex-wrap items-center gap-2 break-words">
         <app-severity-badge [severity]="a.severity" />
-        <a
-          class="inline-flex items-center gap-1 text-sm"
-          [href]="osvUrl(a.id)"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          View on OSV
-          <app-icon name="external-link" class="size-3.5" />
-        </a>
-      </div>
+        {{ a.id }}
+      </h1>
       @if (a.summary) {
-        <p class="m-0 text-fg-muted">{{ a.summary }}</p>
+        <p pageSubtitle class="text-fg-muted">{{ a.summary }}</p>
       }
+      <a pageActions class="btn" [href]="osvUrl(a.id)" rel="noopener noreferrer" target="_blank">
+        View on OSV
+        <app-icon name="external-link" class="size-3.5" />
+      </a>
       @if (a.aliases.length > 0) {
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="sub">Aliases:</span>
@@ -46,9 +40,49 @@
           <span class="message-error">Withdrawn · {{ a.withdrawn | date: 'medium' }}</span>
         }
       </div>
-    </header>
+    </app-page-header>
 
-    <h3 class="text-sm font-semibold">Affected packages ({{ a.packages.length }})</h3>
+    <section class="flex flex-col gap-2" aria-labelledby="projects-heading">
+      <h2 id="projects-heading" class="text-sm font-semibold">
+        Your projects ({{ projectCount(a) }})
+      </h2>
+      @if (a.affected.length === 0) {
+        <p class="message">Not open in any project, by the latest analysis of each main branch.</p>
+      } @else {
+        <ul class="card flex flex-col divide-y divide-line py-1 sm:py-1">
+          @for (p of a.affected; track p.findingId) {
+            <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
+              <a
+                class="font-medium break-words sm:w-48"
+                [routerLink]="[
+                  '/projects',
+                  p.projectId,
+                  'analyses',
+                  p.analysisId,
+                  'findings',
+                  p.findingId,
+                ]"
+                >{{ p.projectName }}</a
+              >
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+                @for (pkg of p.packages; track pkg.name + pkg.version) {
+                  <code class="break-all">{{ pkg.name }} {{ pkg.version }}</code>
+                }
+                <span class="sub break-all">{{ p.filePath }}</span>
+              </span>
+              @if (p.isNew) {
+                <span
+                  class="rounded-full bg-primary px-2 text-xs font-semibold text-on-primary uppercase"
+                  >New</span
+                >
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <h2 class="text-sm font-semibold">Affected packages ({{ a.packages.length }})</h2>
     @if (a.packages.length === 0) {
       <p class="message">This advisory lists no affected packages.</p>
     } @else {
@@ -95,5 +129,7 @@
         }
       </div>
     }
+  } @else {
+    <app-skeleton shape="page" />
   }
 </section>

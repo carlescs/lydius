@@ -5,6 +5,7 @@ import { ToastService } from '../../../services/toast.service';
 import { trackUnsavedChanges } from '../../../services/unsaved-changes.service';
 import { ServerSettingsService } from '../../settings/services/server-settings.service';
 import {
+  changedKeys,
   defaultState,
   effectiveState,
   RuleDefinition,
@@ -43,6 +44,14 @@ export class RuleDefaultsEditor {
       !sameOverrides(this.overrides(), this.savedOverrides()) ||
       !sameStates(this.states(), this.savedStates()),
   );
+  /** Rules with a state or severity that is not saved. */
+  readonly unsaved = computed<ReadonlySet<string>>(
+    () =>
+      new Set([
+        ...changedKeys(this.overrides(), this.savedOverrides()),
+        ...changedKeys(this.states(), this.savedStates()),
+      ]),
+  );
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
 
@@ -64,6 +73,11 @@ export class RuleDefaultsEditor {
 
   overrideOf(rule: RuleDefinition): Severity | null {
     return this.overrides()[rule.id] ?? null;
+  }
+
+  /** Whether the server sets the rule up differently from its plugin's default, as edited. */
+  isChanged(rule: RuleDefinition): boolean {
+    return rule.id in this.states() || rule.id in this.overrides();
   }
 
   setOverride(rule: RuleDefinition, severity: Severity | null): void {

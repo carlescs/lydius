@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ServerSettings } from '../../../settings/models/server-settings.model';
 import { PluginList } from '../../models/plugin.model';
+import { NO_RULE_FILTER } from '../../models/rule-filter';
 import { RulesPageComponent } from './rules-page.component';
 import { toastMessages } from '../../../../testing/toasts';
 
@@ -115,9 +116,13 @@ describe('RulesPageComponent', () => {
       'Dependencies (1)',
     ]);
     const sections = [...element.querySelectorAll('tbody th[scope="colgroup"]')].map((th) =>
-      th.textContent?.trim(),
+      th.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(sections).toEqual(['Cryptography (1)', 'Injection (1)', 'Maintainability (2)']);
+    expect(sections).toEqual([
+      'Cryptography (1)1 on',
+      'Injection (1)1 on',
+      'Maintainability (2)1 on',
+    ]);
     const rows = [...element.querySelectorAll('tbody tr')].filter((row) => row.querySelector('td'));
     expect(rows.map((row) => row.querySelector('code')?.textContent)).toEqual([
       'csharp/weak-hash',
@@ -245,7 +250,7 @@ describe('RulesPageComponent', () => {
     expect(element.querySelector('[data-test="defaults-count"]')?.textContent).toContain(
       '1 changed',
     );
-    expect(element.querySelector('[data-test="save-defaults"]')).not.toBeNull();
+    expect(element.querySelector('[data-test="save"]')).not.toBeNull();
 
     toggle.click();
     await fixture.whenStable();
@@ -353,6 +358,28 @@ describe('RulesPageComponent', () => {
       expect(ruleIds(byGroup)).toContain('csharp/sql-injection');
     });
 
+    it('keeps a long list closed, drawing only the groups that are opened', async () => {
+      const [template] = ruleDefinitions().filter((r) => r.id === 'csharp/weak-hash');
+      const many = Array.from({ length: 60 }, (_, i) => ({ ...template, id: `csharp/r${i}` }));
+      const element = await render([...ruleDefinitions(), ...many]);
+      expect(ruleIds(element)).toEqual([]);
+
+      await click(button(element, 'C# rules'));
+      expect(ruleIds(element)).toEqual([]);
+      await click(button(element, 'Injection'));
+      expect(ruleIds(element)).toEqual(['csharp/sql-injection']);
+      expect(button(element, 'Injection').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('filters by plugin and type', async () => {
+      const element = await render(ruleDefinitions(), 200, serverSettings(), {
+        plugin: 'lydius.secrets',
+        type: 'code',
+      });
+      expect(ruleIds(element)).toEqual(['secret/jwt']);
+      expect(element.textContent).toContain('1 of 6 rules');
+    });
+
     it('shows the rules of one severity, and says when none match', async () => {
       const high = await render(ruleDefinitions(), 200, serverSettings(), { severity: 'High' });
       expect(ruleIds(high)).toContain('csharp/sql-injection');
@@ -362,7 +389,7 @@ describe('RulesPageComponent', () => {
       expect(none.textContent).toContain('No rules match these filters.');
     });
 
-    it('shows only the rules with a changed severity', async () => {
+    it('shows only the rules set up differently', async () => {
       const element = await render(
         ruleDefinitions(),
         200,
@@ -401,7 +428,7 @@ describe('RulesPageComponent', () => {
         queryParamsHandling: 'merge',
       });
       expect(navigate).toHaveBeenCalledWith([], {
-        queryParams: { q: null, status: null, severity: null, changed: null },
+        queryParams: NO_RULE_FILTER,
         queryParamsHandling: 'merge',
       });
     });

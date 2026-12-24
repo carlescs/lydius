@@ -12,8 +12,10 @@ import { InfiniteScrollFooterComponent } from '../../../../components/virtual-sc
 import { InfiniteVirtualScrollDirective } from '../../../../components/virtual-scroll/infinite-virtual-scroll.directive';
 import { SEVERITIES, Severity } from '../../../../models/analysis.model';
 import {
+  ADVISORY_SCOPES,
   ADVISORY_SORT_OPTIONS,
   AdvisoryListItem,
+  AdvisoryScope,
   AdvisorySort,
   defaultSortDir,
   ECOSYSTEMS,
@@ -62,7 +64,8 @@ function writeSavedSort(saved: SavedSort): void {
 }
 
 /**
- * `/advisories`: every OSV advisory (CVE/GHSA) the server synced, with text search, severity and
+ * `/advisories`: the OSV advisories (CVE/GHSA) open on the projects' main branches, or with `?scope=all`
+ * every one the server synced (ADR 0085), with text search, severity and
  * ecosystem filters, and server-side sorting. The list is virtualized and loads further pages while
  * scrolling. Filter state lives in the query string
  * (`?q=…&severity=High&ecosystem=npm&sort=published&dir=asc`, ADR 0006, ADR 0058), while the chosen
@@ -89,6 +92,9 @@ export class AdvisoriesPageComponent {
   private readonly router = inject(Router);
 
   /** Query parameters. */
+  readonly scope = input<AdvisoryScope, unknown>('projects', {
+    transform: (v) => (v === 'all' ? 'all' : 'projects'),
+  });
   readonly q = input<string, unknown>('', {
     transform: (v) => (typeof v === 'string' ? v : ''),
   });
@@ -105,6 +111,7 @@ export class AdvisoriesPageComponent {
     transform: toSortDir,
   });
 
+  protected readonly scopes = ADVISORY_SCOPES;
   protected readonly severities = SEVERITIES;
   protected readonly ecosystems = ECOSYSTEMS;
   protected readonly sortOptions = ADVISORY_SORT_OPTIONS;
@@ -121,6 +128,7 @@ export class AdvisoriesPageComponent {
   );
 
   private readonly params = computed<AdvisoryListParams>(() => ({
+    scope: this.scope(),
     q: this.q().trim() || undefined,
     severity: this.severity(),
     ecosystem: this.ecosystem(),
@@ -158,6 +166,11 @@ export class AdvisoriesPageComponent {
       queryParams: { [name]: value === '' ? null : value },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /** Every synced advisory, with the same search and filters. */
+  protected showScope(scope: AdvisoryScope): void {
+    this.setParam('scope', scope === 'all' ? 'all' : '');
   }
 
   /** Switches sort column (using its default direction) or toggles direction when already active. */
@@ -202,6 +215,11 @@ export class AdvisoriesPageComponent {
       queryParams: { q: null, severity: null, ecosystem: null },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /** Names of the projects an advisory is open in, each once. */
+  protected projectNames(item: AdvisoryListItem): readonly string[] {
+    return [...new Set(item.affected.map((p) => p.projectName))];
   }
 
   /** The packages a list item affects, as a compact label. */

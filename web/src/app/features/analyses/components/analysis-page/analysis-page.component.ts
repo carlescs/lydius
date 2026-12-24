@@ -176,6 +176,7 @@ export class AnalysisPageComponent {
   readonly level = input(undefined, { transform: toArchitectureLevel });
   readonly node = input<string | undefined>();
   readonly cycles = input(false, { transform: booleanAttribute });
+  readonly modules = input<string | undefined>();
 
   protected readonly tabs: readonly { readonly id: AnalysisTab; readonly label: string }[] = [
     { id: 'blocking', label: 'Blocking' },
@@ -233,6 +234,7 @@ export class AnalysisPageComponent {
     level: this.level(),
     node: this.node() || undefined,
     cycles: this.cycles() || undefined,
+    allModules: this.modules() === 'all' || undefined,
   }));
 
   /** The analysis, once loaded. */
@@ -431,6 +433,7 @@ export class AnalysisPageComponent {
         level: next.level && next.level !== 'modules' ? next.level : null,
         node: next.node ?? null,
         cycles: next.cycles ? true : null,
+        modules: next.allModules ? 'all' : null,
       },
       // Selecting nodes one after another should not fill the history.
       replaceUrl: Object.keys(change).every((key) => key === 'node'),

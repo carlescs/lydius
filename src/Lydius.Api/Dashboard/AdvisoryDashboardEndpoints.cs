@@ -27,8 +27,22 @@ internal static class AdvisoryDashboardEndpoints
         LydiusDbContext db,
         CancellationToken ct)
     {
+        var scope = OpenAdvisories.ParseScope(filter.Scope);
+        if (scope is null)
+        {
+            return Results.BadRequest($"Unknown scope '{filter.Scope}'. Expected all or projects.");
+        }
+
+        var open = await OpenAdvisories.LoadAsync(db, ct);
+
         // Withdrawn advisories never match anything (ADR 0057); they stay out of the list.
         var query = db.Advisories.AsNoTracking().Where(a => a.Withdrawn == null);
+
+        if (scope == FeedScope.Projects)
+        {
+            var openIds = open.AdvisoryIds;
+            query = query.Where(a => openIds.Contains(a.Id));
+        }
 
         if (!string.IsNullOrWhiteSpace(filter.Q))
         {
@@ -80,8 +94,9 @@ internal static class AdvisoryDashboardEndpoints
                     .Select(p => new AdvisoryPackageRef(p.Ecosystem, p.Name)).ToList(),
             })
             .ToListAsync(ct);
+        var affected = await open.AffectedAsync([.. rows.Select(r => r.Id)], ct);
         var items = rows.Select(r => new AdvisoryListItem(
-            r.Id, r.Summary, r.Severity, r.Aliases, r.Published, r.Modified, r.Withdrawn, r.Packages)).ToList();
+            r.Id, r.Summary, r.Severity, r.Aliases, r.Published, r.Modified, r.Withdrawn, r.Packages, [.. affected[r.Id]])).ToList();
 
         return Results.Ok(new PagedResult<AdvisoryListItem>(items, total, pageNumber, size));
     }
@@ -139,9 +154,12 @@ internal static class AdvisoryDashboardEndpoints
                 affected.Versions);
         }).ToList();
 
+        var open = await OpenAdvisories.LoadAsync(db, ct);
+        var affected = await open.AffectedAsync([advisory.Id], ct);
+
         return Results.Ok(new AdvisoryDetail(
             advisory.Id, advisory.Summary, advisory.Severity, advisory.Aliases,
-            advisory.Published, advisory.Modified, advisory.Withdrawn, packages));
+            advisory.Published, advisory.Modified, advisory.Withdrawn, packages, [.. affected[advisory.Id]]));
     }
 }
 
@@ -150,6 +168,7 @@ internal static class AdvisoryDashboardEndpoints
 /// <param name="Severity">Only advisories of these severities.</param>
 /// <param name="Ecosystem">Only advisories affecting packages of this ecosystem: npm, NuGet or Maven (any casing).</param>
 /// <param name="Sort">One of <c>severity</c> (default), <c>id</c>, <c>published</c>, <c>modified</c>.</param>
+/// <param name="Scope"><c>projects</c> for only the advisories open on a project's main branch; <c>all</c> (default) for every one.</param>
 /// <param name="Dir">Sort direction: <c>asc</c> or <c>desc</c>.</param>
 internal sealed record AdvisoryListFilter(
     string? Q,
@@ -158,4 +177,5 @@ internal sealed record AdvisoryListFilter(
     string? Sort,
     string? Dir,
     int? Page,
-    int? PageSize);
+    int? PageSize,
+    string? Scope);

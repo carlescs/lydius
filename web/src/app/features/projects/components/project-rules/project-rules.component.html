@@ -1,8 +1,4 @@
 <div class="flex flex-col gap-4">
-  @if (error(); as message) {
-    <p class="message-error" role="alert">{{ message }}</p>
-  }
-
   @if (rules.error()) {
     <app-load-error (retry)="rules.reload()">Could not load the rules.</app-load-error>
   } @else if (rules.isLoading() && rules.value().length === 0) {
@@ -15,12 +11,38 @@
       stay as they were. Changes apply from the next scan.
     </p>
 
+    @if (rules.value().length > 10 || filtered()) {
+      <app-rule-toolbar
+        [rules]="rules.value()"
+        [filter]="filter()"
+        [shown]="visibleRules().length"
+        [changedCount]="changedCount()"
+        (filterChange)="filterChange.emit($event)"
+      />
+      @if (visibleRules().length === 0) {
+        <p class="message">No rules match these filters.</p>
+      }
+    }
+
     @for (group of groups(); track group.key) {
+      @let open = disclosure.isOpen(group);
       <div class="card flex flex-col gap-4" role="group" [attr.aria-label]="group.label">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-semibold">
-            {{ group.label }}
-            <span class="muted">({{ enabledIn(group) }} of {{ group.rules.length }} on)</span>
+            <button
+              type="button"
+              class="flex min-h-9 cursor-pointer items-center gap-1.5 text-left"
+              [attr.aria-expanded]="open"
+              (click)="disclosure.toggle(group)"
+            >
+              <app-icon [name]="open ? 'chevron-down' : 'chevron-right'" class="size-4 shrink-0" />
+              <span
+                >{{ group.label }}
+                <span class="muted"
+                  >({{ enabledIn(group) }} of {{ group.rules.length }} on)</span
+                ></span
+              >
+            </button>
           </h2>
           @if (group.rules.length > 1) {
             <div class="flex flex-wrap gap-2">
@@ -30,7 +52,7 @@
                 (click)="setGroup(group, null)"
                 [disabled]="busy() || allIn(group, null)"
               >
-                All inherit
+                {{ bulk() }} inherit
               </button>
               <button
                 type="button"
@@ -38,7 +60,7 @@
                 (click)="setGroup(group, 'Enabled')"
                 [disabled]="busy() || allIn(group, 'Enabled')"
               >
-                All on
+                {{ bulk() }} on
               </button>
               <button
                 type="button"
@@ -46,152 +68,172 @@
                 (click)="setGroup(group, 'Disabled')"
                 [disabled]="busy() || allIn(group, 'Disabled')"
               >
-                All off
+                {{ bulk() }} off
               </button>
             </div>
           }
         </div>
-        @for (section of group.sections; track section.label) {
-          <div
-            class="flex flex-col gap-2"
-            role="group"
-            [attr.aria-label]="section.label ?? group.label"
-            [attr.data-section]="section.label"
-          >
-            @if (section.label) {
-              <div
-                class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1"
-              >
-                <h3 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
-                  {{ section.label }}
-                  <span class="muted normal-case">
-                    ({{ enabledIn(section) }} of {{ section.rules.length }} on)
-                  </span>
-                </h3>
-                @if (section.rules.length > 1 && group.sections.length > 1) {
-                  <div class="flex gap-3 text-sm">
+        @if (open) {
+          @for (section of group.sections; track section.label) {
+            <div
+              class="flex flex-col gap-2"
+              role="group"
+              [attr.aria-label]="section.label ?? group.label"
+              [attr.data-section]="section.label"
+            >
+              @if (section.label) {
+                <div
+                  class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1"
+                >
+                  <h3 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
                     <button
                       type="button"
-                      class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
-                      [attr.aria-label]="
-                        'All inherit: every ' + section.label + ' rule inherits its state'
-                      "
-                      (click)="setGroup(section, null)"
-                      [disabled]="busy() || allIn(section, null)"
+                      class="flex min-h-7 cursor-pointer items-center gap-1.5 text-left uppercase"
+                      [attr.aria-expanded]="disclosure.isOpen(group, section)"
+                      (click)="disclosure.toggle(group, section)"
                     >
-                      All inherit
-                    </button>
-                    <button
-                      type="button"
-                      class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
-                      [attr.aria-label]="'All on: turn on every ' + section.label + ' rule'"
-                      (click)="setGroup(section, 'Enabled')"
-                      [disabled]="busy() || allIn(section, 'Enabled')"
-                    >
-                      All on
-                    </button>
-                    <button
-                      type="button"
-                      class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
-                      [attr.aria-label]="'All off: turn off every ' + section.label + ' rule'"
-                      (click)="setGroup(section, 'Disabled')"
-                      [disabled]="busy() || allIn(section, 'Disabled')"
-                    >
-                      All off
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-            <ul class="flex flex-col divide-y divide-line">
-              @for (rule of section.rules; track rule.id) {
-                <li class="py-2 first:pt-0 last:pb-0">
-                  <div class="flex flex-wrap items-start gap-3">
-                    <div class="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-full">
-                      <span class="text-sm font-medium" [class.text-fg-muted]="!isEnabled(rule)">{{
-                        rule.name
-                      }}</span>
-                      <code class="sub break-all">{{ rule.id }}</code>
-                      <span class="sub wrap-anywhere">{{ rule.description }}</span>
-                    </div>
-                    <select
-                      #stateSelect
-                      class="input w-auto py-1"
-                      [attr.aria-label]="'Status of ' + rule.name"
-                      [attr.data-rule]="rule.id"
-                      [attr.data-value]="stateOf(rule) ?? ''"
-                      [disabled]="busy()"
-                      (change)="setState(rule, $any(stateSelect.value))"
-                    >
-                      <option value="" [selected]="stateOf(rule) === null">
-                        Inherit ({{ inheritedState(rule) }})
-                      </option>
-                      @for (state of ruleStates; track state) {
-                        <option [value]="state" [selected]="stateOf(rule) === state">
-                          {{ state }}
-                        </option>
-                      }
-                    </select>
-                    @if (inherited(rule); as fallback) {
-                      <app-severity-select
-                        [ruleId]="rule.id"
-                        [ruleName]="rule.name"
-                        [value]="overrideOf(rule)"
-                        [fallback]="fallback"
-                        fallbackLabel="Inherit"
-                        [disabled]="busy()"
-                        (valueChange)="setOverride(rule, $event)"
+                      <app-icon
+                        [name]="
+                          disclosure.isOpen(group, section) ? 'chevron-down' : 'chevron-right'
+                        "
+                        class="size-4 shrink-0"
                       />
-                    } @else {
-                      <span class="sub whitespace-nowrap">Per advisory</span>
-                    }
-                  </div>
-                  @if (rule.parameters.length > 0) {
-                    <div
-                      class="mt-2 flex flex-col gap-3"
-                      role="group"
-                      [attr.aria-label]="rule.name + ' settings'"
-                    >
-                      @for (parameter of rule.parameters; track parameter.name) {
-                        <app-rule-parameter-field
-                          [ruleId]="rule.id"
-                          [parameter]="parameter"
-                          [value]="valueOf(rule, parameter)"
-                          [disabled]="busy() || !isEnabled(rule)"
-                          (valueChange)="setParameter(rule, parameter, $event)"
-                        />
-                      }
+                      <span
+                        >{{ section.label }}
+                        <span class="muted normal-case"
+                          >({{ enabledIn(section) }} of {{ section.rules.length }} on)</span
+                        ></span
+                      >
+                    </button>
+                  </h3>
+                  @if (section.rules.length > 1 && group.sections.length > 1) {
+                    <div class="flex gap-3 text-sm">
+                      <button
+                        type="button"
+                        class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
+                        [attr.aria-label]="bulk() + ' inherit: ' + section.label + ' rules'"
+                        (click)="setGroup(section, null)"
+                        [disabled]="busy() || allIn(section, null)"
+                      >
+                        {{ bulk() }} inherit
+                      </button>
+                      <button
+                        type="button"
+                        class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
+                        [attr.aria-label]="bulk() + ' on: ' + section.label + ' rules'"
+                        (click)="setGroup(section, 'Enabled')"
+                        [disabled]="busy() || allIn(section, 'Enabled')"
+                      >
+                        {{ bulk() }} on
+                      </button>
+                      <button
+                        type="button"
+                        class="cursor-pointer text-primary disabled:cursor-default disabled:opacity-50"
+                        [attr.aria-label]="bulk() + ' off: ' + section.label + ' rules'"
+                        (click)="setGroup(section, 'Disabled')"
+                        [disabled]="busy() || allIn(section, 'Disabled')"
+                      >
+                        {{ bulk() }} off
+                      </button>
                     </div>
                   }
-                </li>
+                </div>
               }
-            </ul>
-          </div>
+              @if (disclosure.isOpen(group, section)) {
+                <ul class="flex flex-col divide-y divide-line">
+                  @for (rule of section.rules; track rule.id) {
+                    <li class="py-2 first:pt-0 last:pb-0">
+                      <div class="flex flex-wrap items-start gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-full">
+                          <span
+                            class="text-sm font-medium"
+                            [class.text-fg-muted]="!isEnabled(rule)"
+                            >{{ rule.name }}</span
+                          >
+                          <code class="sub break-all">{{ rule.id }}</code>
+                          <span class="sub wrap-anywhere">{{ rule.description }}</span>
+                        </div>
+                        <select
+                          #stateSelect
+                          class="input w-auto py-1"
+                          [attr.aria-label]="'Status of ' + rule.name"
+                          [attr.data-rule]="rule.id"
+                          [attr.data-value]="stateOf(rule) ?? ''"
+                          [disabled]="busy()"
+                          (change)="setState(rule, $any(stateSelect.value))"
+                        >
+                          <option value="" [selected]="stateOf(rule) === null">
+                            Inherit ({{ inheritedState(rule) }})
+                          </option>
+                          @for (state of ruleStates; track state) {
+                            <option [value]="state" [selected]="stateOf(rule) === state">
+                              {{ state }}
+                            </option>
+                          }
+                        </select>
+                        @if (inherited(rule); as fallback) {
+                          <app-severity-select
+                            [ruleId]="rule.id"
+                            [ruleName]="rule.name"
+                            [value]="overrideOf(rule)"
+                            [fallback]="fallback"
+                            fallbackLabel="Inherit"
+                            [disabled]="busy()"
+                            (valueChange)="setOverride(rule, $event)"
+                          />
+                        } @else {
+                          <span class="sub whitespace-nowrap">Per advisory</span>
+                        }
+                      </div>
+                      @if (rule.parameters.length > 0) {
+                        <div
+                          class="mt-2 flex flex-col gap-3"
+                          role="group"
+                          [attr.aria-label]="rule.name + ' settings'"
+                        >
+                          @for (parameter of rule.parameters; track parameter.name) {
+                            <app-rule-parameter-field
+                              [ruleId]="rule.id"
+                              [parameter]="parameter"
+                              [value]="valueOf(rule, parameter)"
+                              [disabled]="busy() || !isEnabled(rule)"
+                              (valueChange)="setParameter(rule, parameter, $event)"
+                            />
+                          }
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
         }
       </div>
     }
 
-    <div class="actions">
-      <button
-        type="button"
-        class="btn"
-        data-test="reset-severities"
-        (click)="resetOverrides()"
-        [disabled]="busy() || overrideCount() === 0"
-      >
-        Inherit all severities
-      </button>
-      <button type="button" class="btn" (click)="reset()" [disabled]="busy() || !dirty()">
-        Discard changes
-      </button>
-      <button
-        type="button"
-        class="btn btn-primary w-full sm:w-auto"
-        (click)="save()"
-        [disabled]="busy() || !dirty() || !settingsValid()"
-      >
-        Save rules
-      </button>
-    </div>
+    @if (overrideCount() > 0) {
+      <div class="actions">
+        <button
+          type="button"
+          class="btn"
+          data-test="reset-severities"
+          (click)="resetOverrides()"
+          [disabled]="busy()"
+        >
+          Inherit all severities
+        </button>
+      </div>
+    }
+
+    <app-save-bar
+      saveLabel="Save rules"
+      [changes]="unsavedText()"
+      [saving]="busy()"
+      [problem]="problem()"
+      [error]="error()"
+      (save)="save()"
+      (discard)="reset()"
+    />
   }
 </div>

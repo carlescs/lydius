@@ -1,0 +1,84 @@
+<app-list-toolbar
+  searchLabel="Search rules"
+  [search]="filter().q ?? ''"
+  [activeFilters]="chips()"
+  [summary]="summary()"
+  (searchChange)="set('q', $event)"
+  (removeFilter)="set($event, '')"
+  (clearAll)="clear()"
+>
+  <ng-container filters>
+    @if (plugins().length > 1) {
+      <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+        <span>Plugin</span>
+        <select
+          #pluginSelect
+          class="input w-auto"
+          data-test="plugin-filter"
+          (change)="set('plugin', pluginSelect.value)"
+        >
+          <option value="" [selected]="!filter().plugin">All</option>
+          @for (p of plugins(); track p.value) {
+            <option [value]="p.value" [selected]="p.value === filter().plugin">
+              {{ p.label }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+    <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+      <span>Type</span>
+      <select
+        #typeSelect
+        class="input w-auto"
+        data-test="type-filter"
+        (change)="set('type', typeSelect.value)"
+      >
+        <option value="" [selected]="!filter().type">All</option>
+        @for (t of types; track t.value) {
+          <option [value]="t.value" [selected]="t.value === filter().type">{{ t.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+      <span>Status</span>
+      <select
+        #statusSelect
+        class="input w-auto"
+        data-test="status-filter"
+        (change)="set('status', statusSelect.value)"
+      >
+        <option value="" [selected]="!filter().status">All</option>
+        @for (s of ruleStates; track s) {
+          <option [value]="s" [selected]="s === filter().status">{{ s }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex items-center gap-1.5 text-sm text-fg-muted">
+      <span>Severity</span>
+      <select
+        #severitySelect
+        class="input w-auto"
+        data-test="severity-filter"
+        (change)="set('severity', severitySelect.value)"
+      >
+        <option value="" [selected]="!filter().severity">All</option>
+        @for (s of severities; track s) {
+          <option [value]="s" [selected]="s === filter().severity">{{ s }}</option>
+        }
+      </select>
+    </label>
+    @if (changedCount() > 0 || filter().changed) {
+      <label class="checkbox text-fg-muted">
+        <input
+          #changedOnly
+          type="checkbox"
+          class="size-4 accent-primary"
+          [checked]="filter().changed ?? false"
+          (change)="set('changed', changedOnly.checked ? 'true' : '')"
+        />
+        Changed ({{ changedCount() }})
+      </label>
+    }
+  </ng-container>
+</app-list-toolbar>
