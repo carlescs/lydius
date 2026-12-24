@@ -256,14 +256,14 @@ describe('ProjectRulesComponent', () => {
 
     expect(stateSelect('csharp/sql-injection').value).toBe('Disabled');
     expect(runs('csharp/weak-hash')).toBe(false);
-    expect(code.querySelector('h3')?.textContent).toContain('0 of 4 on');
+    expect(code.querySelector('h2')?.textContent).toContain('0 of 4 on');
     expect(button('Save rules').disabled).toBe(false);
 
     await click(groupButton('All inherit'));
 
     expect(stateSelect('csharp/cognitive-complexity').value).toBe('');
     expect(runs('csharp/cognitive-complexity')).toBe(false); // off by default
-    expect(code.querySelector('h3')?.textContent).toContain('3 of 4 on');
+    expect(code.querySelector('h2')?.textContent).toContain('3 of 4 on');
 
     await click(button('Discard changes'));
 
@@ -274,7 +274,7 @@ describe('ProjectRulesComponent', () => {
 
   it("lists a plugin's rules by group and turns one group off", async () => {
     const code = element.querySelector<HTMLElement>('[role="group"][aria-label="C# rules"]')!;
-    const headings = [...code.querySelectorAll('h4')].map((h) =>
+    const headings = [...code.querySelectorAll('h3')].map((h) =>
       h.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(headings).toEqual([
@@ -283,7 +283,7 @@ describe('ProjectRulesComponent', () => {
       'Maintainability (2 of 2 on)',
     ]);
     const secrets = element.querySelector<HTMLElement>('[role="group"][aria-label="Secrets"]')!;
-    expect(secrets.querySelector('h4')).toBeNull();
+    expect(secrets.querySelector('h3')).toBeNull();
 
     const maintainability = code.querySelector<HTMLElement>('[data-section="Maintainability"]')!;
     await click(
@@ -295,8 +295,8 @@ describe('ProjectRulesComponent', () => {
     expect(runs('csharp/cyclomatic-complexity')).toBe(false);
     expect(runs('csharp/cognitive-complexity')).toBe(false);
     expect(runs('csharp/sql-injection')).toBe(true);
-    expect(maintainability.querySelector('h4')?.textContent).toContain('0 of 2 on');
-    expect(code.querySelector('h3')?.textContent).toContain('2 of 4 on');
+    expect(maintainability.querySelector('h3')?.textContent).toContain('0 of 2 on');
+    expect(code.querySelector('h2')?.textContent).toContain('2 of 4 on');
   });
 
   it('shows why saving failed', async () => {

@@ -27,6 +27,7 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectBranchRetentionComponent } from '../project-branch-retention/project-branch-retention.component';
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
 import { ToastService } from '../../../../services/toast.service';
+import { trackUnsavedChanges } from '../../../../services/unsaved-changes.service';
 
 /** A project's settings, CI token and deletion, shown on its settings page. Admins only. */
 @Component({
@@ -64,6 +65,7 @@ export class ProjectSettingsComponent {
   });
 
   constructor() {
+    trackUnsavedChanges(() => this.form.dirty);
     // Follow the project as loaded (again after each save).
     effect(() => {
       const { name, repoUrl, mainBranch, activeBranchWindowDays } = this.project();
@@ -94,6 +96,7 @@ export class ProjectSettingsComponent {
     };
     await this.run(async () => {
       await this.projects.update(this.project().id, update);
+      this.form.markAsPristine();
       this.toasts.show('Settings saved.');
       this.saved.emit();
     }, 'The settings could not be saved.');

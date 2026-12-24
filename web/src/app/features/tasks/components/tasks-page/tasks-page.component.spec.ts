@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -36,6 +37,7 @@ describe('TasksPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         // The live connection is covered by LiveUpdatesService's own spec.
         { provide: LiveUpdatesService, useValue: { keepFresh: <R>(resource: R) => resource } },
       ],
@@ -66,7 +68,7 @@ describe('TasksPageComponent', () => {
     await render([task()]);
 
     const card = row('advisory-sync');
-    expect(text(card.querySelector('h3'))).toBe('Advisory sync');
+    expect(text(card.querySelector('h2'))).toBe('Advisory sync');
     expect(text(card)).toContain('Downloads advisories from OSV.');
     expect(text(card)).toContain('Runs every hour.');
     expect(text(card)).toContain('NuGet: 3 advisories written');

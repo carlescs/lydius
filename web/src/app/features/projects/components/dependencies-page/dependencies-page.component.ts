@@ -33,6 +33,7 @@ import { DependencyGridComponent } from '../dependency-grid/dependency-grid.comp
 import { DependencyTreeComponent } from '../dependency-tree/dependency-tree.component';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { SearchShortcutDirective } from '../../../../directives/search-shortcut.directive';
 import { pageTitle } from '../../../../services/page-title';
@@ -56,6 +57,7 @@ const toEcosystem = (value: unknown): Ecosystem | undefined =>
     SearchShortcutDirective,
     SkeletonComponent,
     LoadErrorComponent,
+    ProjectLoadErrorComponent,
     RouterLink,
     IconComponent,
     ShortShaPipe,

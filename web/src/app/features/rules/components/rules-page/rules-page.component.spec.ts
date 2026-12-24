@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ServerSettings } from '../../../settings/models/server-settings.model';
 import { PluginList } from '../../models/plugin.model';
@@ -52,7 +52,7 @@ describe('RulesPageComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [RulesPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
     // Both cards start collapsed; most tests look inside them.
@@ -106,7 +106,7 @@ describe('RulesPageComponent', () => {
   it('lists the rules by plugin, then dependencies', async () => {
     const element = await render(ruleDefinitions());
 
-    const headings = [...element.querySelectorAll('h3')].map((h) => h.textContent?.trim());
+    const headings = [...element.querySelectorAll('h2')].map((h) => h.textContent?.trim());
     expect(headings).toEqual([
       'Plugins',
       'Defaults for every project',

@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-3">
-  <h4 class="text-sm font-semibold">Issues</h4>
+  <h3 class="text-sm font-semibold">Issues</h3>
   @if (policy().conditions.length === 0) {
     <p class="rounded-md border border-dashed border-line p-4 text-sm text-fg-muted">
       @if (coverage().length === 0) {
@@ -107,7 +107,7 @@
     <span class="sub">Dismissed issues (false positive / won't fix) are not counted.</span>
   </div>
 
-  <h4 class="mt-2 text-sm font-semibold">Coverage</h4>
+  <h3 class="mt-2 text-sm font-semibold">Coverage</h3>
   @if (coverage().length > 0) {
     <ul class="flex flex-col gap-2" aria-label="Coverage conditions">
       @for (condition of coverage(); track $index) {

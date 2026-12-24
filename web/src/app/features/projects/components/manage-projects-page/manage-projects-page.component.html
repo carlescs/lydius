@@ -1,11 +1,12 @@
 <section class="flex flex-col gap-4">
-  <header class="page-header">
-    <h2>Projects</h2>
-    <button type="button" class="btn btn-primary" (click)="add()">
+  <app-page-header>
+    <ng-container pageBreadcrumb><a routerLink="/settings">Settings</a></ng-container>
+    <h1 pageTitle>Projects</h1>
+    <button pageActions type="button" class="btn btn-primary" (click)="add()">
       <app-icon name="plus" class="size-4" />
       Add project
     </button>
-  </header>
+  </app-page-header>
 
   @if (projects.error()) {
     <app-load-error (retry)="projects.reload()">Could not load projects.</app-load-error>

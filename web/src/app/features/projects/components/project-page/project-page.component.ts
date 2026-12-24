@@ -29,6 +29,7 @@ import { ShortShaPipe } from '../../../../pipes/short-sha.pipe';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectHeaderComponent } from '../project-header/project-header.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { AuthService } from '../../../../services/auth.service';
 import { pageTitle } from '../../../../services/page-title';
@@ -45,6 +46,7 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
+    ProjectLoadErrorComponent,
     RouterLink,
     ScrollingModule,
     ColumnChartComponent,

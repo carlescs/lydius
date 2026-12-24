@@ -57,7 +57,7 @@ import {
   DismissDialogComponent,
   DismissDialogData,
 } from '../dismiss-dialog/dismiss-dialog.component';
-import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageErrorComponent } from '../../../../components/page-error/page-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
@@ -89,7 +89,7 @@ export interface FindingNeighbour {
   imports: [
     WhenPipe,
     SkeletonComponent,
-    LoadErrorComponent,
+    PageErrorComponent,
     LowerCasePipe,
     RouterLink,
     CodeViewerComponent,
@@ -114,6 +114,7 @@ export class FindingPageComponent {
   private readonly router = inject(Router);
 
   /** Route parameters. */
+  readonly projectId = input('');
   readonly analysisId = input.required<string>();
   readonly findingId = input.required<string>();
   /** Query parameters: the filter of the list the finding was opened from. */

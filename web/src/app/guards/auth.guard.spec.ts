@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Session } from '../models/session.model';
 import { AuthService } from '../services/auth.service';
+import { ToastService } from '../services/toast.service';
 import { currentUser } from '../testing/fixtures';
 import {
   adminGuard,
@@ -93,6 +94,9 @@ describe('auth guards', () => {
     expect(
       await navigate('/users', { user: currentUser({ isAdmin: false }), setupRequired: false }),
     ).toBe('/');
+    expect(TestBed.inject(ToastService).toasts()).toEqual([
+      expect.objectContaining({ message: 'Only admins can open the settings.', tone: 'error' }),
+    ]);
   });
 
   it('lets admins into admin pages', async () => {

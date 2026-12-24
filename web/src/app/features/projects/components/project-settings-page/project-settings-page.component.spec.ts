@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { SidebarService } from '../../../../services/sidebar.service';
+import { UnsavedChangesService } from '../../../../services/unsaved-changes.service';
 import { clickDialogButton } from '../../../../testing/dialogs';
 import { ruleDefinitions } from '../../../../testing/fixtures';
 import { ProjectDetail } from '../../models/project.model';
@@ -39,7 +40,8 @@ describe('ProjectSettingsPageComponent', () => {
   async function render(tab?: string): Promise<ComponentFixture<ProjectSettingsPageComponent>> {
     const fixture = TestBed.createComponent(ProjectSettingsPageComponent);
     fixture.componentRef.setInput('projectId', 'p1');
-    if (tab) fixture.componentRef.setInput('section', tab);
+    // The router binds undefined where the route has no section.
+    fixture.componentRef.setInput('section', tab);
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/projects/p1').flush(detail);
@@ -58,9 +60,10 @@ describe('ProjectSettingsPageComponent', () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h2')?.textContent).toContain('alpha');
+    expect(element.querySelector('h1')?.textContent).toBe('General');
+    expect(element.querySelector('.breadcrumb')?.textContent).toContain('alpha');
     const links = [...element.querySelectorAll('.breadcrumb a')].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/settings/projects']);
+    expect(links).toEqual(['/settings', '/settings/projects', '/settings/projects/p1']);
     const view = [...element.querySelectorAll('a')].find((a) => a.textContent?.includes('View'));
     expect(view?.getAttribute('href')).toBe('/projects/p1');
     expect(element.querySelector('app-project-settings')).toBeTruthy();
@@ -96,6 +99,38 @@ describe('ProjectSettingsPageComponent', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Quality gate · alpha · Lydius');
   });
 
+  it('has unsaved changes while a field is edited, until the project is deleted', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const unsaved = TestBed.inject(UnsavedChangesService);
+    expect(unsaved.hasChanges()).toBe(false);
+
+    const name = element.querySelector<HTMLInputElement>('input[formControlName="name"]')!;
+    name.value = 'beta';
+    name.dispatchEvent(new Event('input'));
+    expect(unsaved.hasChanges()).toBe(true);
+
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Delete'))!.click();
+    await clickDialogButton('Delete project');
+    http.expectOne('/api/admin/projects/p1').flush(null);
+    await fixture.whenStable();
+    expect(unsaved.hasChanges()).toBe(false);
+  });
+
+  it('says when the project does not exist', async () => {
+    const fixture = TestBed.createComponent(ProjectSettingsPageComponent);
+    fixture.componentRef.setInput('projectId', 'gone');
+    fixture.componentRef.setInput('section', undefined);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/projects/gone').flush('', { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent).toBe('Project not found');
+  });
+
   it('reloads the project after saving', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
@@ -112,7 +147,7 @@ describe('ProjectSettingsPageComponent', () => {
 
     http.expectOne('/api/projects/p1').flush({ ...detail, name: 'beta' });
     await fixture.whenStable();
-    expect(element.querySelector('h2')?.textContent).toContain('beta');
+    expect(element.querySelector('.breadcrumb')?.textContent).toContain('beta');
   });
 
   it('goes back to the projects once the project is deleted', async () => {

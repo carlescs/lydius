@@ -8,11 +8,19 @@ import { NewProjectDialogComponent } from '../new-project-dialog/new-project-dia
 import { ProjectTokenDialogComponent } from '../project-token-dialog/project-token-dialog.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 
 /** `/settings/projects`: admins add projects and open each one's settings. */
 @Component({
   selector: 'app-manage-projects-page',
-  imports: [SkeletonComponent, LoadErrorComponent, DatePipe, RouterLink, IconComponent],
+  imports: [
+    PageHeaderComponent,
+    SkeletonComponent,
+    LoadErrorComponent,
+    DatePipe,
+    RouterLink,
+    IconComponent,
+  ],
   templateUrl: './manage-projects-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

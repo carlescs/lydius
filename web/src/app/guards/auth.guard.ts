@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { ToastService } from '../services/toast.service';
 
 // Each guard injects before it awaits: `inject` only works synchronously.
 
@@ -32,14 +33,18 @@ export const signedOutGuard: CanActivateFn = async () => {
   return session.user ? router.parseUrl('/') : true;
 };
 
-/** Pages for admins. Signed-out visitors go to sign in; other users get the overview. */
+/** Pages for admins. Signed-out visitors go to sign in; other users get the overview, and are told why. */
 export const adminGuard: CanActivateFn = async (_route, state) => {
-  const [auth, router] = [inject(AuthService), inject(Router)];
+  const [auth, router, toasts] = [inject(AuthService), inject(Router), inject(ToastService)];
   const session = await auth.session();
   if (!session.user) {
     return signInUrl(router, state.url);
   }
-  return session.user.isAdmin ? true : router.parseUrl('/');
+  if (session.user.isAdmin) {
+    return true;
+  }
+  toasts.show('Only admins can open the settings.', 'error');
+  return router.parseUrl('/');
 };
 
 /** The sign-in page, coming back to `returnUrl` afterwards (left out for the overview). */

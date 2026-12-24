@@ -15,7 +15,7 @@ import { BranchSummary, ProjectDetail } from '../../models/project.model';
 import { projectMenuScope } from '../../project-menus';
 
 /**
- * The top of a project's pages: breadcrumb, name, branch picker and settings link (admins). It also
+ * The top of a project's pages: breadcrumb, heading, branch picker and settings link (admins). It also
  * names the project's menu in the sidebar, which the route declares (`projectMenu`; ADR 0046).
  */
 @Component({
@@ -26,6 +26,8 @@ import { projectMenuScope } from '../../project-menus';
 })
 export class ProjectHeaderComponent {
   readonly project = input.required<ProjectDetail>();
+  /** The page within the project ("Issues"), as the heading; the project's name when left out. */
+  readonly section = input('');
   readonly selectedBranch = input<BranchSummary | undefined>();
   readonly showBranchPicker = input(true);
   readonly includeAllBranches = input(false);

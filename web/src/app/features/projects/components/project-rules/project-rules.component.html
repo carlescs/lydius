@@ -18,10 +18,10 @@
     @for (group of groups(); track group.key) {
       <div class="card flex flex-col gap-4" role="group" [attr.aria-label]="group.label">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-semibold">
+          <h2 class="text-sm font-semibold">
             {{ group.label }}
             <span class="muted">({{ enabledIn(group) }} of {{ group.rules.length }} on)</span>
-          </h3>
+          </h2>
           @if (group.rules.length > 1) {
             <div class="flex flex-wrap gap-2">
               <button
@@ -62,12 +62,12 @@
               <div
                 class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1"
               >
-                <h4 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                <h3 class="text-xs font-semibold tracking-wider text-fg-muted uppercase">
                   {{ section.label }}
                   <span class="muted normal-case">
                     ({{ enabledIn(section) }} of {{ section.rules.length }} on)
                   </span>
-                </h4>
+                </h3>
                 @if (section.rules.length > 1 && group.sections.length > 1) {
                   <div class="flex gap-3 text-sm">
                     <button
@@ -107,13 +107,12 @@
               @for (rule of section.rules; track rule.id) {
                 <li class="py-2 first:pt-0 last:pb-0">
                   <div class="flex flex-wrap items-start gap-3">
-                    <div
-                      class="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-full"
-                      [class.opacity-60]="!isEnabled(rule)"
-                    >
-                      <span class="text-sm font-medium">{{ rule.name }}</span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-full">
+                      <span class="text-sm font-medium" [class.text-fg-muted]="!isEnabled(rule)">{{
+                        rule.name
+                      }}</span>
                       <code class="sub break-all">{{ rule.id }}</code>
-                      <span class="sub">{{ rule.description }}</span>
+                      <span class="sub wrap-anywhere">{{ rule.description }}</span>
                     </div>
                     <select
                       #stateSelect

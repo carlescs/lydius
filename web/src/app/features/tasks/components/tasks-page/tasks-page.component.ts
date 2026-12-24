@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
@@ -72,7 +73,7 @@ function runButtonLabel(isRequesting: boolean, runRequested: boolean): string {
  */
 @Component({
   selector: 'app-tasks-page',
-  imports: [PageHeaderComponent, LoadErrorComponent, SkeletonComponent, WhenPipe],
+  imports: [RouterLink, PageHeaderComponent, LoadErrorComponent, SkeletonComponent, WhenPipe],
   templateUrl: './tasks-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

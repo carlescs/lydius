@@ -2,8 +2,13 @@
 <header class="flex flex-col gap-4">
   <div class="page-header items-start">
     <div class="min-w-0">
-      <p class="breadcrumb"><a routerLink="/projects">Projects</a></p>
-      <h1 class="break-words">{{ detail.name }}</h1>
+      <nav class="breadcrumb break-words" aria-label="Breadcrumb">
+        <a routerLink="/projects">Projects</a>
+        @if (section()) {
+          / <a [routerLink]="['/projects', detail.id]">{{ detail.name }}</a>
+        }
+      </nav>
+      <h1 class="break-words">{{ section() || detail.name }}</h1>
       @if (detail.repoUrl) {
         <a
           class="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg"
@@ -19,7 +24,7 @@
     @if (isAdmin()) {
       <a class="btn" [routerLink]="['/settings/projects', detail.id]">
         <app-icon name="settings" class="size-4" />
-        Settings
+        Project settings
       </a>
     }
   </div>

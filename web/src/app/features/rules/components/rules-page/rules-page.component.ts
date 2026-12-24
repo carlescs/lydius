@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ListToolbarComponent } from '../../../../components/list-toolbar/list-toolbar.component';
 import { ActiveFilter } from '../../../../components/list-toolbar/list-toolbar.model';
 import { SeverityBadgeComponent } from '../../../../components/severity-badge/severity-badge.component';
@@ -26,6 +26,7 @@ import { SeveritySelectComponent } from '../severity-select/severity-select.comp
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { IconComponent } from '../../../../components/icon/icon.component';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 
 /** Remember, on this browser, whether the plugins list and the defaults card are collapsed. */
 const PLUGINS_COLLAPSED_KEY = 'lydius.rules.pluginsCollapsed';
@@ -41,6 +42,8 @@ const DEFAULTS_COLLAPSED_KEY = 'lydius.rules.defaultsCollapsed';
 @Component({
   selector: 'app-rules-page',
   imports: [
+    PageHeaderComponent,
+    RouterLink,
     SkeletonComponent,
     LoadErrorComponent,
     IconComponent,

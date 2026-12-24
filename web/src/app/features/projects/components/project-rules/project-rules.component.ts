@@ -39,6 +39,7 @@ import { ProjectsService } from '../../services/projects.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
+import { trackUnsavedChanges } from '../../../../services/unsaved-changes.service';
 
 /**
  * Which rules run on a project and how they are set up: a state per rule (inherited from the server-wide
@@ -106,6 +107,7 @@ export class ProjectRulesComponent {
   protected readonly error = signal<string | null>(null);
 
   constructor() {
+    trackUnsavedChanges(this.dirty);
     // Follow the project as loaded (again after each save).
     effect(() => {
       this.states.set(this.project().ruleStates);

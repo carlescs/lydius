@@ -1,11 +1,12 @@
 <section class="flex flex-col gap-4">
-  <header class="page-header">
-    <h2>Users</h2>
-    <button type="button" class="btn btn-primary" (click)="add()">
+  <app-page-header>
+    <ng-container pageBreadcrumb><a routerLink="/settings">Settings</a></ng-container>
+    <h1 pageTitle>Users</h1>
+    <button pageActions type="button" class="btn btn-primary" (click)="add()">
       <app-icon name="plus" class="size-4" />
       Add user
     </button>
-  </header>
+  </app-page-header>
 
   @if (error(); as message) {
     <p class="message-error" role="alert">{{ message }}</p>

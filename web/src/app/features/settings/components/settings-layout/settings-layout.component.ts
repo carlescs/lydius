@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 /**
- * `/settings`: the settings heading above the section's page. The sections are a menu in the
+ * `/settings`: holds the section's page, which has its own heading. The sections are a menu in the
  * sidebar, declared by the route (`settingsMenu`; ADR 0046).
  */
 @Component({

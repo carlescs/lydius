@@ -104,7 +104,7 @@ describe('FindingPageComponent', () => {
         }
       }
     } else {
-      request.flush('', { status: 404, statusText: 'Not Found' });
+      request.flush('', { status: 500, statusText: 'Error' });
     }
     await fixture.whenStable();
     fixture.detectChanges();

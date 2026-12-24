@@ -19,6 +19,7 @@ import { apiErrorMessage } from '../../../../services/api.service';
 import { ToastService } from '../../../../services/toast.service';
 import { ProjectDetail, UpdateProjectRequest } from '../../models/project.model';
 import { ProjectsService } from '../../services/projects.service';
+import { trackUnsavedChanges } from '../../../../services/unsaved-changes.service';
 
 /**
  * Per-project branch cleanup: inherit the server's branch removal rules or use the project's own
@@ -59,6 +60,7 @@ export class ProjectBranchRetentionComponent {
   });
 
   constructor() {
+    trackUnsavedChanges(this.dirty);
     effect(() => this.reset(this.project()));
   }
 

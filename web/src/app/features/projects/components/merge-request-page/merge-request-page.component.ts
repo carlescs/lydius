@@ -29,6 +29,8 @@ import { SidebarService } from '../../../../services/sidebar.service';
 import { projectMenuScope } from '../../project-menus';
 import { ProjectsService } from '../../services/projects.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageErrorComponent } from '../../../../components/page-error/page-error.component';
+import { ProjectLoadErrorComponent } from '../project-load-error/project-load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { pageTitle } from '../../../../services/page-title';
 import { WhenPipe } from '../../../../pipes/when.pipe';
@@ -45,6 +47,8 @@ import { CodeHostPipe } from '../../../../pipes/code-host.pipe';
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
+    PageErrorComponent,
+    ProjectLoadErrorComponent,
     RouterLink,
     ScrollingModule,
     ColumnChartComponent,

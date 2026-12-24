@@ -1,0 +1,9 @@
+@if (missing()) {
+  <div class="flex flex-col items-center gap-3 py-12 text-center" data-testid="page-missing">
+    <h1>{{ missingTitle() }}</h1>
+    <p class="max-w-prose text-fg-muted">{{ missingText() }}</p>
+    <a class="btn" [routerLink]="backLink()" [queryParams]="backQueryParams()">{{ backLabel() }}</a>
+  </div>
+} @else {
+  <app-load-error (retry)="retry.emit()"><ng-content /></app-load-error>
+}

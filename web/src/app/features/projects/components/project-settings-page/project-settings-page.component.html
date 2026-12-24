@@ -1,10 +1,13 @@
 <section class="flex flex-col gap-4">
   @if (project.error()) {
-    <app-load-error (retry)="project.reload()">Could not load this project.</app-load-error>
+    <app-project-load-error [error]="project.error()" (retry)="project.reload()" />
   } @else if (project.value(); as detail) {
     <app-page-header>
-      <ng-container pageBreadcrumb><a routerLink="/settings/projects">Projects</a> /</ng-container>
-      <h2 pageTitle class="break-words">{{ detail.name }}</h2>
+      <ng-container pageBreadcrumb>
+        <a routerLink="/settings">Settings</a> / <a routerLink="/settings/projects">Projects</a> /
+        <a [routerLink]="['/settings/projects', detail.id]">{{ detail.name }}</a>
+      </ng-container>
+      <h1 pageTitle>{{ heading() }}</h1>
       <a pageActions class="btn" [routerLink]="['/projects', detail.id]">View project</a>
     </app-page-header>
     @switch (section()) {

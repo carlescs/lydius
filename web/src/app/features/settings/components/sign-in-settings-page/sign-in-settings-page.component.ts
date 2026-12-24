@@ -14,6 +14,8 @@ import {
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
+import { RouterLink } from '@angular/router';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
 
 /**
  * `/settings/sign-in`: whether people may use passkeys (ADR 0054) and the OpenID Connect providers
@@ -21,7 +23,7 @@ import { ToastService } from '../../../../services/toast.service';
  */
 @Component({
   selector: 'app-sign-in-settings-page',
-  imports: [SkeletonComponent, LoadErrorComponent, IconComponent],
+  imports: [PageHeaderComponent, RouterLink, SkeletonComponent, LoadErrorComponent, IconComponent],
   templateUrl: './sign-in-settings-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

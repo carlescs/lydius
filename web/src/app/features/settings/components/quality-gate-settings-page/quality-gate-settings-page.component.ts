@@ -18,11 +18,20 @@ import { ServerSettingsService } from '../../services/server-settings.service';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { ToastService } from '../../../../services/toast.service';
+import { RouterLink } from '@angular/router';
+import { PageHeaderComponent } from '../../../../components/page-header/page-header.component';
+import { trackUnsavedChanges } from '../../../../services/unsaved-changes.service';
 
 /** `/settings/quality-gate`: global default quality gate conditions. Admins only. */
 @Component({
   selector: 'app-quality-gate-settings-page',
-  imports: [SkeletonComponent, LoadErrorComponent, QualityGateEditorComponent],
+  imports: [
+    PageHeaderComponent,
+    RouterLink,
+    SkeletonComponent,
+    LoadErrorComponent,
+    QualityGateEditorComponent,
+  ],
   templateUrl: './quality-gate-settings-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -37,7 +46,8 @@ export class QualityGateSettingsPageComponent {
 
   protected readonly valid = computed(() => validateQualityGatePolicy(this.edited()) === null);
   protected readonly dirty = computed(() => {
-    const current = this.settings.value();
+    // `value()` throws while the settings could not be loaded.
+    const current = this.settings.hasValue() ? this.settings.value() : null;
     return !!current && !sameQualityGatePolicy(this.edited(), current.qualityGate);
   });
   protected readonly isDefault = computed(() =>
@@ -45,10 +55,10 @@ export class QualityGateSettingsPageComponent {
   );
 
   constructor() {
+    trackUnsavedChanges(this.dirty);
     effect(() => {
-      const current = this.settings.value();
-      if (current) {
-        this.edited.set(current.qualityGate);
+      if (this.settings.hasValue()) {
+        this.edited.set(this.settings.value().qualityGate);
       }
     });
   }

@@ -1,6 +1,14 @@
 <section class="flex flex-col gap-4">
   @if (detail.error()) {
-    <app-load-error (retry)="detail.reload()">Could not load this fixed issue.</app-load-error>
+    <app-page-error
+      [error]="detail.error()"
+      missingTitle="Fixed issue not found"
+      missingText="Its analysis, or the one before it, may have been cleaned up."
+      [backLink]="['/projects', projectId()]"
+      backLabel="Go to the project"
+      (retry)="detail.reload()"
+      >Could not load this fixed issue.</app-page-error
+    >
   } @else if (detail.value(); as d) {
     @let f = d.finding;
     @let a = d.analysis;

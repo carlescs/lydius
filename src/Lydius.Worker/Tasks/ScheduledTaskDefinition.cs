@@ -13,7 +13,7 @@ internal sealed record ScheduledTaskDefinition(string Name, string Title, string
     public static ScheduledTaskDefinition AdvisorySync(TimeSpan interval) => new(
         AdvisorySyncName,
         "Advisory sync",
-        "Downloads new and changed vulnerability advisories from OSV for the NuGet and npm ecosystems.",
+        "Downloads new and changed vulnerability advisories from OSV for the NuGet, npm and Maven ecosystems.",
         interval);
 
     public static ScheduledTaskDefinition Retention(TimeSpan interval) => new(

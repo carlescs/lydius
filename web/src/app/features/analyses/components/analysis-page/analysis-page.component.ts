@@ -57,6 +57,7 @@ import { CoverageTabComponent } from '../coverage-tab/coverage-tab.component';
 import { FindingsFiltersComponent } from '../findings-filters/findings-filters.component';
 import { FindingsTableComponent } from '../findings-table/findings-table.component';
 import { LoadErrorComponent } from '../../../../components/load-error/load-error.component';
+import { PageErrorComponent } from '../../../../components/page-error/page-error.component';
 import { SkeletonComponent } from '../../../../components/skeleton/skeleton.component';
 import { CopyButtonComponent } from '../../../../components/copy-button/copy-button.component';
 import { pageTitle } from '../../../../services/page-title';
@@ -115,6 +116,7 @@ const categoryOf = (tab: AnalysisTab): FindingCategory =>
     WhenPipe,
     SkeletonComponent,
     LoadErrorComponent,
+    PageErrorComponent,
     RouterLink,
     GateVerdictComponent,
     IconComponent,
