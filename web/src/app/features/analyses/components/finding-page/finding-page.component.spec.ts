@@ -494,8 +494,12 @@ describe('FindingPageComponent', () => {
     await settle();
     // Another dashboard, or this one, reloads the list without the finding.
     TestBed.inject(LiveUpdatesService).refresh();
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    TestBed.tick();
+    await vi.waitFor(() => {
+      TestBed.tick();
+      const reloaded = http.match(isNeighbours);
+      expect(reloaded).toHaveLength(1);
+      reloaded[0].flush(placed(null, 8));
+    });
     http.match('/api/analyses/a2/findings/7').forEach((r) =>
       r.flush({
         ...detail,
@@ -505,7 +509,6 @@ describe('FindingPageComponent', () => {
         },
       }),
     );
-    http.match(isNeighbours).forEach((r) => r.flush(placed(null, 8)));
     http.match('/api/rules').forEach((r) => r.flush([]));
     await settle();
     fixture.detectChanges();

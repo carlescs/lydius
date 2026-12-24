@@ -116,6 +116,9 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         var flat = await OfAsync(b.RuleId, "");
         var first = await OfAsync(a.RuleId, "");
         var byFile = await OfAsync(b.RuleId, "groupBy=file");
+        var byRule = await OfAsync(b.RuleId, "groupBy=rule");
+        var bySeverity = await OfAsync(b.RuleId, "groupBy=severity");
+        var byRuleGroup = await OfAsync(b.RuleId, "groupBy=ruleGroup");
         var filtered = await OfAsync(d.RuleId, "severity=Low&severity=Medium");
         var missing = await OfAsync(d.RuleId, "severity=High");
         await admin.PutAsJsonAsync(DismissalUrl(analysis.AnalysisId, ids[b.RuleId]), new { reason = "WontFix" }, Ct);
@@ -124,6 +127,7 @@ public sealed class IssueDismissalTests(LydiusTestServer server) : IClassFixture
         Assert.Equal((2, 4, ids[a.RuleId], ids[c.RuleId]), (flat.Position, flat.Total, flat.Previous!.Id, flat.Next!.Id));
         Assert.Null(first.Previous);
         Assert.Equal((3, 4, ids[c.RuleId], ids[d.RuleId]), (byFile.Position, byFile.Total, byFile.Previous!.Id, byFile.Next!.Id));
+        Assert.All([byRule, bySeverity, byRuleGroup], of => Assert.Equal(flat, of));
         Assert.Equal((2, 2, ids[c.RuleId]), (filtered.Position, filtered.Total, filtered.Previous!.Id));
         Assert.Null(filtered.Next);
         Assert.Equal(new FindingNeighbours(null, 1, null, null), missing);

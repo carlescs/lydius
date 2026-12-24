@@ -65,6 +65,11 @@ import { WhenPipe } from '../../../../pipes/when.pipe';
 import { nameProjectMenu } from '../../../projects/project-menus';
 
 const toSeverity = (value: unknown): Severity | undefined => SEVERITIES.find((s) => s === value);
+/** What the lists that are not plain findings are called. */
+const LIST_LABELS: Readonly<Record<string, string | undefined>> = {
+  blocking: 'All blocking issues',
+  advisories: 'All advisories',
+};
 const toDismissed = (value: unknown): DismissedFilter | undefined =>
   value === 'show' || value === 'only' ? value : undefined;
 
@@ -244,14 +249,8 @@ export class FindingPageComponent {
         params: { ...params, category: tab === 'findings' ? null : tab },
       };
     }
-    const label =
-      this.listTab() === 'blocking'
-        ? 'All blocking issues'
-        : this.listTab() === 'advisories'
-          ? 'All advisories'
-          : 'All findings';
     return {
-      label,
+      label: LIST_LABELS[this.listTab()] ?? 'All findings',
       link: ['/projects', projectId, 'analyses', this.analysisId()],
       params: this.listParams(),
     };

@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { FindingFilter, FindingGroupSummary, FindingItem } from '../../models/finding.model';
 import { openDialog } from '../../../../testing/dialogs';
+import { ListPlaceService, RETURN_TO_LIST } from '../../services/list-place.service';
 import { FindingsTableComponent } from './findings-table.component';
 
 const finding = (id: number, over: Partial<FindingItem> = {}): FindingItem => ({
@@ -171,6 +172,39 @@ describe('FindingsTableComponent grouping', () => {
     [...el().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((b) =>
       b.getAttribute('aria-label')?.startsWith(label),
     )!;
+
+  it('opens the same groups when the user returns from a finding, and not otherwise', async () => {
+    const groups = Array.from({ length: 7 }, (_, i) => group(`Group ${i}`));
+    const open = () => headers().map((h) => h.getAttribute('aria-expanded') === 'true');
+    const restoreScroll = vi
+      .spyOn(TestBed.inject(ListPlaceService), 'restoreScroll')
+      .mockReturnValue(() => undefined);
+    await render(groups);
+    headers()[4].click();
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.params.get('group') === 'Group 4')
+      .flush(page([finding(41), finding(42)]));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el().querySelector('a[data-finding="42"]')).not.toBeNull();
+    });
+    el().querySelector<HTMLElement>('a[data-finding="42"]')!.click();
+    await TestBed.inject(Router).navigateByUrl('/', { onSameUrlNavigation: 'reload' });
+
+    await render(groups);
+    expect(open()[4]).toBe(false);
+    expect(restoreScroll).not.toHaveBeenCalled();
+
+    await TestBed.inject(Router).navigateByUrl('/', {
+      onSameUrlNavigation: 'reload',
+      state: RETURN_TO_LIST,
+    });
+    await render(groups);
+    expect(open()[4]).toBe(true);
+    expect(restoreScroll.mock.calls[0][0].findingId).toBe(42);
+  });
 
   it('has no checkboxes unless findings can be dismissed there', async () => {
     await render(null, [finding(1)]);
