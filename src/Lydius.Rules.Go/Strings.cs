@@ -158,42 +158,27 @@ internal static partial class Strings
         }
 
         expression = G.Unwrap(expression);
-        switch (expression.Kind)
+        if (GoSyntaxTree.StringValue(expression) is { } literal)
         {
-            case "interpreted_string_literal" or "raw_string_literal":
-                text.Add(GoSyntaxTree.StringValue(expression) ?? string.Empty);
-                break;
+            text.Add(literal);
+            return;
+        }
 
-            case "binary_expression":
-                Fragments(expression.Field("left"), depth + 1, text);
-                Fragments(expression.Field("right"), depth + 1, text);
-                break;
-
-            case "identifier":
-                foreach (var value in G.VariablesOf(expression).Where(v => v.Name.StartIndex <= expression.StartIndex).Select(v => v.Value))
-                {
-                    Fragments(value, depth + 1, text);
-                }
-
-                break;
-
-            case "call_expression" when G.Called(expression) is { } called && (called.StartsWith("fmt.Sprint", StringComparison.Ordinal) || called.StartsWith("strings.", StringComparison.Ordinal)):
-                foreach (var argument in G.Args(expression))
-                {
-                    Fragments(argument, depth + 1, text);
-                }
-
-                break;
-
-            case "composite_literal":
-                foreach (var element in (expression.Field("body")?.NamedChildren ?? []).Where(e => e.Kind == "literal_element"))
-                {
-                    Fragments(element.NamedChildren.FirstOrDefault(), depth + 1, text);
-                }
-
-                break;
+        foreach (var part in Parts(expression))
+        {
+            Fragments(part, depth + 1, text);
         }
     }
+
+    /// <summary>The expressions whose text ends up in this one.</summary>
+    private static IEnumerable<GoNode?> Parts(GoNode expression) => expression.Kind switch
+    {
+        "binary_expression" => [expression.Field("left"), expression.Field("right")],
+        "identifier" => G.VariablesOf(expression).Where(v => v.Name.StartIndex <= expression.StartIndex).Select(v => v.Value),
+        "call_expression" when G.Called(expression) is { } called && (called.StartsWith("fmt.Sprint", StringComparison.Ordinal) || called.StartsWith("strings.", StringComparison.Ordinal)) => G.Args(expression),
+        "composite_literal" => (expression.Field("body")?.NamedChildren ?? []).Where(e => e.Kind == "literal_element").Select(e => e.NamedChildren.FirstOrDefault()),
+        _ => [],
+    };
 
     [GeneratedRegex(@"%[-+# 0]*(?:\[\d+\])?(?:\d+|\*)?(?:\.(?:\d+|\*)?)?([a-zA-Z%])", RegexOptions.CultureInvariant)]
     private static partial Regex Verb();

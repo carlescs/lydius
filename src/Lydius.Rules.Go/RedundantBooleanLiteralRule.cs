@@ -28,10 +28,17 @@ public sealed class RedundantBooleanLiteralRule() : GoNodeRule("binary_expressio
             return G.Op(node) == "!" && node.Field("operand") is { Kind: "true" or "false" } ? At(node, "Write the other literal.") : null;
         }
 
-        var other = node.Field("left")?.Kind is "true" or "false" ? node.Field("right") : node.Field("left");
-        var hasLiteral = node.Field("left")?.Kind is "true" or "false" || node.Field("right")?.Kind is "true" or "false";
-        return hasLiteral && (G.Op(node) is "&&" or "||" || G.Op(node) is "==" or "!=" && !MayBeInterface(other!)) ? At(node, "The literal adds nothing. Use the other side, with ! if needed.") : null;
+        return OtherSide(node) is { } other && (G.Op(node) is "&&" or "||" || G.Op(node) is "==" or "!=" && !MayBeInterface(other))
+            ? At(node, "The literal adds nothing. Use the other side, with ! if needed.") : null;
     }
+
+    /// <summary>What a <c>true</c> or <c>false</c> is combined with; null when neither side is one.</summary>
+    private static GoNode? OtherSide(GoNode node) => (node.Field("left"), node.Field("right")) switch
+    {
+        ({ Kind: "true" or "false" }, var right) => right,
+        (var left, { Kind: "true" or "false" }) => left,
+        _ => null,
+    };
 
     /// <summary><c>data["admin"] == true</c> also asks whether an <c>any</c> holds a bool, so the file must show that the variable is one.</summary>
     private static bool MayBeInterface(GoNode value)

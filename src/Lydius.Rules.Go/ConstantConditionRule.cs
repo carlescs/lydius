@@ -18,6 +18,18 @@ namespace Lydius.Rules.Go;
     Group = "Reliability")]
 public sealed class ConstantConditionRule() : GoNodeRule("if_statement")
 {
-    protected override GoRuleMatch? Check(GoNode node) =>
-        node.Field("condition") is { } condition && G.Inner(condition) is { Kind: "true" or "false" } value ? At(condition, value.Kind == "true" ? "This always runs. Remove the if." : "This never runs. Remove it.") : null;
+    protected override GoRuleMatch? Check(GoNode node)
+    {
+        if (node.Field("condition") is not { } condition)
+        {
+            return null;
+        }
+
+        return G.Inner(condition).Kind switch
+        {
+            "true" => At(condition, "This always runs. Remove the if."),
+            "false" => At(condition, "This never runs. Remove it."),
+            _ => null,
+        };
+    }
 }

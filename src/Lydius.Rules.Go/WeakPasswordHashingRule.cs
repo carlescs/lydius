@@ -40,7 +40,7 @@ public sealed partial class WeakPasswordHashingRule() : GoNodeRule("call_express
                 return CheckPbkdf2(node, salt, iterations);
 
             case "golang.org/x/crypto/scrypt.Key" when G.Args(node) is [_, { } salt, { } cost, ..]:
-                return Bytes.IsConstant(salt) ? At(node, SaltMessage) : G.Integer(cost) is < 16384 ? At(node, "This cost makes guessing cheap (CWE-916). Use at least 32768 (1<<15).") : null;
+                return CheckScrypt(node, salt, cost);
 
             case "golang.org/x/crypto/argon2.IDKey" or "golang.org/x/crypto/argon2.Key" when Bytes.IsConstant(G.Arg(node, 1)):
                 return At(node, SaltMessage);
@@ -51,6 +51,16 @@ public sealed partial class WeakPasswordHashingRule() : GoNodeRule("call_express
     }
 
     private const string SaltMessage = "All passwords get the same salt, so one table cracks them all (CWE-760). Fill 16 bytes with crypto/rand for each.";
+
+    private static GoRuleMatch? CheckScrypt(GoNode call, GoNode salt, GoNode cost)
+    {
+        if (Bytes.IsConstant(salt))
+        {
+            return At(call, SaltMessage);
+        }
+
+        return G.Integer(cost) is < 16384 ? At(call, "This cost makes guessing cheap (CWE-916). Use at least 32768 (1<<15).") : null;
+    }
 
     private static GoRuleMatch? CheckPbkdf2(GoNode call, GoNode salt, GoNode iterations)
     {

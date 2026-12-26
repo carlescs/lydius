@@ -28,20 +28,29 @@ public sealed class HardcodedCredentialRule : IGoRule
     public IEnumerable<GoRuleMatch> Analyze(GoSyntaxTree tree, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        var reported = new HashSet<GoNode>();
+        var named = NamedCredentials(tree, ct).ToList();
+        var reported = named.Select(c => G.Unwrap(c.Value)).ToHashSet();
+        return named.Select(c => c.Match).Concat(ConnectionStrings(tree, reported));
+    }
+
+    private static IEnumerable<(GoNode Value, GoRuleMatch Match)> NamedCredentials(GoSyntaxTree tree, CancellationToken ct)
+    {
         foreach (var node in tree.Nodes("var_spec", "const_spec", "short_var_declaration", "assignment_statement", "keyed_element", "call_expression"))
         {
             ct.ThrowIfCancellationRequested();
-            foreach (var (name, value) in NamedValues(node))
+            foreach (var (name, value) in NamedValues(node).Where(v => Literal(v.Value) is { } text && IsCredential(v.Name, text)))
             {
-                if (Literal(value) is { } text && (name is null ? CredentialHeuristics.IsCredentialValue(text) : CredentialHeuristics.IsCredential(name, text) && !IsKeyName(text) && !text.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    reported.Add(G.Unwrap(value));
-                    yield return new GoRuleMatch(node.Kind == "call_expression" ? node : value.Parent ?? value, CredentialHeuristics.Message(name ?? "key"));
-                }
+                yield return (value, new GoRuleMatch(node.Kind == "call_expression" ? node : value.Parent ?? value, CredentialHeuristics.Message(name ?? "key")));
             }
         }
+    }
 
+    private static bool IsCredential(string? name, string text) => name is null
+        ? CredentialHeuristics.IsCredentialValue(text)
+        : CredentialHeuristics.IsCredential(name, text) && !IsKeyName(text) && !text.Equals(name, StringComparison.OrdinalIgnoreCase);
+
+    private static IEnumerable<GoRuleMatch> ConnectionStrings(GoSyntaxTree tree, HashSet<GoNode> reported)
+    {
         foreach (var literal in tree.Nodes("interpreted_string_literal", "raw_string_literal"))
         {
             if (!reported.Contains(literal) && !IsPattern(literal) && GoSyntaxTree.StringValue(literal) is { } text && CredentialHeuristics.ConnectionStringPassword(text) is { } local)

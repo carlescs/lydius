@@ -27,8 +27,13 @@ public sealed class TlsValidationDisabledRule() : GoNodeRule("composite_literal"
             return G.Calls(node, "golang.org/x/crypto/ssh.InsecureIgnoreHostKey") ? At(node, "Any server can answer as this one (CWE-295). Use ssh.FixedHostKey or the knownhosts package.") : null;
         }
 
-        return G.AssignedField(node, "crypto/tls.Config", "InsecureSkipVerify", isUnique: true) is { Kind: "true" } value && !ChecksItself(node)
-            ? At(value.Parent?.Kind == "literal_element" ? value.Parent.Parent! : node, "Anyone between the two ends can read and change the traffic (CWE-295). Remove InsecureSkipVerify, and add the certificate to RootCAs if it is your own.") : null;
+        if (G.AssignedField(node, "crypto/tls.Config", "InsecureSkipVerify", isUnique: true) is not { Kind: "true" } value || ChecksItself(node))
+        {
+            return null;
+        }
+
+        var place = value.Parent is { Kind: "literal_element" } element ? element.Parent! : node;
+        return At(place, "Anyone between the two ends can read and change the traffic (CWE-295). Remove InsecureSkipVerify, and add the certificate to RootCAs if it is your own.");
     }
 
     /// <summary><c>VerifyConnection</c> or <c>VerifyPeerCertificate</c> replace the check that is turned off.</summary>

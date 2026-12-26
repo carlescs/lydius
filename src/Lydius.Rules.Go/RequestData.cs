@@ -138,15 +138,25 @@ internal static partial class RequestData
     {
         if (G.Called(call) is { } called)
         {
-            var keeps = Keeping.Contains(called) || (called.StartsWith("strings.", StringComparison.Ordinal) && called is not ("strings.Contains" or "strings.HasPrefix" or "strings.HasSuffix" or "strings.Index" or "strings.EqualFold" or "strings.Count"));
-            return keeps && (called.Contains("/mux.Vars", StringComparison.Ordinal) || called.Contains("chi", StringComparison.Ordinal) && called.EndsWith("URLParam", StringComparison.Ordinal) || G.Args(call).Any(a => IsIn(a, withUrl, depth + 1)));
+            return KeepsText(called) && (ReadsPathParameter(called) || IsAnyArgumentIn(call, withUrl, depth));
         }
 
-        if (G.Receiver(call) is not { } receiver)
-        {
-            return G.Name(call) == "append" && G.Args(call).Any(a => IsIn(a, withUrl, depth + 1));
-        }
+        return G.Receiver(call) is { } receiver
+            ? IsMethodIn(call, receiver, withUrl, depth)
+            : G.Name(call) == "append" && IsAnyArgumentIn(call, withUrl, depth);
+    }
 
+    private static bool IsAnyArgumentIn(GoNode call, bool withUrl, int depth) => G.Args(call).Any(a => IsIn(a, withUrl, depth + 1));
+
+    private static bool KeepsText(string function) => Keeping.Contains(function)
+        || (function.StartsWith("strings.", StringComparison.Ordinal) && function is not ("strings.Contains" or "strings.HasPrefix" or "strings.HasSuffix" or "strings.Index" or "strings.EqualFold" or "strings.Count"));
+
+    /// <summary><c>mux.Vars(r)</c> and <c>chi.URLParam(r, "id")</c>.</summary>
+    private static bool ReadsPathParameter(string function) => function.EndsWith("/mux.Vars", StringComparison.Ordinal)
+        || (function.Contains("chi", StringComparison.Ordinal) && function.EndsWith("URLParam", StringComparison.Ordinal));
+
+    private static bool IsMethodIn(GoNode call, GoNode receiver, bool withUrl, int depth)
+    {
         var type = G.TypeOf(receiver);
         var method = G.Name(call);
         if (type == "net/http.Request")

@@ -172,7 +172,15 @@ internal static class G
     }
 
     /// <summary>The string of a literal, or of a variable or constant that only ever is that literal.</summary>
-    public static string? Text(GoNode? node) => node is null ? null : GoSyntaxTree.StringValue(node) ?? (Inner(node) is { Kind: "identifier" } name && Constant(name) is { } value ? GoSyntaxTree.StringValue(value) : null);
+    public static string? Text(GoNode? node)
+    {
+        if (node is null)
+        {
+            return null;
+        }
+
+        return GoSyntaxTree.StringValue(node) ?? (Inner(node) is { Kind: "identifier" } name ? GoSyntaxTree.StringValue(Constant(name)) : null);
+    }
 
     /// <summary>The only value a variable or constant ever gets; null when it has several, none that the file shows, or is a parameter.</summary>
     public static GoNode? Constant(GoNode name) => VariablesOf(name) is [{ Value: { } value } only] && Declares(only) ? value : null;

@@ -19,7 +19,18 @@ namespace Lydius.Rules.Go;
     IsCodeSmell = true)]
 public sealed class InvertedBooleanCheckRule() : GoNodeRule("unary_expression")
 {
-    protected override GoRuleMatch? Check(GoNode node) =>
-        G.Op(node) == "!" && node.Field("operand") is { Kind: "parenthesized_expression" } operand && G.Inner(operand) is { Kind: "binary_expression" } comparison && G.Op(comparison) is "==" or "!="
-            ? At(node, $"Write {(G.Op(comparison) == "==" ? "!=" : "==")} instead.") : null;
+    protected override GoRuleMatch? Check(GoNode node)
+    {
+        if (G.Op(node) != "!" || node.Field("operand") is not { Kind: "parenthesized_expression" } operand || G.Inner(operand) is not { Kind: "binary_expression" } comparison)
+        {
+            return null;
+        }
+
+        return G.Op(comparison) switch
+        {
+            "==" => At(node, "Write != instead."),
+            "!=" => At(node, "Write == instead."),
+            _ => null,
+        };
+    }
 }

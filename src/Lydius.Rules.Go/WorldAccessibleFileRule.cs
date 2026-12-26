@@ -30,7 +30,12 @@ public sealed class WorldAccessibleFileRule() : GoNodeRule("call_expression")
             "os.Mkdir" or "os.MkdirAll" or "os.Chmod" => G.Arg(node, 1),
             _ => null,
         };
-        return G.Integer(mode) is { } bits && (bits & 2) != 0 && (bits & 512) == 0
-            ? At(node, $"Every user of the machine can write to this (CWE-732). Use {(G.Name(node).StartsWith("Mkdir", StringComparison.Ordinal) ? "0o750" : "0o600 or 0o640")}.") : null;
+        if (G.Integer(mode) is not { } bits || (bits & 2) == 0 || (bits & 512) != 0)
+        {
+            return null;
+        }
+
+        var better = G.Name(node).StartsWith("Mkdir", StringComparison.Ordinal) ? "0o750" : "0o600 or 0o640";
+        return At(node, $"Every user of the machine can write to this (CWE-732). Use {better}.");
     }
 }

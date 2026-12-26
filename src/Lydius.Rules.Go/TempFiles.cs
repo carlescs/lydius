@@ -21,7 +21,12 @@ internal static class TempFiles
             return IsSharedFolder(text);
         }
 
-        var parts = path.Kind == "binary_expression" ? [path.Field("left")!, path.Field("right")!] : G.Calls(path, "path/filepath.Join", "path.Join") ? G.Args(path) : [];
+        List<GoNode> parts = path.Kind switch
+        {
+            "binary_expression" => [path.Field("left")!, path.Field("right")!],
+            "call_expression" when G.Calls(path, "path/filepath.Join", "path.Join") => [.. G.Args(path)],
+            _ => [],
+        };
         return parts.Count > 1 && parts.Skip(1).All(Strings.IsConstant) && (G.Calls(parts[0], "os.TempDir") || G.Text(parts[0]) is { } folder && IsSharedFolder(folder + "/"));
     }
 

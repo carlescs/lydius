@@ -26,6 +26,6 @@ public sealed class FatalInGoroutineRule() : GoNodeRule("call_expression")
         }
 
         return G.Function(node) is { Kind: "func_literal" } literal && literal.Parent is { Kind: "call_expression", Parent.Kind: "go_statement" } && !G.Parameters(literal).Any(p => p.Name.Text == G.Receiver(node)!.Text && p.Type is not null && G.TypeName(p.Type) == "testing.T")
-            ? At(node, $"This ends the goroutine, and the test goes on. Call t.Error and return, or send the error to the test.") : null;
+            ? At(node, "This ends the goroutine, and the test goes on. Call t.Error and return, or send the error to the test.") : null;
     }
 }

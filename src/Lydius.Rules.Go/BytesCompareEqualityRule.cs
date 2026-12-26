@@ -19,7 +19,13 @@ namespace Lydius.Rules.Go;
     IsCodeSmell = true)]
 public sealed class BytesCompareEqualityRule() : GoNodeRule("binary_expression")
 {
-    protected override GoRuleMatch? Check(GoNode node) =>
-        G.Op(node) is "==" or "!=" && G.Calls(G.Inner(node.Field("left")!), "bytes.Compare") && G.Integer(node.Field("right")) == 0
-            ? At(node, $"Write {(G.Op(node) == "!=" ? "!" : string.Empty)}bytes.Equal(a, b).") : null;
+    protected override GoRuleMatch? Check(GoNode node)
+    {
+        if (G.Op(node) is not ("==" or "!=") || !G.Calls(G.Inner(node.Field("left")!), "bytes.Compare") || G.Integer(node.Field("right")) != 0)
+        {
+            return null;
+        }
+
+        return At(node, G.Op(node) == "!=" ? "Write !bytes.Equal(a, b)." : "Write bytes.Equal(a, b).");
+    }
 }
