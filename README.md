@@ -11,7 +11,7 @@ Website: https://carlescs.github.io/lydius/ (source in `site/`, ADR 0055).
 | Path | What |
 | --- | --- |
 | `src/Lydius.Core` | Domain: `Finding`, `Fingerprint`, `Severity`, `IAnalyzer` |
-| `src/Lydius.Analyzers.*` | SCA, secrets, C# (Roslyn), and TypeScript, Java, HTML and CSS (tree-sitter) analyzers |
+| `src/Lydius.Analyzers.*` | SCA, secrets, C# (Roslyn), and TypeScript, Java, Go, HTML and CSS (tree-sitter) analyzers |
 | `src/Lydius.Cli` | `lydius scan` and `lydius issues` (.NET global tool) |
 | `src/Lydius.Api` | ASP.NET Core minimal API |
 | `src/Lydius.Worker` | Background jobs (OSV advisory sync) |

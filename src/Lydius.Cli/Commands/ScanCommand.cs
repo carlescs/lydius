@@ -5,6 +5,8 @@ using Lydius.Analyzers.ESLint;
 using Lydius.Analyzers.Sca;
 using Lydius.Analyzers.Secrets;
 using Lydius.Analyzers.Trivy;
+using Lydius.Analyzers.Go;
+using Lydius.Analyzers.Go.Rules;
 using Lydius.Analyzers.Java;
 using Lydius.Analyzers.Java.Rules;
 using Lydius.Analyzers.TypeScript;
@@ -565,6 +567,10 @@ internal static class ScanCommand
         ScanReport.WriteProblems(error, java.Problems);
         ScanReport.WriteJavaScan(output, java);
 
+        var go = await new GoAnalyzer(CreateEnabled<IGoRule>()).ScanAsync(workspace, options, ct);
+        ScanReport.WriteProblems(error, go.Problems);
+        ScanReport.WriteGoScan(output, go);
+
         var web = await new WebAnalyzer(CreateEnabled<IHtmlRule>(), CreateEnabled<ICssRule>())
             .ScanAsync(workspace, options, ct);
         ScanReport.WriteProblems(error, web.Problems);
@@ -582,7 +588,7 @@ internal static class ScanCommand
             Merge(
                 Enabled([.. sca.Findings, .. trivy.Findings], disabled),
                 Enabled(secrets.Findings, disabled),
-                Enabled([.. csharp.Findings, .. typescript.Findings, .. java.Findings, .. web.Findings, .. eslint.Findings], disabled)),
+                Enabled([.. csharp.Findings, .. typescript.Findings, .. java.Findings, .. go.Findings, .. web.Findings, .. eslint.Findings], disabled)),
             projectRules.SeverityOverrides);
         IReadOnlyDictionary<Finding, CodeSnippet> snippets = new Dictionary<Finding, CodeSnippet>();
         if (collectSnippets && secretRules.Count == 0)
@@ -638,7 +644,7 @@ internal static class ScanCommand
     }
 
     /// <summary>
-    /// All findings, without hard-coded credential findings (C#, TypeScript, Java) on a line where the secrets analyzer
+    /// All findings, without hard-coded credential findings (C#, TypeScript, Java, Go) on a line where the secrets analyzer
     /// already reported a secret: one leaked value is one issue.
     /// </summary>
     internal static List<Finding> Merge(IEnumerable<Finding> sca, IReadOnlyList<Finding> secrets, IEnumerable<Finding> sast)

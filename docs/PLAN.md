@@ -19,6 +19,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - C# SAST using Roslyn, starting with 5 rules (see M5), now 371.
 - TypeScript/JavaScript SAST using tree-sitter, starting with 4 rules (see M8), now 440.
 - Java SAST using tree-sitter, starting with 10 rules (see M11), now 517.
+- Go SAST using tree-sitter, 85 rules (see M12).
 - HTML and CSS rules using tree-sitter, starting with 5 HTML and 3 CSS rules (see M9), now 71 HTML and 50 CSS.
 - Code coverage from Cobertura, LCOV and OpenCover reports, overall and on new code, with gate conditions (see M10).
 - The C# compiler's errors and warnings, tracked as code issues (see M5).
@@ -28,7 +29,7 @@ Analysis runs **client-side** in the developer's CI through a CLI. The server st
 - GitHub integration: check run status + PR comment summary. GitLab merge requests and Azure DevOps pull requests: status, summary comment and comments on new issues' lines (ADR 0025, ADR 0026).
 
 **Out of scope for now**
-- Languages other than C#, TypeScript, JavaScript, Java, HTML and CSS (SCSS, Less, Vue and Svelte files included); IaC and container scanning.
+- Languages other than C#, TypeScript, JavaScript, Java, Go, HTML and CSS (SCSS, Less, Vue and Svelte files included); IaC and container scanning.
 - Reachability analysis, autofix pull requests.
 - IDE plugin, SSO, multi-tenant billing. (Local users with an admin role came in M7.)
 
@@ -77,6 +78,7 @@ Key rules:
 │  ├─ Lydius.Analyzers.CSharp/   # Roslyn host for C# rules
 │  ├─ Lydius.Analyzers.TypeScript/ # tree-sitter host for TypeScript/JavaScript rules (ADR 0043)
 │  ├─ Lydius.Analyzers.Java/     # tree-sitter host for Java rules (ADR 0073)
+│  ├─ Lydius.Analyzers.Go/       # tree-sitter host for Go rules (ADR 0088)
 │  ├─ Lydius.Analyzers.Web/      # tree-sitter host for HTML and CSS rules (ADR 0047)
 │  ├─ Lydius.Analyzers.ESLint/   # ESLint report reader (ADR 0064)
 │  ├─ Lydius.Analyzers.Trivy/    # Trivy report reader: image vulnerabilities as advisories (ADR 0065)
@@ -85,6 +87,7 @@ Key rules:
 │  ├─ Lydius.Rules.Secrets/      # first-party secrets rule plugin
 │  ├─ Lydius.Rules.TypeScript/   # first-party TypeScript/JavaScript rule plugin
 │  ├─ Lydius.Rules.Java/         # first-party Java rule plugin
+│  ├─ Lydius.Rules.Go/           # first-party Go rule plugin
 │  ├─ Lydius.Rules.Web/          # first-party HTML and CSS rule plugin
 │  ├─ Lydius.Coverage/           # Cobertura, LCOV and OpenCover readers, report discovery (ADR 0051)
 │  ├─ Lydius.Cli/                # `lydius scan`, upload, exit codes
@@ -261,6 +264,12 @@ Shared build settings live in `Directory.Build.props`; NuGet versions are manage
 - [ ] More rules: path traversal, SSRF, open redirects (#149); Spring Security settings (CSRF off, `permitAll`), cookies (#150)
 - [ ] Architecture metrics (coupling, cohesion) for Java (#151)
 - [ ] Kotlin (#152); Gradle without a lockfile (#153); CycloneDX SBOMs (#154)
+
+### M12 — Go
+- [x] tree-sitter host for `.go` files, skipping generated files and `vendor/`; names resolved from the imports (`GoSyntaxTree.Resolve`); security and size rules leave `_test.go` files alone (ADR 0088)
+- [x] 85 rules covering 94 of SonarQube's 104 Go rules (`docs/sonarqube-go-rules.md`), 24 of them about style, names and sizes, off by default; checked against the standard library and large modules for false positives (ADR 0088)
+- [ ] Go ecosystem: `go.mod` and `go.sum` dependencies matched against OSV's `Go` advisories
+- [ ] Architecture metrics (coupling, cohesion) for Go
 
 ### Dashboard polish: lists
 - [x] One list toolbar (search, filters, sort, count, chips) on findings, issues, merge requests and users; findings search and sort in the API; group findings by rule group, rule, file or severity (ADR 0058)

@@ -143,6 +143,38 @@ public sealed class ScanCommandTests
     }
 
     [Fact]
+    public async Task Uploads_go_findings_masked_and_reports_a_leaked_secret_once()
+    {
+        using var repo = await GitRepository.CreateAsync("main");
+        var key = FakeSecrets.Get("stripe-secret-key");
+        var weak = "hunt" + "er2";
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Path, "billing.go"),
+            $$"""
+            package billing
+
+            import "os/exec"
+
+            const stripePassword = "{{key}}"
+            const adminPassword = "{{weak}}"
+
+            func backup(dir string) error { return exec.Command("sh", "-c", "tar -czf backup.tgz "+dir).Run() }
+            """,
+            TestContext.Current.CancellationToken);
+
+        var (exitCode, output, _) = await RunAsync(Scan(repo.Path));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        var findings = server.Uploads.Single().Findings;
+        Assert.Equal(
+            [("secret/stripe-secret-key", 5), ("go/hardcoded-credential", 6), ("go/command-injection", 8)],
+            findings.Select(f => (f.RuleId, f.Line ?? 0)));
+        Assert.Contains("Analyzed 1 Go file(s).", output, StringComparison.Ordinal);
+        Assert.All(findings, f => Assert.DoesNotContain(key, f.Snippet!.Text, StringComparison.Ordinal));
+        Assert.All(findings, f => Assert.DoesNotContain(weak, f.Snippet!.Text, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Uploads_html_and_css_findings()
     {
         using var repo = await GitRepository.CreateAsync("main");

@@ -67,6 +67,8 @@ public sealed class SnippetCollectorTests : IDisposable
     [Theory]
     [InlineData("csharp/hardcoded-credential")]
     [InlineData("typescript/hardcoded-credential")]
+    [InlineData("java/hardcoded-credential")]
+    [InlineData("go/hardcoded-credential")]
     public async Task Masks_credential_lines_in_every_snippet_of_the_file(string ruleId)
     {
         // Line 2 is a credential finding's; the weak hash on line 4 has it in its context.

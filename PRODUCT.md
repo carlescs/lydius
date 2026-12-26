@@ -24,7 +24,7 @@ Success means developers get fast, trustworthy feedback on every commit and pull
 
 ## Operating Context
 
-- **CI/CD pipelines:** GitHub Actions, GitLab CI, and Azure DevOps running `lydius scan --path .` against C#, TypeScript, JavaScript, HTML, and CSS codebases.
+- **CI/CD pipelines:** GitHub Actions, GitLab CI, and Azure DevOps running `lydius scan --path .` against C#, TypeScript, JavaScript, Java, Go, HTML, and CSS codebases.
 - **Web surfaces covered:**
   - `web/` — Angular 22 dashboard (projects, analyses, rules, tasks, users, settings, auth, setup) using Tailwind CSS, D3, Monaco Editor, and SignalR live updates (`/api/live`).
   - `site/` — Static HTML/CSS GitHub Pages website and generated rules reference (`site/index.html`, `site/rules.html`, `site/style.css`).
@@ -32,7 +32,7 @@ Success means developers get fast, trustworthy feedback on every commit and pull
 
 ## Capabilities and Constraints
 
-- **Analyzers:** Roslyn (C#), TypeScript/JavaScript, HTML, CSS (including accessibility), ESLint report ingestion, SCA via OSV advisories with dependency paths, secrets detection (secrets never printed or uploaded), and Cobertura/LCOV/OpenCover coverage tracking.
+- **Analyzers:** Roslyn (C#), TypeScript/JavaScript, Java, Go, HTML, CSS (including accessibility), ESLint report ingestion, SCA via OSV advisories with dependency paths, secrets detection (secrets never printed or uploaded), and Cobertura/LCOV/OpenCover coverage tracking.
 - **Triage & Auth:** Dismissals (false positive / accepted risk) follow issues across branches and can be reopened; supports local accounts, WebAuthn passkeys (tied to `Lydius:PublicUrl`), and OpenID Connect SSO.
 - **Technical constraints:** Must remain straightforward to self-host behind reverse proxies (nginx, Traefik, Synology NAS) with WebSocket/SSE fallback for SignalR; analysis must stay client-side in CI.
 
