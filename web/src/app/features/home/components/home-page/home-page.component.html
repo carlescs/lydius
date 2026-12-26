@@ -47,7 +47,15 @@
             </div>
           }
           @if (signedIn()) {
-            <button type="button" class="btn" (click)="customize()">Customize</button>
+            <button
+              type="button"
+              class="btn size-8.5 p-0"
+              title="Customize"
+              aria-label="Customize"
+              (click)="customize()"
+            >
+              <app-icon name="pencil" class="size-4" />
+            </button>
           }
         }
       </div>

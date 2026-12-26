@@ -154,7 +154,9 @@ describe('HomePageComponent', () => {
   const projectLinks = (element: HTMLElement) =>
     rows(element).map((row) => row.querySelector('a')!.getAttribute('href'));
   const button = (element: HTMLElement, name: string) =>
-    [...element.querySelectorAll('button')].find((b) => text(b)?.startsWith(name))!;
+    [...element.querySelectorAll('button')].find((b) =>
+      (b.getAttribute('aria-label') ?? text(b))?.startsWith(name),
+    )!;
 
   const text = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim();
