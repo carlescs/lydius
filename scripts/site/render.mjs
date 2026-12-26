@@ -13,7 +13,7 @@ export function renderIndex(template, rules) {
     });
 }
 
-const LANGUAGES = { csharp: 'C#', typescript: 'TypeScript / JavaScript', java: 'Java', html: 'HTML', css: 'CSS', secret: 'Secrets' };
+const LANGUAGES = { csharp: 'C#', typescript: 'TypeScript / JavaScript', java: 'Java', go: 'Go', html: 'HTML', css: 'CSS', secret: 'Secrets' };
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Info'];
 
 export function renderRules(rules) {
@@ -30,7 +30,7 @@ export function renderRules(rules) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rules reference · Lydius</title>
-  <meta name="description" content="All ${rules.length} built-in Lydius rules for C#, TypeScript, JavaScript, HTML, CSS and secrets.">
+  <meta name="description" content="All ${rules.length} built-in Lydius rules for C#, TypeScript, JavaScript, Java, Go, HTML, CSS and secrets.">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>

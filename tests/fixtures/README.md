@@ -7,6 +7,7 @@
   - `npm-legacy` — the same kind of tree in lockfile v1.
 - `csharp/` — a small C# project with known problems for each SAST rule (see its README).
 - `typescript/` — a small TypeScript/JavaScript app with known problems for each TypeScript rule (see its README).
+- `go/` — a small Go module with common problems the Go rules find (see its README).
 - `secrets/` — a repository template with placeholder secrets, filled in at test time (see its README).
 
 Lockfiles are hand-written and trimmed (no integrity hashes); only the fields the parsers read matter.

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lydius.Analyzers.Go\Lydius.Analyzers.Go.csproj" />
+    <ProjectReference Include="..\..\src\Lydius.Rules.Go\Lydius.Rules.Go.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestPaths.cs" Link="Shared\TestPaths.cs" />
+    <Compile Include="..\Shared\FixtureFiles.cs" Link="Shared\FixtureFiles.cs" />
+  </ItemGroup>
+</Project>
